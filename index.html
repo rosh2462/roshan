@@ -59,12 +59,12 @@
   }
 </script>
 <link id="portfolioFonts" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="css/style.css?v=141" />
+<link rel="stylesheet" href="css/style.css?v=142" />
 <link rel="stylesheet" href="css/portrait-mask.css?v=7" />
 <link rel="stylesheet" href="css/bmw-bridge.css?v=5" />
 <link rel="stylesheet" href="css/hero-particles.css?v=16" />
 <link rel="stylesheet" href="css/works.css?v=6" />
-<link rel="stylesheet" href="css/dial.css?v=5" />
+<link rel="stylesheet" href="css/dial.css?v=6" />
 <link rel="stylesheet" href="css/court.css?v=1" />
 <style>#hero .stage-text { opacity: 1; }</style>
 </head>
@@ -93,11 +93,11 @@
   <nav class="dial" id="siteDial" aria-label="Chapters">
     <button class="dial-knob" type="button" aria-expanded="false" aria-controls="dialList">
       <span class="dial-knob__halo" aria-hidden="true"></span>
-      <span class="dial-knob__bezel" aria-hidden="true"><i style="--k:0"></i><i style="--k:1"></i><i style="--k:2"></i><i style="--k:3"></i><i style="--k:4"></i><i style="--k:5"></i><i style="--k:6"></i></span>
+      <span class="dial-knob__bezel" aria-hidden="true"><i style="--k:0"></i><i style="--k:1"></i><i style="--k:2"></i><i style="--k:3"></i><i style="--k:4"></i><i style="--k:5"></i><i style="--k:6"></i><i style="--k:7"></i></span>
       <span class="dial-knob__rotor" aria-hidden="true"><i class="dial-knob__notch"></i></span>
       <span class="dial-knob__sheen" aria-hidden="true"></span>
       <span class="dial-knob__glint" aria-hidden="true"></span>
-      <span class="dial-knob__cap" aria-hidden="true"><span class="dial-knob__odo"><span>00</span><span>01</span><span>02</span><span>03</span><span>04</span><span>05</span><span>06</span></span></span>
+      <span class="dial-knob__cap" aria-hidden="true"><span class="dial-knob__odo"><span>00</span><span>01</span><span>02</span><span>03</span><span>04</span><span>05</span><span>06</span><span>07</span></span></span>
       <span class="visually-hidden">Chapters, now at <span id="dialNow">00 Intro</span></span>
     </button>
     <div class="dial-scrim" aria-hidden="true" hidden></div>
@@ -106,7 +106,7 @@
       <span class="dial-wheel__aura"></span>
       <span class="dial-wheel__disc"></span>
       <span class="dial-wheel__pulse"></span>
-      <span class="dial-wheel__rotor"><span class="dial-wheel__scale"></span><span class="dial-wheel__grip"></span><i class="dial-wheel__tick" style="--k:0"></i><i class="dial-wheel__tick" style="--k:1"></i><i class="dial-wheel__tick" style="--k:2"></i><i class="dial-wheel__tick" style="--k:3"></i><i class="dial-wheel__tick" style="--k:4"></i><i class="dial-wheel__tick" style="--k:5"></i><i class="dial-wheel__tick" style="--k:6"></i></span>
+      <span class="dial-wheel__rotor"><span class="dial-wheel__scale"></span><span class="dial-wheel__grip"></span><i class="dial-wheel__tick" style="--k:0"></i><i class="dial-wheel__tick" style="--k:1"></i><i class="dial-wheel__tick" style="--k:2"></i><i class="dial-wheel__tick" style="--k:3"></i><i class="dial-wheel__tick" style="--k:4"></i><i class="dial-wheel__tick" style="--k:5"></i><i class="dial-wheel__tick" style="--k:6"></i><i class="dial-wheel__tick" style="--k:7"></i></span>
       <span class="dial-wheel__blur"></span>
       <span class="dial-wheel__sheen"></span>
       <span class="dial-wheel__touch"><i></i></span>
@@ -120,9 +120,10 @@
       <li><a class="dial-label" href="#beyond" data-k="3"><b>03</b><span>Beyond</span></a></li>
       <li><a class="dial-label" href="#work" data-k="4"><b>04</b><span>Creative works</span></a></li>
       <li><a class="dial-label" href="#education" data-k="5"><b>05</b><span>Education</span></a></li>
-      <li><a class="dial-label" href="#contact" data-k="6"><b>06</b><span>Contact</span></a></li>
+      <li><a class="dial-label" href="#now" data-k="6"><b>06</b><span>Now</span></a></li>
+      <li><a class="dial-label" href="#contact" data-k="7"><b>07</b><span>Contact</span></a></li>
     </ol>
-    <p class="dial-readout" aria-hidden="true" hidden><span data-k="0">Roshan M</span><span data-k="1">VR Developer</span><span data-k="2">UI/UX Developer</span><span data-k="3">The person &amp; the lab</span><span data-k="4">Things I've built</span><span data-k="5">The foundation</span><span data-k="6">Let's build together</span></p>
+    <p class="dial-readout" aria-hidden="true" hidden><span data-k="0">Roshan M</span><span data-k="1">VR Developer</span><span data-k="2">UI/UX Developer</span><span data-k="3">The person &amp; the lab</span><span data-k="4">Things I've built</span><span data-k="5">The foundation</span><span data-k="6">XR Researcher</span><span data-k="7">Let's build together</span></p>
     <button class="dial-sound" type="button" aria-pressed="true" hidden tabindex="-1">
       <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="dial-sound__body" d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z" /><path class="dial-sound__wave" d="M15.5 9a4.2 4.2 0 0 1 0 6" /><path class="dial-sound__wave dial-sound__wave--far" d="M18 6.6a7.6 7.6 0 0 1 0 10.8" /><path class="dial-sound__off" d="M16 9.5l5 5m0-5l-5 5" /></svg>
       <span class="visually-hidden">Dial sound</span>
@@ -809,7 +810,43 @@
       </div>
     </section>
 
-    <!-- CHAPTER 06: CONTACT — the end of the journey, at daybreak: a
+    <!-- CHAPTER 06: NOW — the current role. A Meta Quest 3 waits in a dark
+         studio; the visitor can turn it (swipe/drag) and pinch out (or
+         scroll) to go through its lens into a photolithography room, where a
+         chip pattern is printed onto a wafer with light. Real-time 3D
+         (js/now/), driven by js/story.js (NOW). Without it, the words below
+         still read as a page. -->
+    <section class="story story--now" id="chapter-now">
+      <span class="scene-anchor" id="now" style="--at: calc(var(--stage-h) * 0.4)"></span>
+      <div class="story-stage">
+        <div class="now-scene">
+          <canvas class="now-canvas" aria-label="A Meta Quest 3 headset. Drag or swipe to turn it; pinch out or scroll to look inside."></canvas>
+          <div class="now-scrim" aria-hidden="true"></div>
+          <div class="now-dots" aria-hidden="true"><i></i><i></i><i></i><i class="is-ok"></i></div>
+        </div>
+
+        <header class="slate">
+          <p class="slate-index"><span class="now-live">Now</span> · Chapter 06</p>
+          <h2 class="slate-org">OVGU</h2>
+          <p class="slate-role">XR Researcher</p>
+          <p class="slate-lede">I build VR training for the labs where chips are made.</p>
+        </header>
+        <p class="slate-dock" aria-hidden="true"><b>06</b>OVGU<span>XR Researcher</span></p>
+
+        <p class="now-hint" aria-hidden="true">
+          <span class="now-hint__touch"><i class="g g-swipe"></i>Swipe to turn it<b></b><i class="g g-pinch"></i>Pinch to look inside</span>
+          <span class="now-hint__mouse"><i class="g g-swipe"></i>Drag to turn it<b></b><i class="g g-pinch"></i>Scroll to look inside</span>
+        </p>
+        <div class="now-cards">
+          <p class="now-card">No controllers.<br>Just your hands.</p>
+          <p class="now-card">A real lab machine,<br>rebuilt in VR.</p>
+          <p class="now-card">Chips are printed<br>with light.</p>
+          <p class="now-card now-card--ok">Every step<br>is checked. <span aria-hidden="true">✓</span></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHAPTER 07: CONTACT — the end of the journey, at daybreak: a
          horizon draws across the dark and the first natural light of the
          whole site rises behind the closing lines, set like end credits.
          Driven by js/story.js (CONTACT). -->
@@ -822,7 +859,7 @@
           <i class="dawn-horizon"></i>
         </div>
         <div class="finale">
-          <p class="finale-index">Chapter 06 · Contact</p>
+          <p class="finale-index">Chapter 07 · Contact</p>
           <h2 class="finale-title">Let's build something immersive together.</h2>
           <p class="finale-lede">
             I'm actively looking for new opportunities in VR/AR and real-time 3D. Feel free to reach out —
@@ -878,13 +915,13 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js" defer></script>
   <script src="js/chapters.js?v=80" defer></script>
-  <script src="js/story.js?v=55" defer></script>
+  <script src="js/story.js?v=56" defer></script>
   <script src="js/headset.js?v=2" defer></script>
   <script src="js/works.js?v=8" defer></script>
   <script src="js/dial-feel.js?v=3" defer></script>
   <script src="js/court.js?v=1" defer></script>
-  <script src="js/dial.js?v=6" defer></script>
-  <script src="js/face/boot.js?v=38" defer></script>
+  <script src="js/dial.js?v=7" defer></script>
+  <script src="js/face/boot.js?v=39" defer></script>
   <script src="js/bmw/boot.js?v=9" defer></script>
   <script src="js/bmw-smoke.js?v=53" defer></script>
   <script src="js/main.js?v=13" defer></script>
@@ -892,6 +929,7 @@
   <!-- The HiWi lab (chapter 03, scene B) is real-time 3D. boot.js is tiny; it
        loads js/lab/lab.bundle.js (the lab + three.js, one classic script)
        only once the visitor nears that chapter. -->
-  <script src="js/lab/boot.js?v=42" defer></script>
+  <script src="js/lab/boot.js?v=43" defer></script>
+  <script src="js/now/boot.js?v=1" defer></script>
 </body>
 </html>

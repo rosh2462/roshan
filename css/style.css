@@ -3081,3 +3081,69 @@ a:focus-visible, button:focus-visible {
   #bmw-chapter .slate-role { font-size: 1rem; line-height: 1.2; margin-top: 6px; }
   #bmw-chapter .slate-lede { max-width: none; font-size: .82rem; line-height: 1.4; margin-top: 6px; }
 }
+/* ================= 06 · Now =================
+   The current role: a Meta Quest 3 you can turn and pinch your way into,
+   then a photolithography room (js/now/). Its accent is that room's yellow
+   light, as BMW's is blue and Bosch's red. Without .has-story the words read
+   as an ordinary page and the 3D stays hidden. */
+.story--now { --accent: #ffcc4d; --accent-rgb: 255, 204, 77; }
+.now-scene { display: none; }
+.now-hint, .now-dots { display: none; }
+.now-cards { padding: 0 24px 64px; text-align: center; }
+.now-card { margin: 0 0 18px; font: 600 1.4rem/1.2 'Space Grotesk', 'Inter', sans-serif; color: var(--text); }
+.now-card--ok span { color: #5fe39a; }
+.now-live { display: inline-flex; align-items: center; gap: 8px; color: var(--accent); }
+.now-live::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px rgba(var(--accent-rgb), .9); }
+
+.has-story .story--now { height: calc(7.5 * var(--stage-h)); }
+.has-story .story--now .story-stage { background: #030304; }
+.has-story .now-scene { display: block; position: absolute; inset: 0; }
+.has-story .now-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+  touch-action: pan-y; cursor: grab; -webkit-user-select: none; user-select: none; }
+.has-story .now-canvas.is-grabbing { cursor: grabbing; }
+/* a quiet note while the models arrive */
+.now-scene.is-loading::after { content: 'Loading the headset…'; position: absolute; left: 0; right: 0; top: 54%; text-align: center;
+  font-size: .8rem; letter-spacing: .18em; text-transform: uppercase; color: var(--text-faint); animation: nowPulse 1.6s ease-in-out infinite; }
+@keyframes nowPulse { 50% { opacity: .35; } }
+.now-scene.is-failed .now-canvas { display: none; }
+.has-story .now-scrim { position: absolute; inset: auto 0 0 0; height: 46%; pointer-events: none; opacity: 0;
+  background: linear-gradient(0deg, rgba(5,5,7,.88) 0%, rgba(5,5,7,.55) 45%, rgba(5,5,7,0) 100%); }
+
+/* one short line at a time, in the same place */
+.has-story .now-cards { position: absolute; left: 0; right: 0; bottom: clamp(36px, 10vh, 110px); padding: 0 20px; pointer-events: none; }
+.has-story .now-card { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; opacity: 0;
+  font-size: clamp(1.7rem, 3.2vw, 2.7rem); line-height: 1.15; letter-spacing: -.015em; text-shadow: 0 2px 22px rgba(5,5,7,.95); }
+.now-scene.is-failed ~ .now-cards .now-card,
+.now-scene.is-failed ~ .now-hint { display: none; }
+
+/* a glowing dot on what each line is about */
+.has-story .now-dots { display: block; position: absolute; inset: 0; pointer-events: none; }
+.now-dots i { position: absolute; left: 0; top: 0; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; opacity: 0;
+  background: var(--accent); box-shadow: 0 0 0 4px rgba(var(--accent-rgb), .18), 0 0 14px rgba(var(--accent-rgb), .8); }
+.now-dots i::before { content: ''; position: absolute; inset: -7px; border-radius: 50%; border: 1px solid rgba(var(--accent-rgb), .55); animation: nowPing 2.4s ease-out infinite; }
+.now-dots i.is-ok { background: #5fe39a; box-shadow: 0 0 0 4px rgba(95,227,154,.2), 0 0 14px rgba(95,227,154,.8); }
+@keyframes nowPing { from { transform: scale(.7); opacity: 1; } to { transform: scale(1.5); opacity: 0; } }
+
+/* how to handle it: a small pill under the headset */
+.has-story .now-hint { display: flex; justify-content: center; position: absolute; left: 0; right: 0; bottom: clamp(30px, 8vh, 84px); margin: 0; opacity: 0; pointer-events: none; }
+.now-hint > span { display: none; align-items: center; gap: 10px; padding: 10px 18px; border-radius: 999px; font-size: .86rem; font-weight: 500; color: var(--text);
+  background: rgba(14,14,18,.55); border: 1px solid rgba(255,255,255,.1); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.now-hint__mouse { display: inline-flex !important; }
+@media (pointer: coarse) { .now-hint__mouse { display: none !important; } .now-hint__touch { display: inline-flex !important; } }
+.now-hint b { width: 1px; height: 14px; margin: 0 6px; background: rgba(255,255,255,.2); }
+.now-hint .g { position: relative; width: 22px; height: 14px; }
+.now-hint .g-swipe::before, .now-hint .g-swipe::after { content: ''; position: absolute; top: 6px; width: 7px; height: 2px; background: var(--accent); border-radius: 1px; }
+.now-hint .g-swipe::before { left: 0; animation: nowNudgeL 1.8s ease-in-out infinite; }
+.now-hint .g-swipe::after { right: 0; animation: nowNudgeR 1.8s ease-in-out infinite; }
+.now-hint .g-pinch::before, .now-hint .g-pinch::after { content: ''; position: absolute; top: 3px; width: 8px; height: 8px; border-radius: 50%; border: 2px solid var(--accent); box-sizing: border-box; }
+.now-hint .g-pinch::before { left: 4px; animation: nowNudgeL 1.8s ease-in-out infinite; }
+.now-hint .g-pinch::after { right: 4px; animation: nowNudgeR 1.8s ease-in-out infinite; }
+@keyframes nowNudgeL { 50% { transform: translateX(-3px); } }
+@keyframes nowNudgeR { 50% { transform: translateX(3px); } }
+
+@media (max-width: 720px), (max-height: 600px) {
+  /* Phones keep this chapter pinned (it is handled by touch); it follows Education's ordinary flow. */
+  .has-story .story--now { height: calc(7 * var(--stage-h)); margin-top: 0; }
+  .has-story .now-card { font-size: 1.75rem; }
+  .has-story .now-cards { bottom: max(40px, 7vh); }
+}

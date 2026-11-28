@@ -1,5 +1,5 @@
 (() => {
-  /* ---------- Story chapters: 03 Beyond · 04 Works · 05 Education · 06 Contact ----------
+  /* ---------- Story chapters: 03 Beyond · 04 Works · 05 Education · 06 Now · 07 Contact ----------
    * Full-bleed scenes, built the way the car chapters are (see
    * js/chapters.js): one dominant surface fills the whole frame, the camera
    * moves through it, and the words arrive as title cards over it — never a
@@ -363,6 +363,38 @@
     },
   };
 
+  /* ---------- Chapter 06 · Now ----------
+   * The current role. A Meta Quest 3 in a dark studio that the visitor can
+   * handle: swipe or drag to turn it, pinch out (or scroll on) to go through
+   * its lens into a photolithography room, where a chip pattern is printed
+   * onto a wafer with light. All of it is real-time 3D (js/now/), driven by
+   * one number written here; js/now/boot.js turns a pinch into scrolling.
+   * NOW_FROM..NOW_TO is the stretch of the chapter the scene's clock spans.
+   */
+  const NOW_FROM = 0.19;
+  const NOW_TO = 0.95;
+  const NOW = {
+    id: 'chapter-now',
+    transitions: [[0, 0.06], [0.95, 1]],
+    build(tl, { $ }) {
+      const state = (window.NowState = window.NowState || { progress: 0, visible: false });
+      state.from = NOW_FROM;
+      state.to = NOW_TO;
+      state.progress = 0;
+      const scene = $('.now-scene');
+      const section = document.getElementById('chapter-now');
+      // The headset waits, turnable, while the slate reads; the dive begins as it docks.
+      slateBeats(tl, $, { at: 0.005, dockAt: 0.2 });
+      tl.fromTo(state, { progress: 0 }, { progress: 1, duration: NOW_TO - NOW_FROM, ease: 'none', immediateRender: false }, NOW_FROM);
+      tl.to([scene, $('.now-cards'), $('.now-hint'), $('.slate-dock')], { opacity: 0, duration: 0.04, ease: 'power1.in' }, 0.96);
+      // Draw only while the chapter is on screen.
+      ScrollTrigger.create({
+        trigger: section, start: 'top bottom', end: 'bottom top',
+        onToggle: (self) => { state.visible = self.isActive; if (self.isActive) state.wake?.(); },
+      });
+    },
+  };
+
   /* ---------- Chapter 06 · Contact ----------
    * Daybreak. A horizon draws across the dark from the centre out, and the
    * first natural light of the whole journey rises behind it while the
@@ -459,7 +491,7 @@
       const compact = context.conditions.compact;
       // Projects and closing chapters read naturally in the normal flow
       // on phones and short screens; the two signature 3D scenes remain.
-      const scenes = compact ? [BEYOND] : [BEYOND, WORKS, EDUCATION, CONTACT];
+      const scenes = compact ? [BEYOND, NOW] : [BEYOND, WORKS, EDUCATION, NOW, CONTACT];
       const cleanup = scenes.map((scene) => setupStory(scene, compact));
       cleanup.push(setupHandoffs(compact));
       if (compact) setupCompactLabExit();

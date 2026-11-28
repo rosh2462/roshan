@@ -55,23 +55,24 @@
   const landscapePhone = matchMedia('(max-height: 500px) and (pointer: coarse)');
 
   /* ---- the chapters ---- */
-  const HASHES = ['top', 'journey', 'bosch', 'beyond', 'work', 'education', 'contact'];
-  const NAMES = ['Intro', 'BMW', 'Bosch', 'Beyond', 'Creative works', 'Education', 'Contact'];
-  const ROLES = ['Roshan M', 'VR Developer', 'UI/UX Developer', 'The person & the lab', "Things I've built", 'The foundation', "Let's build together"];
-  const SECTIONS = [null, 'bmw-chapter', 'chapter-bosch', 'chapter-beyond', 'chapter-work', 'chapter-education', 'chapter-contact'];
+  const HASHES = ['top', 'journey', 'bosch', 'beyond', 'work', 'education', 'now', 'contact'];
+  const NAMES = ['Intro', 'BMW', 'Bosch', 'Beyond', 'Creative works', 'Education', 'Now', 'Contact'];
+  const ROLES = ['Roshan M', 'VR Developer', 'UI/UX Developer', 'The person & the lab', "Things I've built", 'The foundation', 'XR Researcher', "Let's build together"];
+  const SECTIONS = [null, 'bmw-chapter', 'chapter-bosch', 'chapter-beyond', 'chapter-work', 'chapter-education', 'chapter-now', 'chapter-contact'];
   const HEADINGS = ['#hero .hero-title', '#bmw-chapter .slate-org', '#chapter-bosch .slate-org', '#chapter-beyond .slate-org',
-    '#chapter-work .slate-org', '#chapter-education .slate-org', '#chapter-contact .finale-title'];
+    '#chapter-work .slate-org', '#chapter-education .slate-org', '#chapter-now .slate-org', '#chapter-contact .finale-title'];
   // Where each chapter is best seen, as progress through its own scroll range:
   // BMW lit with its slate in, Bosch's display booted under its slate, the
-  // introduction beside the portrait, the shelf settled, the credential in.
-  const LAND_P = [0, 0.41, 0.35, 0.34, 0.42, 0.5, 1];
-  const ACCENT = ['#e2a24e', '#6db2ff', '#ff5a4e', '#e8b566', '#f4cf8e', '#e8b566', '#f4cf8e'];
+  // introduction beside the portrait, the shelf settled, the credential in,
+  // the headset waiting to be handled with its slate in.
+  const LAND_P = [0, 0.41, 0.35, 0.34, 0.42, 0.5, 0.14, 1];
+  const ACCENT = ['#e2a24e', '#6db2ff', '#ff5a4e', '#e8b566', '#f4cf8e', '#e8b566', '#ffcc4d', '#f4cf8e'];
 
   /* ---- the dial's constants ---- */
   const STEP = 15;          // degrees between detents on the wheel
   const FINE = STEP / 4;    // the ratchet between them: three fine ticks and a detent
-  const LAST = 6;
-  const MAX = STEP * LAST;  // 90°
+  const LAST = 7;
+  const MAX = STEP * LAST;  // 105°
   const IDX = 50;           // the fixed index, in degrees from 9 o'clock towards 12
   const K_ALPHA = 60;       // where the knob sits on the open wheel's grip band
   const R = { grip: 132, rim: 182, label: 216, readout: 282, tick: 173, index: 191, scrim: 470, pad: 192 };
