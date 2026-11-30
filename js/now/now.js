@@ -1,21 +1,20 @@
 /* Chapter 06 · Now — OVGU, XR Researcher.
  *
- * A Meta Quest 3 waits in a dark studio. The visitor can handle it: drag or
- * swipe sideways and it turns; pinch outwards (or simply scroll on) and it
- * swings its lenses round to face them, the photolithography room switches
- * its yellow lights on inside the lenses, and the camera goes through one
- * lens into that room. There, a wafer is loaded onto the mask aligner's
- * chuck, the mask comes down, violet light prints the chip pattern through
- * it, and the printed wafer rises to the camera: every step checked.
+ * A Meta Quest 3 comes out of the dark: its logo boots, points run out over it,
+ * the light finds it. The visitor can turn it (drag, or swipe sideways); scroll
+ * on and it swings its lenses round and the camera goes through one lens.
+ * Inside is a story anyone can follow (js/now/chip.js): "Imagine" in points,
+ * devices, one chip, its layers, a slip that ruins it, a rewind, and power.
+ * Then the camera comes back out of the lens to the headset: a flight
+ * simulator, for chips.
  *
  * The whole scene is a pure function of `state.progress` (0..1, written by
  * js/story.js from the chapter's scroll) plus the headset's turn, which the
- * visitor's hand owns. 0..SW is the headset and the dive; SW..1 the room.
+ * visitor's hand owns. 0..SW is the headset and the dive; SW..OUT the world
+ * inside the lens; OUT..1 the way back out.
  *
- * Models: the Quest 3 the site's author supplied, and the photolithography
- * station from the author's VR training project (its Unity materials
- * rebuilt), both packed as base64 in assets/now/*.js so the page also works
- * opened from disk (js/now/boot.js).
+ * The Quest 3 is the model the site's author supplied, packed as base64 in
+ * assets/now/quest3.js too so the page also works opened from disk.
  */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -27,6 +26,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { MeshSurfaceSampler } from 'three/addons/math/MeshSurfaceSampler.js';
+import { buildChipWorld, BEATS } from './chip.js';
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const seg = (p, a, b) => clamp((p - a) / (b - a));
@@ -41,7 +41,8 @@ function lerpAngle(a, b, t) {
   return a + d * t;
 }
 
-export const SW = 0.5;   // where the dive ends and the room begins, on the scene's own clock
+export const SW = 0.28;   // where the dive ends and the world inside the lens begins, on the scene's own clock
+const OUT = 0.9;          // where the camera starts back out of the lens
 
 /* Monotone cubic (Fritsch–Carlson): smooth speed through every key, no overshoot. */
 function pchip(xs, ys, endSlope = 1, startSlope = 0) {
@@ -79,13 +80,6 @@ function makePath(keys, endSlope, startSlope) {
   };
   return P;
 }
-/* The yellow lights' switch-on: a couple of flickers, then up. */
-function flicker(t) {
-  if (t <= 0) return 0; if (t >= 1) return 1;
-  if (t < 0.14) return 0.85; if (t < 0.3) return 0.04; if (t < 0.4) return 0.6; if (t < 0.52) return 0.08;
-  return 0.25 + 0.75 * smooth((t - 0.52) / 0.48);
-}
-
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 
 export async function startNow({ canvas, stage, state, assets, ui, pause = nextFrame }) {
@@ -245,7 +239,8 @@ export async function startNow({ canvas, stage, state, assets, ui, pause = nextF
         vec4 s = texture2D(uMap, vUv);
         float line = s.g, t = s.r;
         float drawn = 1.0 - smoothstep(uTrace - 0.006, uTrace + 0.006, t);
-        float head = exp(-pow((uTrace - t) * 22.0, 2.0)) * step(t, uTrace + 0.01) * step(0.001, uTrace) * step(uTrace, 0.999);
+        float hd = (uTrace - t) * 22.0;
+        float head = exp(-hd * hd) * step(t, uTrace + 0.01) * step(0.001, uTrace) * step(uTrace, 0.999);
         vec3 col = vec3(0.70, 0.84, 1.0);
         gl_FragColor = vec4(col * line * (uIdle + drawn * uOn + head * 2.2), 1.0);
       }`,
@@ -274,7 +269,7 @@ export async function startNow({ canvas, stage, state, assets, ui, pause = nextF
         mv.xyz *= 0.994;                                         // just in front of the surface it sits on
         gl_Position = projectionMatrix * mv;
         vec3 n = normalize(normalMatrix * aN), e = normalize(-mv.xyz);
-        float edge = pow(1.0 - abs(dot(n, e)), 2.2);
+        float edge = pow(clamp(1.0 - abs(dot(n, e)), 0.0, 1.0), 2.2);
         float spark = exp(-k * 9.0) * step(0.0001, k);
         float glint = step(0.965, aR) * (0.6 + 0.4 * sin(uT * 1.7 + aR * 90.0));
         float tw = 0.85 + 0.15 * sin(uT * 2.1 + aR * 40.0);
@@ -332,173 +327,18 @@ export async function startNow({ canvas, stage, state, assets, ui, pause = nextF
   hs.add(headPts);
   mark('points'); await pause();
 
-  /* ===================== the photolithography room (at the origin) ===================== */
-  const ST = new THREE.Group(); ST.visible = false; scene.add(ST);
-  await pause();
-  const station = await parse(assets.station);
-  mark('station'); await pause();
-  station.traverse((o) => {
-    if (!o.isMesh) return;
-    o.castShadow = o.receiveShadow = true;
-    const m = o.material;
-    m.envMap = envTex; m.envMapIntensity = m.metalness > 0.5 ? 0.16 : 0.3;
-    if (m.emissiveMap) m.emissiveIntensity = 0.12;                       // the PC screen: a dim glow
-    if (m.name === 'U_Plate_Tex_design') m.color.multiplyScalar(0.6);    // the chuck's pale plate
-    if (m.metalness > 0.5) { m.roughness = Math.max(m.roughness, 0.5); m.color.multiplyScalar(0.72); }   // brushed aluminium
-    if (m.map) m.map.anisotropy = maxAniso;
-  });
-  ST.add(station);
-  {
-    const floor = new THREE.MeshStandardMaterial({ color: 0x15130f, roughness: 0.3, metalness: 0.2 });
-    const wall = new THREE.MeshStandardMaterial({ color: 0x1d1a15, roughness: 0.92 });
-    const ceil = new THREE.MeshStandardMaterial({ color: 0x14120f, roughness: 0.95 });
-    const f = new THREE.Mesh(new THREE.PlaneGeometry(9, 9), floor); f.rotation.x = -Math.PI / 2; f.receiveShadow = true; ST.add(f);
-    const c = new THREE.Mesh(new THREE.PlaneGeometry(9, 9), ceil); c.rotation.x = Math.PI / 2; c.position.y = 2.9; ST.add(c);
-    const b = new THREE.Mesh(new THREE.PlaneGeometry(9, 2.9), wall); b.position.set(0, 1.45, 2.4); b.rotation.y = Math.PI; ST.add(b);
-    for (const sx of [-1, 1]) { const s = new THREE.Mesh(new THREE.PlaneGeometry(9, 2.9), wall); s.position.set(sx * 3, 1.45, 0); s.rotation.y = -sx * Math.PI / 2; ST.add(s); }
-  }
-  // the yellow light such rooms really use (it keeps the light-sensitive coating from exposing)
-  const YEL = new THREE.Color(0xffb53a), yl = [];
-  const panel = (x, z, w, d, n) => {
-    const mat = new THREE.MeshStandardMaterial({ color: 0x0c0b09, emissive: YEL.clone(), emissiveIntensity: 0, roughness: 0.5 });
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat); m.rotation.x = Math.PI / 2; m.position.set(x, 2.885, z); ST.add(m);
-    const a = new THREE.RectAreaLight(0xffb240, 0, w, d); a.position.set(x, 2.88, z); a.lookAt(x, 0, z); ST.add(a);
-    yl.push({ mat, light: a, n, tube: false });
-  };
-  const tube = (x, z, n) => {
-    const mat = new THREE.MeshStandardMaterial({ color: 0x0c0b09, emissive: YEL.clone(), emissiveIntensity: 0 });
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 2.2, 16), mat); m.position.set(x, 1.4, z); ST.add(m);
-    yl.push({ mat, light: null, n, tube: true });
-  };
-  panel(0.2, -0.9, 1.6, 0.5, 0); panel(0.2, -0.2, 1.6, 0.5, 2); panel(0.2, 1.3, 1.6, 0.5, 4);
-  [-2.4, -1.6, 1.9, 2.7].forEach((x, i) => tube(x, 2.33, [1, 3, 3, 5][i]));
-  const ykey = new THREE.SpotLight(0xffb447, 0, 6, 0.7, 0.8, 1.2);
-  ykey.position.set(0.9, 2.6, -1.4); ykey.target.position.set(0.2, 0.7, 0.3); ykey.castShadow = true;
-  ykey.shadow.mapSize.set(coarse ? 1024 : 2048, coarse ? 1024 : 2048); ykey.shadow.bias = -0.0003; ST.add(ykey, ykey.target);
-  const bounce = new THREE.HemisphereLight(0xffd27a, 0x1a140a, 0); ST.add(bounce);
-  function roomLights(levelOf) {
-    let on = 0;
-    for (const l of yl) {
-      const v = levelOf(l.n);
-      l.mat.emissiveIntensity = v * (l.tube ? 2.6 : 2.2);
-      if (l.light) l.light.intensity = v * 0.8;
-      on += v / yl.length;
-    }
-    ykey.intensity = on * 1.8;
-    bounce.intensity = on * 0.35;
-  }
+  /* ===================== the world inside the lens (at the origin) ===================== */
+  const cw = await buildChipWorld({ renderer, pause, coarse, maxAniso });
+  const CWG = cw.group; scene.add(CWG);
+  mark('chip'); await pause();
 
-  /* the wafer and the mask (the stencil); the pattern is the project's real photomask */
-  const texL = new THREE.TextureLoader();
-  const [maskTex, patTex] = await Promise.all([assets.mask, assets.pattern].map((u) => texL.loadAsync(u)));
-  patTex.colorSpace = THREE.SRGBColorSpace;
-  for (const t of [maskTex, patTex]) { t.anisotropy = 8; t.repeat.set(0.86, 0.86); t.offset.set(0.07, 0.07); }
-  await pause();
-  const WR = 0.05;   // a 100 mm wafer
-  const wafer = new THREE.Group(); ST.add(wafer);
-  const waferBody = new THREE.Mesh(new THREE.CylinderGeometry(WR, WR, 0.0012, 96),
-    new THREE.MeshPhysicalMaterial({ color: 0x4d535c, metalness: 0.7, roughness: 0.38, envMap: envTex, envMapIntensity: 0.35 }));
-  waferBody.castShadow = true; wafer.add(waferBody);
-  const printMat = new THREE.MeshPhysicalMaterial({ map: patTex, alphaMap: maskTex, transparent: true, opacity: 0, metalness: 0.2, roughness: 0.45,
-    envMap: envTex, envMapIntensity: 0.6, emissive: 0x7b4dff, emissiveMap: maskTex, emissiveIntensity: 0, depthWrite: false });
-  const printed = new THREE.Mesh(new THREE.CircleGeometry(WR * 0.995, 96), printMat);
-  printed.rotation.x = -Math.PI / 2; printed.position.y = 0.00065; wafer.add(printed);
-  const mask = new THREE.Group(); ST.add(mask);
-  const maskFull = maskTex.clone(); maskFull.repeat.set(1, 1); maskFull.offset.set(0, 0);
-  const chrome = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.13), new THREE.MeshPhysicalMaterial({ color: 0x5c6068, metalness: 1, roughness: 0.42,
-    alphaMap: maskFull, transparent: true, envMap: envTex, envMapIntensity: 0.3, side: THREE.DoubleSide }));
-  chrome.rotation.x = -Math.PI / 2; mask.add(chrome);
-  const glass = new THREE.Mesh(new THREE.BoxGeometry(0.135, 0.002, 0.135),
-    new THREE.MeshPhysicalMaterial({ color: 0xdfe8ef, roughness: 0.05, transparent: true, opacity: 0.18, envMap: envTex, envMapIntensity: 1.2 }));
-  glass.position.y = -0.0012; mask.add(glass);
-  // the exposure light: violet, from the lamp head, through the mask onto the chuck
-  const EXPO = V(0.178, 0.7115, 0.361);
-  const uv = new THREE.SpotLight(0x8a5cff, 0, 1.2, 0.42, 0.6, 1.5);
-  uv.position.copy(EXPO).add(V(0, 0.26, -0.02)); uv.target.position.copy(EXPO); ST.add(uv, uv.target);
-  const beamMat = new THREE.ShaderMaterial({
-    uniforms: { uA: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-    vertexShader: `varying float vY; varying vec3 vN, vV; void main() { vY = uv.y; vec4 mv = modelViewMatrix * vec4(position, 1.0);
-      vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `uniform float uA; varying float vY; varying vec3 vN, vV;
-      void main() { float rim = pow(1.0 - abs(dot(vN, vV)), 1.5); float a = uA * (0.25 + 0.75 * vY) * (0.35 + rim);
-        gl_FragColor = vec4(vec3(0.55, 0.38, 1.0) * a, a); }`,
-  });
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.068, 0.12, 48, 1, true), beamMat);
-  beam.position.copy(EXPO).add(V(0, 0.066, 0)); ST.add(beam);
-  /* Printing with light, made visible: violet points rain from the lamp onto the
-     mask. Where the mask is solid they stop with a small flash; where it is open
-     they fall through and light the wafer, in exactly the pattern that then shows
-     up printed on it (the same texture, the same mapping as the print). */
-  const NU = coarse ? 1800 : 3200;
-  const uvMat = new THREE.ShaderMaterial({
-    uniforms: { uA: { value: 0 }, uT: { value: 0 }, uH: { value: 500 }, uMask: { value: maskTex }, uMaskY: { value: 0.0045 } },
-    transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
-    vertexShader: `attribute vec3 aP; uniform float uA, uT, uH, uMaskY; uniform sampler2D uMask; varying float vA, vS;
-      const float R = ${WR.toFixed(4)}, TOP = 0.122, BOT = 0.0014;
-      void main() {
-        float f = fract(uT * 1.35 + aP.z);
-        float y = mix(TOP, BOT, f * f * 0.35 + f * 0.65);            // a gentle acceleration
-        vec2 xz = aP.xy * mix(1.25, 1.0, f);                         // converging as it falls
-        vec2 tuv = vec2(aP.x / R + 1.0, -aP.y / R + 1.0) * 0.5 * 0.86 + 0.07;
-        float open = step(0.5, texture2D(uMask, tuv).g) * step(length(aP.xy), R * 0.93);
-        float under = step(y, uMaskY);
-        float hit = (1.0 - open) * exp(-pow((y - uMaskY) / 0.0035, 2.0));    // stopped by the mask
-        float land = open * smoothstep(0.0, 0.0028, uMaskY - y);             // through, onto the wafer
-        vA = uA * smoothstep(0.0, 0.06, f) * mix(1.0, open, under) * (0.75 + 0.9 * hit + 1.3 * land);
-        vec4 mv = modelViewMatrix * vec4(xz.x, y, xz.y, 1.0);
-        gl_Position = projectionMatrix * mv;
-        vS = clamp(hit + land, 0.0, 1.0);
-        gl_PointSize = (0.0034 - 0.0016 * vS) * projectionMatrix[1][1] * uH / -mv.z;
-      }`,
-    fragmentShader: `varying float vA, vS;
-      void main() {
-        // a fine falling streak (a dot where it hits): narrow across, long down the fall
-        vec2 d = gl_PointCoord - 0.5;
-        float a = vA * exp(-d.x * d.x * mix(160.0, 22.0, vS) - d.y * d.y * mix(9.0, 22.0, vS));
-        if (a < 0.003) discard;
-        gl_FragColor = vec4(vec3(0.62, 0.42, 1.0) * a, 1.0);
-      }`,
-  });
-  const uvPts = (() => {
-    const a = new Float32Array(NU * 3);
-    for (let i = 0; i < NU; i++) {
-      const r = WR * 0.95 * Math.sqrt(rand(i * 3 + 1)), t = rand(i * 3 + 2) * Math.PI * 2;
-      a.set([Math.cos(t) * r, Math.sin(t) * r, rand(i * 3 + 3)], i * 3);
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NU * 3), 3));
-    g.setAttribute('aP', new THREE.BufferAttribute(a, 3));
-    const P = new THREE.Points(g, uvMat); P.frustumCulled = false; P.renderOrder = 4; P.position.copy(EXPO); return P;
-  })();
-  ST.add(uvPts);
-
-  const W_TRAY = V(0.75, 0.552, 0.37), W_END = V(0.18, 0.9, -0.06), ON_CHUCK = EXPO.clone().add(V(0, 0.0012, 0));
-  const waferIn = new THREE.CatmullRomCurve3([W_TRAY, V(0.72, 0.66, 0.1), V(0.45, 0.745, -0.02), V(0.2, 0.735, 0.13), ON_CHUCK], false, 'centripetal');
-  const waferOut = new THREE.CatmullRomCurve3([ON_CHUCK, V(0.18, 0.738, 0.13), V(0.18, 0.83, 0.0), W_END], false, 'centripetal');
-  // load q .30–.50 · mask down .50–.58 · light .58–.72 · mask up .72–.80 · the wafer rises .80–.94
-  function placeProps(q) {
-    const load = smooth(seg(q, 0.3, 0.5)), rise = smooth(seg(q, 0.8, 0.94));
-    wafer.position.copy(rise > 0 ? waferOut.getPoint(rise) : waferIn.getPoint(load));
-    wafer.rotation.set(-1.25 * rise, 0.6 * (1 - load) - 0.25 * rise, 0);
-    const down = smooth(seg(q, 0.5, 0.58)), up = smooth(seg(q, 0.72, 0.8));
-    mask.position.copy(EXPO).add(V(0, lerp(0.085, 0.0045, down) + 0.085 * up, 0));
-    mask.visible = down > 0.001 && up < 0.999;
-    chrome.material.opacity = down * (1 - up); glass.material.opacity = 0.18 * down * (1 - up);
-    const flash = win(q, 0.58, 0.6, 0.68, 0.72), print = smooth(seg(q, 0.6, 0.7));
-    uv.intensity = flash * 0.8; beamMat.uniforms.uA.value = flash * 0.4;
-    uvMat.uniforms.uA.value = flash; uvPts.visible = flash > 0.001;
-    printMat.opacity = print; printMat.emissiveIntensity = flash * 0.7 + 0.12 * print;
-  }
-
-  /* what the lenses show: the room, from exactly where the camera will arrive */
-  const camS0 = V(0.14, 1.3, -2.25), lookS0 = V(0.16, 0.8, 0.3);
-  const lensCam = new THREE.PerspectiveCamera(62, 1, 0.02, 60);
-  lensCam.position.copy(camS0); lensCam.lookAt(lookS0); lensCam.updateMatrixWorld();
-  const lensLevel = (d, n) => flicker((d - (0.5 + (n / 6) * 0.2 + rand(n + 7) * 0.01)) / 0.03);
-  function renderLens(d) {
-    hs.visible = false; ST.visible = true; roomLights((n) => lensLevel(d, n)); placeProps(0);
+  /* what the lenses show: that world, from exactly where the camera will arrive (or leave) */
+  const lensCam = new THREE.PerspectiveCamera(62, 1, 0.05, 30);
+  function renderLens(qL, T) {
+    hs.visible = false; CWG.visible = true; cw.update(qL, T);
+    cw.cameraAt(qL, lensCam, 62, 1); lensCam.updateProjectionMatrix(); lensCam.updateMatrixWorld();
     renderer.setRenderTarget(lensRT); renderer.render(scene, lensCam); renderer.setRenderTarget(null);
-    hs.visible = true; ST.visible = false;
+    hs.visible = true; CWG.visible = false;
   }
 
   /* ---------------- post ---------------- */
@@ -516,12 +356,28 @@ export async function startNow({ canvas, stage, state, assets, ui, pause = nextF
   }));
   const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.55, 0.6, 0.9);
   composer.addPass(bloom);
+  // inside the lens: a soft vignette, and the cold, ghosted look of the rewind
+  const grade = new ShaderPass({
+    uniforms: { tDiffuse: { value: null }, uRew: { value: 0 }, uVig: { value: 0 }, uT: { value: 0 } },
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform sampler2D tDiffuse; uniform float uRew, uVig, uT; varying vec2 vUv;
+      void main() {
+        vec2 o = vec2(0.0035 * uRew, 0.0);
+        vec3 c = vec3(texture2D(tDiffuse, vUv + o).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv - o).b);
+        float l = dot(c, vec3(0.299, 0.587, 0.114));
+        c = mix(c, vec3(l) * vec3(0.78, 0.92, 1.12), 0.75 * uRew);
+        c *= 1.0 - 0.06 * uRew * (0.5 + 0.5 * sin(vUv.y * 900.0 + uT * 40.0));
+        vec2 q = vUv - 0.5; c *= 1.0 - dot(q, q) * 0.9 * uVig;
+        gl_FragColor = vec4(c, 1.0);
+      }`,
+  });
+  composer.addPass(grade);
   composer.addPass(new OutputPass());
 
   /* ---------------- the camera moves ---------------- */
-  let VW = 1, VH = 1, FOV = 40, DP = null, RP = null;
+  let VW = 1, VH = 1, FOV = 40, DP = null, FM = 40;
   const DIVE_D = 0.022;
-  // the room camera's first frame matches what the lens shows as it fills the screen
+  // inside, the first (and last) frame matches what the lens shows as it fills the screen
   const matchFov = () => 2 * Math.atan(((DIVE_D - 0.0015) * Math.tan(THREE.MathUtils.degToRad(FOV) / 2) / LENS_R)
     * Math.tan(THREE.MathUtils.degToRad(31))) * 180 / Math.PI;
   function buildPaths() {
@@ -537,48 +393,33 @@ export async function startNow({ canvas, stage, state, assets, ui, pause = nextF
       [0.86, w(L.x * 0.5, L.y, L.z - 0.11), w(L.x * 0.8, L.y, 0.3), Fmid],
       [1.0, w(L.x, L.y, L.z - DIVE_D), w(L.x, L.y, L.z + 0.3), F],
     ], 0.3, 0);
-    const fm = matchFov(), Fs = narrow ? 58 : 34;
-    RP = makePath([
-      [0.0, camS0.clone(), lookS0.clone(), fm],
-      [0.18, V(0.42, 1.2, -1.7), V(0.24, 0.8, 0.25), lerp(fm, FOV, 0.7)],
-      [0.34, V(0.66, 1.08, -1.05), V(0.42, 0.74, 0.12), FOV],
-      [0.5, V(0.46, 1.06, -0.42), V(0.2, 0.72, 0.3), Fs],
-      [0.66, V(0.32, 1.08, -0.3), V(0.18, 0.72, 0.34), Fs],
-      [0.82, V(0.24, 1.0, -0.38), V(0.18, 0.82, 0.05), Fs],
-      [1.0, V(0.19, 0.95, -0.38), V(0.18, 0.9, -0.06), Fs],
-    ], 0, 0.6);
+    FM = matchFov();
   }
 
-  /* ---------------- the words: one short line at a time, a dot on what it's about ---------------- */
-  const R = (q) => SW + q * (1 - SW);
-  const CARDS = [
-    { at: [0.12, 0.17, 0.42, 0.48].map((d) => d * SW), pos: () => hs.localToWorld(camPin.clone()) },
-    { at: [0.04, 0.09, 0.3, 0.34].map(R), pos: () => V(0.2, 0.98, 0.06) },
-    { at: [0.38, 0.43, 0.76, 0.8].map(R), pos: () => EXPO.clone().add(V(0, 0.01, 0)) },
-    { at: [0.84, 0.89, 1.2, 1.3].map(R), pos: () => wafer.position.clone() },
-  ];
+  /* ---------------- the words: one short line at a time ---------------- */
+  const R = (q) => SW + q * (OUT - SW);
+  const CARDS = [...BEATS.lines.map((w) => w.map(R)), [OUT + 0.035, OUT + 0.06, 1.2, 1.3]];
 
   /* ---------------- render ---------------- */
   const tmp = V(0, 0, 0), tmpL = V(0, 0, 0), q2 = V(0, 0, 0);
-  // the headset's turn (the visitor's), seconds on screen, and a pinch's own hold on the dive
-  const view = { yaw: 0, t: 0, hold: null, show: 0 };
+  // the headset's turn (the visitor's) and seconds on screen
+  const view = { yaw: 0, t: 0 };
   function render() {
-    // While a pinch holds the dive, it follows the fingers (view.show);
-    // otherwise it follows the page's scroll.
-    const p = clamp(view.hold !== null ? view.show : state.progress || 0), T = view.t;
+    const p = clamp(state.progress || 0), T = view.t;
     const rv = clamp(state.reveal ?? 1);
-    const inRoom = p >= SW;
-    const d = inRoom ? 1 : p / SW, q = inRoom ? (p - SW) / (1 - SW) : 0;
-    hs.visible = !inRoom; ST.visible = inRoom;
+    const inside = p >= SW && p < OUT, back = p >= OUT;
+    // d: 0 → 1 the dive into the lens; on the way back out it runs from 1 to about half
+    const d = inside ? 1 : back ? lerp(1, 0.5, ease(seg(p, OUT, 1))) : p / SW;
+    const q = inside ? (p - SW) / (OUT - SW) : back ? 1 : 0;
+    hs.visible = !inside; CWG.visible = inside;
     // the headset turns with the visitor's hand; as the dive begins it swings its lenses round to face them
     // (it also turns towards us as it comes out of the dark)
     hs.rotation.y = lerpAngle(view.yaw - 0.3 * (1 - ease(seg(rv, 0.3, 1))), Math.PI, smooth(seg(d, 0.02, 0.42)));
     hs.updateMatrixWorld(true);
 
-    if (!inRoom && d > 0.45) renderLens(d);   // the room's lights switch on inside the lenses
-    roomLights(inRoom ? () => 1 : () => 0);
+    if (!inside && d > 0.45) renderLens(back ? 1 : 0, T);   // the world inside shows in the lenses
     /* the reveal: black → the logo glows → the light finds the headset → the studio */
-    const out = inRoom ? 0 : 1;
+    const out = inside ? 0 : 1;
     // the logo boots: a faint standby outline, a bright stroke traces the loop,
     // a short power-on swell, then it settles low as the light finds the headset
     const logoFade = out * (1 - smooth(seg(d, 0.05, 0.3)));
@@ -590,27 +431,28 @@ export async function startNow({ canvas, stage, state, assets, ui, pause = nextF
     // the points run out from the logo, hold the headset's shape a moment, then give way to the solid one
     const ptsFade = (1 - smooth(seg(rv, 0.56, 0.78))) * logoFade;
     ptsMat.uniforms.uFront.value = 1.15 * smooth(seg(rv, 0.3, 0.64));
-    ptsMat.uniforms.uFade.value = ptsFade; ptsMat.uniforms.uT.value = uvMat.uniforms.uT.value = T;
+    ptsMat.uniforms.uFade.value = ptsFade; ptsMat.uniforms.uT.value = T;
     headPts.visible = ptsFade > 0.001 && rv > 0.3;
     const lit = smooth(seg(rv, 0.52, 0.95)), room = smooth(seg(rv, 0.62, 1));
-    const inside = 1 - smooth(seg(d, 0.5, 0.6));
+    const near = 1 - smooth(seg(d, 0.5, 0.6));
     const ka = lerp(1.35, -0.62, ease(seg(rv, 0.5, 1))) + 0.06 * Math.sin(T * 0.3);   // the key sweeps across, then drifts
     key.position.copy(H0).add(V(Math.sin(ka) * 0.85, 0.55, Math.cos(ka) * 0.85));
-    key.intensity = out * 1.15 * lit * lerp(0.1, 1, inside) * (1 - smooth(seg(d, 0.7, 0.85)));
-    soft.intensity = out * 0.12 * lit * inside;
-    rimA.intensity = rimB.intensity = out * 0.75 * smooth(seg(rv, 0.58, 0.97)) * inside;
-    fill.intensity = out * 0.04 * room * inside;
+    key.intensity = out * 1.15 * lit * lerp(0.1, 1, near) * (1 - smooth(seg(d, 0.7, 0.85)));
+    soft.intensity = out * 0.12 * lit * near;
+    rimA.intensity = rimB.intensity = out * 0.75 * smooth(seg(rv, 0.58, 0.97)) * near;
+    fill.intensity = out * 0.04 * room * near;
     backdropU.uA.value = 0.45 * room;
     for (const m of qMeshes) m.material.envMapIntensity = 0.12 * lit * out;
     floorMat.opacity = 0.7 * room; contact.material.opacity = lit;
-    // studio: a tight glow, so the logo stays crisp; the room keeps its wider one
-    bloom.strength = inRoom ? 0.4 : lerp(0.3, 0.4, smooth(seg(d, 0.85, 1)));
-    bloom.radius = inRoom ? 0.6 : lerp(0.15, 0.6, smooth(seg(d, 0.85, 1)));
-    bloom.threshold = inRoom ? 1.3 : 1.0;
-    placeProps(q);
+    // studio: a tight glow, so the logo stays crisp; inside, a softer, wider one
+    bloom.strength = inside ? 0.32 : lerp(0.3, 0.36, smooth(seg(d, 0.85, 1)));
+    bloom.radius = inside ? 0.4 : lerp(0.15, 0.4, smooth(seg(d, 0.85, 1)));
+    bloom.threshold = inside ? 0.95 : 1.0;
+    grade.uniforms.uVig.value = inside ? 1 : 0;
+    grade.uniforms.uRew.value = inside ? cw.rewindAt(q) : 0; grade.uniforms.uT.value = T;
 
     let fov;
-    if (!inRoom) {
+    if (!inside) {
       fov = DP.at(d, tmp, tmpL);
       // Out of the dark: close on the logo, centred like a pair of headlamps,
       // then an easing pull back as the light reveals the whole headset.
@@ -620,27 +462,27 @@ export async function startNow({ canvas, stage, state, assets, ui, pause = nextF
       tmp.x += (lw.x - tmp.x) * early; tmp.y += (lw.y - tmp.y) * early;
       tmpL.lerp(lw, early);
       lensMat.depthTest = d < 0.7;   // once inside, the lens picture draws over the dark rims
-      camera.position.copy(H0).add(tmp); camera.lookAt(tmpL.add(H0));
+      camera.position.copy(H0).add(tmp); camera.up.set(0, 1, 0); camera.lookAt(tmpL.add(H0));
+      camera.near = 0.02; camera.far = 60;
     } else {
-      fov = RP.at(q, tmp, tmpL);
-      camera.position.copy(tmp); camera.lookAt(tmpL);
+      cw.update(q, T);
+      // its own field of view, eased from (and back to) the one that matches the lens
+      const F = VW / VH < 1 ? 50 : 34;
+      fov = lerp(lerp(FM, F, smooth(seg(q, 0, 0.06))), FM, smooth(seg(q, 0.94, 1)));
+      cw.cameraAt(q, camera, fov, VW / VH);
     }
     camera.fov = fov; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
 
     if (ui) {
-      if (ui.hint) ui.hint.style.opacity = (smooth(seg(rv, 0.85, 1)) * (1 - smooth(seg(d, 0, 0.05)))).toFixed(3);
+      if (ui.hint) ui.hint.style.opacity = (smooth(seg(rv, 0.85, 1)) * (1 - smooth(seg(d, 0, 0.05))) * (back ? 0 : 1)).toFixed(3);
       let any = 0;
-      CARDS.forEach((c, i) => {
-        const v = win(p, ...c.at);
-        const card = ui.cards[i], dot = ui.dots[i];
+      CARDS.forEach((w, i) => {
+        const v = win(p, ...w), card = ui.cards[i];
         if (card) { card.style.opacity = v.toFixed(3); card.style.transform = `translateY(${((1 - v) * 14).toFixed(1)}px)`; }
         if (v > any) any = v;
-        if (!dot) return;
-        q2.copy(c.pos()).project(camera);
-        dot.style.transform = `translate(${((q2.x * 0.5 + 0.5) * VW).toFixed(1)}px, ${((-q2.y * 0.5 + 0.5) * VH).toFixed(1)}px) scale(${(0.6 + 0.4 * v).toFixed(3)})`;
-        dot.style.opacity = (q2.z < 1 ? v : 0).toFixed(3);
       });
       if (ui.scrim) ui.scrim.style.opacity = (any * 0.95).toFixed(3);
+      if (ui.rew) ui.rew.style.opacity = (inside ? cw.rewindAt(q) : 0).toFixed(3);
     }
     composer.render();
   }
@@ -648,7 +490,7 @@ export async function startNow({ canvas, stage, state, assets, ui, pause = nextF
   function resize() {
     VW = Math.max(1, stage.clientWidth); VH = Math.max(1, stage.clientHeight);
     renderer.setSize(VW, VH, false); composer.setSize(VW, VH);
-    ptsMat.uniforms.uH.value = uvMat.uniforms.uH.value = VH * renderer.getPixelRatio() * 0.5;
+    ptsMat.uniforms.uH.value = VH * renderer.getPixelRatio() * 0.5; cw.setSize(VH * renderer.getPixelRatio() * 0.5);
     camera.aspect = VW / VH; FOV = VW / VH < 1 ? 62 : 40;
     buildPaths();
   }
@@ -657,14 +499,10 @@ export async function startNow({ canvas, stage, state, assets, ui, pause = nextF
 
   /* ---------------- handling it ----------------
      Drag (mouse) or swipe sideways (finger) turns it, with a little inertia.
-     A pinch (two fingers, or a trackpad pinch) moves through the dive directly:
-     the picture follows the fingers as they spread or close, and stops where
-     they stop; nothing finishes or snaps back on its own. The page's scroll is
-     kept in step (state.syncScroll, js/now/boot.js), so scrolling on afterwards
-     carries on from exactly there. Vertical swipes stay the page's own scroll. */
+     Going inside is the page's own scroll: no pinch, which browsers also use to
+     zoom the page or (Safari) to show the tabs. Vertical swipes stay the scroll. */
   let yv = 0, drag = false, lastX = 0;
-  const shown = () => clamp(view.hold !== null ? view.show : state.progress || 0);
-  const canTurn = () => shown() < SW * 0.04;
+  const canTurn = () => clamp(state.progress || 0) < SW * 0.04;
   canvas.addEventListener('pointerdown', (e) => {
     if (e.pointerType !== 'mouse' || !canTurn()) return;
     drag = true; lastX = e.clientX; canvas.setPointerCapture(e.pointerId); canvas.classList.add('is-grabbing');
@@ -678,47 +516,19 @@ export async function startNow({ canvas, stage, state, assets, ui, pause = nextF
   canvas.addEventListener('pointerup', endDrag);
   canvas.addEventListener('pointercancel', endDrag);
 
-  let pinching = false;
-  function pinchBy(amount) {          // amount: the change in finger spread, as a share of the screen
-    if (view.hold === null) { view.hold = Math.min(shown(), SW); view.show = view.hold; }
-    view.hold = clamp(view.hold + amount * SW * 1.15, 0, SW);
-    wake();
-  }
-  function pinchStop() { pinching = false; }   // the dive stays where the fingers left it
-
-  let one = null, pinch = null;
-  const span = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+  let one = null;
   canvas.addEventListener('touchstart', (e) => {
-    if (e.touches.length === 2) { pinch = { last: span(e.touches[0], e.touches[1]) }; one = null; pinching = true; }
-    else if (e.touches.length === 1) one = { x: e.touches[0].clientX, y: e.touches[0].clientY, axis: null };
+    one = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY, axis: null } : null;
   }, { passive: true });
   canvas.addEventListener('touchmove', (e) => {
-    if (pinch && e.touches.length === 2) {
-      // two fingers belong to the pinch: the page must not pan underneath them
-      if (e.cancelable) e.preventDefault();
-      if (shown() > SW + 0.001) return;   // past the dive, a pinch has nothing to do
-      const s = span(e.touches[0], e.touches[1]);
-      pinchBy((s - pinch.last) / (Math.min(VW, VH) * 0.75)); pinch.last = s;
-      return;
-    }
     if (!one || e.touches.length !== 1) return;
     const x = e.touches[0].clientX, y = e.touches[0].clientY, dx = x - one.x, dy = y - one.y;
     if (!one.axis && Math.hypot(dx, dy) > 8) one.axis = Math.abs(dx) > Math.abs(dy) * 1.2 && canTurn() ? 'x' : 'y';
     if (one.axis === 'x') { view.yaw += dx * 0.012; yv = dx * 0.012; }
     one.x = x; one.y = y;
-  }, { passive: false });
-  canvas.addEventListener('touchend', (e) => {
-    if (pinch && e.touches.length < 2) { pinch = null; pinchStop(); }
-    if (!e.touches.length) one = null;
   }, { passive: true });
-  canvas.addEventListener('touchcancel', () => { pinch = null; one = null; pinchStop(); }, { passive: true });
-  let wheelEnd = 0;
-  canvas.addEventListener('wheel', (e) => {   // a trackpad pinch arrives as ctrl + wheel
-    if (!e.ctrlKey || shown() > SW + 0.001) return;
-    e.preventDefault();
-    pinching = true; pinchBy(-e.deltaY * 0.005);
-    clearTimeout(wheelEnd); wheelEnd = setTimeout(pinchStop, 140);
-  }, { passive: false });
+  canvas.addEventListener('touchend', (e) => { if (!e.touches.length) one = null; }, { passive: true });
+  canvas.addEventListener('touchcancel', () => { one = null; }, { passive: true });
 
   /* ---------------- the frame loop: only while the chapter is on screen ---------------- */
   let raf = 0, last = 0;
@@ -728,27 +538,16 @@ export async function startNow({ canvas, stage, state, assets, ui, pause = nextF
     const dt = Math.min(0.05, (now - (last || now)) / 1000); last = now;
     view.t += dt;
     if (!drag) { view.yaw += yv; yv *= Math.pow(0.93, dt * 60); }
-    if (view.hold !== null) {
-      // the picture eases onto the fingers (about 60 ms behind them), never past them
-      view.show += (view.hold - view.show) * (1 - Math.exp(-dt * 16));
-      if (Math.abs(view.hold - view.show) < 0.0004) view.show = view.hold;
-      state.syncScroll?.(view.show);
-      // once the fingers are off and the page's own clock has caught up, hand back to the scroll
-      if (!pinching && view.show === view.hold && Math.abs((state.progress || 0) - view.hold) < 0.003) view.hold = null;
-    }
     render();
     raf = requestAnimationFrame(frame);
   }
   function wake() { if (!raf && state.visible) { last = 0; raf = requestAnimationFrame(frame); } }
-  // a scroll while a released pinch is still settling: the scroll wins
-  addEventListener('wheel', (e) => { if (!e.ctrlKey && !pinching) view.hold = null; }, { passive: true });
-  addEventListener('touchstart', (e) => { if (e.touches.length === 1 && !pinching) view.hold = null; }, { passive: true });
 
   // compile and upload everything before it is needed, a piece at a time
   // (three.js keys a program by what it draws into: everything here draws into an
   // off-screen target, the glow's input or a lens, never straight to the screen)
-  // Each half is prepared exactly as it is drawn: the headset with the room hidden,
-  // the room with the headset hidden (the set of lights is part of a program's key).
+  // Each half is prepared exactly as it is drawn: the headset with the world inside hidden,
+  // and that world with the headset hidden (the set of lights is part of a program's key).
   // A few materials at a time, with a frame between, so no single step is long.
   async function prepare(group, cam) {
     const meshes = []; group.traverse((o) => { if (o.isMesh || o.isPoints) meshes.push(o); });
@@ -764,15 +563,15 @@ export async function startNow({ canvas, stage, state, assets, ui, pause = nextF
     }
     for (const [m, v] of shown) m.visible = v;
   }
-  hs.visible = true; ST.visible = false;
+  hs.visible = true; CWG.visible = false;
   await prepare(hs, camera); mark('compiled-headset');
-  hs.visible = false; ST.visible = true;
-  await prepare(ST, lensCam); mark('compiled-room');
-  hs.visible = true; ST.visible = false;
+  hs.visible = false; CWG.visible = true;
+  cw.update(0.7, 0); await prepare(CWG, lensCam); mark('compiled-inside');
+  hs.visible = true; CWG.visible = false;
   composer.render(); mark('post'); await pause();      // the glow's passes, and the studio's shadow
-  renderLens(1); mark('lens'); await pause();
+  renderLens(0, 0); mark('lens'); await pause();
   const keep = state.progress, keepReveal = state.reveal;
-  state.progress = 0.75; state.reveal = 1; render(); mark('room-frame'); await pause();   // the room, once
+  state.progress = SW + 0.7 * (OUT - SW); state.reveal = 1; render(); mark('inside-frame'); await pause();   // the world inside, once
   state.progress = keep; state.reveal = keepReveal; render(); mark('ready');
   return { wake, render, renderer, view };
 }

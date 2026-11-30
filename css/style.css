@@ -3095,7 +3095,7 @@ a:focus-visible, button:focus-visible {
 .now-live { display: inline-flex; align-items: center; gap: 8px; color: var(--accent); }
 .now-live::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px rgba(var(--accent-rgb), .9); }
 
-.has-story .story--now { height: calc(8 * var(--stage-h)); }
+.has-story .story--now { height: calc(12 * var(--stage-h)); }
 .has-story .story--now .story-stage { background: #030304; }
 .has-story .now-scene { display: block; position: absolute; inset: 0; }
 .has-story .now-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block;
@@ -3108,6 +3108,13 @@ a:focus-visible, button:focus-visible {
 .now-scene.is-failed .now-canvas { display: none; }
 .has-story .now-scrim { position: absolute; inset: auto 0 0 0; height: 46%; pointer-events: none; opacity: 0;
   background: linear-gradient(0deg, rgba(5,5,7,.88) 0%, rgba(5,5,7,.55) 45%, rgba(5,5,7,0) 100%); }
+
+/* the rewind: a quiet mark while the picture runs backwards */
+.now-rew { display: none; }
+.has-story .now-rew { display: flex; position: absolute; left: 50%; top: 18%; width: 60px; height: 60px; margin-left: -30px; border-radius: 50%;
+  align-items: center; justify-content: center; font-size: 30px; line-height: 1; color: #e6f0ff; opacity: 0; pointer-events: none;
+  background: rgba(10,14,20,.5); border: 1.5px solid rgba(200,225,255,.75); }
+.now-scene.is-failed .now-rew { display: none; }
 
 /* one short line at a time, in the same place */
 .has-story .now-cards { position: absolute; left: 0; right: 0; bottom: clamp(36px, 10vh, 110px); padding: 0 20px; pointer-events: none; }
@@ -3143,7 +3150,7 @@ a:focus-visible, button:focus-visible {
 
 @media (max-width: 720px), (max-height: 600px) {
   /* Phones keep this chapter pinned (it is handled by touch); it follows Education's ordinary flow. */
-  .has-story .story--now { height: calc(7.5 * var(--stage-h)); margin-top: 0; }
+  .has-story .story--now { height: calc(11 * var(--stage-h)); margin-top: 0; }
   .has-story .now-card { font-size: 1.75rem; }
   .has-story .now-cards { bottom: max(40px, 7vh); }
 }
