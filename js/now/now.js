@@ -26,6 +26,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { MeshSurfaceSampler } from 'three/addons/math/MeshSurfaceSampler.js';
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const seg = (p, a, b) => clamp((p - a) / (b - a));
@@ -123,6 +124,8 @@ export async function startNow({ canvas, stage, state, assets, ui, pause = nextF
     if (!o.isMesh) return;
     qMeshes.push(o); o.castShadow = o.receiveShadow = true;
     o.material.envMap = envTex; o.material.envMapIntensity = 0;
+    // satin rather than gloss: the studio lights read as soft sheens, not mirror glints
+    if (o.material.roughness !== undefined) o.material.roughness = Math.max(o.material.roughness, 0.42);
     for (const k of ['map', 'normalMap', 'roughnessMap', 'aoMap']) if (o.material[k]) o.material[k].anisotropy = maxAniso;
   });
   // centre it on its visor (the front 7.5 cm of the model)
@@ -209,26 +212,108 @@ export async function startNow({ canvas, stage, state, assets, ui, pause = nextF
   const fill = new THREE.HemisphereLight(0xdfe6f0, 0x16140f, 0); scene.add(fill);
 
   /* the Meta logo on the visor: it lights up first, in the dark */
-  const logoAt = hit(0, vbox.max.y - 0.455 * (vbox.max.y - vbox.min.y), true) || V(0, 0.02, vbox.max.z);
-  const logoTex = glowTex((g, w, h) => {
-    // the infinity loop, drawn as a soft glowing line
-    g.clearRect(0, 0, w, h); g.lineWidth = h * 0.11; g.lineCap = 'round'; g.strokeStyle = '#fff';
-    g.shadowColor = 'rgba(170,205,255,1)'; g.shadowBlur = h * 0.22;
-    g.beginPath();
-    for (let i = 0; i <= 200; i++) {
-      const a = (i / 200) * Math.PI * 2, s = Math.sin(a), c = Math.cos(a), k = 1 + s * s;
-      const x = w / 2 + (w * 0.36) * c / k, y = h / 2 + (h * 0.62) * s * c / k;
-      if (i) g.lineTo(x, y); else g.moveTo(x, y);
-    }
-    g.stroke(); g.stroke();
-  }, 256, 128);
-  const logoMat = new THREE.MeshBasicMaterial({ map: logoTex, color: 0x000000, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
-  const logo = new THREE.Mesh(new THREE.PlaneGeometry(0.022, 0.011), logoMat);
+  // right over the logo printed on the model's visor, so the glow and the print are one
+  const logoAt = hit(-0.0008, vbox.max.y - 0.455 * (vbox.max.y - vbox.min.y) - 0.0046, true) || V(0, 0.016, vbox.max.z);
+  // The infinity loop as a thin crisp line. The texture stores, per pixel, how
+  // far along the loop it is (red) and the line itself (green), so a shader can
+  // trace it on like a light powering up, one stroke round the loop.
+  const logoTex = (() => {
+    const w = 1024, h = 768, N = 360, c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.lineCap = 'round';
+    const pt = (i) => {   // starts at the left tip, runs over the top, through the middle and round
+      const a = Math.PI + (i / N) * Math.PI * 2, s = Math.sin(a), co = Math.cos(a), k = 1 + s * s;
+      return [w / 2 + (w * 0.4) * co / k, h / 2 - (h * 0.95) * s * co / k];
+    };
+    const pass = (width, green) => {
+      g.lineWidth = width;
+      for (let i = 0; i < N; i++) {
+        const [x0, y0] = pt(i), [x1, y1] = pt(i + 1);
+        g.strokeStyle = `rgb(${Math.round((i / N) * 255)},${green},0)`;
+        g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+      }
+    };
+    pass(w * 0.12, 0);     // the "how far along" value, spread wide so filtering never reads a wrong one
+    pass(w * 0.042, 255);  // the line
+    const tx = new THREE.CanvasTexture(c); tx.anisotropy = maxAniso; return tx;
+  })();
+  const logoU = { uMap: { value: logoTex }, uTrace: { value: 0 }, uOn: { value: 0 }, uIdle: { value: 0 } };
+  const logoMat = new THREE.ShaderMaterial({
+    uniforms: logoU, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform sampler2D uMap; uniform float uTrace, uOn, uIdle; varying vec2 vUv;
+      void main() {
+        vec4 s = texture2D(uMap, vUv);
+        float line = s.g, t = s.r;
+        float drawn = 1.0 - smoothstep(uTrace - 0.006, uTrace + 0.006, t);
+        float head = exp(-pow((uTrace - t) * 22.0, 2.0)) * step(t, uTrace + 0.01) * step(0.001, uTrace) * step(uTrace, 0.999);
+        vec3 col = vec3(0.70, 0.84, 1.0);
+        gl_FragColor = vec4(col * line * (uIdle + drawn * uOn + head * 2.2), 1.0);
+      }`,
+  });
+  const logo = new THREE.Mesh(new THREE.PlaneGeometry(0.0172, 0.0129), logoMat);
   logo.position.copy(logoAt).add(V(0, 0, 0.0015)); hs.add(logo);
-  const halo = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.055), new THREE.MeshBasicMaterial({
-    map: glowTex(radial([[0, 'rgba(150,190,255,.55)'], [0.4, 'rgba(120,160,255,.14)'], [1, 'rgba(0,0,0,0)']])), color: 0x000000,
-    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
-  halo.position.copy(logoAt).add(V(0, 0, 0.004)); hs.add(halo);
+  await pause();
+
+  /* The headset drawn in light: points taken from the model's own surface run
+     out from the logo across the visor, strap and sensors, so for a moment it
+     exists only as points; then the key light finds the solid headset and they
+     fade. (The BMW and the portrait break into points; this one forms from them.) */
+  const NP = coarse ? 11000 : 18000;
+  const ptsMat = new THREE.ShaderMaterial({
+    uniforms: { uFront: { value: 0 }, uFade: { value: 0 }, uT: { value: 0 }, uH: { value: 500 } },
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: `attribute float aD, aR; attribute vec3 aFrom;
+      uniform float uFront, uFade, uT, uH; varying float vA;
+      void main() {
+        float k = clamp((uFront - aD) / 0.12, 0.0, 1.0);          // 0 → just reached by the front, 1 → settled
+        vec3 p = mix(aFrom, position, 1.0 - pow(1.0 - k, 3.0));   // it streams out the last few millimetres
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        mv.xyz *= 0.994;                                         // just in front of the surface it sits on
+        gl_Position = projectionMatrix * mv;
+        float spark = exp(-k * 9.0) * step(0.0001, k);
+        float tw = 0.82 + 0.18 * sin(uT * 2.3 + aR * 40.0);
+        vA = step(aD, uFront) * (0.38 * tw + 1.6 * spark) * uFade;
+        gl_PointSize = (0.0011 + 0.0012 * spark) * projectionMatrix[1][1] * uH / -mv.z;
+      }`,
+    fragmentShader: `varying float vA;
+      void main() {
+        float r = length(gl_PointCoord - 0.5) * 2.0;
+        float a = vA * smoothstep(1.0, 0.2, r);
+        if (a < 0.003) discard;
+        gl_FragColor = vec4(vec3(0.72, 0.85, 1.0) * a, 1.0);
+      }`,
+  });
+  const headPts = (() => {
+    const pos = new Float32Array(NP * 3), from = new Float32Array(NP * 3), dd = new Float32Array(NP), rr = new Float32Array(NP);
+    const parts = qMeshes.map((m) => {
+      const s = new MeshSurfaceSampler(m).build(), sc = m.matrixWorld.getMaxScaleOnAxis();
+      return { m, s, area: s.distribution[s.distribution.length - 1] * sc * sc };
+    });
+    const total = parts.reduce((a, p) => a + p.area, 0);
+    const v = V(0, 0, 0), dir = V(0, 0, 0);
+    let i = 0, maxD = 0;
+    for (const p of parts) {
+      const n = p === parts[parts.length - 1] ? NP - i : Math.round((NP * p.area) / total);
+      for (let j = 0; j < n && i < NP; j++, i++) {
+        p.s.sample(v); v.applyMatrix4(p.m.matrixWorld).sub(H0);   // headset space (it isn't turned yet)
+        pos.set([v.x, v.y, v.z], i * 3);
+        dir.subVectors(v, logoAt);
+        const dist = dir.length(); maxD = Math.max(maxD, dist);
+        dd[i] = dist; rr[i] = rand(i);
+        dir.multiplyScalar(-Math.min(0.012, dist * 0.5) / Math.max(dist, 1e-4));   // a little back towards the logo
+        from.set([v.x + dir.x, v.y + dir.y, v.z + dir.z], i * 3);
+      }
+    }
+    for (let k = 0; k < NP; k++) dd[k] = Math.pow(dd[k] / maxD, 0.8);   // the front slows as it spreads
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('aFrom', new THREE.BufferAttribute(from, 3));
+    g.setAttribute('aD', new THREE.BufferAttribute(dd, 1));
+    g.setAttribute('aR', new THREE.BufferAttribute(rr, 1));
+    const P = new THREE.Points(g, ptsMat); P.frustumCulled = false; P.renderOrder = 3; return P;
+  })();
+  hs.add(headPts);
+  mark('points'); await pause();
 
   /* ===================== the photolithography room (at the origin) ===================== */
   const ST = new THREE.Group(); ST.visible = false; scene.add(ST);
@@ -303,8 +388,8 @@ export async function startNow({ canvas, stage, state, assets, ui, pause = nextF
   printed.rotation.x = -Math.PI / 2; printed.position.y = 0.00065; wafer.add(printed);
   const mask = new THREE.Group(); ST.add(mask);
   const maskFull = maskTex.clone(); maskFull.repeat.set(1, 1); maskFull.offset.set(0, 0);
-  const chrome = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.13), new THREE.MeshPhysicalMaterial({ color: 0x8a8f97, metalness: 1, roughness: 0.38,
-    alphaMap: maskFull, transparent: true, envMap: envTex, envMapIntensity: 1, side: THREE.DoubleSide }));
+  const chrome = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.13), new THREE.MeshPhysicalMaterial({ color: 0x5c6068, metalness: 1, roughness: 0.42,
+    alphaMap: maskFull, transparent: true, envMap: envTex, envMapIntensity: 0.3, side: THREE.DoubleSide }));
   chrome.rotation.x = -Math.PI / 2; mask.add(chrome);
   const glass = new THREE.Mesh(new THREE.BoxGeometry(0.135, 0.002, 0.135),
     new THREE.MeshPhysicalMaterial({ color: 0xdfe8ef, roughness: 0.05, transparent: true, opacity: 0.18, envMap: envTex, envMapIntensity: 1.2 }));
@@ -323,6 +408,49 @@ export async function startNow({ canvas, stage, state, assets, ui, pause = nextF
   });
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.068, 0.12, 48, 1, true), beamMat);
   beam.position.copy(EXPO).add(V(0, 0.066, 0)); ST.add(beam);
+  /* Printing with light, made visible: violet points rain from the lamp onto the
+     mask. Where the mask is solid they stop with a small flash; where it is open
+     they fall through and light the wafer, in exactly the pattern that then shows
+     up printed on it (the same texture, the same mapping as the print). */
+  const NU = coarse ? 1800 : 3200;
+  const uvMat = new THREE.ShaderMaterial({
+    uniforms: { uA: { value: 0 }, uT: { value: 0 }, uH: { value: 500 }, uMask: { value: maskTex }, uMaskY: { value: 0.0045 } },
+    transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
+    vertexShader: `attribute vec3 aP; uniform float uA, uT, uH, uMaskY; uniform sampler2D uMask; varying float vA;
+      const float R = ${WR.toFixed(4)}, TOP = 0.122, BOT = 0.0014;
+      void main() {
+        float f = fract(uT * 1.35 + aP.z);
+        float y = mix(TOP, BOT, f * f * 0.35 + f * 0.65);            // a gentle acceleration
+        vec2 xz = aP.xy * mix(1.25, 1.0, f);                         // converging as it falls
+        vec2 tuv = vec2(aP.x / R + 1.0, -aP.y / R + 1.0) * 0.5 * 0.86 + 0.07;
+        float open = step(0.5, texture2D(uMask, tuv).g) * step(length(aP.xy), R * 0.93);
+        float under = step(y, uMaskY);
+        float hit = (1.0 - open) * exp(-pow((y - uMaskY) / 0.0035, 2.0));    // stopped by the mask
+        float land = open * smoothstep(0.0, 0.0028, uMaskY - y);             // through, onto the wafer
+        vA = uA * smoothstep(0.0, 0.06, f) * mix(1.0, open, under) * (0.75 + 0.9 * hit + 1.3 * land);
+        vec4 mv = modelViewMatrix * vec4(xz.x, y, xz.y, 1.0);
+        gl_Position = projectionMatrix * mv;
+        gl_PointSize = (0.0013 + 0.0009 * (hit + land)) * projectionMatrix[1][1] * uH / -mv.z;
+      }`,
+    fragmentShader: `varying float vA;
+      void main() {
+        float a = vA * smoothstep(1.0, 0.15, length(gl_PointCoord - 0.5) * 2.0);
+        if (a < 0.003) discard;
+        gl_FragColor = vec4(vec3(0.62, 0.42, 1.0) * a, 1.0);
+      }`,
+  });
+  const uvPts = (() => {
+    const a = new Float32Array(NU * 3);
+    for (let i = 0; i < NU; i++) {
+      const r = WR * 0.95 * Math.sqrt(rand(i * 3 + 1)), t = rand(i * 3 + 2) * Math.PI * 2;
+      a.set([Math.cos(t) * r, Math.sin(t) * r, rand(i * 3 + 3)], i * 3);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NU * 3), 3));
+    g.setAttribute('aP', new THREE.BufferAttribute(a, 3));
+    const P = new THREE.Points(g, uvMat); P.frustumCulled = false; P.renderOrder = 4; P.position.copy(EXPO); return P;
+  })();
+  ST.add(uvPts);
 
   const W_TRAY = V(0.75, 0.552, 0.37), W_END = V(0.18, 0.9, -0.06), ON_CHUCK = EXPO.clone().add(V(0, 0.0012, 0));
   const waferIn = new THREE.CatmullRomCurve3([W_TRAY, V(0.72, 0.66, 0.1), V(0.45, 0.745, -0.02), V(0.2, 0.735, 0.13), ON_CHUCK], false, 'centripetal');
@@ -337,7 +465,8 @@ export async function startNow({ canvas, stage, state, assets, ui, pause = nextF
     mask.visible = down > 0.001 && up < 0.999;
     chrome.material.opacity = down * (1 - up); glass.material.opacity = 0.18 * down * (1 - up);
     const flash = win(q, 0.58, 0.6, 0.68, 0.72), print = smooth(seg(q, 0.6, 0.7));
-    uv.intensity = flash * 1.4; beamMat.uniforms.uA.value = flash * 0.55;
+    uv.intensity = flash * 0.8; beamMat.uniforms.uA.value = flash * 0.4;
+    uvMat.uniforms.uA.value = flash; uvPts.visible = flash > 0.001;
     printMat.opacity = print; printMat.emissiveIntensity = flash * 0.7 + 0.12 * print;
   }
 
@@ -423,35 +552,53 @@ export async function startNow({ canvas, stage, state, assets, ui, pause = nextF
     hs.visible = !inRoom; ST.visible = inRoom;
     // the headset turns with the visitor's hand; as the dive begins it swings its lenses round to face them
     // (it also turns towards us as it comes out of the dark)
-    hs.rotation.y = lerpAngle(view.yaw - 0.55 * (1 - ease(seg(rv, 0.15, 1))), Math.PI, smooth(seg(d, 0.02, 0.42)));
+    hs.rotation.y = lerpAngle(view.yaw - 0.3 * (1 - ease(seg(rv, 0.3, 1))), Math.PI, smooth(seg(d, 0.02, 0.42)));
     hs.updateMatrixWorld(true);
 
     if (!inRoom && d > 0.45) renderLens(d);   // the room's lights switch on inside the lenses
     roomLights(inRoom ? () => 1 : () => 0);
     /* the reveal: black → the logo glows → the light finds the headset → the studio */
     const out = inRoom ? 0 : 1;
-    const logoOn = smooth(seg(rv, 0.04, 0.28)) * (1 - 0.7 * smooth(seg(rv, 0.7, 1))) * (1 - smooth(seg(d, 0.05, 0.3)));
-    logoMat.color.setScalar(logoOn * 1.6 * out);
-    halo.material.color.setScalar(logoOn * 1.1 * out);
-    const lit = smooth(seg(rv, 0.3, 0.85)), room = smooth(seg(rv, 0.55, 1));
+    // the logo boots: a faint standby outline, a bright stroke traces the loop,
+    // a short power-on swell, then it settles low as the light finds the headset
+    const logoFade = out * (1 - smooth(seg(d, 0.05, 0.3)));
+    const trace = smooth(seg(rv, 0.05, 0.3));
+    const swell = Math.sin(Math.PI * seg(rv, 0.28, 0.42));
+    logoU.uTrace.value = trace;
+    logoU.uIdle.value = 0.07 * smooth(seg(rv, 0.0, 0.05)) * (1 - trace) * logoFade;
+    logoU.uOn.value = (1.5 + 0.9 * swell) * (1 - 0.6 * smooth(seg(rv, 0.55, 1))) * logoFade;
+    // the points run out from the logo, hold the headset's shape a moment, then give way to the solid one
+    const ptsFade = (1 - smooth(seg(rv, 0.56, 0.78))) * logoFade;
+    ptsMat.uniforms.uFront.value = 1.15 * smooth(seg(rv, 0.3, 0.64));
+    ptsMat.uniforms.uFade.value = ptsFade; ptsMat.uniforms.uT.value = uvMat.uniforms.uT.value = T;
+    headPts.visible = ptsFade > 0.001 && rv > 0.3;
+    const lit = smooth(seg(rv, 0.52, 0.95)), room = smooth(seg(rv, 0.62, 1));
     const inside = 1 - smooth(seg(d, 0.5, 0.6));
-    const ka = lerp(1.35, -0.62, ease(seg(rv, 0.28, 0.95))) + 0.06 * Math.sin(T * 0.3);   // the key sweeps across, then drifts
+    const ka = lerp(1.35, -0.62, ease(seg(rv, 0.5, 1))) + 0.06 * Math.sin(T * 0.3);   // the key sweeps across, then drifts
     key.position.copy(H0).add(V(Math.sin(ka) * 0.85, 0.55, Math.cos(ka) * 0.85));
-    key.intensity = out * 2.4 * lit * lerp(0.1, 1, inside) * (1 - smooth(seg(d, 0.7, 0.85)));
-    soft.intensity = out * 0.55 * lit * inside;
-    rimA.intensity = rimB.intensity = out * 1.3 * smooth(seg(rv, 0.45, 0.9)) * inside;
-    fill.intensity = out * 0.1 * room * inside;
-    backdropU.uA.value = room;
-    for (const m of qMeshes) m.material.envMapIntensity = 0.42 * lit * out;
-    floorMat.opacity = room; contact.material.opacity = lit;
-    bloom.strength = inRoom ? 0.4 : lerp(0.32, 0.4, smooth(seg(d, 0.85, 1)));
+    key.intensity = out * 1.15 * lit * lerp(0.1, 1, inside) * (1 - smooth(seg(d, 0.7, 0.85)));
+    soft.intensity = out * 0.12 * lit * inside;
+    rimA.intensity = rimB.intensity = out * 0.75 * smooth(seg(rv, 0.58, 0.97)) * inside;
+    fill.intensity = out * 0.04 * room * inside;
+    backdropU.uA.value = 0.45 * room;
+    for (const m of qMeshes) m.material.envMapIntensity = 0.12 * lit * out;
+    floorMat.opacity = 0.7 * room; contact.material.opacity = lit;
+    // studio: a tight glow, so the logo stays crisp; the room keeps its wider one
+    bloom.strength = inRoom ? 0.4 : lerp(0.3, 0.4, smooth(seg(d, 0.85, 1)));
+    bloom.radius = inRoom ? 0.6 : lerp(0.15, 0.6, smooth(seg(d, 0.85, 1)));
     bloom.threshold = inRoom ? 1.3 : 1.0;
     placeProps(q);
 
     let fov;
     if (!inRoom) {
       fov = DP.at(d, tmp, tmpL);
-      tmp.z += 0.09 * (1 - ease(seg(rv, 0.2, 1))) * (1 - smooth(seg(d, 0, 0.1)));   // a slow push in as it appears
+      // Out of the dark: close on the logo, centred like a pair of headlamps,
+      // then an easing pull back as the light reveals the whole headset.
+      const away = 1 - ease(seg(rv, 0.3, 1)), early = away * (1 - smooth(seg(d, 0, 0.1)));
+      const lw = hs.localToWorld(q2.copy(logoAt)).sub(H0);
+      tmp.z -= (tmp.z - 0.12) * early;
+      tmp.x += (lw.x - tmp.x) * early; tmp.y += (lw.y - tmp.y) * early;
+      tmpL.lerp(lw, early);
       lensMat.depthTest = d < 0.7;   // once inside, the lens picture draws over the dark rims
       camera.position.copy(H0).add(tmp); camera.lookAt(tmpL.add(H0));
     } else {
@@ -481,6 +628,7 @@ export async function startNow({ canvas, stage, state, assets, ui, pause = nextF
   function resize() {
     VW = Math.max(1, stage.clientWidth); VH = Math.max(1, stage.clientHeight);
     renderer.setSize(VW, VH, false); composer.setSize(VW, VH);
+    ptsMat.uniforms.uH.value = uvMat.uniforms.uH.value = VH * renderer.getPixelRatio() * 0.5;
     camera.aspect = VW / VH; FOV = VW / VH < 1 ? 62 : 40;
     buildPaths();
   }

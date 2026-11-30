@@ -84,7 +84,7 @@
         if (!gl) throw new Error('WebGL 2 unavailable');
         gl.getExtension('WEBGL_lose_context')?.loseContext();
         const [bundle, quest3, station] = await Promise.all([
-          window.loadScene3D ? window.loadScene3D() : script(new URL('../lab/lab.bundle.js?v=43', base).href).then(() => window.HiWiLabBundle),
+          window.loadScene3D ? window.loadScene3D() : script(new URL('../lab/lab.bundle.js?v=44', base).href).then(() => window.HiWiLabBundle),
           model('quest3'), model('station'), script(asset('textures.js')),
         ]);
         const A = window.NowAssets;
