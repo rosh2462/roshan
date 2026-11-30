@@ -2,16 +2,17 @@
  * script on this site, so the page works opened straight from disk too).
  *
  * The scene itself is js/now/now.js, bundled with the other 3D chapters into
- * js/lab/lab.bundle.js (shared three.js). Its two models and the photomask
- * texture are base64 script files in assets/now/, loaded only when the
- * visitor gets near the chapter (or during a pause after the scenes before
- * it). It fails soft: without WebGL the chapter's words still read over its
- * dark stage.
+ * js/lab/lab.bundle.js (shared three.js). Its two models load only when the
+ * visitor gets near the chapter, or in a pause after the scenes before it:
+ * as binary .glb files from a server, or from base64 script copies when the
+ * page is opened from disk (where fetch isn't allowed). The scene is then
+ * built in small steps, one per frame, so a visitor scrolling past never
+ * meets a long freeze. It fails soft: without WebGL the chapter's words still
+ * read over its dark stage.
  *
- * The visitor's pinch is turned into scrolling here, so a pinch and a scroll
- * are the same thing to the page: spreading two fingers carries the page on
- * through the dive, and letting go either finishes the dive (past a third
- * of it) or settles back.
+ * A pinch drives the dive directly inside the scene; here the page's scroll
+ * is kept in step with it (state.syncScroll), so the page and the picture
+ * always agree when the visitor goes back to scrolling.
  */
 (() => {
   const section = document.getElementById('chapter-now');
@@ -19,43 +20,21 @@
   const canvas = section && section.querySelector('.now-canvas');
   if (!section || !stage || !canvas) return;
 
-  const state = (window.NowState = window.NowState || { progress: 0, visible: false });
+  const state = (window.NowState = window.NowState || { progress: 0, reveal: 0, visible: false });
   const base = document.currentScript.src;
-  const assetUrl = (name) => new URL(`../../assets/now/${name}?v=1`, base).href;
-  const SW = 0.5;   // js/now/now.js: the dive ends, the room begins
+  const asset = (name) => new URL(`../../assets/now/${name}?v=2`, base).href;
 
-  /* ---- a pinch is a scroll ---- */
-  // js/story.js maps the scene's clock onto the chapter: NOW_FROM..NOW_TO of its range.
-  const scrollFor = (p) => {
+  /* ---- the page's scroll, kept in step with a pinch ---- */
+  // js/story.js maps the scene's clock onto the chapter: state.from..state.to of its range.
+  let lastY = -1;
+  state.syncScroll = (p) => {
     const r = section._sceneRange;
-    if (!r) return null;
-    const s = state.from + p * (state.to - state.from);
-    return r.start + s * (r.end - r.start);
-  };
-  let target = null, glide = 0;
-  function glideTo(p) {
-    cancelAnimationFrame(glide);
-    const y1 = scrollFor(p);
-    if (y1 == null) return;
-    const y0 = window.scrollY, t0 = performance.now(), ms = 900;
-    const step = (now) => {
-      const k = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - k, 3);
-      window.scrollTo({ top: y0 + (y1 - y0) * e, behavior: 'instant' });
-      if (k < 1) glide = requestAnimationFrame(step);
-    };
-    glide = requestAnimationFrame(step);
-  }
-  state.pinch = (grow) => {
-    cancelAnimationFrame(glide);
-    if (target === null) target = Math.min(state.progress || 0, SW);
-    target = Math.max(0, Math.min(SW, target + grow * SW));
-    const y = scrollFor(target);
-    if (y != null) window.scrollTo({ top: y, behavior: 'instant' });
-  };
-  state.pinchEnd = () => {
-    if (target === null) return;
-    const p = target; target = null;
-    if (p > 0 && p < SW) glideTo(p / SW > 0.3 ? SW : 0);
+    if (!r || state.from == null) return;
+    const y = Math.round(r.start + (state.from + p * (state.to - state.from)) * (r.end - r.start));
+    if (p <= 0 && window.scrollY < y) return;   // still before the dive: leave the page where it is
+    if (Math.abs(y - lastY) < 1 && Math.abs(window.scrollY - y) < 1) return;
+    lastY = y;
+    window.scrollTo({ top: y, behavior: 'instant' });
   };
 
   /* ---- loading ---- */
@@ -70,11 +49,29 @@
     s.onerror = () => reject(new Error(`could not load ${src}`));
     document.head.appendChild(s);
   });
-  const bytes = (b64) => {
-    const bin = atob(b64), out = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-    return out.buffer;
+  const nextGap = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+  // base64 → bytes without a long loop on the main thread
+  const decode = async (b64) => {
+    try { return await (await fetch(`data:application/octet-stream;base64,${b64}`)).arrayBuffer(); } catch (e) {
+      const bin = atob(b64), out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out.buffer;
+    }
   };
+  // a model: the binary file when there's a server, else its script copy (opened from disk)
+  async function model(name) {
+    if (location.protocol !== 'file:') {
+      try {
+        const r = await fetch(asset(`${name}.glb`));
+        if (r.ok) return await r.arrayBuffer();
+      } catch (e) { /* fall back to the script copy */ }
+    }
+    await script(asset(`${name}.js`));
+    await nextGap();
+    const buf = await decode(window.NowAssets[name]);
+    delete window.NowAssets[name];
+    return buf;
+  }
 
   let loading = null;
   function load() {
@@ -86,9 +83,9 @@
         const gl = probe.getContext('webgl2');
         if (!gl) throw new Error('WebGL 2 unavailable');
         gl.getExtension('WEBGL_lose_context')?.loseContext();
-        const [bundle] = await Promise.all([
-          window.loadScene3D ? window.loadScene3D() : script(new URL('../lab/lab.bundle.js?v=42', base).href).then(() => window.HiWiLabBundle),
-          script(assetUrl('quest3.js')), script(assetUrl('station.js')), script(assetUrl('textures.js')),
+        const [bundle, quest3, station] = await Promise.all([
+          window.loadScene3D ? window.loadScene3D() : script(new URL('../lab/lab.bundle.js?v=43', base).href).then(() => window.HiWiLabBundle),
+          model('quest3'), model('station'), script(asset('textures.js')),
         ]);
         const A = window.NowAssets;
         const ui = {
@@ -97,12 +94,13 @@
           cards: [...section.querySelectorAll('.now-card')],
           dots: [...section.querySelectorAll('.now-dots i')],
         };
+        // one step per frame; far from the chapter, steps also wait for a pause in the scrolling
+        const idle = window.SceneIdle;
+        const pause = () => (idle && !state.visible && !state.soon ? Promise.race([idle.quiet(120, 600), nextGap().then(nextGap)]) : nextGap());
         const api = await bundle.startNow({
-          canvas, stage, state, ui,
-          assets: { quest3: bytes(A.quest3), station: bytes(A.station), mask: A.mask, pattern: A.pattern },
+          canvas, stage, state, ui, pause,
+          assets: { quest3, station, mask: A.mask, pattern: A.pattern },
         });
-        // the base64 copies are no longer needed
-        delete A.quest3; delete A.station;
         window.NowScene = api;
         state.wake = api.wake;
         stage.classList.remove('is-loading');

@@ -85,7 +85,13 @@ function flicker(t) {
   return 0.25 + 0.75 * smooth((t - 0.52) / 0.48);
 }
 
-export async function startNow({ canvas, stage, state, assets, ui }) {
+const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+
+export async function startNow({ canvas, stage, state, assets, ui, pause = nextFrame }) {
+  // Loading is done in small steps, one per frame (or per pause in the
+  // scrolling): a single long freeze here used to let a scrolling visitor
+  // overshoot into the next chapter.
+  const mark = (n) => performance.mark(`now:${n}`);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   const coarse = matchMedia('(pointer: coarse)').matches;
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, coarse ? 1.75 : 2));
@@ -96,6 +102,7 @@ export async function startNow({ canvas, stage, state, assets, ui }) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   pmrem.dispose();
+  mark('env'); await pause();
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
 
   const scene = new THREE.Scene();
@@ -109,12 +116,13 @@ export async function startNow({ canvas, stage, state, assets, ui }) {
   const hs = new THREE.Group(); hs.position.copy(H0); scene.add(hs);
 
   const q3 = await parse(assets.quest3);
+  mark('quest3'); await pause();
   q3.updateMatrixWorld(true);
   const qMeshes = [];
   q3.traverse((o) => {
     if (!o.isMesh) return;
     qMeshes.push(o); o.castShadow = o.receiveShadow = true;
-    o.material.envMap = envTex; o.material.envMapIntensity = 0.32;
+    o.material.envMap = envTex; o.material.envMapIntensity = 0;
     for (const k of ['map', 'normalMap', 'roughnessMap', 'aoMap']) if (o.material[k]) o.material[k].anisotropy = maxAniso;
   });
   // centre it on its visor (the front 7.5 cm of the model)
@@ -136,6 +144,7 @@ export async function startNow({ canvas, stage, state, assets, ui }) {
     const hits = ray.intersectObjects(qMeshes, false).map((h) => h.point.sub(H0));
     return fromFront ? hits[0] : hits.filter((p) => p.z > vbox.min.z - 0.03)[0];   // past the strap behind the head
   }
+  await pause();
   const camPin = hit(-0.0365, -0.31 * (vbox.max.y - vbox.min.y), true) || V(-0.036, -0.04, 0.04);
 
   /* the lenses: each shows the room, rendered live while it is on screen */
@@ -152,40 +161,80 @@ export async function startNow({ canvas, stage, state, assets, ui }) {
     disc.renderOrder = 2; disc.position.copy(p).add(V(0, 0, -0.0015)); disc.rotation.y = Math.PI; hs.add(disc);
   }
 
-  /* a dark studio: warm charcoal at the horizon, black above and below, a glossy floor */
-  {
-    const c = document.createElement('canvas'); c.width = c.height = 256;
-    const g = c.getContext('2d'), r = g.createRadialGradient(128, 128, 0, 128, 128, 128);
-    r.addColorStop(0, '#fff'); r.addColorStop(0.55, '#555'); r.addColorStop(1, '#000');
-    g.fillStyle = r; g.fillRect(0, 0, 256, 256);
-    const floor = new THREE.Mesh(new THREE.CircleGeometry(1.6, 96), new THREE.MeshPhysicalMaterial({
-      color: 0x100e0c, roughness: 0.38, clearcoat: 0.7, clearcoatRoughness: 0.2, alphaMap: new THREE.CanvasTexture(c),
-      transparent: true, envMap: envTex, envMapIntensity: 0.12 }));
-    floor.rotation.x = -Math.PI / 2; floor.position.y = -0.17; floor.receiveShadow = true; hs.add(floor);
-  }
+  /* A dark photographic studio: a graphite sweep lit from behind, a matte floor
+     with a soft contact shadow, neutral softbox light. It all starts black: the
+     Meta logo lights first, then the light finds the headset (state.reveal). */
+  const glowTex = (draw, w = 256, h = 256) => {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    draw(c.getContext('2d'), w, h); const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; return tx;
+  };
+  const radial = (stops) => (g, w, h) => {
+    const r = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+    stops.forEach(([o, c]) => r.addColorStop(o, c)); g.fillStyle = r; g.fillRect(0, 0, w, h);
+  };
+  const floorMat = new THREE.MeshStandardMaterial({ color: 0x1b1c1f, roughness: 0.72, metalness: 0,
+    alphaMap: glowTex(radial([[0, '#fff'], [0.45, '#bbb'], [1, '#000']])), transparent: true, envMap: envTex, envMapIntensity: 0.2 });
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(1.8, 96), floorMat);
+  floor.rotation.x = -Math.PI / 2; floor.position.y = -0.16; floor.receiveShadow = true; hs.add(floor);
+  // the soft, close shadow a real object leaves on the table under it
+  const contact = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.42), new THREE.MeshBasicMaterial({
+    map: glowTex(radial([[0, 'rgba(0,0,0,.75)'], [0.45, 'rgba(0,0,0,.35)'], [1, 'rgba(0,0,0,0)']])), transparent: true, depthWrite: false }));
+  contact.rotation.x = -Math.PI / 2; contact.position.set(0, -0.159, -0.04); contact.scale.set(1, 1.25, 1); hs.add(contact);
+  const backdropU = { uA: { value: 0 } };
   const backdrop = new THREE.Mesh(new THREE.SphereGeometry(4, 48, 24), new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false,
+    side: THREE.BackSide, depthWrite: false, uniforms: backdropU,
     vertexShader: 'varying vec3 vD; void main() { vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `varying vec3 vD;
+    fragmentShader: `uniform float uA; varying vec3 vD;
       void main() {
         float h = vD.y;
-        vec3 horizon = vec3(0.085, 0.066, 0.05), top = vec3(0.012, 0.012, 0.014), low = vec3(0.03, 0.026, 0.022);
-        vec3 c = h > 0.0 ? mix(horizon, top, smoothstep(0.0, 0.55, h)) : mix(horizon, low, smoothstep(0.0, 0.25, -h));
-        c += vec3(0.05, 0.035, 0.02) * pow(max(0.0, 1.0 - abs(h) * 3.0), 3.0) * smoothstep(-0.2, 1.0, -vD.z);
-        gl_FragColor = vec4(c, 1.0);
+        // a graphite sweep: lightest just behind the headset, falling off to near-black
+        vec3 base = mix(vec3(0.010, 0.011, 0.013), vec3(0.042, 0.044, 0.050), smoothstep(0.75, -0.05, h) * smoothstep(-0.6, -0.02, h));
+        float pool = pow(max(0.0, -vD.z), 6.0) * smoothstep(-0.25, 0.25, h) * smoothstep(0.7, 0.05, h);
+        vec3 c = base * 0.8 + vec3(0.055, 0.056, 0.06) * pool;
+        gl_FragColor = vec4(c * uA, 1.0);
       }`,
   }));
   backdrop.renderOrder = -1; hs.add(backdrop);
-  // an amber key that sweeps across when the chapter arrives, and a warm rim behind
-  const key = new THREE.SpotLight(0xffb35a, 0, 4, 0.5, 0.9, 1.6);
-  key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -0.0004; key.shadow.camera.near = 0.2;
-  scene.add(key, key.target); key.target.position.copy(H0);
-  const rim = new THREE.SpotLight(0xffe0c0, 0, 4, 0.32, 0.9, 1.4);
-  rim.position.copy(H0).add(V(-0.45, 0.62, -0.7)); rim.target.position.copy(H0).add(V(0, 0.05, 0)); scene.add(rim, rim.target);
+
+  /* the lights: a big soft key, a softbox overhead, two cool rims, a little fill */
+  const key = new THREE.SpotLight(0xfff1e2, 0, 4, 0.55, 1, 1.4);
+  key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -0.0004; key.shadow.camera.near = 0.2; key.shadow.radius = 6;
+  scene.add(key, key.target); key.target.position.copy(H0).add(V(0, -0.02, 0));
+  const soft = new THREE.RectAreaLight(0xffffff, 0, 0.9, 0.45);
+  soft.position.copy(H0).add(V(0.05, 0.62, 0.42)); soft.lookAt(H0); scene.add(soft);
+  const rimA = new THREE.RectAreaLight(0xdbe6ff, 0, 0.25, 0.9);
+  rimA.position.copy(H0).add(V(-0.55, 0.25, -0.45)); rimA.lookAt(H0.clone().add(V(0, 0.02, 0))); scene.add(rimA);
+  const rimB = new THREE.RectAreaLight(0xdbe6ff, 0, 0.25, 0.9);
+  rimB.position.copy(H0).add(V(0.55, 0.25, -0.45)); rimB.lookAt(H0.clone().add(V(0, 0.02, 0))); scene.add(rimB);
+  const fill = new THREE.HemisphereLight(0xdfe6f0, 0x16140f, 0); scene.add(fill);
+
+  /* the Meta logo on the visor: it lights up first, in the dark */
+  const logoAt = hit(0, vbox.max.y - 0.455 * (vbox.max.y - vbox.min.y), true) || V(0, 0.02, vbox.max.z);
+  const logoTex = glowTex((g, w, h) => {
+    // the infinity loop, drawn as a soft glowing line
+    g.clearRect(0, 0, w, h); g.lineWidth = h * 0.11; g.lineCap = 'round'; g.strokeStyle = '#fff';
+    g.shadowColor = 'rgba(170,205,255,1)'; g.shadowBlur = h * 0.22;
+    g.beginPath();
+    for (let i = 0; i <= 200; i++) {
+      const a = (i / 200) * Math.PI * 2, s = Math.sin(a), c = Math.cos(a), k = 1 + s * s;
+      const x = w / 2 + (w * 0.36) * c / k, y = h / 2 + (h * 0.62) * s * c / k;
+      if (i) g.lineTo(x, y); else g.moveTo(x, y);
+    }
+    g.stroke(); g.stroke();
+  }, 256, 128);
+  const logoMat = new THREE.MeshBasicMaterial({ map: logoTex, color: 0x000000, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+  const logo = new THREE.Mesh(new THREE.PlaneGeometry(0.022, 0.011), logoMat);
+  logo.position.copy(logoAt).add(V(0, 0, 0.0015)); hs.add(logo);
+  const halo = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.055), new THREE.MeshBasicMaterial({
+    map: glowTex(radial([[0, 'rgba(150,190,255,.55)'], [0.4, 'rgba(120,160,255,.14)'], [1, 'rgba(0,0,0,0)']])), color: 0x000000,
+    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+  halo.position.copy(logoAt).add(V(0, 0, 0.004)); hs.add(halo);
 
   /* ===================== the photolithography room (at the origin) ===================== */
   const ST = new THREE.Group(); ST.visible = false; scene.add(ST);
+  await pause();
   const station = await parse(assets.station);
+  mark('station'); await pause();
   station.traverse((o) => {
     if (!o.isMesh) return;
     o.castShadow = o.receiveShadow = true;
@@ -224,6 +273,7 @@ export async function startNow({ canvas, stage, state, assets, ui }) {
   const ykey = new THREE.SpotLight(0xffb447, 0, 6, 0.7, 0.8, 1.2);
   ykey.position.set(0.9, 2.6, -1.4); ykey.target.position.set(0.2, 0.7, 0.3); ykey.castShadow = true;
   ykey.shadow.mapSize.set(coarse ? 1024 : 2048, coarse ? 1024 : 2048); ykey.shadow.bias = -0.0003; ST.add(ykey, ykey.target);
+  const bounce = new THREE.HemisphereLight(0xffd27a, 0x1a140a, 0); ST.add(bounce);
   function roomLights(levelOf) {
     let on = 0;
     for (const l of yl) {
@@ -233,6 +283,7 @@ export async function startNow({ canvas, stage, state, assets, ui }) {
       on += v / yl.length;
     }
     ykey.intensity = on * 1.8;
+    bounce.intensity = on * 0.35;
   }
 
   /* the wafer and the mask (the stencil); the pattern is the project's real photomask */
@@ -240,6 +291,7 @@ export async function startNow({ canvas, stage, state, assets, ui }) {
   const [maskTex, patTex] = await Promise.all([assets.mask, assets.pattern].map((u) => texL.loadAsync(u)));
   patTex.colorSpace = THREE.SRGBColorSpace;
   for (const t of [maskTex, patTex]) { t.anisotropy = 8; t.repeat.set(0.86, 0.86); t.offset.set(0.07, 0.07); }
+  await pause();
   const WR = 0.05;   // a 100 mm wafer
   const wafer = new THREE.Group(); ST.add(wafer);
   const waferBody = new THREE.Mesh(new THREE.CylinderGeometry(WR, WR, 0.0012, 96),
@@ -359,30 +411,47 @@ export async function startNow({ canvas, stage, state, assets, ui }) {
 
   /* ---------------- render ---------------- */
   const tmp = V(0, 0, 0), tmpL = V(0, 0, 0), q2 = V(0, 0, 0);
-  const view = { yaw: 0, t: 0 };   // the headset's turn (the visitor's), and seconds since the chapter arrived
+  // the headset's turn (the visitor's), seconds on screen, and a pinch's own hold on the dive
+  const view = { yaw: 0, t: 0, hold: null, show: 0 };
   function render() {
-    const p = clamp(state.progress || 0), T = view.t;
+    // While a pinch holds the dive, it follows the fingers (view.show);
+    // otherwise it follows the page's scroll.
+    const p = clamp(view.hold !== null ? view.show : state.progress || 0), T = view.t;
+    const rv = clamp(state.reveal ?? 1);
     const inRoom = p >= SW;
     const d = inRoom ? 1 : p / SW, q = inRoom ? (p - SW) / (1 - SW) : 0;
     hs.visible = !inRoom; ST.visible = inRoom;
     // the headset turns with the visitor's hand; as the dive begins it swings its lenses round to face them
-    hs.rotation.y = lerpAngle(view.yaw, Math.PI, smooth(seg(d, 0.02, 0.42)));
+    // (it also turns towards us as it comes out of the dark)
+    hs.rotation.y = lerpAngle(view.yaw - 0.55 * (1 - ease(seg(rv, 0.15, 1))), Math.PI, smooth(seg(d, 0.02, 0.42)));
     hs.updateMatrixWorld(true);
 
     if (!inRoom && d > 0.45) renderLens(d);   // the room's lights switch on inside the lenses
     roomLights(inRoom ? () => 1 : () => 0);
-    const ka = lerp(-1.5, 0.75, ease(seg(T, 0.2, 2.6))) + 0.12 * Math.sin(T * 0.35);   // the sweep, then a slow drift
-    key.position.copy(H0).add(V(Math.sin(ka) * 0.9, 0.38, Math.cos(ka) * 0.9));
+    /* the reveal: black → the logo glows → the light finds the headset → the studio */
+    const out = inRoom ? 0 : 1;
+    const logoOn = smooth(seg(rv, 0.04, 0.28)) * (1 - 0.7 * smooth(seg(rv, 0.7, 1))) * (1 - smooth(seg(d, 0.05, 0.3)));
+    logoMat.color.setScalar(logoOn * 1.6 * out);
+    halo.material.color.setScalar(logoOn * 1.1 * out);
+    const lit = smooth(seg(rv, 0.3, 0.85)), room = smooth(seg(rv, 0.55, 1));
     const inside = 1 - smooth(seg(d, 0.5, 0.6));
-    key.intensity = inRoom ? 0 : 3.6 * smooth(seg(T, 0, 1.2)) * lerp(0.12, 1, inside) * (1 - smooth(seg(d, 0.7, 0.85)));
-    rim.intensity = inRoom ? 0 : 1.2 * smooth(seg(T, 0.8, 2.2)) * inside;
-    bloom.strength = inRoom ? 0.4 : lerp(0.55, 0.4, smooth(seg(d, 0.85, 1)));
-    bloom.threshold = inRoom ? 1.3 : 0.9;
+    const ka = lerp(1.35, -0.62, ease(seg(rv, 0.28, 0.95))) + 0.06 * Math.sin(T * 0.3);   // the key sweeps across, then drifts
+    key.position.copy(H0).add(V(Math.sin(ka) * 0.85, 0.55, Math.cos(ka) * 0.85));
+    key.intensity = out * 2.4 * lit * lerp(0.1, 1, inside) * (1 - smooth(seg(d, 0.7, 0.85)));
+    soft.intensity = out * 0.55 * lit * inside;
+    rimA.intensity = rimB.intensity = out * 1.3 * smooth(seg(rv, 0.45, 0.9)) * inside;
+    fill.intensity = out * 0.1 * room * inside;
+    backdropU.uA.value = room;
+    for (const m of qMeshes) m.material.envMapIntensity = 0.42 * lit * out;
+    floorMat.opacity = room; contact.material.opacity = lit;
+    bloom.strength = inRoom ? 0.4 : lerp(0.32, 0.4, smooth(seg(d, 0.85, 1)));
+    bloom.threshold = inRoom ? 1.3 : 1.0;
     placeProps(q);
 
     let fov;
     if (!inRoom) {
       fov = DP.at(d, tmp, tmpL);
+      tmp.z += 0.09 * (1 - ease(seg(rv, 0.2, 1))) * (1 - smooth(seg(d, 0, 0.1)));   // a slow push in as it appears
       lensMat.depthTest = d < 0.7;   // once inside, the lens picture draws over the dark rims
       camera.position.copy(H0).add(tmp); camera.lookAt(tmpL.add(H0));
     } else {
@@ -392,7 +461,7 @@ export async function startNow({ canvas, stage, state, assets, ui }) {
     camera.fov = fov; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
 
     if (ui) {
-      if (ui.hint) ui.hint.style.opacity = (smooth(seg(T, 1.6, 2.4)) * (1 - smooth(seg(d, 0, 0.05)))).toFixed(3);
+      if (ui.hint) ui.hint.style.opacity = (smooth(seg(rv, 0.85, 1)) * (1 - smooth(seg(d, 0, 0.05)))).toFixed(3);
       let any = 0;
       CARDS.forEach((c, i) => {
         const v = win(p, ...c.at);
@@ -420,11 +489,14 @@ export async function startNow({ canvas, stage, state, assets, ui }) {
 
   /* ---------------- handling it ----------------
      Drag (mouse) or swipe sideways (finger) turns it, with a little inertia.
-     Pinching outwards (two fingers, or a trackpad pinch) asks the page to
-     scroll on through the dive: state.pinch(amount) / state.pinchEnd(),
-     supplied by js/now/boot.js. Vertical swipes stay the page's own scroll. */
+     A pinch (two fingers, or a trackpad pinch) moves through the dive directly:
+     the picture follows the fingers as they spread or close, and stops where
+     they stop; nothing finishes or snaps back on its own. The page's scroll is
+     kept in step (state.syncScroll, js/now/boot.js), so scrolling on afterwards
+     carries on from exactly there. Vertical swipes stay the page's own scroll. */
   let yv = 0, drag = false, lastX = 0;
-  const canTurn = () => (state.progress || 0) < SW * 0.04;
+  const shown = () => clamp(view.hold !== null ? view.show : state.progress || 0);
+  const canTurn = () => shown() < SW * 0.04;
   canvas.addEventListener('pointerdown', (e) => {
     if (e.pointerType !== 'mouse' || !canTurn()) return;
     drag = true; lastX = e.clientX; canvas.setPointerCapture(e.pointerId); canvas.classList.add('is-grabbing');
@@ -438,17 +510,27 @@ export async function startNow({ canvas, stage, state, assets, ui }) {
   canvas.addEventListener('pointerup', endDrag);
   canvas.addEventListener('pointercancel', endDrag);
 
+  let pinching = false;
+  function pinchBy(amount) {          // amount: the change in finger spread, as a share of the screen
+    if (view.hold === null) { view.hold = Math.min(shown(), SW); view.show = view.hold; }
+    view.hold = clamp(view.hold + amount * SW * 1.15, 0, SW);
+    wake();
+  }
+  function pinchStop() { pinching = false; }   // the dive stays where the fingers left it
+
   let one = null, pinch = null;
   const span = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
   canvas.addEventListener('touchstart', (e) => {
-    if (e.touches.length === 2) { pinch = { last: span(e.touches[0], e.touches[1]) }; one = null; }
+    if (e.touches.length === 2) { pinch = { last: span(e.touches[0], e.touches[1]) }; one = null; pinching = true; }
     else if (e.touches.length === 1) one = { x: e.touches[0].clientX, y: e.touches[0].clientY, axis: null };
   }, { passive: true });
   canvas.addEventListener('touchmove', (e) => {
     if (pinch && e.touches.length === 2) {
+      // two fingers belong to the pinch: the page must not pan underneath them
+      if (e.cancelable) e.preventDefault();
+      if (shown() > SW + 0.001) return;   // past the dive, a pinch has nothing to do
       const s = span(e.touches[0], e.touches[1]);
-      const grow = (s - pinch.last) / (Math.min(VW, VH) * 0.8); pinch.last = s;
-      if (grow > 0 || (state.progress || 0) < SW) state.pinch?.(grow);
+      pinchBy((s - pinch.last) / (Math.min(VW, VH) * 0.75)); pinch.last = s;
       return;
     }
     if (!one || e.touches.length !== 1) return;
@@ -456,36 +538,73 @@ export async function startNow({ canvas, stage, state, assets, ui }) {
     if (!one.axis && Math.hypot(dx, dy) > 8) one.axis = Math.abs(dx) > Math.abs(dy) * 1.2 && canTurn() ? 'x' : 'y';
     if (one.axis === 'x') { view.yaw += dx * 0.012; yv = dx * 0.012; }
     one.x = x; one.y = y;
-  }, { passive: true });
+  }, { passive: false });
   canvas.addEventListener('touchend', (e) => {
-    if (pinch && e.touches.length < 2) { pinch = null; state.pinchEnd?.(); }
+    if (pinch && e.touches.length < 2) { pinch = null; pinchStop(); }
     if (!e.touches.length) one = null;
   }, { passive: true });
+  canvas.addEventListener('touchcancel', () => { pinch = null; one = null; pinchStop(); }, { passive: true });
   let wheelEnd = 0;
   canvas.addEventListener('wheel', (e) => {   // a trackpad pinch arrives as ctrl + wheel
-    if (!e.ctrlKey) return;
+    if (!e.ctrlKey || shown() > SW + 0.001) return;
     e.preventDefault();
-    state.pinch?.(-e.deltaY * 0.006);
-    clearTimeout(wheelEnd); wheelEnd = setTimeout(() => state.pinchEnd?.(), 160);
+    pinching = true; pinchBy(-e.deltaY * 0.005);
+    clearTimeout(wheelEnd); wheelEnd = setTimeout(pinchStop, 140);
   }, { passive: false });
 
   /* ---------------- the frame loop: only while the chapter is on screen ---------------- */
-  let raf = 0, t0 = 0, last = 0;
+  let raf = 0, last = 0;
   function frame(now) {
     raf = 0;
     if (!state.visible) return;
-    if (!t0) t0 = now;
-    view.t = (now - t0) / 1000;
     const dt = Math.min(0.05, (now - (last || now)) / 1000); last = now;
+    view.t += dt;
     if (!drag) { view.yaw += yv; yv *= Math.pow(0.93, dt * 60); }
+    if (view.hold !== null) {
+      // the picture eases onto the fingers (about 60 ms behind them), never past them
+      view.show += (view.hold - view.show) * (1 - Math.exp(-dt * 16));
+      if (Math.abs(view.hold - view.show) < 0.0004) view.show = view.hold;
+      state.syncScroll?.(view.show);
+      // once the fingers are off and the page's own clock has caught up, hand back to the scroll
+      if (!pinching && view.show === view.hold && Math.abs((state.progress || 0) - view.hold) < 0.003) view.hold = null;
+    }
     render();
     raf = requestAnimationFrame(frame);
   }
-  const wake = () => { if (!raf && state.visible) { last = 0; raf = requestAnimationFrame(frame); } };
+  function wake() { if (!raf && state.visible) { last = 0; raf = requestAnimationFrame(frame); } }
+  // a scroll while a released pinch is still settling: the scroll wins
+  addEventListener('wheel', (e) => { if (!e.ctrlKey && !pinching) view.hold = null; }, { passive: true });
+  addEventListener('touchstart', (e) => { if (e.touches.length === 1 && !pinching) view.hold = null; }, { passive: true });
 
-  // compile everything once, before it is needed
-  hs.visible = true; ST.visible = true;
-  renderer.compile(scene, camera);
-  render();
-  return { wake, render, renderer };
+  // compile and upload everything before it is needed, a piece at a time
+  // (three.js keys a program by what it draws into: everything here draws into an
+  // off-screen target, the glow's input or a lens, never straight to the screen)
+  // Each half is prepared exactly as it is drawn: the headset with the room hidden,
+  // the room with the headset hidden (the set of lights is part of a program's key).
+  // A few materials at a time, with a frame between, so no single step is long.
+  async function prepare(group, cam) {
+    const meshes = []; group.traverse((o) => { if (o.isMesh || o.isPoints) meshes.push(o); });
+    const mats = [...new Set(meshes.flatMap((m) => (Array.isArray(m.material) ? m.material : [m.material])))];
+    const shown = new Map(meshes.map((m) => [m, m.visible]));
+    for (let i = 0; i < mats.length; i += 3) {
+      const some = new Set(mats.slice(i, i + 3));
+      for (const m of meshes) m.visible = (Array.isArray(m.material) ? m.material : [m.material]).some((x) => some.has(x));
+      renderer.setRenderTarget(lensRT);
+      await renderer.compileAsync(scene, cam);
+      renderer.setRenderTarget(null);
+      await pause();
+    }
+    for (const [m, v] of shown) m.visible = v;
+  }
+  hs.visible = true; ST.visible = false;
+  await prepare(hs, camera); mark('compiled-headset');
+  hs.visible = false; ST.visible = true;
+  await prepare(ST, lensCam); mark('compiled-room');
+  hs.visible = true; ST.visible = false;
+  composer.render(); mark('post'); await pause();      // the glow's passes, and the studio's shadow
+  renderLens(1); mark('lens'); await pause();
+  const keep = state.progress, keepReveal = state.reveal;
+  state.progress = 0.75; state.reveal = 1; render(); mark('room-frame'); await pause();   // the room, once
+  state.progress = keep; state.reveal = keepReveal; render(); mark('ready');
+  return { wake, render, renderer, view };
 }

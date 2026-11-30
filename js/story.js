@@ -371,26 +371,35 @@
    * one number written here; js/now/boot.js turns a pinch into scrolling.
    * NOW_FROM..NOW_TO is the stretch of the chapter the scene's clock spans.
    */
-  const NOW_FROM = 0.19;
+  const NOW_FROM = 0.26;
   const NOW_TO = 0.95;
   const NOW = {
     id: 'chapter-now',
     transitions: [[0, 0.06], [0.95, 1]],
     build(tl, { $ }) {
-      const state = (window.NowState = window.NowState || { progress: 0, visible: false });
+      const state = (window.NowState = window.NowState || { progress: 0, reveal: 0, visible: false });
       state.from = NOW_FROM;
       state.to = NOW_TO;
       state.progress = 0;
+      state.reveal = 0;
       const scene = $('.now-scene');
       const section = document.getElementById('chapter-now');
-      // The headset waits, turnable, while the slate reads; the dive begins as it docks.
-      slateBeats(tl, $, { at: 0.005, dockAt: 0.2 });
+      // Out of the dark, as BMW's car is: the Meta logo glows first, then the light
+      // finds the headset (js/now/now.js reads state.reveal). Then the slate; the
+      // headset waits, turnable, while it reads; the dive begins as it docks.
+      tl.fromTo(state, { reveal: 0 }, { reveal: 1, duration: 0.13, ease: 'none', immediateRender: false }, 0.005);
+      slateBeats(tl, $, { at: 0.075, dockAt: 0.27 });
       tl.fromTo(state, { progress: 0 }, { progress: 1, duration: NOW_TO - NOW_FROM, ease: 'none', immediateRender: false }, NOW_FROM);
       tl.to([scene, $('.now-cards'), $('.now-hint'), $('.slate-dock')], { opacity: 0, duration: 0.04, ease: 'power1.in' }, 0.96);
       // Draw only while the chapter is on screen.
       ScrollTrigger.create({
         trigger: section, start: 'top bottom', end: 'bottom top',
         onToggle: (self) => { state.visible = self.isActive; if (self.isActive) state.wake?.(); },
+      });
+      // Within a few screens: finish preparing it without waiting for pauses (js/now/boot.js).
+      ScrollTrigger.create({
+        trigger: section, start: () => `top ${innerHeight * 3}px`, end: 'bottom top',
+        onToggle: (self) => { state.soon = self.isActive; },
       });
     },
   };
