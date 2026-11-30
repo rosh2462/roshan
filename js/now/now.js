@@ -258,56 +258,73 @@ export async function startNow({ canvas, stage, state, assets, ui, pause = nextF
      out from the logo across the visor, strap and sensors, so for a moment it
      exists only as points; then the key light finds the solid headset and they
      fade. (The BMW and the portrait break into points; this one forms from them.) */
-  const NP = coarse ? 11000 : 18000;
+  // Many fine points rather than a few big ones: each is a soft speck a pixel or
+  // two across, varied in size, and brightest where the surface turns away from
+  // the camera, so the outline and the visor's curve read like a drawing in light.
+  const NP = coarse ? 30000 : 52000;
   const ptsMat = new THREE.ShaderMaterial({
     uniforms: { uFront: { value: 0 }, uFade: { value: 0 }, uT: { value: 0 }, uH: { value: 500 } },
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    vertexShader: `attribute float aD, aR; attribute vec3 aFrom;
-      uniform float uFront, uFade, uT, uH; varying float vA;
+    vertexShader: `attribute float aD, aR; attribute vec3 aFrom, aN;
+      uniform float uFront, uFade, uT, uH; varying float vA; varying vec3 vC;
       void main() {
         float k = clamp((uFront - aD) / 0.12, 0.0, 1.0);          // 0 → just reached by the front, 1 → settled
         vec3 p = mix(aFrom, position, 1.0 - pow(1.0 - k, 3.0));   // it streams out the last few millimetres
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         mv.xyz *= 0.994;                                         // just in front of the surface it sits on
         gl_Position = projectionMatrix * mv;
+        vec3 n = normalize(normalMatrix * aN), e = normalize(-mv.xyz);
+        float edge = pow(1.0 - abs(dot(n, e)), 2.2);
         float spark = exp(-k * 9.0) * step(0.0001, k);
-        float tw = 0.82 + 0.18 * sin(uT * 2.3 + aR * 40.0);
-        vA = step(aD, uFront) * (0.38 * tw + 1.6 * spark) * uFade;
-        gl_PointSize = (0.0011 + 0.0012 * spark) * projectionMatrix[1][1] * uH / -mv.z;
+        float glint = step(0.965, aR) * (0.6 + 0.4 * sin(uT * 1.7 + aR * 90.0));
+        float tw = 0.85 + 0.15 * sin(uT * 2.1 + aR * 40.0);
+        float size = (0.00042 + 0.00038 * fract(aR * 7.31) + 0.0009 * spark) * projectionMatrix[1][1] * uH / -mv.z;
+        float px = max(size, 1.4);
+        vA = step(aD, uFront) * uFade * (0.2 + 0.95 * edge + 0.7 * glint + 1.4 * spark) * tw * min(1.0, (size * size) / (px * px) * 1.6);
+        vC = mix(vec3(0.62, 0.76, 1.0), vec3(0.95, 0.97, 1.0), clamp(edge + spark + glint, 0.0, 1.0));
+        gl_PointSize = px;
       }`,
-    fragmentShader: `varying float vA;
+    fragmentShader: `varying float vA; varying vec3 vC;
       void main() {
-        float r = length(gl_PointCoord - 0.5) * 2.0;
-        float a = vA * smoothstep(1.0, 0.2, r);
-        if (a < 0.003) discard;
-        gl_FragColor = vec4(vec3(0.72, 0.85, 1.0) * a, 1.0);
+        vec2 d = gl_PointCoord - 0.5;
+        float a = vA * exp(-dot(d, d) * 14.0);
+        if (a < 0.002) discard;
+        gl_FragColor = vec4(vC * a, 1.0);
       }`,
   });
-  const headPts = (() => {
-    const pos = new Float32Array(NP * 3), from = new Float32Array(NP * 3), dd = new Float32Array(NP), rr = new Float32Array(NP);
+  const headPts = await (async () => {
+    const pos = new Float32Array(NP * 3), from = new Float32Array(NP * 3), nrm = new Float32Array(NP * 3), dd = new Float32Array(NP), rr = new Float32Array(NP);
     const parts = qMeshes.map((m) => {
       const s = new MeshSurfaceSampler(m).build(), sc = m.matrixWorld.getMaxScaleOnAxis();
-      return { m, s, area: s.distribution[s.distribution.length - 1] * sc * sc };
+      return { m, s, nm: new THREE.Matrix3().getNormalMatrix(m.matrixWorld), area: s.distribution[s.distribution.length - 1] * sc * sc };
     });
     const total = parts.reduce((a, p) => a + p.area, 0);
-    const v = V(0, 0, 0), dir = V(0, 0, 0);
+    const v = V(0, 0, 0), nv = V(0, 0, 0), dir = V(0, 0, 0);
+    const mid = new THREE.Box3().setFromObject(q3).getCenter(V(0, 0, 0)).sub(H0);
     let i = 0, maxD = 0;
     for (const p of parts) {
       const n = p === parts[parts.length - 1] ? NP - i : Math.round((NP * p.area) / total);
       for (let j = 0; j < n && i < NP; j++, i++) {
-        p.s.sample(v); v.applyMatrix4(p.m.matrixWorld).sub(H0);   // headset space (it isn't turned yet)
-        pos.set([v.x, v.y, v.z], i * 3);
+        // only the outside: a sample facing inwards (inner shells, the face cushion) is drawn again
+        for (let tries = 0; tries < 8; tries++) {
+          p.s.sample(v, nv); v.applyMatrix4(p.m.matrixWorld).sub(H0);   // headset space (it isn't turned yet)
+          nv.applyMatrix3(p.nm).normalize();
+          if (nv.dot(dir.subVectors(v, mid)) > 0) break;
+        }
+        pos.set([v.x, v.y, v.z], i * 3); nrm.set([nv.x, nv.y, nv.z], i * 3);
         dir.subVectors(v, logoAt);
         const dist = dir.length(); maxD = Math.max(maxD, dist);
         dd[i] = dist; rr[i] = rand(i);
         dir.multiplyScalar(-Math.min(0.012, dist * 0.5) / Math.max(dist, 1e-4));   // a little back towards the logo
         from.set([v.x + dir.x, v.y + dir.y, v.z + dir.z], i * 3);
+        if (i % 12000 === 11999) await pause();
       }
     }
     for (let k = 0; k < NP; k++) dd[k] = Math.pow(dd[k] / maxD, 0.8);   // the front slows as it spreads
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('aFrom', new THREE.BufferAttribute(from, 3));
+    g.setAttribute('aN', new THREE.BufferAttribute(nrm, 3));
     g.setAttribute('aD', new THREE.BufferAttribute(dd, 1));
     g.setAttribute('aR', new THREE.BufferAttribute(rr, 1));
     const P = new THREE.Points(g, ptsMat); P.frustumCulled = false; P.renderOrder = 3; return P;
@@ -416,7 +433,7 @@ export async function startNow({ canvas, stage, state, assets, ui, pause = nextF
   const uvMat = new THREE.ShaderMaterial({
     uniforms: { uA: { value: 0 }, uT: { value: 0 }, uH: { value: 500 }, uMask: { value: maskTex }, uMaskY: { value: 0.0045 } },
     transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
-    vertexShader: `attribute vec3 aP; uniform float uA, uT, uH, uMaskY; uniform sampler2D uMask; varying float vA;
+    vertexShader: `attribute vec3 aP; uniform float uA, uT, uH, uMaskY; uniform sampler2D uMask; varying float vA, vS;
       const float R = ${WR.toFixed(4)}, TOP = 0.122, BOT = 0.0014;
       void main() {
         float f = fract(uT * 1.35 + aP.z);
@@ -430,11 +447,14 @@ export async function startNow({ canvas, stage, state, assets, ui, pause = nextF
         vA = uA * smoothstep(0.0, 0.06, f) * mix(1.0, open, under) * (0.75 + 0.9 * hit + 1.3 * land);
         vec4 mv = modelViewMatrix * vec4(xz.x, y, xz.y, 1.0);
         gl_Position = projectionMatrix * mv;
-        gl_PointSize = (0.0013 + 0.0009 * (hit + land)) * projectionMatrix[1][1] * uH / -mv.z;
+        vS = clamp(hit + land, 0.0, 1.0);
+        gl_PointSize = (0.0034 - 0.0016 * vS) * projectionMatrix[1][1] * uH / -mv.z;
       }`,
-    fragmentShader: `varying float vA;
+    fragmentShader: `varying float vA, vS;
       void main() {
-        float a = vA * smoothstep(1.0, 0.15, length(gl_PointCoord - 0.5) * 2.0);
+        // a fine falling streak (a dot where it hits): narrow across, long down the fall
+        vec2 d = gl_PointCoord - 0.5;
+        float a = vA * exp(-d.x * d.x * mix(160.0, 22.0, vS) - d.y * d.y * mix(9.0, 22.0, vS));
         if (a < 0.003) discard;
         gl_FragColor = vec4(vec3(0.62, 0.42, 1.0) * a, 1.0);
       }`,
