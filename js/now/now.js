@@ -3,15 +3,19 @@
  * A Meta Quest 3 comes out of the dark: its logo boots, points run out over it,
  * the light finds it. The visitor can turn it (drag, or swipe sideways); scroll
  * on and it swings its lenses round and the camera goes through one lens.
- * Inside is a story anyone can follow (js/now/chip.js): "Imagine" in points,
- * devices, one chip, its layers, a slip that ruins it, a rewind, and power.
+ * Inside is a story anyone can follow: "Imagine" in points, devices, one chip,
+ * its layers; then a dive into it and a pull-out through every size (a virus,
+ * a blood cell, a hair, a grain of salt, a coin) to the wafer, where one slip
+ * ruins every chip, a rewind, and the second try.
  * Then the camera comes back out of the lens to the headset: a flight
  * simulator, for chips.
  *
  * The whole scene is a pure function of `state.progress` (0..1, written by
  * js/story.js from the chapter's scroll) plus the headset's turn, which the
  * visitor's hand owns. 0..SW is the headset and the dive; SW..OUT the world
- * inside the lens; OUT..1 the way back out.
+ * inside the lens; OUT..1 the way back out. Inside (js/now/inside.js), after
+ * the chip's layers, the camera dives into the copper and then pulls out ten
+ * times per step, from switches smaller than a virus to the whole wafer.
  *
  * The Quest 3 is the model the site's author supplied, packed as base64 in
  * assets/now/quest3.js too so the page also works opened from disk.
@@ -26,7 +30,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { MeshSurfaceSampler } from 'three/addons/math/MeshSurfaceSampler.js';
-import { buildChipWorld, BEATS } from './chip.js';
+import { buildInside, LINES } from './inside.js';
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const seg = (p, a, b) => clamp((p - a) / (b - a));
@@ -41,8 +45,8 @@ function lerpAngle(a, b, t) {
   return a + d * t;
 }
 
-export const SW = 0.28;   // where the dive ends and the world inside the lens begins, on the scene's own clock
-const OUT = 0.9;          // where the camera starts back out of the lens
+export const SW = 0.15;   // where the dive ends and the world inside the lens begins, on the scene's own clock
+const OUT = 0.946;        // where the camera starts back out of the lens
 
 /* Monotone cubic (Fritsch–Carlson): smooth speed through every key, no overshoot. */
 function pchip(xs, ys, endSlope = 1, startSlope = 0) {
@@ -328,7 +332,7 @@ export async function startNow({ canvas, stage, state, assets, ui, pause = nextF
   mark('points'); await pause();
 
   /* ===================== the world inside the lens (at the origin) ===================== */
-  const cw = await buildChipWorld({ renderer, pause, coarse, maxAniso });
+  const cw = await buildInside({ renderer, pause, coarse, maxAniso });
   const CWG = cw.group; scene.add(CWG);
   mark('chip'); await pause();
 
@@ -358,16 +362,24 @@ export async function startNow({ canvas, stage, state, assets, ui, pause = nextF
   composer.addPass(bloom);
   // inside the lens: a soft vignette, and the cold, ghosted look of the rewind
   const grade = new ShaderPass({
-    uniforms: { tDiffuse: { value: null }, uRew: { value: 0 }, uVig: { value: 0 }, uT: { value: 0 } },
+    uniforms: { tDiffuse: { value: null }, uRew: { value: 0 }, uVig: { value: 0 }, uT: { value: 0 }, uSem: { value: 0 }, uFlash: { value: 0 }, uPx: { value: new THREE.Vector2(1e-3, 1e-3) } },
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform sampler2D tDiffuse; uniform float uRew, uVig, uT; varying vec2 vUv;
+    fragmentShader: `uniform sampler2D tDiffuse; uniform float uRew, uVig, uT, uSem, uFlash; uniform vec2 uPx; varying vec2 vUv;
+      float lum(vec2 o) { return dot(texture2D(tDiffuse, vUv + o * uPx).rgb, vec3(0.299, 0.587, 0.114)); }
       void main() {
         vec2 o = vec2(0.0035 * uRew, 0.0);
         vec3 c = vec3(texture2D(tDiffuse, vUv + o).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv - o).b);
         float l = dot(c, vec3(0.299, 0.587, 0.114));
+        if (uSem > 0.001) {   // an electron image: grey, edges glowing, a little noise
+          float gx = lum(vec2(1.0, 0.0)) - lum(vec2(-1.0, 0.0)), gy = lum(vec2(0.0, 1.0)) - lum(vec2(0.0, -1.0));
+          float n = fract(sin(dot(vUv * vec2(1931.0, 1213.0) + uT, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+          float s = pow(clamp(l * 1.25, 0.0, 1.0), 0.85) + clamp(length(vec2(gx, gy)) * 3.0, 0.0, 1.0) * 0.55 + n * 0.06;
+          c = mix(c, vec3(s), uSem); l = dot(c, vec3(0.299, 0.587, 0.114));
+        }
         c = mix(c, vec3(l) * vec3(0.78, 0.92, 1.12), 0.75 * uRew);
         c *= 1.0 - 0.06 * uRew * (0.5 + 0.5 * sin(vUv.y * 900.0 + uT * 40.0));
         vec2 q = vUv - 0.5; c *= 1.0 - dot(q, q) * 0.9 * uVig;
+        c += vec3(0.85, 0.9, 1.0) * uFlash * (1.0 - dot(q, q) * 1.4);
         gl_FragColor = vec4(c, 1.0);
       }`,
   });
@@ -398,7 +410,7 @@ export async function startNow({ canvas, stage, state, assets, ui, pause = nextF
 
   /* ---------------- the words: one short line at a time ---------------- */
   const R = (q) => SW + q * (OUT - SW);
-  const CARDS = [...BEATS.lines.map((w) => w.map(R)), [OUT + 0.035, OUT + 0.06, 1.2, 1.3]];
+  const CARDS = [...LINES.map((w) => w.map(R)), [OUT + 0.018, OUT + 0.032, 1.2, 1.3]];
 
   /* ---------------- render ---------------- */
   const tmp = V(0, 0, 0), tmpL = V(0, 0, 0), q2 = V(0, 0, 0);
@@ -450,6 +462,7 @@ export async function startNow({ canvas, stage, state, assets, ui, pause = nextF
     bloom.threshold = inside ? 0.95 : 1.0;
     grade.uniforms.uVig.value = inside ? 1 : 0;
     grade.uniforms.uRew.value = inside ? cw.rewindAt(q) : 0; grade.uniforms.uT.value = T;
+    grade.uniforms.uSem.value = inside ? cw.semAt(q) : 0; grade.uniforms.uFlash.value = inside ? cw.flashAt(q) : 0;
 
     let fov;
     if (!inside) {
@@ -468,7 +481,7 @@ export async function startNow({ canvas, stage, state, assets, ui, pause = nextF
       cw.update(q, T);
       // its own field of view, eased from (and back to) the one that matches the lens
       const F = VW / VH < 1 ? 50 : 34;
-      fov = lerp(lerp(FM, F, smooth(seg(q, 0, 0.06))), FM, smooth(seg(q, 0.94, 1)));
+      fov = lerp(lerp(FM, F, smooth(seg(q, 0, 0.022))), FM, smooth(seg(q, 0.975, 1)));
       cw.cameraAt(q, camera, fov, VW / VH);
     }
     camera.fov = fov; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
@@ -483,13 +496,18 @@ export async function startNow({ canvas, stage, state, assets, ui, pause = nextF
       });
       if (ui.scrim) ui.scrim.style.opacity = (any * 0.95).toFixed(3);
       if (ui.rew) ui.rew.style.opacity = (inside ? cw.rewindAt(q) : 0).toFixed(3);
+      if (ui.scale) {   // how wide the view is, as on a microscope picture
+        const s = cw.scaleAt(q, VW), a = inside ? s.a : 0;
+        ui.scale.style.opacity = a.toFixed(3);
+        if (a > 0) { ui.scaleBar.style.width = `${s.px.toFixed(1)}px`; if (ui.scaleText.textContent !== s.label) ui.scaleText.textContent = s.label; }
+      }
     }
     composer.render();
   }
 
   function resize() {
     VW = Math.max(1, stage.clientWidth); VH = Math.max(1, stage.clientHeight);
-    renderer.setSize(VW, VH, false); composer.setSize(VW, VH);
+    renderer.setSize(VW, VH, false); composer.setSize(VW, VH); grade.uniforms.uPx.value.set(1 / VW, 1 / VH);
     ptsMat.uniforms.uH.value = VH * renderer.getPixelRatio() * 0.5; cw.setSize(VH * renderer.getPixelRatio() * 0.5);
     camera.aspect = VW / VH; FOV = VW / VH < 1 ? 62 : 40;
     buildPaths();
@@ -552,6 +570,9 @@ export async function startNow({ canvas, stage, state, assets, ui, pause = nextF
   async function prepare(group, cam) {
     const meshes = []; group.traverse((o) => { if (o.isMesh || o.isPoints) meshes.push(o); });
     const mats = [...new Set(meshes.flatMap((m) => (Array.isArray(m.material) ? m.material : [m.material])))];
+    // pictures go up to the graphics card one at a time, not all in the first frame that shows them
+    const texs = new Set(); for (const m of mats) for (const v of Object.values(m)) if (v && v.isTexture && !v.isRenderTargetTexture) texs.add(v);
+    for (const t of texs) { renderer.initTexture(t); await pause(); }
     const shown = new Map(meshes.map((m) => [m, m.visible]));
     for (let i = 0; i < mats.length; i += 3) {
       const some = new Set(mats.slice(i, i + 3));
@@ -566,12 +587,13 @@ export async function startNow({ canvas, stage, state, assets, ui, pause = nextF
   hs.visible = true; CWG.visible = false;
   await prepare(hs, camera); mark('compiled-headset');
   hs.visible = false; CWG.visible = true;
-  cw.update(0.7, 0); await prepare(CWG, lensCam); mark('compiled-inside');
+  cw.showAll(); await prepare(CWG, lensCam); mark('compiled-inside');
   hs.visible = true; CWG.visible = false;
   composer.render(); mark('post'); await pause();      // the glow's passes, and the studio's shadow
   renderLens(0, 0); mark('lens'); await pause();
   const keep = state.progress, keepReveal = state.reveal;
-  state.progress = SW + 0.7 * (OUT - SW); state.reveal = 1; render(); mark('inside-frame'); await pause();   // the world inside, once
+  state.progress = SW + 0.2 * (OUT - SW); state.reveal = 1; render(); mark('inside-frame'); await pause();   // the world inside, once
+  state.progress = SW + 0.6 * (OUT - SW); render(); mark('inside-frame-2'); await pause();                     // and at every size
   state.progress = keep; state.reveal = keepReveal; render(); mark('ready');
   return { wake, render, renderer, view };
 }

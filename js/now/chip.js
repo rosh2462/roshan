@@ -365,5 +365,5 @@ export async function buildChipWorld({ renderer, pause, coarse, maxAniso }) {
   }
   function setSize(halfHeightPx) { ptsU.uH.value = spU.uH.value = halfHeightPx; }
   const rewindAt = (q) => win(q, ...BEATS.rewind);
-  return { group, update, cameraAt, setSize, rewindAt };
+  return { group, update, cameraAt, setSize, rewindAt, LAYERS, chip };
 }
