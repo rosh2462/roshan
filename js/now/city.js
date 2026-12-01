@@ -8,9 +8,9 @@
  *   a rewind; it lands straight; the lights come back              "In VR, you can undo it."
  *
  * Built the way the HiWi lab is: nothing to download (every building, window,
- * street, car and the fingertip is made here), one draw for the whole city,
- * and the motion done on the graphics card from a handful of numbers, so a
- * frame costs the page almost nothing. No scene lights are used (the shading
+ * street, tree, car and the finger are made here), a handful of draws for the
+ * whole city, and the motion done on the graphics card from a few numbers, so
+ * a frame costs the page almost nothing. No scene lights are used (the shading
  * is in these shaders), so nothing here changes the headset's programs.
  * Everything is a function of q (0..1), so scrolling back runs it backwards.
  */
@@ -50,6 +50,7 @@ export const LINES = [
 const brightAt = (q) => clamp(0.35 + 0.55 * win(q, 0.1, 0.18, 0.28, 0.34) + 0.35 * win(q, 0.66, 0.72, 0.77, 0.8) + 0.4 * smooth(seg(q, 0.92, 0.98)));
 
 /* where everything shares its light from: the wave that turns the city on, the blackout and the relight */
+const LIGHT_UNI = 'uniform float uOn, uBlack, uRe, uFl; uniform vec2 uBad;';
 const LIGHT_FN = `
   float cityLight(vec2 p) {
     float r = length(p), d = length(p - uBad);
@@ -59,98 +60,209 @@ const LIGHT_FN = `
     return max(on * (1.0 - off), re * 1.1) * uFl;
   }
   float hash3(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }`;
-const LIGHT_UNI = 'uniform float uOn, uBlack, uRe, uFl; uniform vec2 uBad;';
+// value noise, for skin and the like
+const NOISE_FN = `
+  float h31(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+  float vnoise(vec3 x) {
+    vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(mix(h31(i), h31(i + vec3(1, 0, 0)), f.x), mix(h31(i + vec3(0, 1, 0)), h31(i + vec3(1, 1, 0)), f.x), f.y),
+               mix(mix(h31(i + vec3(0, 0, 1)), h31(i + vec3(1, 0, 1)), f.x), mix(h31(i + vec3(0, 1, 1)), h31(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+  }`;
 
 export async function buildCity({ pause, coarse }) {
   const group = new THREE.Group(); group.visible = false;
   const lightU = { uOn: { value: 0 }, uBlack: { value: 0 }, uRe: { value: 0 }, uFl: { value: 1 }, uBad: { value: new THREE.Vector2() } };
   const common = { uT: { value: 0 }, uH: { value: 400 }, uFog: { value: 0 } };
 
-  /* ---------------- the city: one draw ---------------- */
+  /* ---------------- the plan: blocks, parks, buildings, their upper tiers and rooftop plant ---------------- */
   const NB = coarse ? 9 : 11, CELL = 1 / NB, ST = 0.18;
-  const bld = []; let seq = 0;
+  const parks = new Set();
+  for (let k = 0; k < 40 && parks.size < (coarse ? 4 : 6); k++) {
+    const bi = Math.floor(rand(k * 13.7 + 2) * NB), bj = Math.floor(rand(k * 17.3 + 5) * NB);
+    if (Math.hypot(bi + 0.5 - NB / 2, bj + 0.5 - NB / 2) > 1.6) parks.add(bi * NB + bj);    // not in the downtown
+  }
+  const bld = [], tiers = [], plant = [], trees = []; let seq = 0;
   for (let bi = 0; bi < NB; bi++) for (let bj = 0; bj < NB; bj++) {
     const x0 = -0.5 + bi * CELL + CELL * ST / 2, z0 = -0.5 + bj * CELL + CELL * ST / 2, s = CELL * (1 - ST);
+    if (parks.has(bi * NB + bj)) {          // a park: trees, a path through it
+      for (let t = 0; t < 26; t++) { const k = seq++; const tx = x0 + rand(k * 2.9) * s, tz = z0 + rand(k * 3.7) * s; if (Math.abs(tx - (x0 + s / 2)) < s * 0.06) continue; trees.push([tx, tz, 0.0035 + rand(k * 4.1) * 0.003]); }
+      continue;
+    }
     const kind = rand(bi * 31 + bj * 7), n = kind < 0.3 ? 2 : kind < 0.75 ? 3 : 4, cs = s / n;
     for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
       const k = seq++, r = rand(k * 3.3 + 1);
       if (r < 0.06) continue;
       const x = x0 + (i + 0.5) * cs, z = z0 + (j + 0.5) * cs, centre = Math.hypot(x, z);
       const h = (0.012 + Math.pow(rand(k * 5.1), 2.2) * 0.07) * (1.25 - centre * 0.9);
-      bld.push({ x, z, w: cs * (0.72 + rand(k * 7.7) * 0.18), d: cs * (0.72 + rand(k * 9.1) * 0.18), h, r });
+      const w = cs * (0.72 + rand(k * 7.7) * 0.18), d = cs * (0.72 + rand(k * 9.1) * 0.18);
+      bld.push({ x, z, w, d, h, r, k });
     }
   }
   const BAD = bld.reduce((b, c, i) => (Math.hypot(c.x - 0.06, c.z + 0.04) < Math.hypot(bld[b].x - 0.06, bld[b].z + 0.04) ? i : b), 0);
   bld[BAD].h = 0.075; lightU.uBad.value.set(bld[BAD].x, bld[BAD].z);
+  bld.forEach((b, i) => {
+    if (i === BAD) return;
+    const k = b.k;
+    // towers step back as they rise, and the tallest carry a spire
+    if (b.h > 0.04 && rand(k * 11.3) > 0.35) {
+      const t1 = 0.55 + rand(k * 12.1) * 0.2, h1 = b.h * (0.25 + rand(k * 12.9) * 0.2);
+      tiers.push({ x: b.x, z: b.z, w: b.w * t1, d: b.d * t1, y: b.h, h: h1, r: rand(k * 13.3) });
+      if (b.h > 0.06 && rand(k * 14.1) > 0.5) tiers.push({ x: b.x, z: b.z, w: b.w * t1 * 0.6, d: b.d * t1 * 0.6, y: b.h + h1, h: h1 * 0.6, r: rand(k * 14.7) });
+      if (b.h > 0.065) plant.push({ x: b.x, z: b.z, w: 0.0012, d: 0.0012, y: b.h + h1, h: 0.03, spire: 1 });
+    }
+    // rooftop plant: air handlers, a water tank or two
+    const np = 1 + Math.floor(rand(k * 15.1) * 3);
+    for (let p = 0; p < np; p++) {
+      const pw = b.w * (0.15 + rand(k * 16 + p) * 0.2), pd = b.d * (0.15 + rand(k * 17 + p) * 0.2);
+      plant.push({ x: b.x + (rand(k * 18 + p) - 0.5) * (b.w - pw) * 0.8, z: b.z + (rand(k * 19 + p) - 0.5) * (b.d - pd) * 0.8, w: pw, d: pd, y: b.h, h: 0.002 + rand(k * 20 + p) * 0.003 });
+    }
+  });
+
+  /* ---------------- the buildings: one shader for blocks, tiers and plant ----------------
+   * per instance: aB = (x, z, r, style), aY = (base height, kind: 0 building, 1 plant, 2 spire, lit share) */
   const box = new THREE.BoxGeometry(1, 1, 1); box.translate(0, 0.5, 0); box.deleteAttribute('uv');
-  const aB = new Float32Array(bld.length * 4);
-  bld.forEach((b, i) => aB.set([b.x, b.z, b.h, i === BAD ? -1 : b.r], i * 4));
-  box.setAttribute('aB', new THREE.InstancedBufferAttribute(aB, 4));
   const bU = { ...lightU, ...common, uForm: { value: 0 }, uBadL: { value: 0 }, uBadH: { value: 0 } };
   const bMat = new THREE.ShaderMaterial({
     uniforms: bU,
-    vertexShader: `attribute vec4 aB; uniform float uForm, uBadH;
-      varying vec3 vWP; varying vec3 vN; varying float vR; varying float vBad;
+    vertexShader: `attribute vec4 aB; attribute vec4 aY; uniform float uForm, uBadH;
+      varying vec3 vWP; varying vec3 vN; varying vec4 vB; varying vec4 vY; varying float vBad; varying vec3 vLoc;
       void main() {
-        vec3 p = position;
         float r = length(aB.xy);
-        float rise = clamp((uForm * 1.8 - (r / 0.72) * 0.8 - fract(abs(aB.w) * 7.31) * 0.15) / 0.35, 0.0, 1.0);
+        float rise = clamp((uForm * 1.8 - (r / 0.72) * 0.8 - fract(abs(aB.z) * 7.31) * 0.15) / 0.35, 0.0, 1.0);
         rise = rise * rise * (3.0 - 2.0 * rise);
-        vBad = step(aB.w, -0.5);
-        p.y *= max(1e-4, mix(rise, uBadH, vBad));
-        vec4 wp = modelMatrix * instanceMatrix * vec4(p, 1.0);
-        vWP = wp.xyz; vN = normalize(mat3(modelMatrix * instanceMatrix) * normal); vR = aB.w;
+        vBad = step(aB.z, -0.5);
+        rise = max(1e-4, mix(rise, uBadH, vBad));
+        vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
+        wp.y *= rise;                                   // the whole stack grows from the street
+        vWP = wp.xyz; vN = normalize(mat3(modelMatrix * instanceMatrix) * normal); vB = aB; vY = aY; vLoc = position;
         gl_Position = projectionMatrix * viewMatrix * wp;
       }`,
     fragmentShader: `${LIGHT_UNI} ${LIGHT_FN}
-      uniform float uT, uFog, uBadL; varying vec3 vWP; varying vec3 vN; varying float vR; varying float vBad;
+      uniform float uT, uFog, uBadL; varying vec3 vWP; varying vec3 vN; varying vec4 vB; varying vec4 vY; varying float vBad; varying vec3 vLoc;
       void main() {
         vec3 n = normalize(vN);
         float L = mix(cityLight(vWP.xz), uBadL, vBad);
         float side = 1.0 - step(0.5, abs(n.y)), roof = (1.0 - side) * step(0.0, n.y);
-        // facades: dark glass and concrete, a cool sky above and the warm street below
-        vec3 c = vec3(0.028, 0.032, 0.045) * (0.7 + 0.3 * n.y) + vec3(0.05, 0.065, 0.1) * max(dot(n, normalize(vec3(-0.5, 0.8, 0.3))), 0.0) * 0.6;
-        c += vec3(1.0, 0.6, 0.3) * L * 0.06 * (1.0 - smoothstep(0.0, 0.012, vWP.y)) * side;
-        // windows: floors of them, most dark, some lit warm, a few cool
-        float u = (abs(n.x) > 0.5 ? vWP.z : vWP.x) * 420.0, v = vWP.y * 520.0;
-        float w = step(0.32, fract(u)) * step(fract(u), 0.7) * step(0.34, fract(v)) * step(fract(v), 0.7);
-        float hw = hash3(vec3(floor(u), floor(v), vR * 91.0));
-        vec3 warm = mix(vec3(1.0, 0.72, 0.4), vec3(0.72, 0.84, 1.0), step(0.93, hw));
-        c += warm * w * step(0.6, hw) * side * L * (0.55 + 0.5 * fract(hw * 13.0));
-        // rooftops: a few small lights
-        vec2 rc = vWP.xz * 900.0;
-        float rl = step(0.86, hash3(vec3(floor(rc), vR * 17.0))) * step(0.25, fract(rc.x)) * step(fract(rc.x), 0.75) * step(0.25, fract(rc.y)) * step(fract(rc.y), 0.75);
-        c += vec3(1.0, 0.78, 0.5) * roof * L * (0.02 + rl * 0.8);
-        // the haze of a city at night, seen low and far
+        vec3 V = normalize(cameraPosition - vWP);
+        float style = vB.w, kind = vY.y;
+        // concrete and glass under a night sky: cool from above, the street's warmth from below, darker at the foot
+        vec3 base = mix(vec3(0.03, 0.033, 0.042), vec3(0.022, 0.03, 0.045), step(1.5, style));
+        vec3 c = base * (0.75 + 0.25 * n.y) + vec3(0.045, 0.06, 0.095) * max(dot(n, normalize(vec3(-0.5, 0.8, 0.3))), 0.0) * 0.6;
+        c *= 0.55 + 0.45 * smoothstep(0.0, 0.01, vWP.y);
+        c += vec3(1.0, 0.6, 0.3) * L * 0.07 * (1.0 - smoothstep(0.0, 0.014, vWP.y)) * side;
+        // glass catches the sky at a glance
+        c += vec3(0.04, 0.055, 0.09) * pow(1.0 - max(dot(n, V), 0.0), 4.0) * side * (0.4 + 0.6 * step(1.5, style));
+        if (kind < 0.5) {
+          // windows, in the building's own rhythm: 0 punched grid, 1 ribbons, 2 curtain wall
+          float dens = 360.0 + fract(abs(vB.z) * 41.0) * 220.0;
+          float u = (abs(n.x) > 0.5 ? vWP.z : vWP.x) * dens, v = vWP.y * 520.0;
+          float wx = style < 0.5 ? step(0.3, fract(u)) * step(fract(u), 0.72) : style < 1.5 ? step(0.08, fract(u * 0.25)) : step(0.06, fract(u));
+          float wy = style < 1.5 ? step(0.32, fract(v)) * step(fract(v), 0.72) : step(0.1, fract(v));
+          float w = wx * wy;
+          float cellU = style < 1.5 && style > 0.5 ? floor(u * 0.25) : floor(u);
+          float hw = hash3(vec3(cellU, floor(v), vB.z * 91.0));
+          float floorLit = step(0.93, hash3(vec3(0.0, floor(v), vB.z * 13.0)));          // the odd fully lit floor
+          float lit = max(step(1.0 - vY.w, hw), floorLit);
+          vec3 warm = mix(vec3(1.0, 0.72, 0.42), vec3(0.74, 0.86, 1.0), step(0.9, hash3(vec3(cellU, floor(v), 3.0 + vB.z))));
+          warm = mix(warm, vec3(1.0, 0.86, 0.66), step(1.5, style) * 0.5);
+          c += warm * w * lit * side * L * (0.34 + 0.38 * fract(hw * 13.0));
+          // mullions and a parapet line at the top
+          c *= 1.0 - 0.25 * side * step(0.9, fract(u * 0.125)) * step(1.5, style);
+          c += vec3(0.05, 0.05, 0.06) * side * smoothstep(0.985, 1.0, vLoc.y);
+          // roofs: dark membrane, a few small lights
+          vec2 rc = vWP.xz * 900.0;
+          float rl = step(0.88, hash3(vec3(floor(rc), vB.z * 17.0))) * step(0.25, fract(rc.x)) * step(fract(rc.x), 0.75) * step(0.25, fract(rc.y)) * step(fract(rc.y), 0.75);
+          c = mix(c, vec3(0.025, 0.026, 0.03) + vec3(1.0, 0.78, 0.5) * L * (0.015 + rl * 0.7), roof);
+        } else if (kind < 1.5) {
+          // rooftop plant: grey metal, catching the sky and a little of the city's glow
+          c = vec3(0.05, 0.052, 0.058) * (0.6 + 0.4 * n.y) + vec3(1.0, 0.7, 0.4) * L * 0.02;
+        } else {
+          // a spire: dark, with a light at its tip that blinks red
+          c = vec3(0.04, 0.042, 0.05);
+          c += vec3(1.0, 0.08, 0.04) * smoothstep(0.92, 1.0, vLoc.y) * L * (0.6 + 1.6 * step(0.5, fract(uT * 0.45 + vB.z)));
+        }
         float f = 1.0 - exp(-length(vWP - cameraPosition) * uFog);
         c = mix(c, vec3(0.09, 0.07, 0.06) * (0.3 + 0.7 * uOn), f);
         gl_FragColor = vec4(c, 1.0);
       }`,
   });
-  const city = new THREE.InstancedMesh(box, bMat, bld.length); city.frustumCulled = false;
   const M = new THREE.Matrix4(), Qn = new THREE.Quaternion(), E = new THREE.Euler();
-  bld.forEach((b, i) => city.setMatrixAt(i, M.compose(V(b.x, 0, b.z), Qn.identity(), V(b.w, b.h, b.d))));
-  group.add(city);
+  function instanced(list, toB, toY, toM) {
+    const geo = box.clone();
+    const aB = new Float32Array(list.length * 4), aY = new Float32Array(list.length * 4);
+    list.forEach((b, i) => { aB.set(toB(b, i), i * 4); aY.set(toY(b, i), i * 4); });
+    geo.setAttribute('aB', new THREE.InstancedBufferAttribute(aB, 4)); geo.setAttribute('aY', new THREE.InstancedBufferAttribute(aY, 4));
+    const m = new THREE.InstancedMesh(geo, bMat, list.length); m.frustumCulled = false;
+    list.forEach((b, i) => m.setMatrixAt(i, toM(b)));
+    group.add(m); return m;
+  }
+  const style = (r) => (r < 0.45 ? 0 : r < 0.75 ? 1 : 2);
+  const city = instanced(bld,
+    (b, i) => [b.x, b.z, i === BAD ? -1 : b.r, style(rand(b.k * 21.7))],
+    (b) => [0, 0, 0, 0.28 + rand(b.k * 22.3) * 0.3],
+    (b) => M.compose(V(b.x, 0, b.z), Qn.identity(), V(b.w, b.h, b.d)));
+  instanced(tiers, (t) => [t.x, t.z, t.r, style(rand(t.r * 99))], (t) => [t.y, 0, 0, 0.3 + t.r * 0.3], (t) => M.compose(V(t.x, t.y, t.z), Qn.identity(), V(t.w, t.h, t.d)));
+  instanced(plant, (p) => [p.x, p.z, rand(p.x * 77 + p.z * 31), 0], (p) => [p.y, p.spire ? 2 : 1, 0, 0], (p) => M.compose(V(p.x, p.y, p.z), Qn.identity(), V(p.w, p.h, p.d)));
   await pause();
 
-  /* the ground: dark, glowing streets, and the chip's edge (a seal ring and a row of gold contacts) */
-  const gU = { ...lightU, ...common, uChip: { value: 0 } };
+  /* trees in the parks: small dark crowns, lit from below by the paths */
+  if (trees.length) {
+    const tg = new THREE.IcosahedronGeometry(1, 1); tg.deleteAttribute('uv');
+    const tm = new THREE.InstancedMesh(tg, new THREE.ShaderMaterial({
+      uniforms: { ...lightU, uForm: bU.uForm },
+      vertexShader: `uniform float uForm; varying vec3 vWP; varying vec3 vN;
+        void main() { vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0); wp.y *= smoothstep(0.3, 0.9, uForm); vWP = wp.xyz; vN = normalize(mat3(modelMatrix * instanceMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * wp; }`,
+      fragmentShader: `${LIGHT_UNI} ${LIGHT_FN} varying vec3 vWP; varying vec3 vN;
+        void main() { vec3 n = normalize(vN); float L = cityLight(vWP.xz);
+          vec3 c = vec3(0.016, 0.03, 0.02) * (0.6 + 0.4 * n.y) + vec3(0.9, 0.6, 0.3) * L * 0.05 * max(-n.y + 0.4, 0.0) + vec3(0.02, 0.05, 0.03) * hash3(floor(vWP * 3000.0)) * 0.5;
+          gl_FragColor = vec4(c, 1.0); }`,
+    }), trees.length);
+    trees.forEach(([x, z, s], i) => tm.setMatrixAt(i, M.compose(V(x, s * 1.1, z), Qn.identity(), V(s, s * 0.9, s))));
+    tm.frustumCulled = false; group.add(tm);
+  }
+
+  /* the ground: streets with lane lines and crossings, pavements, pools of lamp light, parks,
+     and the chip's edge (a seal ring and a row of gold contacts) */
+  const parkList = [...parks].map((v) => new THREE.Vector2(Math.floor(v / NB), v % NB));
+  while (parkList.length < 6) parkList.push(new THREE.Vector2(-9, -9));
+  const gU = { ...lightU, ...common, uChip: { value: 0 }, uParks: { value: parkList } };
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(1.34, 1.34), new THREE.ShaderMaterial({
     uniforms: gU,
     vertexShader: 'varying vec3 vWP; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vWP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: `${LIGHT_UNI} ${LIGHT_FN}
-      uniform float uT, uFog, uChip; varying vec3 vWP;
+      uniform float uT, uFog, uChip; uniform vec2 uParks[6]; varying vec3 vWP;
       void main() {
         vec2 p = vWP.xz; float L = cityLight(p);
-        vec2 g = fract((p + 0.5) * ${NB}.0), gw = fwidth((p + 0.5) * ${NB}.0);
+        vec2 q = (p + 0.5) * ${NB}.0, g = fract(q), gw = fwidth(q), id = floor(q);
         float sw = ${(ST / 2).toFixed(3)};
-        float av = 1.0 - smoothstep(0.0, sw + gw.x, min(g.x, 1.0 - g.x)) * smoothstep(0.0, sw + gw.y, min(g.y, 1.0 - g.y));
         float m = max(abs(p.x), abs(p.y)), fm = fwidth(m);
         float inside = 1.0 - smoothstep(0.5, 0.5 + fm, m);
+        vec2 e = min(g, 1.0 - g);                                    // distance into the block from its edge
+        float rx = 1.0 - smoothstep(sw - gw.x, sw + gw.x, e.x), ry = 1.0 - smoothstep(sw - gw.y, sw + gw.y, e.y);
+        float road = max(rx, ry), xing = rx * ry;
+        float park = 0.0; for (int i = 0; i < 6; i++) park = max(park, 1.0 - step(0.5, length(id - uParks[i])));
         vec3 c = vec3(0.014, 0.016, 0.022);
-        vec2 cl = abs(g - 0.5); float mid = max(smoothstep(0.5 - gw.x * 1.5, 0.5, cl.x), smoothstep(0.5 - gw.y * 1.5, 0.5, cl.y));
-        float lamps = 0.5 + 0.5 * step(0.5, fract((p.x + p.y) * 160.0));
-        c += vec3(1.0, 0.6, 0.28) * av * inside * L * (0.05 + 0.85 * mid * lamps);
+        // pavements: a slightly lighter strip round each block
+        float pave = (1.0 - road) * (1.0 - smoothstep(sw + 0.035, sw + 0.035 + gw.x, min(e.x, e.y)));
+        c += vec3(0.02, 0.02, 0.024) * pave;
+        // parks: dark grass, a lit path
+        c = mix(c, vec3(0.012, 0.022, 0.014), park * (1.0 - road) * (1.0 - pave));
+        c += vec3(1.0, 0.7, 0.4) * park * L * 0.25 * (1.0 - smoothstep(0.0, 0.015 + gw.x, abs(g.x - 0.5)));
+        // lane lines (dashed) and zebra crossings at every junction
+        vec2 cl = abs(g - 0.5);
+        float laneX = rx * (1.0 - ry) * (1.0 - smoothstep(0.0, gw.x * 1.2, abs(e.x))) * step(0.5, fract(q.y * 8.0));
+        float laneY = ry * (1.0 - rx) * (1.0 - smoothstep(0.0, gw.y * 1.2, abs(e.y))) * step(0.5, fract(q.x * 8.0));
+        float zx = rx * smoothstep(sw * 0.35, sw * 0.35 + gw.y, e.y) * (1.0 - smoothstep(sw - gw.y, sw, e.y)) * step(0.5, fract(q.x * 70.0));
+        float zy = ry * smoothstep(sw * 0.35, sw * 0.35 + gw.x, e.x) * (1.0 - smoothstep(sw - gw.x, sw, e.x)) * step(0.5, fract(q.y * 70.0));
+        c += vec3(0.5, 0.48, 0.42) * (laneX + laneY) * (0.05 + 0.25 * L) * inside;
+        c += vec3(0.5, 0.5, 0.48) * (zx + zy) * (1.0 - xing) * (0.03 + 0.22 * L) * inside;
+        // street lamps along each pavement edge, and the warm pools they throw
+        float lampLine = max(1.0 - smoothstep(0.0, 0.02, abs(e.x - sw)), 1.0 - smoothstep(0.0, 0.02, abs(e.y - sw))) * (1.0 - xing);
+        float spacing = abs(e.x - sw) < abs(e.y - sw) ? q.y : q.x;
+        float ls = (fract(spacing * 4.0) - 0.5) * 6.0; float lamp = exp(-ls * ls);
+        float pool = (1.0 - smoothstep(0.0, sw * 0.9, min(abs(e.x - sw), abs(e.y - sw)))) * (0.35 + 0.65 * lamp);
+        c += vec3(1.0, 0.62, 0.3) * road * inside * L * (0.05 + 0.5 * pool);
+        c += vec3(1.0, 0.78, 0.5) * inside * L * lampLine * lamp * 0.9;
         // the chip's border: a silver seal ring, then gold contacts all round
         float ring = smoothstep(0.508, 0.508 + fm, m) * (1.0 - smoothstep(0.522, 0.522 + fm, m));
         float band = smoothstep(0.545, 0.545 + fm, m) * (1.0 - smoothstep(0.6, 0.6 + fm, m));
@@ -170,8 +282,8 @@ export async function buildCity({ pause, coarse }) {
   slab.position.y = -0.0202; group.add(slab);
 
   /* traffic: headlights one way, tail lights the other */
-  const NC = coarse ? 500 : 900;
-  const cars = (() => {
+  const NC = coarse ? 500 : 1000;
+  {
     const a = new Float32Array(NC * 4);
     for (let i = 0; i < NC; i++) a.set([Math.floor(rand(i * 1.7) * (NB - 1)) + 1, rand(i * 2.3) < 0.5 ? 0 : 1, rand(i * 3.1), (0.3 + rand(i * 4.7)) * (rand(i * 5.9) < 0.5 ? -1 : 1)], i * 4);
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NC * 3), 3)); g.setAttribute('aC', new THREE.BufferAttribute(a, 4));
@@ -187,8 +299,8 @@ export async function buildCity({ pause, coarse }) {
         }`,
       fragmentShader: 'varying float vA; varying vec3 vC; void main(){ vec2 d = gl_PointCoord - 0.5; float a = vA * exp(-dot(d,d)*14.0); if (a < 0.01) discard; gl_FragColor = vec4(vC * a * 1.4, 1.0); }',
     }));
-    m.frustumCulled = false; group.add(m); return m;
-  })();
+    m.frustumCulled = false; group.add(m);
+  }
 
   /* the light it is made from: a warm cloud that comes down and becomes the buildings */
   const NR = coarse ? 8000 : 14000;
@@ -219,72 +331,124 @@ export async function buildCity({ pause, coarse }) {
   })();
   await pause();
 
-  /* ---------------- a fingertip, drawn in light (like the headset at the start) ----------------
-   * Modelled directly: an elliptical finger with a rounded tip, a nail plate with its
-   * cuticle, half-moon and free edge, and the crease of the last joint. The chip lies on the nail. */
-  const NF = coarse ? 34000 : 60000;
-  const finger = await (async () => {
-    const RX = 1.0, RY = 0.78, CY = -0.11 - RY, TIP = 1.0, CAP = 0.95;
-    const surf = (z, th) => {   // a point on the skin, and its normal
-      let sx = 1, sz = 0;
-      if (z > TIP) { const u = Math.min(1, (z - TIP) / CAP); sx = Math.sqrt(Math.max(0, 1 - u * u)); sz = u; }
-      const taper = 1 - 0.05 * smooth(seg(z, -2.2, 1.0)) - 0.03 * Math.exp(-((z + 1.7) ** 2) * 6);  // narrower at the joint
-      const pad = Math.sin(th) < 0 ? 1 + 0.08 * Math.exp(-((z - 0.5) ** 2) * 1.5) : 1;            // the soft pad underneath
-      const x = RX * taper * sx * Math.cos(th), y = CY + RY * taper * sx * Math.sin(th) * pad;
-      return [x, y, z, V(x / (RX * RX), (y - CY) / (RY * RY), sz * 1.2).normalize()];
-    };
-    const pos = new Float32Array(NF * 3), nor = new Float32Array(NF * 3), kind = new Float32Array(NF), sc = new Float32Array(NF * 3);
-    const nailTop = (x, z) => surf(z, Math.acos(clamp(x / RX, -1, 1)))[1] + 0.06;
-    const cuticle = (x) => -0.62 + 0.28 * (x / 0.74) ** 2;      // the nail's base, curved
-    for (let i = 0; i < NF; i++) {
-      const f = rand(i * 1.31);
-      let x, y, z, nrm, k = 0;
-      if (f < 0.66) {                       // skin
-        z = lerp(-5.2, TIP + CAP, Math.pow(rand(i * 2.17), 0.7));
-        [x, y, z, nrm] = surf(z, rand(i * 3.71) * Math.PI * 2);
-        if (Math.abs(x) < 0.76 && y > CY + RY * 0.55 && z > cuticle(x) - 0.02 && z < TIP + CAP * 0.55) { y -= 0.01; k = 0.6; }   // under the nail
-      } else if (f < 0.9) {                 // the nail plate
-        x = (rand(i * 4.3) - 0.5) * 1.48; z = lerp(cuticle(x), TIP + 0.42, rand(i * 5.9));
-        y = nailTop(x, Math.min(z, TIP + 0.4)); nrm = V(x * 0.4, 1, 0).normalize(); k = 1;
-        if (z < cuticle(x) + 0.32 * (1 - (x / 0.74) ** 2)) k = 1.5;   // the half-moon
-        if (z > TIP + 0.25) k = 1.7;                                 // the free edge, whiter
-      } else if (f < 0.97) {                // its outline: cuticle and side folds
-        const s = rand(i * 6.1);
-        if (s < 0.55) { x = (rand(i * 7.3) - 0.5) * 1.48; z = cuticle(x); } else { x = (s < 0.78 ? -1 : 1) * 0.74; z = lerp(cuticle(x), TIP + 0.42, rand(i * 8.1)); }
-        y = nailTop(x, Math.min(z, TIP + 0.4)) + 0.004; nrm = V(0, 1, 0); k = 2;
-      } else {                              // the crease of the last joint
-        const th = Math.PI * (0.2 + 0.6 * rand(i * 9.7));
-        [x, y, z, nrm] = surf(-1.7 + (Math.floor(rand(i * 10.1) * 3) - 1) * 0.06 + Math.sin(th * 5) * 0.015, th); k = 2.4;
+  /* ---------------- a fingertip ----------------
+   * One surface, as a finger is: the nail is part of it, a domed plate about two thirds of the
+   * finger's width that runs to the tip and ends in a pale free edge; the skin folds over its
+   * base (the cuticle) and its sides. Lit like a studio photograph of a hand: a soft key from
+   * above that runs a long highlight down the nail, a little fill, true skin and nail colours.
+   * The knuckle below it has its folds, and the skin its fine criss-cross lines. The chip sits
+   * small on the middle of the nail. It forms out of the dark with a fine dissolve. */
+  const FS = 2.2;                                          // a fingertip is two to three times a big chip's width
+  const RX = 1.0, RY = 0.8, CY = -0.11 - RY, TIP = 1.0, CAP = 0.95;
+  const NW = 0.66, NCUT = -0.3, NEND = TIP + CAP * 0.78;   // the nail: half width, base, end
+  const nailHalf = (z) => (z < TIP - 0.15 ? NW : NW * Math.sqrt(Math.max(0, 1 - ((z - TIP + 0.15) / (NEND - TIP + 0.15)) ** 2)));
+  const cut = (x) => NCUT + 0.24 * (x / NW) ** 2;          // the cuticle, curved
+  const nailAt = (x, z, y) => {                            // 0..1 inside the nail, and the fold just outside it
+    if (y < CY + RY * 0.2) return [0, 0];
+    const inside = Math.min(nailHalf(z) - Math.abs(x), z - cut(x));
+    const m = smooth(clamp(inside / 0.04 + 0.5));
+    const fz = (inside + 0.03) / 0.028, fold = Math.exp(-fz * fz) * (z < NEND - 0.1 ? 1 : 0);
+    return [m, fold];
+  };
+  const surf = (z, th) => {
+    let sx = 1, sz = 0;
+    if (z > TIP) { const u = Math.min(1, (z - TIP) / CAP); sx = Math.sqrt(Math.max(0, 1 - u * u)); sz = u; }
+    const kn = Math.exp(-(((z + 2.0) / 0.45) ** 2));        // the knuckle, a little fuller
+    const taper = 1 - 0.06 * smooth(seg(z, -2.4, 1.6)) + 0.03 * kn;
+    const pad = Math.sin(th) < 0 ? 1 + 0.12 * Math.exp(-((z - 0.6) ** 2) * 1.2) : 1;
+    return [RX * taper * sx * Math.cos(th), CY + RY * taper * sx * Math.sin(th) * pad, z, sx];
+  };
+  const fingerU = { uK: { value: 0 }, uGlow: { value: 0 }, uT: common.uT };
+  const finger = new THREE.Group(); finger.scale.setScalar(FS); group.add(finger);
+  // the nail's crown (-0.11 + 0.075 before scaling), at its middle, just under the chip
+  const NMID = (NCUT + NEND) / 2 - 0.12;
+  finger.position.set(0, -0.0402 + 0.035 * FS, -NMID * FS);
+  {
+    const NZ = coarse ? 140 : 220, NT = coarse ? 96 : 150, pos = [], nl = [], idx = [];
+    for (let i = 0; i <= NZ; i++) {
+      const u = i / NZ, z = lerp(-5.4, TIP + CAP * 0.9995, 1 - Math.pow(1 - u, 1.7));
+      for (let j = 0; j <= NT; j++) {
+        const th = (j / NT) * Math.PI * 2;
+        const [x, y, zz, sx] = surf(z, th);
+        const [m, fold] = nailAt(x, zz, y);
+        // the nail plate is domed across; the skin is raised a little where it folds over the nail
+        const hw = Math.max(0.05, nailHalf(zz));
+        const lift = (0.022 + 0.055 * Math.max(0, 1 - (x / hw) ** 2)) * m * Math.min(1, sx * 2.5) + 0.014 * fold;
+        const nx = x / (RX * RX), ny = (y - CY) / (RY * RY), nn = Math.hypot(nx, ny) || 1;
+        pos.push(x + (nx / nn) * lift, y + (ny / nn) * lift, zz);
+        nl.push(m, fold);
       }
-      pos.set([x, y, z], i * 3); nor.set([nrm.x, nrm.y, nrm.z], i * 3); kind[i] = k;
-      sc.set([(rand(i * 11.1) - 0.5) * 2.4, (rand(i * 12.7) - 0.3) * 2.4, (rand(i * 13.9) - 0.5) * 2.4], i * 3);
-      if ((i & 8191) === 8191) await pause();
     }
+    // wound so the outside faces out (z runs along the finger, the angle round it)
+    for (let i = 0; i < NZ; i++) for (let j = 0; j < NT; j++) { const a = i * (NT + 1) + j, b = a + NT + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-    g.setAttribute('aK', new THREE.BufferAttribute(kind, 1)); g.setAttribute('aS', new THREE.BufferAttribute(sc, 3));
-    const u = { uA: { value: 0 }, uK: { value: 0 }, uH: common.uH };
-    const m = new THREE.Points(g, new THREE.ShaderMaterial({
-      uniforms: u, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-      vertexShader: `attribute float aK; attribute vec3 aS; uniform float uA, uK, uH; varying float vA; varying vec3 vC;
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aNail', new THREE.Float32BufferAttribute(nl, 2));
+    g.setIndex(idx); g.computeVertexNormals();
+    const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
+      uniforms: fingerU,
+      vertexShader: `attribute vec2 aNail; varying vec3 vWP; varying vec3 vN; varying vec3 vL; varying vec2 vNail;
+        void main(){ vL = position; vNail = aNail; vec4 w = modelMatrix * vec4(position, 1.0); vWP = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`,
+      fragmentShader: `uniform float uK, uGlow, uT; varying vec3 vWP; varying vec3 vN; varying vec3 vL; varying vec2 vNail;
+        ${NOISE_FN}
+        vec3 bump(vec3 n, float h) {
+          vec3 dpx = dFdx(vWP), dpy = dFdy(vWP); float dhx = dFdx(h), dhy = dFdy(h);
+          vec3 r1 = cross(dpy, n), r2 = cross(n, dpx); float det = dot(dpx, r1);
+          return normalize(abs(det) * n - sign(det) * (dhx * r1 + dhy * r2));
+        }
+        float wrap(float x, float w) { return max(0.0, (x + w) / (1.0 + w)); }
         void main() {
-          float k = clamp(uK * 1.5 - fract(aS.x * 7.13 + aS.z) * 0.5, 0.0, 1.0); float e = 1.0 - (1.0 - k) * (1.0 - k) * (1.0 - k);
-          vec3 p = position + aS * (1.0 - e);
-          vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv;
-          vec3 nr = normalMatrix * normal; vec3 nn = length(nr) > 1e-6 ? normalize(nr) : vec3(0.0, 0.0, 1.0);
-          float rim = 1.0 - abs(dot(nn, normalize(-mv.xyz))); rim *= rim;
-          float fade = smoothstep(-5.2, -2.4, position.z);                         // the finger fades away from the tip
-          float b = aK < 0.5 ? 0.1 + 0.85 * rim : aK < 0.9 ? 0.05 + 0.25 * rim : aK < 1.2 ? 0.16 + 0.4 * rim : aK < 1.6 ? 0.3 : aK < 1.8 ? 0.42 : aK < 2.2 ? 0.7 : 0.35;
-          vA = uA * fade * b * smoothstep(0.0, 0.25, k);
-          vC = aK < 0.9 ? mix(vec3(0.6, 0.72, 1.0), vec3(1.0, 0.9, 0.84), rim) : vec3(0.92, 0.95, 1.0);
-          gl_PointSize = clamp(0.011 * projectionMatrix[1][1] * uH / -mv.z, 1.0, 3.0);
+          // comes out of the dark: light runs along it from the tip back
+          float front = mix(3.2, -5.6, uK), reveal = smoothstep(front - 1.4, front, vL.z);
+          float edge = 0.0;
+          float nail = vNail.x, fold = vNail.y;
+          vec3 n = normalize(vN), V = normalize(cameraPosition - vWP);
+          float top = smoothstep(-0.6, -0.2, vL.y);
+          // skin relief: fine criss-cross lines and pores; the knuckle's folds
+          float aa = 1.0 - smoothstep(0.4, 1.2, fwidth(vL.z * 60.0));         // lines fade out before they would shimmer
+          float cross1 = vnoise(vec3((vL.x + vL.z) * 130.0, (vL.x - vL.z) * 12.0, vL.y * 20.0));
+          float cross2 = vnoise(vec3((vL.x - vL.z) * 130.0, (vL.x + vL.z) * 12.0, vL.y * 20.0 + 7.0));
+          float kz = (vL.z + 2.0) / 0.34, kx = vL.x / 0.7;
+          float knk = exp(-kz * kz - kx * kx) * top;
+          float folds = sin(vL.z * 55.0 + sin(vL.x * 6.0) * 1.6 + vnoise(vL * 6.0) * 2.5) * 0.5 + 0.5;
+          float h = ((cross1 + cross2) * 0.35 * aa + vnoise(vL * 300.0) * 0.25) * (1.0 - nail)
+                  - knk * (0.5 + 0.9 * folds * aa)
+                  + vnoise(vec3(vL.x * 80.0, vL.z * 3.0, 0.0)) * 0.1 * nail;
+          n = bump(n, h * 0.0045);
+          // colours: peach skin, pinker at the tip and round the nail; a pink nail bed,
+          // its pale half-moon at the base and the white free edge at the tip
+          vec3 skin = vec3(0.74, 0.43, 0.31) * (0.92 + 0.16 * vnoise(vL * 3.0));
+          skin = mix(skin, vec3(0.74, 0.37, 0.3), fold * 0.7 + smoothstep(0.6, 1.6, vL.z) * 0.35);
+          skin *= 1.0 - 0.12 * knk;
+          float free = smoothstep(${(NEND - 0.24).toFixed(3)}, ${(NEND - 0.14).toFixed(3)}, vL.z);
+          float moon = (1.0 - smoothstep(0.26, 0.32, length(vec2(vL.x / ${NW.toFixed(2)}, (vL.z - ${NCUT.toFixed(2)}) * 2.6)))) * (1.0 - free);
+          vec3 plate = vec3(0.8, 0.47, 0.45) * (0.95 + 0.08 * vnoise(vL * 6.0));
+          plate = mix(plate, vec3(0.86, 0.66, 0.63), moon * 0.7);
+          plate = mix(plate, vec3(0.92, 0.85, 0.8), free);
+          vec3 alb = mix(skin, plate, nail);
+          // studio light: a soft key from above (warm white), a gentle fill, a faint rim; the chip's own glow
+          vec3 K = normalize(vec3(-0.25, 0.9, 0.35)), F = normalize(vec3(0.85, 0.35, 0.2)), B = normalize(vec3(0.3, 0.4, -0.85));
+          vec3 C = vec3(0.0, 0.03, 0.0) - vWP; float cd = length(C); C /= cd;
+          float nk = dot(n, K);
+          vec3 diff = vec3(wrap(nk, 0.5), wrap(nk, 0.26), wrap(nk, 0.18)) * vec3(1.0, 0.97, 0.93) * 0.6;
+          diff += vec3(0.9, 0.95, 1.0) * wrap(dot(n, F), 0.3) * 0.16 + vec3(0.9, 0.95, 1.0) * 0.06;
+          diff += vec3(1.0, 0.62, 0.32) * wrap(dot(n, C), 0.3) * uGlow * 0.3 / (1.0 + cd * cd * 3.0);
+          vec3 c = alb * diff;
+          float fr = 1.0 - max(dot(n, V), 0.0);
+          c += vec3(0.85, 0.9, 1.0) * pow(fr, 3.0) * max(dot(n, B), 0.0) * 0.12;
+          // skin: a soft sheen; the nail: glossy, with the long highlight of the key running down it
+          vec3 R = reflect(-V, n); float rk = dot(R, K);
+          c += vec3(1.0, 0.97, 0.94) * (1.0 - nail) * smoothstep(0.75, 0.98, rk) * 0.05;
+          c += vec3(1.0, 0.98, 0.96) * nail * (smoothstep(0.985, 0.998, rk) * 0.42 + smoothstep(0.88, 0.99, rk) * 0.08 + pow(fr, 4.0) * 0.07);
+          c += vec3(1.0, 0.65, 0.32) * nail * smoothstep(0.7, 0.95, dot(R, C)) * uGlow * 0.15;
+          // the thin shadow where the skin tucks over the nail's edge
+          c *= 1.0 - 0.45 * smoothstep(0.2, 0.7, fold) * (1.0 - smoothstep(0.1, 0.6, nail)) * (1.0 - smoothstep(0.75, 1.0, fold));
+          c *= smoothstep(-4.9, -2.7, vL.z);                                      // into the dark, below the knuckle
+          c *= reveal;
+          gl_FragColor = vec4(c, 1.0);
         }`,
-      fragmentShader: 'varying float vA; varying vec3 vC; void main(){ vec2 d = gl_PointCoord - 0.5; float a = vA * exp(-dot(d,d)*14.0); if (a < 0.004) discard; gl_FragColor = vec4(vC * a, 1.0); }',
     }));
-    // a real fingertip is about twice as wide as a large chip: the chip sits well inside the nail
-    m.scale.setScalar(1.55); m.position.y = 0.038;   // the nail (top at -0.05 before scaling) just under the chip
-    m.frustumCulled = false; group.add(m); return { m, u };
-  })();
+    mesh.frustumCulled = false; finger.add(mesh);
+  }
   await pause();
 
   /* sparks where the crooked block lands */
@@ -330,9 +494,10 @@ export async function buildCity({ pause, coarse }) {
     sparkU.uT.value = seg(q, 0.745, 0.79); sparks.visible = q > 0.745 && q < 0.79;
     // the chip: its contacts catch a sweep of light while it is named
     gU.uChip.value = win(q, 0.44, 0.52, 0.6, 0.66);
-    // the fingertip gathers as we pull up and lets go as we come back down
-    finger.u.uK.value = seg(q, 0.29, 0.41); finger.u.uA.value = smooth(seg(q, 0.29, 0.37)) * (1 - smooth(seg(q, 0.62, 0.67)));
-    finger.m.visible = finger.u.uA.value > 0.002;
+    // the finger forms out of the dark as we pull up, and goes as we come back down
+    fingerU.uK.value = smooth(seg(q, 0.335, 0.43)) * (1 - smooth(seg(q, 0.62, 0.68)));
+    fingerU.uGlow.value = lightU.uOn.value;
+    finger.visible = fingerU.uK.value > 0.001;
     // haze only when we are low among the buildings
     common.uFog.value = 1.6 * win(q, 0.08, 0.16, 0.27, 0.33) + 0.5 * win(q, 0.66, 0.72, 0.86, 0.95);
   }
@@ -344,8 +509,8 @@ export async function buildCity({ pause, coarse }) {
     [0.1, 0.72, 0.42, Math.log(0.78), 0.03, 0.01, -0.03],
     [0.2, 0.32, 0.12, Math.log(0.45), 0.0, 0.03, -0.1],   // the flyover, low between the towers
     [0.27, 0.18, 0.2, Math.log(0.5), 0.0, 0.02, -0.08],
-    [0.4, 0.55, 0.62, Math.log(9.2), 0.0, -0.8, -1.4],    // pulled right up: a fingertip
-    [0.47, 0.5, 0.75, Math.log(7.8), 0.0, -0.7, -1.0],
+    [0.4, 0.5, 0.92, Math.log(13.5), 0.0, -1.1, -1.9],    // pulled right up: a fingertip
+    [0.47, 0.45, 1.0, Math.log(11.0), 0.0, -0.9, -1.4],
     [0.55, 0.3, 1.32, Math.log(2.3), 0.0, 0.0, 0.0],      // from above: a chip
     [0.64, 0.42, 1.25, Math.log(2.1), 0.0, 0.0, 0.0],
     [0.71, 0.9, 0.62, Math.log(0.95), 0.03, 0.0, -0.02],  // back over the city
@@ -367,6 +532,6 @@ export async function buildCity({ pause, coarse }) {
   }
   function setSize(halfHeightPx) { common.uH.value = halfHeightPx; }
   const rewindAt = (q) => win(q, 0.845, 0.855, 0.885, 0.895);
-  function showAll() { group.traverse((o) => { o.visible = true; }); }
+  function showAll() { group.traverse((o) => { o.visible = true; }); fingerU.uK.value = 1; }
   return { group, update, cameraAt, setSize, rewindAt, brightAt, showAll };
 }
