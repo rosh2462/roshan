@@ -1,0 +1,185 @@
+/* Chapter 06's post-processing, built for integrated GPUs (the way js/lab/post.js is).
+ *
+ * The scene draws once into a plain half-float target (no multisampling: on a
+ * laptop's integrated graphics that alone halved the frame rate). A small,
+ * blurred copy of its bright parts is the glow: a quarter-size and a
+ * sixteenth-size layer, a handful of passes, nearly all of them tiny. One
+ * full-size pass then does everything else at once: adds the glow, the grade
+ * (the vignette and grain inside the lens, the cold, ghosted look of the
+ * rewind), the tone mapping and the sRGB encode. FXAA smooths the edges last,
+ * where the screen's own pixel density doesn't.
+ *
+ * Fewer, smaller programs also means less to compile while the page loads.
+ */
+import * as THREE from 'three';
+import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+
+const VERT = /* glsl */ `
+  varying vec2 vUv;
+  void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
+
+// The bright parts, at a quarter of the size (four bilinear taps average a 4x4 block).
+// Anything not a number, or extreme, is dropped here, so the glow can never smear it into blocks.
+const BRIGHT = /* glsl */ `
+  uniform sampler2D tDiffuse;
+  uniform vec2 uTexel;
+  uniform float uThreshold;
+  varying vec2 vUv;
+  // every pixel of the 4x4 block is kept only if it is bright itself, before they are averaged, so a
+  // small bright point (a lit window, a speck of light) still glows instead of being averaged away
+  void main() {
+    vec3 s = vec3(0.0);
+    for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) {
+      vec3 c = clamp(texture2D(tDiffuse, vUv + uTexel * vec2(float(i) - 1.5, float(j) - 1.5)).rgb, vec3(0.0), vec3(24.0));
+      s += c * smoothstep(uThreshold, uThreshold + 0.08, dot(c, vec3(0.299, 0.587, 0.114)));
+    }
+    gl_FragColor = vec4(s * 0.0625, 1.0);
+  }`;
+
+const DOWN = /* glsl */ `
+  uniform sampler2D tDiffuse;
+  uniform vec2 uTexel;
+  varying vec2 vUv;
+  void main() {
+    vec3 c = texture2D(tDiffuse, vUv + uTexel * vec2(-1.0, -1.0)).rgb + texture2D(tDiffuse, vUv + uTexel * vec2(1.0, -1.0)).rgb
+           + texture2D(tDiffuse, vUv + uTexel * vec2(-1.0, 1.0)).rgb + texture2D(tDiffuse, vUv + uTexel * vec2(1.0, 1.0)).rgb;
+    gl_FragColor = vec4(c * 0.25, 1.0);
+  }`;
+
+// A 9-tap gaussian in five bilinear taps.
+const BLUR = /* glsl */ `
+  uniform sampler2D tDiffuse;
+  uniform vec2 uDir;
+  varying vec2 vUv;
+  void main() {
+    vec3 c = texture2D(tDiffuse, vUv).rgb * 0.2270270270;
+    c += texture2D(tDiffuse, vUv + uDir * 1.3846153846).rgb * 0.3162162162;
+    c += texture2D(tDiffuse, vUv - uDir * 1.3846153846).rgb * 0.3162162162;
+    c += texture2D(tDiffuse, vUv + uDir * 3.2307692308).rgb * 0.0702702703;
+    c += texture2D(tDiffuse, vUv - uDir * 3.2307692308).rgb * 0.0702702703;
+    gl_FragColor = vec4(c, 1.0);
+  }`;
+
+const COMPOSITE = /* glsl */ `
+  #include <tonemapping_pars_fragment>
+  uniform sampler2D tDiffuse, tNear, tFar;
+  uniform float uNear, uFar, uRew, uVig, uT;
+  varying vec2 vUv;
+  vec3 at(vec2 uv) { return clamp(texture2D(tDiffuse, uv).rgb, vec3(0.0), vec3(24.0)); }
+  void main() {
+    vec3 c;
+    if (uRew > 0.001) {                       // the rewind: the colours drift apart a little
+      vec2 o = vec2(0.0035 * uRew, 0.0);
+      c = vec3(at(vUv + o).r, at(vUv).g, at(vUv - o).b);
+    } else c = at(vUv);
+    c += texture2D(tNear, vUv).rgb * uNear + texture2D(tFar, vUv).rgb * uFar;
+    // the rewind's cold, ghosted picture
+    float l = dot(c, vec3(0.299, 0.587, 0.114));
+    c = mix(c, vec3(l) * vec3(0.78, 0.92, 1.12), 0.75 * uRew);
+    c *= 1.0 - 0.06 * uRew * (0.5 + 0.5 * sin(vUv.y * 900.0 + uT * 40.0));
+    // inside the lens: a soft vignette, and a little film grain, so the dark reads as a picture
+    vec2 q = vUv - 0.5; c *= 1.0 - dot(q, q) * 0.9 * uVig;
+    c += (fract(sin(dot(vUv * vec2(1931.0, 1213.0) + uT, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.012 * uVig;
+    c = max(c, vec3(0.0));
+    #if defined(ACES_FILMIC_TONE_MAPPING)
+      c = ACESFilmicToneMapping(c);
+    #endif
+    vec4 o = vec4(c, 1.0);
+    #ifdef SRGB_TRANSFER
+      o = sRGBTransferOETF(o);
+    #endif
+    gl_FragColor = o;
+  }`;
+
+/* The classic single-pass FXAA (as in js/lab/post.js): no loops, so no D3D compiler warnings. */
+const FXAA = /* glsl */ `
+  uniform sampler2D tDiffuse;
+  uniform vec2 uTexel;
+  varying vec2 vUv;
+  void main() {
+    vec3 luma = vec3(0.299, 0.587, 0.114);
+    vec3 rgbNW = texture2D(tDiffuse, vUv + vec2(-1.0, -1.0) * uTexel).rgb;
+    vec3 rgbNE = texture2D(tDiffuse, vUv + vec2( 1.0, -1.0) * uTexel).rgb;
+    vec3 rgbSW = texture2D(tDiffuse, vUv + vec2(-1.0,  1.0) * uTexel).rgb;
+    vec3 rgbSE = texture2D(tDiffuse, vUv + vec2( 1.0,  1.0) * uTexel).rgb;
+    vec3 rgbM = texture2D(tDiffuse, vUv).rgb;
+    float lNW = dot(rgbNW, luma), lNE = dot(rgbNE, luma), lSW = dot(rgbSW, luma), lSE = dot(rgbSE, luma), lM = dot(rgbM, luma);
+    float lMin = min(lM, min(min(lNW, lNE), min(lSW, lSE)));
+    float lMax = max(lM, max(max(lNW, lNE), max(lSW, lSE)));
+    vec2 dir = vec2(-((lNW + lNE) - (lSW + lSE)), (lNW + lSW) - (lNE + lSE));
+    float reduce = max((lNW + lNE + lSW + lSE) * 0.25 * (1.0 / 8.0), 1.0 / 128.0);
+    float rcp = 1.0 / (min(abs(dir.x), abs(dir.y)) + reduce);
+    dir = clamp(dir * rcp, vec2(-8.0), vec2(8.0)) * uTexel;
+    vec3 a = 0.5 * (texture2D(tDiffuse, vUv + dir * (1.0 / 3.0 - 0.5)).rgb + texture2D(tDiffuse, vUv + dir * (2.0 / 3.0 - 0.5)).rgb);
+    vec3 b = a * 0.5 + 0.25 * (texture2D(tDiffuse, vUv + dir * -0.5).rgb + texture2D(tDiffuse, vUv + dir * 0.5).rgb);
+    float lB = dot(b, luma);
+    gl_FragColor = vec4((lB < lMin || lB > lMax) ? a : b, 1.0);
+  }`;
+
+const mat = (fragmentShader, uniforms) => new THREE.ShaderMaterial({
+  vertexShader: VERT, fragmentShader, uniforms, depthTest: false, depthWrite: false, toneMapped: false,
+});
+
+export function createNowPost(renderer) {
+  const hdr = (depth) => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: depth });
+  const sceneRT = hdr(true);
+  const near = [hdr(false), hdr(false)], far = [hdr(false), hdr(false)];
+  const ldr = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false });   // the finished picture, before FXAA
+
+  const bright = mat(BRIGHT, { tDiffuse: { value: sceneRT.texture }, uTexel: { value: new THREE.Vector2() }, uThreshold: { value: 1 } });
+  const down = mat(DOWN, { tDiffuse: { value: null }, uTexel: { value: new THREE.Vector2() } });
+  const blur = mat(BLUR, { tDiffuse: { value: null }, uDir: { value: new THREE.Vector2() } });
+  const composite = mat(COMPOSITE, {
+    tDiffuse: { value: sceneRT.texture }, tNear: { value: near[0].texture }, tFar: { value: far[0].texture },
+    uNear: { value: 0 }, uFar: { value: 0 }, uRew: { value: 0 }, uVig: { value: 0 }, uT: { value: 0 },
+  });
+  composite.defines = { ACES_FILMIC_TONE_MAPPING: '' };
+  if (THREE.ColorManagement.getTransfer(renderer.outputColorSpace) === THREE.SRGBTransfer) composite.defines.SRGB_TRANSFER = '';
+  const fxaa = mat(FXAA, { tDiffuse: { value: ldr.texture }, uTexel: { value: new THREE.Vector2() } });
+  const quad = new FullScreenQuad(bright);
+  let useFxaa = true, glow = true;
+
+  const run = (m, target) => { quad.material = m; renderer.setRenderTarget(target); quad.render(renderer); };
+  const blurPair = ([a, b]) => {
+    blur.uniforms.uDir.value.set(1 / a.width, 0); blur.uniforms.tDiffuse.value = a.texture; run(blur, b);
+    blur.uniforms.uDir.value.set(0, 1 / a.height); blur.uniforms.tDiffuse.value = b.texture; run(blur, a);
+  };
+  const u = composite.uniforms;
+
+  return {
+    uniforms: u,
+    /* the glow: its threshold, strength and spread (0 tight .. 1 wide), as UnrealBloomPass takes them */
+    setGlow(strength, radius, threshold) {
+      bright.uniforms.uThreshold.value = threshold;
+      // UnrealBloom weighs its five layers by mix(f, 1.2 - f, radius), f = 1, .8, .6, .4, .2:
+      // the first two are this quarter-size layer, the other three the sixteenth-size one.
+      const f = (x) => x + (1.2 - 2 * x) * radius;
+      u.uNear.value = strength * (f(1) + f(0.8));
+      u.uFar.value = strength * (f(0.6) + f(0.4) + f(0.2));
+      glow = strength > 0.001;
+    },
+    render(scene, camera) {
+      renderer.setRenderTarget(sceneRT); renderer.render(scene, camera);
+      if (glow) {
+        bright.uniforms.uTexel.value.set(1 / sceneRT.width, 1 / sceneRT.height); run(bright, near[0]); blurPair(near);
+        down.uniforms.tDiffuse.value = near[0].texture; down.uniforms.uTexel.value.set(1 / near[0].width, 1 / near[0].height); run(down, far[0]);
+        blurPair(far); blurPair(far);
+      } else { u.uNear.value = u.uFar.value = 0; }
+      run(composite, useFxaa ? ldr : null);
+      if (useFxaa) run(fxaa, null);
+    },
+    setSize(w, h, dpr) {
+      const W = Math.max(1, Math.round(w * dpr)), H = Math.max(1, Math.round(h * dpr));
+      sceneRT.setSize(W, H); ldr.setSize(W, H);
+      near.forEach((t) => t.setSize(Math.max(2, Math.round(W / 4)), Math.max(2, Math.round(H / 4))));
+      far.forEach((t) => t.setSize(Math.max(2, Math.round(W / 16)), Math.max(2, Math.round(H / 16))));
+      // FXAA stands in for resolution; above ~1.75 device pixels per CSS pixel the eye does it already
+      useFxaa = dpr < 1.75;
+      fxaa.uniforms.uTexel.value.set(1 / W, 1 / H);
+    },
+    // every program, with whether it draws to the screen, so they can be compiled ahead of time
+    // (the composite both ways: the resolution may change which one is last)
+    programs: () => [[bright, false], [down, false], [blur, false], [composite, false], [composite, true], [fxaa, true]],
+    sceneTarget: sceneRT,
+  };
+}

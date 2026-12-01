@@ -1,14 +1,14 @@
 /* Entry point for chapter 06 · Now (a plain classic script, like every other
  * script on this site, so the page works opened straight from disk too).
  *
- * The scene itself is js/now/now.js (and js/now/chip.js), bundled with the other
- * 3D chapters into js/lab/lab.bundle.js (shared three.js). Its model loads only when the
- * visitor gets near the chapter, or in a pause after the scenes before it:
- * as binary .glb files from a server, or from base64 script copies when the
- * page is opened from disk (where fetch isn't allowed). The scene is then
- * built in small steps, one per frame, so a visitor scrolling past never
- * meets a long freeze. It fails soft: without WebGL the chapter's words still
- * read over its dark stage.
+ * The scene itself is js/now/now.js (with js/now/city.js and js/now/post.js), bundled
+ * with the other 3D chapters into js/lab/lab.bundle.js (shared three.js). Its model
+ * loads once the scenes before it are ready, or when the visitor is within a few
+ * screens of the chapter: as a binary .glb file from a server, or from its base64
+ * script copy when the page is opened from disk (where fetch isn't allowed). The
+ * scene is then built and its shaders compiled in small slices, so a visitor
+ * scrolling past never meets a long freeze. It fails soft: without WebGL the
+ * chapter's words still read over its dark stage.
  *
  */
 (() => {
@@ -68,7 +68,7 @@
         if (!gl) throw new Error('WebGL 2 unavailable');
         gl.getExtension('WEBGL_lose_context')?.loseContext();
         const [bundle, quest3] = await Promise.all([
-          window.loadScene3D ? window.loadScene3D() : script(new URL('../lab/lab.bundle.js?v=50', base).href).then(() => window.HiWiLabBundle),
+          window.loadScene3D ? window.loadScene3D() : script(new URL('../lab/lab.bundle.js?v=51', base).href).then(() => window.HiWiLabBundle),
           model('quest3'),
         ]);
         const ui = {
@@ -95,13 +95,14 @@
     })();
     return loading;
   }
-  // After the BMW bridge, the portrait and the lab.
-  window.SceneIdle?.prepare(4, load);
+  // After the BMW bridge, the portrait and the lab, without waiting long for a pause in the
+  // scrolling: someone scrolling straight on should find it ready when they arrive.
+  window.SceneIdle?.prepare(4, load, 300, 700);
   if (!('IntersectionObserver' in window)) { load(); return; }
   const io = new IntersectionObserver((entries) => {
     if (!entries.some((e) => e.isIntersecting)) return;
     io.disconnect();
     load();
-  }, { rootMargin: '300% 0px 300% 0px' });
+  }, { rootMargin: '600% 0px 600% 0px' });
   io.observe(section);
 })();

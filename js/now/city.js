@@ -36,6 +36,25 @@ function pchip(xs, ys) {   // monotone cubic: smooth through every key, no overs
   };
 }
 
+/* Points of light that move smoothly. A point a pixel or so across snaps from one
+   pixel to the next as it moves and flickers as its size crosses whole pixels, which
+   reads as jitter. So each is drawn as a soft round spot at least a few pixels across,
+   positioned to a fraction of a pixel, its light spread so it keeps its brightness:
+   softPoint(size, e) sets the sprite and returns the brightness factor (e: how much
+   light a very small point carries); softPointA() is the spot's shape. */
+export const POINT_VS = `
+  varying float vPx, vS;
+  float softPoint(float size, float e) {
+    float sig = max(size * 0.19, 0.55);
+    e = max(size * 0.19, e);
+    vPx = max(size, sig * 5.5); vS = 1.0 / (2.0 * sig * sig);
+    gl_PointSize = vPx;
+    return (e * e) / (sig * sig);
+  }`;
+export const POINT_FS = `
+  varying float vPx, vS;
+  float softPointA() { vec2 d = (gl_PointCoord - 0.5) * vPx; return exp(-dot(d, d) * vS); }`;
+
 /* the words, each on its own stretch of q (now.js shows them) */
 export const LINES = [
   [0.05, 0.09, 0.22, 0.27],       // Imagine a city…
@@ -289,15 +308,16 @@ export async function buildCity({ pause, coarse }) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NC * 3), 3)); g.setAttribute('aC', new THREE.BufferAttribute(a, 4));
     const m = new THREE.Points(g, new THREE.ShaderMaterial({
       uniforms: { ...lightU, ...common }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-      vertexShader: `attribute vec4 aC; uniform float uT, uH; ${LIGHT_UNI} varying float vA; varying vec3 vC; ${LIGHT_FN}
+      vertexShader: `attribute vec4 aC; uniform float uT, uH; ${LIGHT_UNI} varying float vA; varying vec3 vC; ${LIGHT_FN} ${POINT_VS}
         void main() {
           float along = fract(aC.z + uT * aC.w * 0.04) - 0.5, lane = -0.5 + aC.x / ${NB}.0 + (aC.w > 0.0 ? 0.004 : -0.004);
           vec3 p = aC.y < 0.5 ? vec3(along, 0.002, lane) : vec3(lane, 0.002, along);
           vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv;
-          vA = cityLight(p.xz); vC = aC.w > 0.0 ? vec3(1.0, 0.88, 0.66) : vec3(1.0, 0.2, 0.12);
-          gl_PointSize = clamp(0.0035 * projectionMatrix[1][1] * uH / -mv.z, 1.0, 6.0);
+          // cars fade in and out at the city's edge, rather than jumping from one side to the other
+          vA = cityLight(p.xz) * (1.0 - smoothstep(0.46, 0.5, abs(along))); vC = aC.w > 0.0 ? vec3(1.0, 0.88, 0.66) : vec3(1.0, 0.2, 0.12);
+          vA *= softPoint(min(0.0035 * projectionMatrix[1][1] * uH / -mv.z, 6.0), 0.42);
         }`,
-      fragmentShader: 'varying float vA; varying vec3 vC; void main(){ vec2 d = gl_PointCoord - 0.5; float a = vA * exp(-dot(d,d)*14.0); if (a < 0.01) discard; gl_FragColor = vec4(vC * a * 1.4, 1.0); }',
+      fragmentShader: `varying float vA; varying vec3 vC; ${POINT_FS} void main(){ float a = vA * softPointA(); if (a < 0.004) discard; gl_FragColor = vec4(vC * a * 1.4, 1.0); }`,
     }));
     m.frustumCulled = false; group.add(m);
   }
@@ -317,15 +337,15 @@ export async function buildCity({ pause, coarse }) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(to, 3)); g.setAttribute('aFrom', new THREE.BufferAttribute(from, 3)); g.setAttribute('aR', new THREE.BufferAttribute(r, 1));
     const m = new THREE.Points(g, new THREE.ShaderMaterial({
       uniforms: rainU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-      vertexShader: `attribute vec3 aFrom; attribute float aR; uniform float uK, uA, uH; varying float vA;
+      vertexShader: `attribute vec3 aFrom; attribute float aR; uniform float uK, uA, uH; varying float vA; ${POINT_VS}
         void main() {
           float k = clamp(uK * 1.8 - aR * 0.8, 0.0, 1.0); float e = 1.0 - (1.0 - k) * (1.0 - k) * (1.0 - k);
           vec3 p = mix(aFrom, position, e); p.y += sin(e * 3.14159) * 0.04;
           vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv;
           vA = uA * (0.3 + 0.7 * (1.0 - e)) * (1.0 - smoothstep(0.85, 1.0, k) * 0.8);
-          gl_PointSize = clamp(0.0032 * projectionMatrix[1][1] * uH / -mv.z, 1.0, 5.0);
+          vA *= softPoint(min(0.0032 * projectionMatrix[1][1] * uH / -mv.z, 5.0), 0.42);
         }`,
-      fragmentShader: 'varying float vA; void main(){ vec2 d = gl_PointCoord - 0.5; float a = vA * exp(-dot(d,d)*14.0); if (a < 0.005) discard; gl_FragColor = vec4(vec3(1.0, 0.84, 0.6) * a, 1.0); }',
+      fragmentShader: `varying float vA; ${POINT_FS} void main(){ float a = vA * softPointA(); if (a < 0.003) discard; gl_FragColor = vec4(vec3(1.0, 0.84, 0.6) * a, 1.0); }`,
     }));
     m.frustumCulled = false; group.add(m); return m;
   })();
@@ -459,11 +479,11 @@ export async function buildCity({ pause, coarse }) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NS * 3), 3)); g.setAttribute('aV', new THREE.BufferAttribute(v, 3));
     const m = new THREE.Points(g, new THREE.ShaderMaterial({
       uniforms: sparkU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-      vertexShader: `attribute vec3 aV; uniform float uT, uH; uniform vec3 uP; varying float vA;
+      vertexShader: `attribute vec3 aV; uniform float uT, uH; uniform vec3 uP; varying float vA; ${POINT_VS}
         void main(){ float t = uT * (0.6 + 0.4 * fract(aV.x * 13.7)); vec3 p = uP + vec3(0.0, 0.03, 0.0) + aV * t * 0.12 - vec3(0.0, 1.0, 0.0) * t * t * 0.1;
           vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv; vA = (1.0 - t) * step(0.001, uT) * step(uT, 0.999);
-          gl_PointSize = clamp(0.004 * projectionMatrix[1][1] * uH / -mv.z, 1.0, 6.0); }`,
-      fragmentShader: 'varying float vA; void main(){ vec2 d = gl_PointCoord - 0.5; float a = vA * exp(-dot(d,d)*14.0); if (a < 0.005) discard; gl_FragColor = vec4(vec3(1.0, 0.5, 0.2) * a * 2.0, 1.0); }',
+          vA *= softPoint(min(0.004 * projectionMatrix[1][1] * uH / -mv.z, 6.0), 0.42); }`,
+      fragmentShader: `varying float vA; ${POINT_FS} void main(){ float a = vA * softPointA(); if (a < 0.003) discard; gl_FragColor = vec4(vec3(1.0, 0.5, 0.2) * a * 2.0, 1.0); }`,
     }));
     m.frustumCulled = false; group.add(m); return m;
   })();

@@ -22,14 +22,9 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { MeshSurfaceSampler } from 'three/addons/math/MeshSurfaceSampler.js';
-import { buildCity, LINES } from './city.js';
+import { buildCity, LINES, POINT_VS, POINT_FS } from './city.js';
+import { createNowPost } from './post.js';
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const seg = (p, a, b) => clamp((p - a) / (b - a));
@@ -90,13 +85,21 @@ export async function startNow({ canvas, stage, state, assets, ui, pause = nextF
   // scrolling): a single long freeze here used to let a scrolling visitor
   // overshoot into the next chapter.
   const mark = (n) => performance.mark(`now:${n}`);
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  // Quick steps share a slice of about 8 ms; between slices the page gets the main thread
+  // back (to scroll, or draw a frame if one is due) without waiting for a frame of its own.
+  let sliceAt = performance.now();
+  const yieldNow = () => (window.scheduler?.yield ? window.scheduler.yield() : new Promise((r) => setTimeout(r, 0)));
+  const tick = async () => { if (performance.now() - sliceAt > 8) { await yieldNow(); sliceAt = performance.now(); } };
+  // No multisampling: the post pass smooths the edges (FXAA). Multisampling a
+  // half-float target cost more than the whole scene on integrated graphics.
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: false, powerPreference: 'high-performance' });
   const coarse = matchMedia('(pointer: coarse)').matches;
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, coarse ? 1.75 : 2));
+  const baseDpr = Math.min(devicePixelRatio || 1, coarse ? 1.75 : 2);
+  renderer.setPixelRatio(baseDpr);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  RectAreaLightUniformsLib.init();
+  renderer.shadowMap.autoUpdate = false;   // redrawn only when the headset or its key light moves
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   pmrem.dispose();
@@ -149,7 +152,7 @@ export async function startNow({ canvas, stage, state, assets, ui, pause = nextF
 
   /* the lenses: each shows the room, rendered live while it is on screen */
   const LENS_Y = -0.022, LENS_R = 0.02;
-  const lensRT = new THREE.WebGLRenderTarget(1024, 1024, { samples: 4, type: THREE.HalfFloatType });
+  const lensRT = new THREE.WebGLRenderTarget(coarse ? 768 : 1024, coarse ? 768 : 1024, { type: THREE.HalfFloatType });
   const lensMat = new THREE.MeshBasicMaterial({ map: lensRT.texture, color: 0xffffff, depthWrite: false });
   lensMat.onBeforeCompile = (sh) => {   // high-range picture: cap it so a stray highlight can't bloom
     sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>',
@@ -188,24 +191,30 @@ export async function startNow({ canvas, stage, state, assets, ui, pause = nextF
       void main() {
         float h = vD.y;
         // a graphite sweep: lightest just behind the headset, falling off to near-black
-        vec3 base = mix(vec3(0.010, 0.011, 0.013), vec3(0.042, 0.044, 0.050), smoothstep(0.75, -0.05, h) * smoothstep(-0.6, -0.02, h));
-        float pool = pow(max(0.0, -vD.z), 6.0) * smoothstep(-0.25, 0.25, h) * smoothstep(0.7, 0.05, h);
+        vec3 base = mix(vec3(0.010, 0.011, 0.013), vec3(0.042, 0.044, 0.050), (1.0 - smoothstep(-0.05, 0.75, h)) * smoothstep(-0.6, -0.02, h));
+        float pool = pow(max(0.0, -vD.z), 6.0) * smoothstep(-0.25, 0.25, h) * (1.0 - smoothstep(0.05, 0.7, h));
         vec3 c = base * 0.8 + vec3(0.055, 0.056, 0.06) * pool;
         gl_FragColor = vec4(c * uA, 1.0);
       }`,
   }));
   backdrop.renderOrder = -1; hs.add(backdrop);
 
-  /* the lights: a big soft key, a softbox overhead, two cool rims, a little fill */
+  /* the lights: a big soft key, a softbox overhead, two cool rims, a little fill.
+     The softbox and rims are plain directional lights where they used to be area lights:
+     an area light is the costliest light there is for every pixel it touches (in the dive
+     the headset fills the screen) and the slowest to compile, and on a satin finish the
+     difference barely shows. Their strengths are the area lights' (luminance times the
+     solid angle each subtended). */
   const key = new THREE.SpotLight(0xfff1e2, 0, 4, 0.55, 1, 1.4);
   key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -0.0004; key.shadow.camera.near = 0.2; key.shadow.radius = 6;
   scene.add(key, key.target); key.target.position.copy(H0).add(V(0, -0.02, 0));
-  const soft = new THREE.RectAreaLight(0xffffff, 0, 0.9, 0.45);
-  soft.position.copy(H0).add(V(0.05, 0.62, 0.42)); soft.lookAt(H0); scene.add(soft);
-  const rimA = new THREE.RectAreaLight(0xdbe6ff, 0, 0.25, 0.9);
-  rimA.position.copy(H0).add(V(-0.55, 0.25, -0.45)); rimA.lookAt(H0.clone().add(V(0, 0.02, 0))); scene.add(rimA);
-  const rimB = new THREE.RectAreaLight(0xdbe6ff, 0, 0.25, 0.9);
-  rimB.position.copy(H0).add(V(0.55, 0.25, -0.45)); rimB.lookAt(H0.clone().add(V(0, 0.02, 0))); scene.add(rimB);
+  const dirLight = (color, at) => {
+    const l = new THREE.DirectionalLight(color, 0);
+    l.position.copy(H0).add(at); l.target.position.copy(H0).add(V(0, 0.02, 0)); scene.add(l, l.target); return l;
+  };
+  const soft = dirLight(0xffffff, V(0.05, 0.62, 0.42));
+  const rimA = dirLight(0xdbe6ff, V(-0.55, 0.25, -0.45));
+  const rimB = dirLight(0xdbe6ff, V(0.55, 0.25, -0.45));
   const fill = new THREE.HemisphereLight(0xdfe6f0, 0x16140f, 0); scene.add(fill);
 
   /* the Meta logo on the visor: it lights up first, in the dark */
@@ -265,6 +274,7 @@ export async function startNow({ canvas, stage, state, assets, ui, pause = nextF
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: `attribute float aD, aR; attribute vec3 aFrom, aN;
       uniform float uFront, uFade, uT, uH; varying float vA; varying vec3 vC;
+      ${POINT_VS}
       void main() {
         float k = clamp((uFront - aD) / 0.12, 0.0, 1.0);          // 0 → just reached by the front, 1 → settled
         vec3 p = mix(aFrom, position, 1.0 - pow(1.0 - k, 3.0));   // it streams out the last few millimetres
@@ -277,15 +287,13 @@ export async function startNow({ canvas, stage, state, assets, ui, pause = nextF
         float glint = step(0.965, aR) * (0.6 + 0.4 * sin(uT * 1.7 + aR * 90.0));
         float tw = 0.85 + 0.15 * sin(uT * 2.1 + aR * 40.0);
         float size = (0.00042 + 0.00038 * fract(aR * 7.31) + 0.0009 * spark) * projectionMatrix[1][1] * uH / -mv.z;
-        float px = max(size, 1.4);
-        vA = step(aD, uFront) * uFade * (0.2 + 0.95 * edge + 0.7 * glint + 1.4 * spark) * tw * min(1.0, (size * size) / (px * px) * 1.6);
+        vA = step(aD, uFront) * uFade * (0.2 + 0.95 * edge + 0.7 * glint + 1.4 * spark) * tw * softPoint(size, min(size * 0.4, 0.42));
         vC = mix(vec3(0.62, 0.76, 1.0), vec3(0.95, 0.97, 1.0), clamp(edge + spark + glint, 0.0, 1.0));
-        gl_PointSize = px;
       }`,
     fragmentShader: `varying float vA; varying vec3 vC;
+      ${POINT_FS}
       void main() {
-        vec2 d = gl_PointCoord - 0.5;
-        float a = vA * exp(-dot(d, d) * 14.0);
+        float a = vA * softPointA();
         if (a < 0.002) discard;
         gl_FragColor = vec4(vC * a, 1.0);
       }`,
@@ -315,7 +323,7 @@ export async function startNow({ canvas, stage, state, assets, ui, pause = nextF
         dd[i] = dist; rr[i] = rand(i);
         dir.multiplyScalar(-Math.min(0.012, dist * 0.5) / Math.max(dist, 1e-4));   // a little back towards the logo
         from.set([v.x + dir.x, v.y + dir.y, v.z + dir.z], i * 3);
-        if (i % 12000 === 11999) await pause();
+        if ((i & 511) === 511) await tick();
       }
     }
     for (let k = 0; k < NP; k++) dd[k] = Math.pow(dd[k] / maxD, 0.8);   // the front slows as it spreads
@@ -344,40 +352,8 @@ export async function startNow({ canvas, stage, state, assets, ui, pause = nextF
     hs.visible = true; CWG.visible = false;
   }
 
-  /* ---------------- post ---------------- */
-  // multisampled, so edges stay smooth through the glow
-  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { samples: 4, type: THREE.HalfFloatType }));
-  composer.addPass(new RenderPass(scene, camera));
-  // clears the odd invalid pixel (and caps extreme highlights) before the glow can smear it into blocks
-  composer.addPass(new ShaderPass({
-    uniforms: { tDiffuse: { value: null } },
-    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
-      void main() { vec4 c = texture2D(tDiffuse, vUv);
-        if (any(isnan(c)) || any(isinf(c))) c = vec4(0.0, 0.0, 0.0, 1.0);
-        gl_FragColor = vec4(min(c.rgb, vec3(24.0)), c.a); }`,
-  }));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.55, 0.6, 0.9);
-  composer.addPass(bloom);
-  // inside the lens: a soft vignette, and the cold, ghosted look of the rewind
-  const grade = new ShaderPass({
-    uniforms: { tDiffuse: { value: null }, uRew: { value: 0 }, uVig: { value: 0 }, uT: { value: 0 } },
-    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform sampler2D tDiffuse; uniform float uRew, uVig, uT; varying vec2 vUv;
-      void main() {
-        vec2 o = vec2(0.0035 * uRew, 0.0);
-        vec3 c = vec3(texture2D(tDiffuse, vUv + o).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv - o).b);
-        float l = dot(c, vec3(0.299, 0.587, 0.114));
-        c = mix(c, vec3(l) * vec3(0.78, 0.92, 1.12), 0.75 * uRew);
-        c *= 1.0 - 0.06 * uRew * (0.5 + 0.5 * sin(vUv.y * 900.0 + uT * 40.0));
-        vec2 q = vUv - 0.5; c *= 1.0 - dot(q, q) * 0.9 * uVig;
-        // a little film grain inside, so the dark reads as a picture, not a flat fill
-        c += (fract(sin(dot(vUv * vec2(1931.0, 1213.0) + uT, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.012 * uVig;
-        gl_FragColor = vec4(c, 1.0);
-      }`,
-  });
-  composer.addPass(grade);
-  composer.addPass(new OutputPass());
+  /* ---------------- post: a light glow, the grade, tone mapping, FXAA (js/now/post.js) ---------------- */
+  const post = createNowPost(renderer);
 
   /* ---------------- the camera moves ---------------- */
   let VW = 1, VH = 1, FOV = 40, DP = null, FM = 40;
@@ -439,7 +415,12 @@ export async function startNow({ canvas, stage, state, assets, ui, pause = nextF
     hs.rotation.y = lerpAngle(view.yaw - 0.3 * (1 - ease(seg(rv, 0.3, 1))), Math.PI, smooth(seg(d, 0.02, 0.42)));
     hs.updateMatrixWorld(true);
 
-    if (!inside && d > 0.45) renderLens(back ? 1 : 0, T);   // the world inside shows in the lenses
+    // the world inside shows in the lenses: every other frame while they are small, every frame as one fills the screen
+    frameNo++;
+    if (!inside && d > 0.45) {
+      if (d > 0.88 || !lensFresh || (frameNo & 1) === 0) renderLens(back ? 1 : 0, T);
+      lensFresh = true;
+    } else lensFresh = false;
     /* the reveal: black → the logo glows → the light finds the headset → the studio */
     const out = inside ? 0 : 1;
     // the logo boots: a faint standby outline, a bright stroke traces the loop,
@@ -457,21 +438,24 @@ export async function startNow({ canvas, stage, state, assets, ui, pause = nextF
     headPts.visible = ptsFade > 0.001 && rv > 0.3;
     const lit = smooth(seg(rv, 0.52, 0.95)), room = smooth(seg(rv, 0.62, 1));
     const near = 1 - smooth(seg(d, 0.5, 0.6));
-    const ka = lerp(1.35, -0.62, ease(seg(rv, 0.5, 1))) + 0.06 * Math.sin(T * 0.3);   // the key sweeps across, then drifts
+    const ka = lerp(1.35, -0.62, ease(seg(rv, 0.5, 1)));   // the key sweeps across as the light finds it
     key.position.copy(H0).add(V(Math.sin(ka) * 0.85, 0.55, Math.cos(ka) * 0.85));
     key.intensity = out * 1.15 * lit * lerp(0.1, 1, near) * (1 - smooth(seg(d, 0.7, 0.85)));
-    soft.intensity = out * 0.12 * lit * near;
-    rimA.intensity = rimB.intensity = out * 0.75 * smooth(seg(rv, 0.58, 0.97)) * near;
+    // Its soft shadow costs every pixel of the headset a dozen lookups; as the camera closes
+    // on the lenses (the headset filling the screen) it fades out and is switched off
+    // (the headset's programs are compiled both ways, so the switch never stalls).
+    const shade = 1 - smooth(seg(d, 0.4, 0.48));
+    key.shadow.intensity = shade; key.castShadow = shade > 0.001;
+    soft.intensity = out * 0.09 * lit * near;
+    rimA.intensity = rimB.intensity = out * 0.26 * smooth(seg(rv, 0.58, 0.97)) * near;
     fill.intensity = out * 0.04 * room * near;
     backdropU.uA.value = 0.45 * room;
     for (const m of qMeshes) m.material.envMapIntensity = 0.12 * lit * out;
     floorMat.opacity = 0.7 * room; contact.material.opacity = lit;
     // studio: a tight glow, so the logo stays crisp; inside, a softer, wider one
-    bloom.strength = inside ? 0.55 : lerp(0.3, 0.36, smooth(seg(d, 0.85, 1)));
-    bloom.radius = inside ? 0.5 : lerp(0.15, 0.4, smooth(seg(d, 0.85, 1)));
-    bloom.threshold = inside ? 0.5 : 1.0;
-    grade.uniforms.uVig.value = inside ? 1 : 0;
-    grade.uniforms.uRew.value = inside ? cw.rewindAt(q) : 0; grade.uniforms.uT.value = T;
+    post.setGlow(inside ? 0.55 : lerp(0.3, 0.36, smooth(seg(d, 0.85, 1))), inside ? 0.5 : lerp(0.15, 0.4, smooth(seg(d, 0.85, 1))), inside ? 0.5 : 1.0);
+    post.uniforms.uVig.value = inside ? 1 : 0;
+    post.uniforms.uRew.value = inside ? cw.rewindAt(q) : 0; post.uniforms.uT.value = T;
 
     let fov;
     if (!inside) {
@@ -534,18 +518,43 @@ export async function startNow({ canvas, stage, state, assets, ui, pause = nextF
       if (ui.scrim) ui.scrim.style.opacity = (any * (inside ? lerp(0.45, 0.95, cw.brightAt(q)) : 0.9)).toFixed(3);
       if (ui.rew) ui.rew.style.opacity = (inside ? cw.rewindAt(q) : 0).toFixed(3);
     }
-    composer.render();
+    // the studio's shadow is redrawn only when the headset or its key light has moved
+    const sk = out && key.intensity > 0 && key.castShadow ? `${key.position.x.toFixed(4)}|${key.position.z.toFixed(4)}|${hs.rotation.y.toFixed(4)}` : '';
+    if (sk && sk !== shadowKey) { shadowKey = sk; renderer.shadowMap.needsUpdate = true; }
+    post.render(scene, camera);
   }
+  let frameNo = 0, lensFresh = false, shadowKey = '';
 
+  /* The resolution adapts: if frames start to drop, the picture is drawn at a
+     slightly lower resolution (FXAA keeps its edges clean) until they don't; when
+     there is time to spare again it goes back up. Phones and laptops with
+     integrated graphics stay smooth; a fast machine never notices. */
+  let scale = 1;
+  const minScale = Math.min(1, Math.max(0.7, baseDpr * 0.5) / baseDpr);
+  let sized = '';
   function resize() {
     VW = Math.max(1, stage.clientWidth); VH = Math.max(1, stage.clientHeight);
-    renderer.setSize(VW, VH, false); composer.setSize(VW, VH);
-    ptsMat.uniforms.uH.value = VH * renderer.getPixelRatio() * 0.5; cw.setSize(VH * renderer.getPixelRatio() * 0.5);
+    const dpr = baseDpr * scale, sizeKey = `${VW}x${VH}@${dpr}`;
+    if (sizeKey === sized) return;
+    sized = sizeKey;
+    renderer.setDrawingBufferSize(VW, VH, dpr); post.setSize(VW, VH, dpr);
+    ptsMat.uniforms.uH.value = VH * dpr * 0.5; cw.setSize(VH * dpr * 0.5);
     camera.aspect = VW / VH; FOV = VW / VH < 1 ? 62 : 40;
     buildPaths();
   }
   resize();
   const ro = new ResizeObserver(resize); ro.observe(stage);
+  const gov = { best: 1000, n: 0, buf: new Array(36).fill(0), upAt: 0 };
+  function govern(ms, now) {
+    if (!(ms > 0) || ms > 250) return;              // a stall from elsewhere (a tab switch, a page load) says nothing about the scene
+    gov.best = Math.min(gov.best, Math.max(ms, 6));  // the display's own frame interval
+    gov.buf[gov.n++] = ms;
+    if (gov.n < gov.buf.length) return;
+    gov.n = 0;
+    const m = gov.buf.slice().sort((a, b) => a - b)[gov.buf.length >> 1];
+    if (m > gov.best * 1.4 && scale > minScale) { scale = Math.max(minScale, scale * 0.84); gov.upAt = now + 15000; resize(); }
+    else if (m < gov.best * 1.1 && scale < 1 && now > gov.upAt) { scale = Math.min(1, scale / 0.84); gov.upAt = now + 4000; resize(); }
+  }
 
   /* ---------------- handling it ----------------
      Drag (mouse) or swipe sideways (finger) turns it, with a little inertia.
@@ -581,54 +590,91 @@ export async function startNow({ canvas, stage, state, assets, ui, pause = nextF
   canvas.addEventListener('touchcancel', () => { one = null; }, { passive: true });
 
   /* ---------------- the frame loop: only while the chapter is on screen ---------------- */
-  let raf = 0, last = 0;
+  let raf = 0, last = 0, live = false;
   function frame(now) {
     raf = 0;
     if (!state.visible) return;
-    const dt = Math.min(0.05, (now - (last || now)) / 1000); last = now;
+    raf = requestAnimationFrame(frame);           // first, so one bad frame can never stop the loop
+    const ms = last ? now - last : 0;
+    const dt = Math.min(0.05, ms / 1000); last = now;
     view.t += dt;
     if (!drag) { view.yaw += yv; yv *= Math.pow(0.93, dt * 60); }
     render();
-    raf = requestAnimationFrame(frame);
+    if (live && !document.hidden) govern(ms, now);
   }
   function wake() { if (!raf && state.visible) { last = 0; raf = requestAnimationFrame(frame); } }
 
-  // compile and upload everything before it is needed, a piece at a time
-  // (three.js keys a program by what it draws into: everything here draws into an
-  // off-screen target, the glow's input or a lens, never straight to the screen)
-  // Each half is prepared exactly as it is drawn: the headset with the world inside hidden,
-  // and that world with the headset hidden (the set of lights is part of a program's key).
-  // A few materials at a time, with a frame between, so no single step is long.
-  async function prepare(group, cam) {
-    const meshes = []; group.traverse((o) => { if (o.isMesh || o.isPoints) meshes.push(o); });
-    const mats = [...new Set(meshes.flatMap((m) => (Array.isArray(m.material) ? m.material : [m.material])))];
-    // pictures go up to the graphics card one at a time, not all in the first frame that shows them
-    const texs = new Set(); for (const m of mats) for (const v of Object.values(m)) if (v && v.isTexture && !v.isRenderTargetTexture) texs.add(v);
-    for (const t of texs) { renderer.initTexture(t); await pause(); }
-    const shown = new Map(meshes.map((m) => [m, m.visible]));
-    for (let i = 0; i < mats.length; i += 3) {
-      const some = new Set(mats.slice(i, i + 3));
-      for (const m of meshes) m.visible = (Array.isArray(m.material) ? m.material : [m.material]).some((x) => some.has(x));
-      renderer.setRenderTarget(lensRT);
-      await renderer.compileAsync(scene, cam);
-      renderer.setRenderTarget(null);
-      await pause();
-    }
-    for (const [m, v] of shown) m.visible = v;
+  /* Compile and upload everything before it is needed, one piece per pause, so no
+     single step holds the page (the way js/lab/lab.js prepares the lab). A program
+     is compiled the first time it is drawn, which on some drivers (and in Firefox,
+     which can't compile in the background) is a 100-400 ms stall; three.js keys a
+     program by what it draws into, so everything is compiled for an off-screen
+     target as it is really drawn (the screen only for the post's last pass), the
+     studio's shadow through stand-ins of its depth programs, and each program's
+     first use (where the page waits for the driver) is a step of its own. */
+  const keyTarget = new THREE.WebGLRenderTarget(1, 1);
+  const parallel = !!renderer.extensions.get('KHR_parallel_shader_compile');
+  const compileFor = (objects, cam, toScreen = false) => {
+    renderer.setRenderTarget(toScreen ? null : keyTarget);
+    try {
+      if (parallel) return renderer.compileAsync(objects, cam, scene);
+      renderer.compile(objects, cam, scene); return Promise.resolve();
+    } finally { renderer.setRenderTarget(null); }
+  };
+  const standIns = new THREE.Group();
+  {
+    const flip = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide };
+    const seen = new Set();
+    hs.traverse((o) => {
+      if (!o.isMesh || !o.castShadow || Array.isArray(o.material)) return;
+      const m = o.material, side = m.shadowSide ?? flip[m.side];
+      const k = [side, !!m.map, !!m.alphaMap, m.alphaTest > 0].join();
+      if (seen.has(k)) return; seen.add(k);
+      standIns.add(new THREE.Mesh(o.geometry, new THREE.MeshDepthMaterial({
+        depthPacking: THREE.RGBADepthPacking, side, map: m.map || null, alphaMap: m.alphaMap || null, alphaTest: m.alphaTest })));
+    });
   }
-  hs.visible = true; CWG.visible = false;
-  await prepare(hs, camera); mark('compiled-headset');
-  hs.visible = false; CWG.visible = true;
-  cw.showAll(); await prepare(CWG, lensCam); mark('compiled-inside');
-  // and draw all of it once, off screen, so no program is finished on first sight mid-scroll
+  const quadGeo = new THREE.PlaneGeometry(2, 2);
+  const postGroup = (toScreen) => {
+    const g = new THREE.Group();
+    for (const [m, scr] of post.programs()) if (scr === toScreen) g.add(new THREE.Mesh(quadGeo, m));
+    return g;
+  };
+  cw.showAll();
+  const steps = [
+    ['headset', () => compileFor(hs, camera)],
+    ['headset-unshadowed', () => {   // and as it is drawn once the shadow is off
+      key.castShadow = false;
+      try { return compileFor(hs, camera); } finally { key.castShadow = true; }
+    }],
+    ['inside', () => compileFor(CWG, lensCam)],
+    ['shadow', () => compileFor(standIns, camera)],
+    ['post', () => compileFor(postGroup(false), camera).then(() => compileFor(postGroup(true), camera, true))],
+  ];
+  for (const [name, step] of steps) { await step(); mark(`compiled-${name}`); await pause(); }
+  if (!parallel) await pause();
+  // each program's first use, one at a time
+  for (const prog of renderer.info.programs.slice()) { prog.getUniforms(); await tick(); }
+  mark('first-use');
+  // pictures go up to the graphics card one at a time, not all in the first frame that shows them
+  const texs = new Set();
+  scene.traverse((o) => {
+    for (const m of (!o.material ? [] : Array.isArray(o.material) ? o.material : [o.material])) {
+      for (const v of [...Object.values(m), ...Object.values(m.uniforms || {}).map((x) => x && x.value)]) if (v && v.isTexture && !v.isRenderTargetTexture) texs.add(v);
+    }
+  });
+  for (const t of texs) { renderer.initTexture(t); await tick(); }
+  mark('textures');
+  // and draw each part once, off screen, so its buffers are on the card before it is first seen
   cw.showAll(); cw.update(0.45, 0); cw.showAll(); cw.cameraAt(0.45, lensCam, 62, 1); lensCam.updateProjectionMatrix(); lensCam.updateMatrixWorld();
+  hs.visible = false; CWG.visible = true;
   renderer.setRenderTarget(lensRT); renderer.render(scene, lensCam); renderer.setRenderTarget(null); mark('drawn-inside'); await pause();
-  hs.visible = true; CWG.visible = false;
-  composer.render(); mark('post'); await pause();      // the glow's passes, and the studio's shadow
-  renderLens(0, 0); mark('lens'); await pause();
+  hs.visible = true; CWG.visible = false; headPts.visible = true;
+  renderer.shadowMap.needsUpdate = true; post.render(scene, camera); mark('drawn-studio'); await pause();
   const keep = state.progress, keepReveal = state.reveal;
-  state.progress = SW + 0.2 * (OUT - SW); state.reveal = 1; render(); mark('inside-frame'); await pause();   // the world inside, once
-  state.progress = SW + 0.45 * (OUT - SW); render(); mark('inside-frame-2'); await pause();                    // and the fingertip
-  state.progress = keep; state.reveal = keepReveal; render(); mark('ready');
-  return { wake, render, renderer, view };
+  state.progress = SW * 0.6; state.reveal = 1; render(); mark('lens-frame'); await pause();                   // the lens, once
+  state.progress = SW + 0.2 * (OUT - SW); render(); mark('inside-frame'); await pause();                     // the world inside, once
+  state.progress = keep; state.reveal = keepReveal; shadowKey = ''; render(); mark('ready');
+  live = true;
+  return { wake, render, renderer, view, stats: () => ({ dpr: baseDpr * scale, scale, programs: renderer.info.programs.length }) };
 }
