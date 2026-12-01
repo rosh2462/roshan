@@ -366,17 +366,17 @@
   /* ---------- Chapter 06 · Now ----------
    * The current role. A Meta Quest 3 in a dark studio that the visitor can
    * handle: swipe or drag to turn it, scroll on to go through its lens into a
-   * story anyone can follow (devices, a chip, its layers, a dive into it and
-   * a pull-out through every size to the wafer, a slip, a rewind)
+   * story anyone can follow (a city of light that turns out to be a microchip,
+   * a mistake that puts its lights out, a rewind)
    * and back out: a flight simulator, for chips. Real-time 3D (js/now/), driven by
    * one number written here.
    * NOW_FROM..NOW_TO is the stretch of the chapter the scene's clock spans.
    */
-  const NOW_FROM = 0.105;
-  const NOW_TO = 0.97;
+  const NOW_FROM = 0.15;
+  const NOW_TO = 0.957;
   const NOW = {
     id: 'chapter-now',
-    transitions: [[0, 0.036], [0.97, 1]],
+    transitions: [[0, 0.051], [0.957, 1]],
     build(tl, { $ }) {
       const state = (window.NowState = window.NowState || { progress: 0, reveal: 0, visible: false });
       state.from = NOW_FROM;
@@ -388,10 +388,10 @@
       // Out of the dark, as BMW's car is: the Meta logo glows first, then the light
       // finds the headset (js/now/now.js reads state.reveal). Then the slate; the
       // headset waits, turnable, while it reads; the dive begins as it docks.
-      tl.fromTo(state, { reveal: 0 }, { reveal: 1, duration: 0.052, ease: 'none', immediateRender: false }, 0.0024);
-      slateBeats(tl, $, { at: 0.03, dockAt: 0.108 });
+      tl.fromTo(state, { reveal: 0 }, { reveal: 1, duration: 0.0746, ease: 'none', immediateRender: false }, 0.0034);
+      slateBeats(tl, $, { at: 0.043, dockAt: 0.154 });
       tl.fromTo(state, { progress: 0 }, { progress: 1, duration: NOW_TO - NOW_FROM, ease: 'none', immediateRender: false }, NOW_FROM);
-      tl.to([scene, $('.now-cards'), $('.now-hint'), $('.slate-dock')], { opacity: 0, duration: 0.024, ease: 'power1.in' }, 0.976);
+      tl.to([scene, $('.now-cards'), $('.now-hint'), $('.slate-dock')], { opacity: 0, duration: 0.034, ease: 'power1.in' }, 0.966);
       // Draw only while the chapter is on screen.
       ScrollTrigger.create({
         trigger: section, start: 'top bottom', end: 'bottom top',

@@ -3,19 +3,18 @@
  * A Meta Quest 3 comes out of the dark: its logo boots, points run out over it,
  * the light finds it. The visitor can turn it (drag, or swipe sideways); scroll
  * on and it swings its lenses round and the camera goes through one lens.
- * Inside is a story anyone can follow: "Imagine" in points, devices, one chip,
- * its layers; then a dive into it and a pull-out through every size (a virus,
- * a blood cell, a hair, a grain of salt, a coin) to the wafer, where one slip
- * ruins every chip, a rewind, and the second try.
- * Then the camera comes back out of the lens to the headset: a flight
- * simulator, for chips.
+ * Inside is a story anyone can follow (js/now/city.js): light comes down and
+ * becomes a city at night; the camera pulls up and the city sits on a
+ * fingernail: it is a microchip. One block lands crooked and the lights go
+ * out; a rewind, and they come back. Then the camera comes back out of the
+ * lens to the headset: a flight simulator, for chips.
  *
  * The whole scene is a pure function of `state.progress` (0..1, written by
  * js/story.js from the chapter's scroll) plus the headset's turn, which the
  * visitor's hand owns. 0..SW is the headset and the dive; SW..OUT the world
- * inside the lens; OUT..1 the way back out. Inside (js/now/inside.js), after
- * the chip's layers, the camera dives into the copper and then pulls out ten
- * times per step, from switches smaller than a virus to the whole wafer.
+ * inside the lens; OUT..1 the way back out. The words are split into single
+ * words that rise out of a soft blur and settle, following the scroll with a
+ * little smoothing, so they never flicker however fast it moves.
  *
  * The Quest 3 is the model the site's author supplied, packed as base64 in
  * assets/now/quest3.js too so the page also works opened from disk.
@@ -30,7 +29,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { MeshSurfaceSampler } from 'three/addons/math/MeshSurfaceSampler.js';
-import { buildInside, LINES } from './inside.js';
+import { buildCity, LINES } from './city.js';
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const seg = (p, a, b) => clamp((p - a) / (b - a));
@@ -45,8 +44,8 @@ function lerpAngle(a, b, t) {
   return a + d * t;
 }
 
-export const SW = 0.15;   // where the dive ends and the world inside the lens begins, on the scene's own clock
-const OUT = 0.946;        // where the camera starts back out of the lens
+export const SW = 0.236;   // where the dive ends and the world inside the lens begins, on the scene's own clock
+const OUT = 0.916;        // where the camera starts back out of the lens
 
 /* Monotone cubic (Fritsch–Carlson): smooth speed through every key, no overshoot. */
 function pchip(xs, ys, endSlope = 1, startSlope = 0) {
@@ -332,7 +331,7 @@ export async function startNow({ canvas, stage, state, assets, ui, pause = nextF
   mark('points'); await pause();
 
   /* ===================== the world inside the lens (at the origin) ===================== */
-  const cw = await buildInside({ renderer, pause, coarse, maxAniso });
+  const cw = await buildCity({ pause, coarse });
   const CWG = cw.group; scene.add(CWG);
   mark('chip'); await pause();
 
@@ -362,24 +361,18 @@ export async function startNow({ canvas, stage, state, assets, ui, pause = nextF
   composer.addPass(bloom);
   // inside the lens: a soft vignette, and the cold, ghosted look of the rewind
   const grade = new ShaderPass({
-    uniforms: { tDiffuse: { value: null }, uRew: { value: 0 }, uVig: { value: 0 }, uT: { value: 0 }, uSem: { value: 0 }, uFlash: { value: 0 }, uPx: { value: new THREE.Vector2(1e-3, 1e-3) } },
+    uniforms: { tDiffuse: { value: null }, uRew: { value: 0 }, uVig: { value: 0 }, uT: { value: 0 } },
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform sampler2D tDiffuse; uniform float uRew, uVig, uT, uSem, uFlash; uniform vec2 uPx; varying vec2 vUv;
-      float lum(vec2 o) { return dot(texture2D(tDiffuse, vUv + o * uPx).rgb, vec3(0.299, 0.587, 0.114)); }
+    fragmentShader: `uniform sampler2D tDiffuse; uniform float uRew, uVig, uT; varying vec2 vUv;
       void main() {
         vec2 o = vec2(0.0035 * uRew, 0.0);
         vec3 c = vec3(texture2D(tDiffuse, vUv + o).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv - o).b);
         float l = dot(c, vec3(0.299, 0.587, 0.114));
-        if (uSem > 0.001) {   // an electron image: grey, edges glowing, a little noise
-          float gx = lum(vec2(1.0, 0.0)) - lum(vec2(-1.0, 0.0)), gy = lum(vec2(0.0, 1.0)) - lum(vec2(0.0, -1.0));
-          float n = fract(sin(dot(vUv * vec2(1931.0, 1213.0) + uT, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
-          float s = pow(clamp(l * 1.25, 0.0, 1.0), 0.85) + clamp(length(vec2(gx, gy)) * 3.0, 0.0, 1.0) * 0.55 + n * 0.06;
-          c = mix(c, vec3(s), uSem); l = dot(c, vec3(0.299, 0.587, 0.114));
-        }
         c = mix(c, vec3(l) * vec3(0.78, 0.92, 1.12), 0.75 * uRew);
         c *= 1.0 - 0.06 * uRew * (0.5 + 0.5 * sin(vUv.y * 900.0 + uT * 40.0));
         vec2 q = vUv - 0.5; c *= 1.0 - dot(q, q) * 0.9 * uVig;
-        c += vec3(0.85, 0.9, 1.0) * uFlash * (1.0 - dot(q, q) * 1.4);
+        // a little film grain inside, so the dark reads as a picture, not a flat fill
+        c += (fract(sin(dot(vUv * vec2(1931.0, 1213.0) + uT, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.012 * uVig;
         gl_FragColor = vec4(c, 1.0);
       }`,
   });
@@ -410,7 +403,24 @@ export async function startNow({ canvas, stage, state, assets, ui, pause = nextF
 
   /* ---------------- the words: one short line at a time ---------------- */
   const R = (q) => SW + q * (OUT - SW);
-  const CARDS = [...LINES.map((w) => w.map(R)), [OUT + 0.018, OUT + 0.032, 1.2, 1.3]];
+  const CARDS = [...LINES.map((w) => w.map(R)), [OUT + 0.03, OUT + 0.05, 1.2, 1.3]];
+  // Each line is split into words, and each word into its own span, once.
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const split = (el) => {
+    for (const n of [...el.childNodes]) {
+      if (n.nodeType === 3) {
+        const f = document.createDocumentFragment();
+        for (const part of n.textContent.split(/(\s+)/)) {
+          if (!part) continue;
+          if (/^\s+$/.test(part)) { f.append(part); continue; }
+          const s = document.createElement('span'); s.className = 'w'; s.textContent = part; f.append(s);
+        }
+        n.replaceWith(f);
+      } else if (n.nodeType === 1 && n.tagName !== 'BR') split(n);
+    }
+  };
+  const lines = (ui?.cards || []).map((card) => { split(card); return { card, words: [...card.querySelectorAll('.w')], sIn: 0, sOut: 0, last: '' }; });
+  let lastT = -1;
 
   /* ---------------- render ---------------- */
   const tmp = V(0, 0, 0), tmpL = V(0, 0, 0), q2 = V(0, 0, 0);
@@ -457,12 +467,11 @@ export async function startNow({ canvas, stage, state, assets, ui, pause = nextF
     for (const m of qMeshes) m.material.envMapIntensity = 0.12 * lit * out;
     floorMat.opacity = 0.7 * room; contact.material.opacity = lit;
     // studio: a tight glow, so the logo stays crisp; inside, a softer, wider one
-    bloom.strength = inside ? 0.32 : lerp(0.3, 0.36, smooth(seg(d, 0.85, 1)));
-    bloom.radius = inside ? 0.4 : lerp(0.15, 0.4, smooth(seg(d, 0.85, 1)));
-    bloom.threshold = inside ? 0.95 : 1.0;
+    bloom.strength = inside ? 0.55 : lerp(0.3, 0.36, smooth(seg(d, 0.85, 1)));
+    bloom.radius = inside ? 0.5 : lerp(0.15, 0.4, smooth(seg(d, 0.85, 1)));
+    bloom.threshold = inside ? 0.5 : 1.0;
     grade.uniforms.uVig.value = inside ? 1 : 0;
     grade.uniforms.uRew.value = inside ? cw.rewindAt(q) : 0; grade.uniforms.uT.value = T;
-    grade.uniforms.uSem.value = inside ? cw.semAt(q) : 0; grade.uniforms.uFlash.value = inside ? cw.flashAt(q) : 0;
 
     let fov;
     if (!inside) {
@@ -481,33 +490,56 @@ export async function startNow({ canvas, stage, state, assets, ui, pause = nextF
       cw.update(q, T);
       // its own field of view, eased from (and back to) the one that matches the lens
       const F = VW / VH < 1 ? 50 : 34;
-      fov = lerp(lerp(FM, F, smooth(seg(q, 0, 0.022))), FM, smooth(seg(q, 0.975, 1)));
+      fov = lerp(lerp(FM, F, smooth(seg(q, 0, 0.04))), FM, smooth(seg(q, 0.96, 1)));
       cw.cameraAt(q, camera, fov, VW / VH);
     }
     camera.fov = fov; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
 
     if (ui) {
       if (ui.hint) ui.hint.style.opacity = (smooth(seg(rv, 0.85, 1)) * (1 - smooth(seg(d, 0, 0.05))) * (back ? 0 : 1)).toFixed(3);
+      // The words follow the scroll a moment behind it (about 80 ms), so a jerky
+      // or fast scroll still reads as one smooth movement, and a still page is
+      // perfectly still. Each word rises out of a soft blur, a little after the
+      // one before it, and drifts up and away as the line leaves; while a line
+      // is held it moves a few pixels, so it belongs to the shot.
+      const dt = lastT < 0 ? 1 : Math.min(0.1, Math.max(0, T - lastT)); lastT = T;
+      const k = 1 - Math.exp(-dt * 12);
       let any = 0;
-      CARDS.forEach((w, i) => {
-        const v = win(p, ...w), card = ui.cards[i];
-        if (card) { card.style.opacity = v.toFixed(3); card.style.transform = `translateY(${((1 - v) * 14).toFixed(1)}px)`; }
+      lines.forEach((ln, i) => {
+        const w = CARDS[i]; if (!w) return;
+        const tIn = seg(p, w[0], w[1]), tOut = seg(p, w[2], w[3]);
+        ln.sIn += (tIn - ln.sIn) * k; ln.sOut += (tOut - ln.sOut) * k;
+        if (Math.abs(tIn - ln.sIn) < 1e-3) ln.sIn = tIn;
+        if (Math.abs(tOut - ln.sOut) < 1e-3) ln.sOut = tOut;
+        const v = smooth(ln.sIn) * (1 - smooth(ln.sOut));
         if (v > any) any = v;
+        const key = `${ln.sIn.toFixed(3)}|${ln.sOut.toFixed(3)}|${(v > 0 ? seg(p, w[1], w[2]) : 0).toFixed(3)}`;
+        if (key === ln.last) return;
+        ln.last = key;
+        ln.card.style.opacity = v > 0.001 ? '1' : '0';
+        if (v <= 0.001) return;
+        ln.card.style.transform = reduce ? '' : `translate3d(0, ${((0.5 - seg(p, w[1], w[2])) * 10).toFixed(1)}px, 0)`;
+        const n = ln.words.length;
+        ln.words.forEach((el, j) => {
+          const st = (j / Math.max(1, n)) * 0.45;
+          const a = smooth(seg(ln.sIn, st, st + 0.55)), b = smooth(seg(ln.sOut, st * 0.6, st * 0.6 + 0.6));
+          el.style.opacity = (a * (1 - b)).toFixed(3);
+          if (reduce) return;
+          const blur = (1 - a) * 6 + b * 4;
+          el.style.transform = `translate3d(0, ${((1 - a) * 12 - b * 10).toFixed(1)}px, 0)`;
+          el.style.filter = blur > 0.05 ? `blur(${blur.toFixed(2)}px)` : 'none';
+        });
       });
-      if (ui.scrim) ui.scrim.style.opacity = (any * 0.95).toFixed(3);
+      // darker under the words only when the picture behind them is bright
+      if (ui.scrim) ui.scrim.style.opacity = (any * (inside ? lerp(0.45, 0.95, cw.brightAt(q)) : 0.9)).toFixed(3);
       if (ui.rew) ui.rew.style.opacity = (inside ? cw.rewindAt(q) : 0).toFixed(3);
-      if (ui.scale) {   // how wide the view is, as on a microscope picture
-        const s = cw.scaleAt(q, VW), a = inside ? s.a : 0;
-        ui.scale.style.opacity = a.toFixed(3);
-        if (a > 0) { ui.scaleBar.style.width = `${s.px.toFixed(1)}px`; if (ui.scaleText.textContent !== s.label) ui.scaleText.textContent = s.label; }
-      }
     }
     composer.render();
   }
 
   function resize() {
     VW = Math.max(1, stage.clientWidth); VH = Math.max(1, stage.clientHeight);
-    renderer.setSize(VW, VH, false); composer.setSize(VW, VH); grade.uniforms.uPx.value.set(1 / VW, 1 / VH);
+    renderer.setSize(VW, VH, false); composer.setSize(VW, VH);
     ptsMat.uniforms.uH.value = VH * renderer.getPixelRatio() * 0.5; cw.setSize(VH * renderer.getPixelRatio() * 0.5);
     camera.aspect = VW / VH; FOV = VW / VH < 1 ? 62 : 40;
     buildPaths();
@@ -588,12 +620,15 @@ export async function startNow({ canvas, stage, state, assets, ui, pause = nextF
   await prepare(hs, camera); mark('compiled-headset');
   hs.visible = false; CWG.visible = true;
   cw.showAll(); await prepare(CWG, lensCam); mark('compiled-inside');
+  // and draw all of it once, off screen, so no program is finished on first sight mid-scroll
+  cw.showAll(); cw.update(0.45, 0); cw.showAll(); cw.cameraAt(0.45, lensCam, 62, 1); lensCam.updateProjectionMatrix(); lensCam.updateMatrixWorld();
+  renderer.setRenderTarget(lensRT); renderer.render(scene, lensCam); renderer.setRenderTarget(null); mark('drawn-inside'); await pause();
   hs.visible = true; CWG.visible = false;
   composer.render(); mark('post'); await pause();      // the glow's passes, and the studio's shadow
   renderLens(0, 0); mark('lens'); await pause();
   const keep = state.progress, keepReveal = state.reveal;
   state.progress = SW + 0.2 * (OUT - SW); state.reveal = 1; render(); mark('inside-frame'); await pause();   // the world inside, once
-  state.progress = SW + 0.6 * (OUT - SW); render(); mark('inside-frame-2'); await pause();                     // and at every size
+  state.progress = SW + 0.45 * (OUT - SW); render(); mark('inside-frame-2'); await pause();                    // and the fingertip
   state.progress = keep; state.reveal = keepReveal; render(); mark('ready');
   return { wake, render, renderer, view };
 }

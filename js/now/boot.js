@@ -68,7 +68,7 @@
         if (!gl) throw new Error('WebGL 2 unavailable');
         gl.getExtension('WEBGL_lose_context')?.loseContext();
         const [bundle, quest3] = await Promise.all([
-          window.loadScene3D ? window.loadScene3D() : script(new URL('../lab/lab.bundle.js?v=48', base).href).then(() => window.HiWiLabBundle),
+          window.loadScene3D ? window.loadScene3D() : script(new URL('../lab/lab.bundle.js?v=49', base).href).then(() => window.HiWiLabBundle),
           model('quest3'),
         ]);
         const ui = {
@@ -76,7 +76,6 @@
           scrim: section.querySelector('.now-scrim'),
           cards: [...section.querySelectorAll('.now-card')],
           rew: section.querySelector('.now-rew'),
-          scale: section.querySelector('.now-scale'), scaleBar: section.querySelector('.now-scale i'), scaleText: section.querySelector('.now-scale span'),
         };
         // one step per frame; far from the chapter, steps also wait for a pause in the scrolling
         const idle = window.SceneIdle;

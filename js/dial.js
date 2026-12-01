@@ -65,7 +65,7 @@
   // BMW lit with its slate in, Bosch's display booted under its slate, the
   // introduction beside the portrait, the shelf settled, the credential in,
   // the headset waiting to be handled with its slate in.
-  const LAND_P = [0, 0.41, 0.35, 0.34, 0.42, 0.5, 0.084, 1];
+  const LAND_P = [0, 0.41, 0.35, 0.34, 0.42, 0.5, 0.12, 1];
   const ACCENT = ['#e2a24e', '#6db2ff', '#ff5a4e', '#e8b566', '#f4cf8e', '#e8b566', '#ffcc4d', '#f4cf8e'];
 
   /* ---- the dial's constants ---- */
