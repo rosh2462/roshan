@@ -38,16 +38,16 @@ function pchip(xs, ys) {   // monotone cubic: smooth through every key, no overs
 
 /* Points of light that move smoothly. A point a pixel or so across snaps from one
    pixel to the next as it moves and flickers as its size crosses whole pixels, which
-   reads as jitter. So each is drawn as a soft round spot at least a few pixels across,
+   reads as jitter. So each is drawn as a small round spot a couple of pixels across,
    positioned to a fraction of a pixel, its light spread so it keeps its brightness:
    softPoint(size, e) sets the sprite and returns the brightness factor (e: how much
    light a very small point carries); softPointA() is the spot's shape. */
 export const POINT_VS = `
   varying float vPx, vS;
   float softPoint(float size, float e) {
-    float sig = max(size * 0.19, 0.55);
+    float sig = max(size * 0.19, 0.42);
     e = max(size * 0.19, e);
-    vPx = max(size, sig * 5.5); vS = 1.0 / (2.0 * sig * sig);
+    vPx = max(size, sig * 5.0); vS = 1.0 / (2.0 * sig * sig);
     gl_PointSize = vPx;
     return (e * e) / (sig * sig);
   }`;

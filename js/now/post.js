@@ -1,7 +1,9 @@
 /* Chapter 06's post-processing, built for integrated GPUs (the way js/lab/post.js is).
  *
- * The scene draws once into a plain half-float target (no multisampling: on a
- * laptop's integrated graphics that alone halved the frame rate). A small,
+ * The scene draws once into a half-float target, multisampled for clean edges
+ * wherever the graphics card can afford it (now.js decides, and drops it on
+ * cards that can't: on a laptop's integrated graphics it halved the frame rate;
+ * FXAA smooths the edges then). A small,
  * blurred copy of its bright parts is the glow: a quarter-size and a
  * sixteenth-size layer, a handful of passes, nearly all of them tiny. One
  * full-size pass then does everything else at once: adds the glow, the grade
@@ -122,7 +124,14 @@ const mat = (fragmentShader, uniforms) => new THREE.ShaderMaterial({
 
 export function createNowPost(renderer) {
   const hdr = (depth) => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: depth });
-  const sceneRT = hdr(true);
+  // one scene target per multisampling setting, kept, so switching between them is a swap
+  const targets = new Map();
+  let size = [4, 4];
+  const targetFor = (n) => {
+    if (!targets.has(n)) { const t = hdr(true); t.samples = n; t.setSize(size[0], size[1]); targets.set(n, t); }
+    return targets.get(n);
+  };
+  let sceneRT = targetFor(0);
   const near = [hdr(false), hdr(false)], far = [hdr(false), hdr(false)];
   const ldr = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false });   // the finished picture, before FXAA
 
@@ -137,7 +146,7 @@ export function createNowPost(renderer) {
   if (THREE.ColorManagement.getTransfer(renderer.outputColorSpace) === THREE.SRGBTransfer) composite.defines.SRGB_TRANSFER = '';
   const fxaa = mat(FXAA, { tDiffuse: { value: ldr.texture }, uTexel: { value: new THREE.Vector2() } });
   const quad = new FullScreenQuad(bright);
-  let useFxaa = true, glow = true;
+  let useFxaa = true, glow = true, samples = 0, dprNow = 1;
 
   const run = (m, target) => { quad.material = m; renderer.setRenderTarget(target); quad.render(renderer); };
   const blurPair = ([a, b]) => {
@@ -170,16 +179,24 @@ export function createNowPost(renderer) {
     },
     setSize(w, h, dpr) {
       const W = Math.max(1, Math.round(w * dpr)), H = Math.max(1, Math.round(h * dpr));
-      sceneRT.setSize(W, H); ldr.setSize(W, H);
+      size = [W, H];
+      targets.forEach((t) => t.setSize(W, H)); ldr.setSize(W, H);
       near.forEach((t) => t.setSize(Math.max(2, Math.round(W / 4)), Math.max(2, Math.round(H / 4))));
       far.forEach((t) => t.setSize(Math.max(2, Math.round(W / 16)), Math.max(2, Math.round(H / 16))));
       // FXAA stands in for resolution; above ~1.75 device pixels per CSS pixel the eye does it already
-      useFxaa = dpr < 1.75;
+      dprNow = dpr;
+      useFxaa = samples === 0 && dpr < 1.75;
       fxaa.uniforms.uTexel.value.set(1 / W, 1 / H);
     },
     // every program, with whether it draws to the screen, so they can be compiled ahead of time
     // (the composite both ways: the resolution may change which one is last)
     programs: () => [[bright, false], [down, false], [blur, false], [composite, false], [composite, true], [fxaa, true]],
-    sceneTarget: sceneRT,
+    // multisampling: 4, 2 or off (0)
+    setSamples(n) {
+      if (n === samples) return;
+      samples = n; sceneRT = targetFor(n);
+      bright.uniforms.tDiffuse.value = composite.uniforms.tDiffuse.value = sceneRT.texture;
+      useFxaa = samples === 0 && dprNow < 1.75;
+    },
   };
 }

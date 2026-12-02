@@ -152,7 +152,8 @@ export async function startNow({ canvas, stage, state, assets, ui, pause = nextF
 
   /* the lenses: each shows the room, rendered live while it is on screen */
   const LENS_Y = -0.022, LENS_R = 0.02;
-  const lensRT = new THREE.WebGLRenderTarget(coarse ? 768 : 1024, coarse ? 768 : 1024, { type: THREE.HalfFloatType });
+  // sized to the screen (it fills it at the end of the dive), multisampled like the main picture
+  const lensRT = new THREE.WebGLRenderTarget(1024, 1024, { type: THREE.HalfFloatType });
   const lensMat = new THREE.MeshBasicMaterial({ map: lensRT.texture, color: 0xffffff, depthWrite: false });
   lensMat.onBeforeCompile = (sh) => {   // high-range picture: cap it so a stray highlight can't bloom
     sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>',
@@ -410,6 +411,7 @@ export async function startNow({ canvas, stage, state, assets, ui, pause = nextF
     const d = inside ? 1 : back ? lerp(1, 0.5, ease(seg(p, OUT, 1))) : p / SW;
     const q = inside ? (p - SW) / (OUT - SW) : back ? 1 : 0;
     hs.visible = !inside; CWG.visible = inside;
+    if (live) enterZone(inside ? 1 : 0);
     // the headset turns with the visitor's hand; as the dive begins it swings its lenses round to face them
     // (it also turns towards us as it comes out of the dark)
     hs.rotation.y = lerpAngle(view.yaw - 0.3 * (1 - ease(seg(rv, 0.3, 1))), Math.PI, smooth(seg(d, 0.02, 0.42)));
@@ -525,35 +527,83 @@ export async function startNow({ canvas, stage, state, assets, ui, pause = nextF
   }
   let frameNo = 0, lensFresh = false, shadowKey = '';
 
-  /* The resolution adapts: if frames start to drop, the picture is drawn at a
-     slightly lower resolution (FXAA keeps its edges clean) until they don't; when
-     there is time to spare again it goes back up. Phones and laptops with
-     integrated graphics stay smooth; a fast machine never notices. */
-  let scale = 1;
-  const minScale = Math.min(1, Math.max(0.7, baseDpr * 0.5) / baseDpr);
-  let sized = '';
+  /* Quality levels. It starts at full quality: the full screen resolution and
+     4x multisampled edges. Only if frames really drop (well under 60 a second,
+     for a couple of seconds) does it go down a level (2x, then FXAA smoothing the
+     edges; the resolution itself is never lowered); when there is time to spare it
+     comes back up.
+     The studio (a detailed, textured headset filling the screen) and the world
+     inside the lens cost very different amounts, so each keeps its own level: on a
+     laptop's integrated graphics the city stays at full quality and only the
+     headset steps down (it starts at 2x there). A graphics card with room to
+     spare never leaves full quality. */
+  const gpu = (() => {
+    try {
+      const gl = renderer.getContext(), e = gl.getExtension('WEBGL_debug_renderer_info');
+      return String(e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
+    } catch (err) { return ''; }
+  })();
+  const integrated = !coarse && /intel|iris|uhd|hd graphics|swiftshader|llvmpipe|basic render/i.test(gpu) && !/nvidia|geforce|quadro|radeon (rx|pro)/i.test(gpu);
+  const LEVELS = [{ samples: 4, scale: 1 }, { samples: 2, scale: 1 }, { samples: 0, scale: 1 }];
+  // (a level never climbs above where it started: a frame that is on time can't say how much time was left)
+  const zone = (start) => ({ level: start, top: start, good: 0, blocked: new Map(), fails: new Map() });
+  const zones = [zone(integrated ? 1 : 0), zone(0)];   // 0: the studio and the dive, 1: inside the lens
+  let zi = 0;
+  const lv = () => LEVELS[zones[zi].level];
+  const scale = () => lv().scale;
+  let sized = '', shaped = '';
   function resize() {
     VW = Math.max(1, stage.clientWidth); VH = Math.max(1, stage.clientHeight);
-    const dpr = baseDpr * scale, sizeKey = `${VW}x${VH}@${dpr}`;
+    const L = lv(), dpr = baseDpr * L.scale;
+    post.setSamples(L.samples);                  // a swap: each setting keeps its own target
+    // the lens picture (drawn in the studio): about the size it reaches on screen as it fills it
+    const ls = Math.min(2048, Math.max(768, Math.round((Math.max(VW, VH) * baseDpr * 0.8) / 256) * 256));
+    const lsm = LEVELS[zones[0].level].samples;
+    if (lensRT.width !== ls || lensRT.samples !== lsm) { lensRT.setSize(ls, ls); lensRT.samples = lsm; lensRT.dispose(); }
+    const sizeKey = `${VW}x${VH}@${dpr}`;
     if (sizeKey === sized) return;
     sized = sizeKey;
     renderer.setDrawingBufferSize(VW, VH, dpr); post.setSize(VW, VH, dpr);
     ptsMat.uniforms.uH.value = VH * dpr * 0.5; cw.setSize(VH * dpr * 0.5);
+    if (shaped === `${VW}x${VH}`) return;        // the camera's paths depend only on the shape of the screen
+    shaped = `${VW}x${VH}`;
     camera.aspect = VW / VH; FOV = VW / VH < 1 ? 62 : 40;
     buildPaths();
   }
+  // into or out of the lens: that side's own level
+  function enterZone(z) { if (z === zi) return; zi = z; gov.n = 0; zones.forEach((Z) => { Z.trial = null; }); resize(); }
   resize();
   const ro = new ResizeObserver(resize); ro.observe(stage);
-  const gov = { best: 1000, n: 0, buf: new Array(36).fill(0), upAt: 0 };
+  const gov = { best: 1000, n: 0, buf: new Array(40).fill(0) };
   function govern(ms, now) {
     if (!(ms > 0) || ms > 250) return;              // a stall from elsewhere (a tab switch, a page load) says nothing about the scene
-    gov.best = Math.min(gov.best, Math.max(ms, 6));  // the display's own frame interval
+    gov.best = Math.min(gov.best, Math.max(ms, 4));
     gov.buf[gov.n++] = ms;
     if (gov.n < gov.buf.length) return;
     gov.n = 0;
-    const m = gov.buf.slice().sort((a, b) => a - b)[gov.buf.length >> 1];
-    if (m > gov.best * 1.4 && scale > minScale) { scale = Math.max(minScale, scale * 0.84); gov.upAt = now + 15000; resize(); }
-    else if (m < gov.best * 1.1 && scale < 1 && now > gov.upAt) { scale = Math.min(1, scale / 0.84); gov.upAt = now + 4000; resize(); }
+    const Z = zones[zi];
+    // Aim for 60 a second, even on a faster display. The average, so frames that alternate
+    // between on time and late count as dropping, leaving out the three slowest, so a one-off
+    // stall doesn't.
+    const kept = gov.buf.slice().sort((x, y) => x - y).slice(0, -3);
+    const target = Math.max(gov.best, 16.4), m = kept.reduce((x, y) => x + y, 0) / kept.length;
+    gov.m = m;
+    // A step down is a trial: if the next couple of seconds aren't clearly quicker, the
+    // graphics card wasn't what held it back (a busy page or a slow processor was), so the
+    // quality goes straight back and stays for a minute.
+    if (Z.trial) {
+      const t = Z.trial; Z.trial = null;
+      if (m > t.m * 0.85) { Z.level = t.from; Z.hold = now + 60000; Z.good = 0; resize(); return; }
+    }
+    if (m > target * 1.2 && Z.level < LEVELS.length - 1 && now > (Z.hold || 0)) {
+      // don't come straight back to a level that was too slow (and wait longer each time it is)
+      const f = (Z.fails.get(Z.level) || 0) + 1; Z.fails.set(Z.level, f);
+      Z.blocked.set(Z.level, now + 30000 * 2 ** (f - 1));
+      Z.trial = { from: Z.level, m };
+      Z.level++; Z.good = 0; resize();
+    } else if (m < target * 1.05 && Z.level > Z.top) {
+      if (++Z.good >= 3 && now > (Z.blocked.get(Z.level - 1) || 0)) { Z.level--; Z.good = 0; resize(); }
+    } else Z.good = 0;
   }
 
   /* ---------------- handling it ----------------
@@ -671,10 +721,13 @@ export async function startNow({ canvas, stage, state, assets, ui, pause = nextF
   renderer.setRenderTarget(lensRT); renderer.render(scene, lensCam); renderer.setRenderTarget(null); mark('drawn-inside'); await pause();
   hs.visible = true; CWG.visible = false; headPts.visible = true;
   renderer.shadowMap.needsUpdate = true; post.render(scene, camera); mark('drawn-studio'); await pause();
+  // the picture's target for each side's quality, made now rather than as the camera crosses the lens
+  for (const n of new Set(zones.map((z) => LEVELS[z.level].samples))) { post.setSamples(n); post.render(scene, camera); await pause(); }
+  post.setSamples(lv().samples);
   const keep = state.progress, keepReveal = state.reveal;
   state.progress = SW * 0.6; state.reveal = 1; render(); mark('lens-frame'); await pause();                   // the lens, once
   state.progress = SW + 0.2 * (OUT - SW); render(); mark('inside-frame'); await pause();                     // the world inside, once
   state.progress = keep; state.reveal = keepReveal; shadowKey = ''; render(); mark('ready');
   live = true;
-  return { wake, render, renderer, view, stats: () => ({ dpr: baseDpr * scale, scale, programs: renderer.info.programs.length }) };
+  return { wake, render, renderer, view, stats: () => ({ frameMs: gov.m, dpr: baseDpr * scale(), level: zones[zi].level, zones: zones.map((z) => z.level), samples: lv().samples, gpu, programs: renderer.info.programs.length }) };
 }
