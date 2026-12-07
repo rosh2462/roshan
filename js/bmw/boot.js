@@ -42,7 +42,7 @@
   function ranges() {
     const a = bmw._sceneRange, b = bosch._sceneRange;
     if (!a || !b) return false;
-    state.start = a.start + (a.end - a.start) * 0.87;
+    state.start = a.start + (a.end - a.start) * (a._unmap ? a._unmap(0.87) : 0.87);
     state.end = b.start + (b.end - b.start) * 0.22;
     return state.end > state.start;
   }

@@ -19,8 +19,8 @@
   const { slateBeats, trackTransitions, driveSharedScene } = window.SceneKit;
 
   document.documentElement.classList.add('has-story');
-  // Chapter 03's headset clip (js/headset.js) gets its own stretch of scroll.
-  document.documentElement.classList.add('has-headset');
+  // (Chapter 03's headset clip, js/headset.js, has moved on: the headset is now chapter 01's
+  // goggles, js/bmw/goggles.js. Without the has-headset class the clip and its hold are off.)
 
   /* The headset hold. Chapter 03 is the old chapter plus `--headset-hold`
    * screens of scroll (css/style.css). Over that extra stretch the timeline
