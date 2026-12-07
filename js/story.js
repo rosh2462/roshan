@@ -339,8 +339,9 @@
       gsap.set([seats, floorGlow], { opacity: 0 });
       gsap.set(beam, { opacity: 0 });
       gsap.set(dust, { opacity: 0 });
-      gsap.set(foil, { opacity: 0, y: 20 });
-      gsap.set([institution, focus], { opacity: 0, y: 16 });
+      gsap.set(foil, { opacity: 0 });                 // written in light first (js/education-dust.js)
+      gsap.set(institution, { opacity: 0, scale: 1.12 });  // then pressed on like a seal
+      gsap.set(focus, { opacity: 0, y: 16 });
       gsap.set(strip, { opacity: 0, y: 16 });
       gsap.set(cells, { opacity: 0 });
       gsap.set(foil, { '--foil-x': '-40%' });
@@ -351,12 +352,14 @@
         .to(floorGlow, { opacity: 1, duration: 0.12, ease: 'power1.out' }, 0.05);
       const dock = slateBeats(tl, $, { at: 0.03, dockAt: 0.18 });
 
-      tl.to(foil, { opacity: 1, y: 0, duration: 0.05, ease: 'power2.out' }, 0.18)
-        .to(foil, { '--foil-x': '80%', duration: 0.16, ease: 'power1.inOut' }, 0.23)
-        .to(institution, { opacity: 1, y: 0, duration: 0.04, ease: 'power2.out' }, 0.26)
-        .to(focus, { opacity: 1, y: 0, duration: 0.04, ease: 'power2.out' }, 0.3)
-        .to(strip, { opacity: 1, y: 0, duration: 0.04, ease: 'power2.out' }, 0.34)
-        .to(cells, { opacity: 1, duration: 0.02, stagger: 0.01 }, 0.36);
+      // 0.19-0.34: once the slate has docked, a pen of light writes the title (js/education-dust.js);
+      // the gold settles into the type, and the university's name is pressed on like a seal
+      tl.to(foil, { opacity: 1, duration: 0.04, ease: 'power1.out' }, 0.335)
+        .to(foil, { '--foil-x': '80%', duration: 0.14, ease: 'power1.inOut' }, 0.37)
+        .to(institution, { opacity: 1, scale: 1, duration: 0.03, ease: 'power3.out' }, 0.383)
+        .to(focus, { opacity: 1, y: 0, duration: 0.04, ease: 'power2.out' }, 0.42)
+        .to(strip, { opacity: 1, y: 0, duration: 0.04, ease: 'power2.out' }, 0.45)
+        .to(cells, { opacity: 1, duration: 0.02, stagger: 0.01 }, 0.47);
 
       // The floor light opens into dawn as the text leaves the stage.
       tl.to(floorGlow, { scaleX: 1.7, opacity: 0.65, duration: 0.18, ease: 'sine.inOut' }, 0.78)

@@ -1669,7 +1669,7 @@ p { margin: 0; }
 .has-headset .story--beyond { --headset-hold: 1.2; height: calc((6 + var(--headset-hold)) * var(--stage-h)); }
 .has-story .story--beyond .story-stage { background: #000; }
 .has-story .story--works { height: calc(3.2 * var(--stage-h)); }
-.has-story .story--education { height: calc(2.1 * var(--stage-h)); }
+.has-story .story--education { height: calc(2.6 * var(--stage-h)); }
 .has-story .story--contact { height: calc(1.75 * var(--stage-h)); }
 .has-story .story-stage {
   pointer-events: auto;
@@ -2559,7 +2559,7 @@ a:focus-visible, button:focus-visible {
 .grad-seats, .grad-beam, .grad-dust, .grad-floor-glow { will-change: transform, opacity; }
 /* the dust, the gold flecks and the dawn, drawn by js/education-dust.js (it replaces the CSS motes) */
 .grad-particles { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.grad-flecks { z-index: 2; pointer-events: none; }
+.grad-writing { z-index: 2; pointer-events: none; }
 .has-grad-particles .grad-dust { display: none; }
 .grad-floor-glow {
   position: absolute;
@@ -2916,7 +2916,12 @@ a:focus-visible, button:focus-visible {
   .poster-quote { display: none; }
   .poster-hud, .loop-hud { top: 28px; }
   .loop-trail { display: none; }
-  .has-story .story--education .story-stage { padding: 88px 24px 64px; }
+  .has-story .story--education .story-stage { padding: 88px 24px 64px; background: linear-gradient(to bottom, var(--bg) 72%, #030304 100%); }
+  .has-story .story--education .grad-hall {
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 22%, #000 74%, transparent 100%);
+    mask-image: linear-gradient(to bottom, transparent 0, #000 22%, #000 74%, transparent 100%);
+  }
+  .has-story .story--education .grad-vignette { background: radial-gradient(ellipse 90% 120% at 50% 45%, transparent 45%, rgba(0, 0, 0, 0.45) 100%); }
   .has-story .degree-block { position: relative; top: auto; left: auto; right: auto; transform: none; margin: 48px auto 0; padding: 0; }
   .degree-title { font-size: clamp(2rem, 7vw, 3.4rem); }
   .has-story .credential-strip { position: relative; left: auto; right: auto; bottom: auto; margin: 32px auto 0; }
