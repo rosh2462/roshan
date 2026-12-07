@@ -333,6 +333,8 @@
       const focus = $('.degree-focus');
       const strip = $('.credential-strip');
       const cells = $$('.credential-strip > *');
+      // the light's particles (js/education-dust.js) follow this same timeline
+      document.getElementById('chapter-education')._eduTl = tl;
 
       gsap.set([seats, floorGlow], { opacity: 0 });
       gsap.set(beam, { opacity: 0 });
