@@ -2557,10 +2557,21 @@ a:focus-visible, button:focus-visible {
 }
 .grad-dust { top: -12%; left: 50%; width: 46vw; max-width: 620px; height: 108%; }
 .grad-seats, .grad-beam, .grad-dust, .grad-floor-glow { will-change: transform, opacity; }
-/* the dust, the gold flecks and the dawn, drawn by js/education-dust.js (it replaces the CSS motes) */
+/* the graduation cap made of light and the dust in the beam, drawn by js/education-cap.js
+   (it replaces the CSS motes). The cap stands on the left in the spotlight, the degree beside it,
+   the way the portrait chapter pairs the photo with its words. */
 .grad-particles { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.grad-writing { z-index: 2; pointer-events: none; }
 .has-grad-particles .grad-dust { display: none; }
+.grad-cap { display: none; }
+.has-story .grad-cap { display: block; position: absolute; left: 4%; width: 46%; top: 14%; bottom: 18%; pointer-events: none; }
+.has-story .story--education .grad-beam,
+.has-story .story--education .grad-dust { left: 27%; }
+.has-story .story--education .degree-block { left: 50%; right: 6%; max-width: 640px; margin: 0; text-align: left; transform: translateY(-62%); }
+.has-story .story--education .degree-title { font-size: clamp(2.2rem, 4.1vw, 3.9rem); }
+.has-story .story--education .degree-focus { margin-left: 0; }
+.has-story .story--education .credential-strip { left: 50%; right: 3%; margin: 0; max-width: 700px; flex-wrap: nowrap; }
+.has-story .story--education .credential-strip p { padding: 12px 16px; white-space: nowrap; }
+.has-story .story--education .credential-link { white-space: nowrap; }
 .grad-floor-glow {
   position: absolute;
   inset: auto 0 0 0;
@@ -2921,6 +2932,12 @@ a:focus-visible, button:focus-visible {
     -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 22%, #000 74%, transparent 100%);
     mask-image: linear-gradient(to bottom, transparent 0, #000 22%, #000 74%, transparent 100%);
   }
+  .has-story .grad-cap { position: relative; left: auto; top: auto; bottom: auto; width: 100%; height: min(64vw, 300px); margin: 0 auto; }
+  .has-story .story--education .grad-beam,
+  .has-story .story--education .grad-dust { left: 50%; }
+  .has-story .story--education .degree-block { left: auto; right: auto; max-width: none; margin: 8px auto 0; text-align: center; transform: none; }
+  .has-story .story--education .degree-title { font-size: clamp(2rem, 9vw, 3rem); }
+  .has-story .story--education .credential-strip { left: auto; right: auto; max-width: 720px; margin: 32px auto 0; flex-wrap: wrap; }
   .has-story .story--education .grad-vignette { background: radial-gradient(ellipse 90% 120% at 50% 45%, transparent 45%, rgba(0, 0, 0, 0.45) 100%); }
   .has-story .degree-block { position: relative; top: auto; left: auto; right: auto; transform: none; margin: 48px auto 0; padding: 0; }
   .degree-title { font-size: clamp(2rem, 7vw, 3.4rem); }
