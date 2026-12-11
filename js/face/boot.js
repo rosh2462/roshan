@@ -1,5 +1,5 @@
 (() => {
-  const bundleUrl = new URL('../lab/lab.bundle.js?v=54', document.currentScript.src).href;
+  const bundleUrl = new URL('../lab/lab.bundle.js?v=89', document.currentScript.src).href;
   let bundlePromise;
 
   // Background preparation (downloads, GPU programs, texture uploads) waits
@@ -61,8 +61,10 @@
   const beginPreparation = () => {
     // The timed opening owns the first seconds; preparation follows it.
     const intro = window.HeroIntroState;
-    const t0 = performance.now();
+    let t0 = performance.now();
     const wait = () => {
+      // the opening (js/opening.js) owns the first moments too: nothing heavy is prepared under it
+      if (window.OpeningActive) { t0 = performance.now(); setTimeout(wait, 150); return; }
       if (!intro || intro.completed || intro.fallback || performance.now() - t0 > 4000) SceneIdle.start();
       else setTimeout(wait, 150);
     };

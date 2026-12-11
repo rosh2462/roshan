@@ -2,12 +2,12 @@
  *
  * Every chapter of the site has its object, and the site moves between them
  * as points of light (the car breaks into points and becomes the dashboard;
- * the portrait does; chapter 06's headset is drawn from them). Here the
+ * the portrait does; chapter 06's city comes down out of them). Here the
  * object is the one everyone knows means a degree: a mortarboard. Points of
  * light gather in the spotlight and become the cap, which turns slowly in the
  * beam with its tassel swinging, beside the degree. At the end of the chapter
- * it comes apart again and its light rises out of the frame, towards the
- * headset that forms from points in chapter 06. Fine dust turns in the beam
+ * it comes apart again and its light rises out of the frame; in chapter 06
+ * light comes back down and becomes a city. Fine dust turns in the beam
  * throughout.
  *
  * Its own 3D in a plain 2D canvas (a few thousand points, projected here):

@@ -1,4 +1,4 @@
-/* The world inside the lens: a city of light that turns out to be a microchip.
+/* Chapter 06's world: a city of light that turns out to be a microchip.
  *
  *   points of light settle into a city at night; a low flyover     "Imagine a city…"
  *   the camera pulls up: the whole city sits on a fingernail       "…smaller than your fingernail."
@@ -6,12 +6,13 @@
  *   back over the city                                             "Building them takes years of training."
  *   one block lands crooked; the lights go out from it             "One mistake, and the lights go out."
  *   a rewind; it lands straight; the lights come back              "In VR, you can undo it."
+ *   the camera rises over the whole lit city                       "A flight simulator, for chips."
  *
  * Built the way the HiWi lab is: nothing to download (every building, window,
  * street, tree, car and the finger are made here), a handful of draws for the
  * whole city, and the motion done on the graphics card from a few numbers, so
  * a frame costs the page almost nothing. No scene lights are used (the shading
- * is in these shaders), so nothing here changes the headset's programs.
+ * is in these shaders).
  * Everything is a function of q (0..1), so scrolling back runs it backwards.
  */
 import * as THREE from 'three';
@@ -57,7 +58,7 @@ export const POINT_FS = `
 
 /* the words, each on its own stretch of q (now.js shows them) */
 export const LINES = [
-  [0.05, 0.09, 0.22, 0.27],       // Imagine a city…
+  [0.135, 0.165, 0.23, 0.275],    // Imagine a city… (once the chapter's title has gone)
   [0.33, 0.37, 0.44, 0.475],      // …smaller than your fingernail.
   [0.485, 0.51, 0.555, 0.575],    // It's a microchip.
   [0.585, 0.605, 0.645, 0.665],   // Your phone runs on one.
@@ -501,7 +502,9 @@ export async function buildCity({ pause, coarse }) {
     const drop = ease(seg(q, 0.72, 0.75)), back = ease(seg(q, 0.855, 0.885)), drop2 = ease(seg(q, 0.885, 0.905));
     lightU.uBlack.value = ease(seg(q, 0.77, 0.84)) * (1 - ease(seg(q, 0.855, 0.885)));
     lightU.uRe.value = ease(seg(q, 0.905, 0.98));
-    lightU.uFl.value = q > 0.75 && q < 0.775 ? 0.55 + 0.45 * Math.sign(Math.sin(T * 9.0) + Math.sin(T * 23.0)) : 1;
+    // (a soft brown-out as it lands, the lights sagging and catching, not a strobe)
+    const flk = Math.sin(Math.PI * seg(q, 0.75, 0.78));
+    lightU.uFl.value = 1 - flk * (0.28 + 0.12 * Math.sin(T * 7.0) * Math.sin(T * 2.3));
     const crook = q < 0.885 ? 1 : 0, lift = q < 0.855 ? 1 - drop : q < 0.885 ? back : 1 - drop2;
     const key = `${lift.toFixed(5)}|${crook}`;
     if (key !== lastBad) {   // only when it moves
@@ -537,6 +540,7 @@ export async function buildCity({ pause, coarse }) {
     [0.8, 0.95, 0.68, Math.log(0.62), 0.05, 0.01, -0.03],
     [0.9, 1.0, 0.7, Math.log(0.64), 0.05, 0.01, -0.03],
     [1.0, 1.1, 0.78, Math.log(0.92), 0.0, 0.0, 0.0],
+    [1.14, 1.32, 1.0, Math.log(1.55), 0.0, 0.0, 0.0],     // rising over the whole lit city, to the end
   ];
   const ch = [1, 2, 3, 4, 5, 6].map((c) => pchip(KEYS.map((k) => k[0]), KEYS.map((k) => k[c])));
   const tgt = V(0, 0, 0);

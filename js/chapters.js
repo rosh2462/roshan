@@ -43,8 +43,9 @@
 
   gsap.registerPlugin(ScrollTrigger);
 
-  // Chapter 01's goggles (js/bmw/goggles.js) get their own stretch of scroll.
-  document.documentElement.classList.add('has-goggles');
+  // Chapter 01's goggles (js/bmw/goggles.js) would get their own stretch of scroll
+  // with the class has-goggles. They are off: the site opens with the headset instead
+  // (js/opening.js), so the car is revealed as it always was.
 
   /* ---------- Photographic chapter scenes ----------
    * Every career chapter is one scene built on a real photograph, and the
@@ -571,11 +572,11 @@
     },
     // Fully lit by here; the rest of the chapter is the story.
     revealEnd: 0.405,
-    // The car becoming its virtual prototype is seen through a VR headset: the goggles
-    // come up in front of the camera, their lenses on the headlamps, and it zooms through
-    // one lens while the render sweep runs (js/bmw/goggles.js). This stretch of the
-    // timeline gets extra scroll for it.
-    stretch: { from: 0.45, to: 0.53, size: '--goggles', key: '_gogglesProgress' },
+    // You put on a VR headset, and the car exists only inside it. The timeline holds at
+    // 0.268 (the name's light has traced the headlamps in the empty dark; the lamps have
+    // not yet ignited) for extra scroll while the headset goes on, in first person
+    // (js/bmw/goggles.js); then the lamps ignite and the car is revealed, in VR.
+    stretch: { from: 0.268, to: 0.268, size: '--goggles', key: '_gogglesProgress' },
     // The light arriving, and the crane out into the next chapter.
     transitions: [[0, 0.405], [0.86, 1]],
 
@@ -671,13 +672,13 @@
       // than over the top of the darkness and the smoke it's emerging from.
       const dock = slateBeats(tl, $, { at: 0.30, dockAt: 0.44 });
 
-      // The real car becomes its virtual prototype as you put on a VR headset: over
-      // 0.45-0.53 (stretched out by the scroll) the virtual car is shown whole, and
-      // js/bmw/goggles.js shows it only through the headset's lenses, which open out
-      // into the full view once it is on. Then the VR viewport draws in around it.
-      tl.set(plane, { '--scan': '102%' }, 0.4502)
-        .to(corners, { opacity: 1, scale: 1, duration: 0.01, stagger: 0.003, ease: 'power2.out' }, 0.52)
-        .to(caption, { opacity: 1, duration: 0.01, ease: 'power1.out' }, 0.525);
+      // The render sweep: the real car becomes its virtual prototype, and
+      // the VR viewport draws in around it.
+      tl.to(scan, { opacity: 1, duration: 0.01 }, 0.44)
+        .to(plane, { '--scan': '102%', duration: 0.08, ease: 'power1.inOut' }, 0.44)
+        .to(scan, { opacity: 0, duration: 0.01 }, 0.515)
+        .to(corners, { opacity: 1, scale: 1, duration: 0.03, stagger: 0.005, ease: 'power2.out' }, 0.47)
+        .to(caption, { opacity: 1, duration: 0.03, ease: 'power1.out' }, 0.49);
 
       // The contributions, one at a time: the pin lands, the leader draws
       // out to the label, the label arrives.
@@ -686,9 +687,9 @@
           .to(leaders[name], { attr: { 'stroke-dashoffset': 0 }, duration: 0.03, ease: 'power1.inOut' }, at + 0.008)
           .fromTo(labels[name], { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.03, ease: 'power2.out' }, at + 0.022);
       };
-      pinIn('lamp', 0.535);
-      pinIn('body', 0.57);
-      pinIn('intake', 0.605);
+      pinIn('lamp', 0.52);
+      pinIn('body', 0.56);
+      pinIn('intake', 0.6);
       // Sound spreading from the car, in waves, for as long as the
       // annotation is up.
       tl.fromTo(rings, { '--r': 0 }, {

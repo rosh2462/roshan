@@ -20,7 +20,8 @@
   const state = window.HeroIntroState = {
     phase: 'preparing', progress: 0, transition: 0, handoff: 0, bmwProgress: 0,
     completed: false, running: false, frames: 0, elapsed: 0,
-    duration: innerWidth <= 720 ? 2.50 : 2.40, ready: false, fallback: null, noAdapt: true,
+    // (after the opening its dust is already moving, out of the tunnel: it gathers a little sooner)
+    duration: (innerWidth <= 720 ? 2.50 : 2.40) - (window.HeroFromOpening ? 0.5 : 0), ready: false, fallback: null, noAdapt: true,
     startupDelayed: false, flow: 0, flowFar: 0,
   };
   // The released points glide after the scroll instead of stepping with each
@@ -55,6 +56,7 @@
   let renderer, layer, canvas, darkness, frame = 0, timer = 0, resizeTimer = 0, observer;
   let failed = false, inView = true, lastPaint = 0, time = 0, fontsRequested = false, refreshing = false;
   let layoutDirty = true, geometryDirty = true;
+  let heldWarm = 0;   // frames drawn, unseen, while the opening holds the name
   let heroHeight = 0;
   let rawScrollY = window.scrollY;
   let measuredScroll = NaN, measuredBMW = NaN, measuredWidth = 0, measuredHeight = 0, measuredParent;
@@ -263,7 +265,7 @@
     state.handoff = smooth(.30, .405, state.bmwProgress);
     // Once the user leaves the opening, return to its settled composition.
     if (state.transition >= .22) settle();
-    const farBeyondEntry = range && scrollY > range.start + (range.end - range.start) * .42;
+    const farBeyondEntry = range && scrollY > range.start + (range.end - range.start) * (range._unmap ? range._unmap(.42) : .42);
     inView = state.bmwProgress < .405 && !farBeyondEntry;
     // Leaving, the glide clocks and the DOM wipe take the scroll's own value,
     // so no partly-wiped name can outlive the points that complete it.
@@ -323,14 +325,22 @@
     // time: on a slow device the glide keeps its pace instead of dragging.
     updateFlow(Math.min(elapsed, .5));
     // A late opening plays only while it can still be seen from the start.
+    // While the opening holds it (js/opening.js), the name waits, drawn a few times
+    // at each stage of its formation (unseen, under the opening) so every part of it is
+    // ready, then idle, until the opening's lens reaches it.
+    // (it warms up once the opening's headset has formed and is still, not while it forms)
+    if (window.HeroHold && state.ready && (heldWarm > 12 || !window.HeroWarmOK)) {
+      lastPaint = 0; timer = setTimeout(() => { timer = 0; frame = requestAnimationFrame(paint); }, 150); return;
+    }
     if (state.ready && !state.completed && state.lateIntro && state.elapsed === 0
-      && (performance.now() > 6500 || rawScrollY > 2)) settle();
+      && (performance.now() - (window.HeroReleasedAt || 0) > 6500 || rawScrollY > 2)) settle();
     if (state.ready && !state.completed) {
       state.elapsed = Math.min(state.duration, state.elapsed + dt);
       state.progress = state.elapsed / state.duration;
       if (state.progress >= 1) settle();
     }
-    const intro = Math.max(state.progress, smooth(0, .15, state.transition));
+    const intro = window.HeroHold && state.ready ? [.1, .3, .5, .7, .8, .85, .9, .95, .98, 1, 1, 1, 0][Math.min(12, heldWarm++)]
+      : Math.max(state.progress, smooth(0, .15, state.transition));
     const follow = 1 - Math.exp(-dt * 7);
     pointer[0] += (targetPointer[0] - pointer[0]) * follow;
     pointer[1] += (targetPointer[1] - pointer[1]) * follow;
@@ -426,6 +436,7 @@
   });
   motion.addEventListener('change', () => { if (motion.matches) fallback('reduced-motion'); });
   window.addEventListener('herointrotimeout', revealNativeStartup, { once: true });
+  window.addEventListener('openingreveal', () => { lastPaint = 0; cancelAnimationFrame(frame); clearTimeout(timer); frame = timer = 0; wake(); });
   // A slow script download can finish after the head's one-time event. The
   // visible DOM is already the settled composition in that case as well.
   if (window.HeroStartupExpired || !root.classList.contains('hero-vortex-pending')) revealNativeStartup();

@@ -367,34 +367,30 @@
   };
 
   /* ---------- Chapter 06 · Now ----------
-   * The current role. A Meta Quest 3 in a dark studio that the visitor can
-   * handle: swipe or drag to turn it, scroll on to go through its lens into a
-   * story anyone can follow (a city of light that turns out to be a microchip,
-   * a mistake that puts its lights out, a rewind)
-   * and back out: a flight simulator, for chips. Real-time 3D (js/now/), driven by
-   * one number written here.
+   * The current role. Out of the dark, the slate; behind it light comes down
+   * and becomes a city at night, a story anyone can follow (a city of light
+   * that turns out to be a microchip, a mistake that puts its lights out, a
+   * rewind), and the camera rises over the whole lit city: a flight simulator,
+   * for chips. Real-time 3D (js/now/), driven by one number written here.
    * NOW_FROM..NOW_TO is the stretch of the chapter the scene's clock spans.
    */
-  const NOW_FROM = 0.15;
-  const NOW_TO = 0.957;
+  const NOW_FROM = 0.06;
+  const NOW_TO = 0.94;
   const NOW = {
     id: 'chapter-now',
-    transitions: [[0, 0.051], [0.957, 1]],
+    transitions: [[0, 0.051], [0.94, 1]],
     build(tl, { $ }) {
       const state = (window.NowState = window.NowState || { progress: 0, reveal: 0, visible: false });
       state.from = NOW_FROM;
       state.to = NOW_TO;
       state.progress = 0;
-      state.reveal = 0;
       const scene = $('.now-scene');
       const section = document.getElementById('chapter-now');
-      // Out of the dark, as BMW's car is: the Meta logo glows first, then the light
-      // finds the headset (js/now/now.js reads state.reveal). Then the slate; the
-      // headset waits, turnable, while it reads; the dive begins as it docks.
-      tl.fromTo(state, { reveal: 0 }, { reveal: 1, duration: 0.0746, ease: 'none', immediateRender: false }, 0.0034);
-      slateBeats(tl, $, { at: 0.043, dockAt: 0.154 });
+      // The slate comes up over the dark as the light begins to come down behind it.
+      // (each line is fully up before any of them starts to go)
+      slateBeats(tl, $, { at: 0.004, dockAt: 0.14 });
       tl.fromTo(state, { progress: 0 }, { progress: 1, duration: NOW_TO - NOW_FROM, ease: 'none', immediateRender: false }, NOW_FROM);
-      tl.to([scene, $('.now-cards'), $('.now-hint'), $('.slate-dock')], { opacity: 0, duration: 0.034, ease: 'power1.in' }, 0.966);
+      tl.to([scene, $('.now-cards'), $('.slate-dock')], { opacity: 0, duration: 0.045, ease: 'power1.in' }, 0.955);
       // Draw only while the chapter is on screen.
       ScrollTrigger.create({
         trigger: section, start: 'top bottom', end: 'bottom top',
@@ -408,11 +404,12 @@
     },
   };
 
-  /* ---------- Chapter 06 · Contact ----------
-   * Daybreak. A horizon draws across the dark from the centre out, and the
-   * first natural light of the whole journey rises behind it while the
-   * closing lines come up, set like end credits. It ends on the page's
-   * last frame, everything in place.
+  /* ---------- Chapter 07 · Contact ----------
+   * The site opens with gold dust gathering into the name; it closes the same
+   * way. The city's light rises as gold dust and gathers into the closing line
+   * (js/contact-light.js, on this timeline), the type comes up out of it, and
+   * the way to get in touch follows, set like end credits, over a low gold
+   * glow. It ends on the page's last frame, everything in place.
    */
   const CONTACT = {
     id: 'chapter-contact',
@@ -432,14 +429,17 @@
       gsap.set(sun, { opacity: 0.2, yPercent: 12 });
       gsap.set([index, title, lede, ...rows, footer], { opacity: 0, y: 18 });
 
-      tl.to(horizon, { scaleX: 1, duration: 0.16, ease: 'power2.inOut' }, 0.005)
-        .to(sun, { opacity: 1, yPercent: 0, duration: 0.6, ease: 'power2.out' }, 0.08)
+      // the light gathers into the title over 0.04-0.34 (js/contact-light.js); the type comes up as it lands
+      gsap.set(title, { y: 0, filter: 'blur(6px)' });
+      tl.to(horizon, { scaleX: 1, duration: 0.3, ease: 'power2.inOut' }, 0.02)
+        .to(sun, { opacity: 1, yPercent: 0, duration: 0.6, ease: 'power2.out' }, 0.05)
         .to(sky, { opacity: 1, duration: 0.4, ease: 'power1.inOut' }, 0.1)
-        .to(index, { opacity: 1, y: 0, duration: 0.05, ease: 'power2.out' }, 0.08)
-        .to(title, { opacity: 1, y: 0, duration: 0.08, ease: 'power2.out' }, 0.12)
-        .to(lede, { opacity: 1, y: 0, duration: 0.06, ease: 'power2.out' }, 0.2)
-        .to(rows, { opacity: 1, y: 0, duration: 0.05, stagger: 0.025, ease: 'power2.out' }, 0.26)
-        .to(footer, { opacity: 1, y: 0, duration: 0.05, ease: 'power2.out' }, 0.4);
+        .to(index, { opacity: 1, y: 0, duration: 0.06, ease: 'power2.out' }, 0.06)
+        .to(title, { opacity: 1, filter: 'blur(0px)', duration: 0.1, ease: 'power1.inOut' }, 0.32)
+        .to(lede, { opacity: 1, y: 0, duration: 0.07, ease: 'power2.out' }, 0.44)
+        .to(rows, { opacity: 1, y: 0, duration: 0.06, stagger: 0.03, ease: 'power2.out' }, 0.5)
+        .to(footer, { opacity: 1, y: 0, duration: 0.06, ease: 'power2.out' }, 0.64);
+      document.getElementById('chapter-contact')._contactTl = tl;
     },
   };
 

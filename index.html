@@ -22,16 +22,35 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <script>
+  // The opening (js/opening.js): chapter 06's headset forms from light and the
+  // camera goes through its lens to the name. Once per visit (a reload doesn't
+  // replay it), never with reduced motion, only from the top of the page.
+  (() => {
+    try {
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches || !window.WebGLRenderingContext) return;
+      if (sessionStorage.getItem('rm-opening-seen') || (location.hash && location.hash !== '#top')) return;
+      document.documentElement.classList.add('has-opening');
+      window.OpeningActive = true; window.HeroHold = true; window.HeroFromOpening = true;
+      // what it needs, fetched from the start
+      const pre = (href, as) => { const l = document.createElement('link'); l.rel = 'preload'; l.as = as; l.href = href; if (as === 'fetch') l.crossOrigin = 'anonymous'; document.head.appendChild(l); };
+      pre('js/lab/lab.bundle.js?v=89', 'script');
+      if (location.protocol !== 'file:') pre('assets/now/quest3.glb?v=2', 'fetch');
+    } catch (e) { /* storage refused: no opening */ }
+  })();
+</script>
+<script>
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches && window.WebGLRenderingContext) {
     window.HeroStartupExpired = false;
     document.documentElement.classList.add('hero-vortex-pending');
-    setTimeout(() => {
+    // (with the opening on, the name's own clock starts when it reaches the lens)
+    const arm = () => setTimeout(() => {
       if (!document.documentElement.classList.contains('hero-vortex-active')) {
         window.HeroStartupExpired = true;
         document.documentElement.classList.remove('hero-vortex-pending');
         window.dispatchEvent(new Event('herointrotimeout'));
       }
     }, 1800);
+    if (window.OpeningActive) addEventListener('openingreveal', arm, { once: true }); else arm();
   }
 </script>
 <script>
@@ -59,7 +78,7 @@
   }
 </script>
 <link id="portfolioFonts" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="css/style.css?v=155" />
+<link rel="stylesheet" href="css/style.css?v=172" />
 <link rel="stylesheet" href="css/portrait-mask.css?v=7" />
 <link rel="stylesheet" href="css/bmw-bridge.css?v=5" />
 <link rel="stylesheet" href="css/hero-particles.css?v=16" />
@@ -69,6 +88,10 @@
 <style>#hero .stage-text { opacity: 1; }</style>
 </head>
 <body>
+  <!-- The opening, once per visit (js/opening.js, js/opening/opening.js). -->
+  <div class="opening">
+    <canvas class="opening-canvas" aria-hidden="true"></canvas>
+  </div>
 
 
   <!-- Legacy light anchors retained for the existing chapter timelines.
@@ -255,9 +278,8 @@
          scroll clock in either direction; its air keeps drifting while
          the visitor pauses. Driven by js/bmw-smoke.js. -->
     <canvas class="bmw-smoke-canvas" aria-hidden="true"></canvas>
-    <!-- You put on a VR headset (chapter 06's Quest, in 3D): it swings down over your
-         eyes, its clear lenses on the headlamps, and you lean into one lens and are in the
-         virtual car (js/bmw/goggles.js, js/bmw/wear.js). -->
+    <!-- In the empty dark you put on a VR headset (chapter 06's Quest, in 3D), in first
+         person, and the car is revealed inside it (js/bmw/goggles.js, js/bmw/wear.js). -->
     <div class="goggles" aria-hidden="true"></div>
   </div>
 
@@ -460,18 +482,6 @@
           <div class="toolkit-track">
             <span>Unreal Engine</span><span>Unity</span><span>Blender</span><span>VR / AR</span><span>Real-Time 3D</span><span>XR Interaction</span><span>Shader Development</span><span>UI / UX</span><span>Multi-User Systems</span>
             <span>Unreal Engine</span><span>Unity</span><span>Blender</span><span>VR / AR</span><span>Real-Time 3D</span><span>XR Interaction</span><span>Shader Development</span><span>UI / UX</span><span>Multi-User Systems</span>
-          </div>
-        </div>
-
-        <!-- BETWEEN — the headset. As the portrait goes dark the camera pushes
-             into a VR headset and through its lens into a field of light,
-             out of which the lab comes up. Scrubbed by the scroll; the clip
-             is only fetched near the chapter (js/headset.js). -->
-        <div class="headset" aria-hidden="true">
-          <div class="headset__rig">
-            <video class="headset__clip" muted playsinline disablepictureinpicture disableremoteplayback preload="none"
-                   data-wide="assets/headset/headset-wide.mp4" data-tall="assets/headset/headset-tall.mp4"></video>
-            <div class="headset__feather"></div>
           </div>
         </div>
 
@@ -825,7 +835,7 @@
       <span class="scene-anchor" id="now" style="--at: calc(var(--stage-h) * 0.4)"></span>
       <div class="story-stage">
         <div class="now-scene">
-          <canvas class="now-canvas" aria-label="A Meta Quest 3 headset. Drag or swipe to turn it; scroll to look inside."></canvas>
+          <canvas class="now-canvas" aria-label="A city of light at night that turns out to be a microchip on a fingertip."></canvas>
           <div class="now-scrim" aria-hidden="true"></div>
           <div class="now-rew" aria-hidden="true">&#8634;</div>
         </div>
@@ -838,10 +848,6 @@
         </header>
         <p class="slate-dock" aria-hidden="true"><b>06</b>OVGU<span>XR Researcher</span></p>
 
-        <p class="now-hint" aria-hidden="true">
-          <span class="now-hint__touch"><i class="g g-swipe"></i>Swipe to turn it<b></b><i class="g g-pinch"></i>Scroll to look inside</span>
-          <span class="now-hint__mouse"><i class="g g-swipe"></i>Drag to turn it<b></b><i class="g g-pinch"></i>Scroll to look inside</span>
-        </p>
         <div class="now-cards">
           <p class="now-card">Imagine a city…</p>
           <p class="now-card">…smaller than your fingernail.</p>
@@ -855,9 +861,10 @@
       </div>
     </section>
 
-    <!-- CHAPTER 07: CONTACT — the end of the journey, at daybreak: a
-         horizon draws across the dark and the first natural light of the
-         whole site rises behind the closing lines, set like end credits.
+    <!-- CHAPTER 07: CONTACT — the end of the journey. As the site opened with
+         gold dust gathering into the name, the closing line gathers out of
+         the city's rising light (js/contact-light.js), over a low gold glow,
+         and the way to get in touch follows, set like end credits.
          Driven by js/story.js (CONTACT). -->
     <section class="story story--contact" id="chapter-contact">
       <span class="scene-anchor" id="contact" style="--at: calc(var(--stage-h) * 0.5)"></span>
@@ -919,28 +926,29 @@
 
   <!-- Local particles initialize independently of the chapter animation CDN. -->
   <script src="assets/hero-bmw-points.js?v=1" defer></script>
-  <script src="js/hero-flow.js?v=20" defer></script>
-  <script src="js/hero-intro.js?v=38" defer></script>
+  <script src="js/hero-flow.js?v=24" defer></script>
+  <script src="js/hero-intro.js?v=43" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js" defer></script>
-  <script src="js/chapters.js?v=84" defer></script>
-  <script src="js/story.js?v=65" defer></script>
-  <script src="js/education-cap.js?v=2" defer></script>
-  <script src="js/headset.js?v=2" defer></script>
+  <script src="js/chapters.js?v=86" defer></script>
+  <script src="js/story.js?v=69" defer></script>
+  <script src="js/education-cap.js?v=3" defer></script>
+  <script src="js/contact-light.js?v=2" defer></script>
   <script src="js/works.js?v=8" defer></script>
   <script src="js/dial-feel.js?v=3" defer></script>
   <script src="js/court.js?v=1" defer></script>
   <script src="js/dial.js?v=11" defer></script>
-  <script src="js/face/boot.js?v=49" defer></script>
+  <script src="js/face/boot.js?v=73" defer></script>
+  <script src="js/opening.js?v=25" defer></script>
   <script src="js/bmw/boot.js?v=10" defer></script>
-  <script src="js/bmw/goggles.js?v=10" defer></script>
+  <script src="js/bmw/goggles.js?v=21" defer></script>
   <script src="js/bmw-smoke.js?v=53" defer></script>
   <script src="js/main.js?v=13" defer></script>
 
   <!-- The HiWi lab (chapter 03, scene B) is real-time 3D. boot.js is tiny; it
        loads js/lab/lab.bundle.js (the lab + three.js, one classic script)
        only once the visitor nears that chapter. -->
-  <script src="js/lab/boot.js?v=53" defer></script>
-  <script src="js/now/boot.js?v=11" defer></script>
+  <script src="js/lab/boot.js?v=77" defer></script>
+  <script src="js/now/boot.js?v=35" defer></script>
 </body>
 </html>

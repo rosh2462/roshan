@@ -807,35 +807,17 @@ p { margin: 0; }
    on its own instead of just fading a fixed form in and out. Plain
    full-bleed positioning only — everything about what it looks like lives
    in the shader. */
-/* Putting the headset on (js/bmw/goggles.js, js/bmw/wear.js): the 3D headset, drawn over
-   the car with its lenses clear. */
+/* Putting the headset on (js/bmw/goggles.js, js/bmw/wear.js), in first person: the 3D
+   headset coming up to your eyes, and the light seal closing around your view. */
 .goggles { display: none; }
-.has-goggles .goggles { display: block; position: absolute; inset: 0; z-index: 4; pointer-events: none; visibility: hidden; }
-.has-goggles .goggles { overflow: hidden; }
-/* the room's light falling as the headset seals it out */
-.wear-dim { position: absolute; inset: 0; background: #010203; opacity: 0; }
-/* the headset itself, only ever out of focus (blurred and drawn small on purpose) */
-.wear-headset { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; will-change: filter, opacity; }
-/* the field of view: one soft rounded window, dark around it, faintly colour-fringed at its edge */
-.wear-fov { position: absolute; inset: 0; opacity: 0; }
-.wear-fov__win {
-  position: absolute; left: 50%; top: 50%; width: 88%; height: 80%;
-  border-radius: 30% / 34%; transform: translate(-50%, -50%); will-change: transform;
-  box-shadow: 0 0 0 200vmax #020305, inset 0 0 60px 34px #020305,
-    inset 8px 0 22px -12px rgba(255, 90, 90, 0.35), inset -8px 0 22px -12px rgba(90, 170, 255, 0.35);
-}
-@media (max-aspect-ratio: 4/5) { .wear-fov__win { width: 96%; height: 70%; border-radius: 40% / 26%; } }
-/* the headset mapping the room: a scan mesh that sweeps out from the car */
-.wear-mesh { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; mix-blend-mode: screen; }
-/* the eyelids of the blink: soft, curved, closing from above and below */
-.wear-lid {
-  position: absolute; left: -25vw; width: 150vw; height: 110vh; background: #000; will-change: transform;
-  box-shadow: 0 0 60px 40px #000;
-}
-.wear-lid--top { bottom: calc(100% + 100px); border-radius: 0 0 50% 50% / 0 0 22vh 22vh; }
-.wear-lid--bottom { top: calc(100% + 100px); border-radius: 50% 50% 0 0 / 22vh 22vh 0 0; }
-/* The BMW chapter's extra stretch of scroll for the goggles, in screens. */
-.has-goggles #bmw-chapter { --goggles: 2.6; height: calc(400vh + 2.6 * var(--stage-h)); }
+.has-goggles .goggles { display: block; position: absolute; inset: 0; z-index: 5; pointer-events: none; visibility: hidden; overflow: hidden; }
+.wear-headset { position: absolute; inset: 0; width: 100%; height: 100%; display: block; will-change: filter, opacity; }
+.wear-seal { position: absolute; inset: 0; }
+/* Your head tipping down to meet the headset: the whole scene shifts in the frame (the
+   photo itself through GSAP, js/bmw/goggles.js; these through a separate translate). */
+.has-goggles #bmw-chapter :is(.reveal-veil, .bmw-smoke-canvas, .hero-particle-journey) { translate: 0 var(--head-y, 0px); }
+/* The BMW chapter's extra stretch of scroll for the headset, in screens. */
+.has-goggles #bmw-chapter { --goggles: 3; height: calc(400vh + 3 * var(--stage-h)); }
 
 .bmw-smoke-canvas {
   position: absolute;
@@ -1695,12 +1677,10 @@ p { margin: 0; }
 
 .has-story .story { margin-top: calc(-1 * var(--stage-h)); pointer-events: none; }
 .has-story .story--beyond { height: calc(6 * var(--stage-h)); }
-/* The headset clip's stretch, in screens (read by js/story.js). */
-.has-headset .story--beyond { --headset-hold: 1.2; height: calc((6 + var(--headset-hold)) * var(--stage-h)); }
 .has-story .story--beyond .story-stage { background: #000; }
 .has-story .story--works { height: calc(3.2 * var(--stage-h)); }
 .has-story .story--education { height: calc(2.6 * var(--stage-h)); }
-.has-story .story--contact { height: calc(1.75 * var(--stage-h)); }
+.has-story .story--contact { height: calc(2.6 * var(--stage-h)); }
 .has-story .story-stage {
   pointer-events: auto;
   position: sticky;
@@ -1858,44 +1838,6 @@ p { margin: 0; }
    (reduced motion) the same canvas is an ordinary block that draws the
    finished lab once. If the 3D can't run at all (.is-failed) the captions
    simply sit over the dark stage. */
-/* ---- Between the scenes: the headset clip (js/headset.js). Under the lab,
-   whose opaque canvas fades up over the clip's last frame. Pure black at its
-   edges, like the stage, so a smaller-than-frame start has no visible box. */
-.headset { display: none; }
-.has-headset .headset {
-  display: block;
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  overflow: hidden;
-  background: #000;
-  visibility: hidden;
-  opacity: 0;
-  pointer-events: none;
-}
-.headset__rig {
-  position: absolute;
-  inset: 0;
-  will-change: transform;
-  transform-origin: 50% 50%;
-}
-.headset__clip {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  background: #000;
-}
-/* The wide cut crops the headset's cushion at all four edges; while the rig
-   is smaller than the frame those edges dissolve into the dark. */
-.headset__feather {
-  position: absolute;
-  inset: -1px;
-  background:
-    linear-gradient(to right, #000, transparent 16%, transparent 84%, #000),
-    linear-gradient(to bottom, #000, transparent 18%, transparent 82%, #000);
-}
 .has-story .lab-scene { position: absolute; inset: 0; }
 .console {
   position: relative;
@@ -2366,7 +2308,7 @@ p { margin: 0; }
   pointer-events: none;
 }
 .scene-bridge--dawn {
-  background: radial-gradient(ellipse 90% 44% at 50% 78%, rgba(255, 206, 140, 0.55), rgba(214, 124, 92, 0.22) 42%, transparent 76%);
+  background: radial-gradient(ellipse 90% 44% at 50% 78%, rgba(255, 214, 150, 0.4), rgba(226, 162, 78, 0.14) 42%, transparent 76%);
   mix-blend-mode: screen;
 }
 a:focus-visible, button:focus-visible {
@@ -2722,13 +2664,15 @@ a:focus-visible, button:focus-visible {
 .credential-link:hover { background: #fff; }
 .credential-link i { font-style: normal; }
 
-/* ================= 06 · Contact ================= */
+/* ================= 07 · Contact =================
+   The closing line is written in gold light (js/contact-light.js), as the name is at the
+   start; behind it, a low gold glow, the same warm light as chapter 05's, not a new sky. */
 .story--contact { --accent: #f4cf8e; --accent-rgb: 244, 207, 142; --horizon: 78%; }
 .dawn { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .dawn i { position: absolute; }
 .dawn-sky {
   inset: 0;
-  background: linear-gradient(to bottom, transparent 0%, rgba(62, 46, 96, 0.22) 52%, rgba(214, 124, 92, 0.3) var(--horizon), transparent calc(var(--horizon) + 0.1%));
+  background: linear-gradient(to bottom, transparent 0%, transparent 46%, rgba(226, 162, 78, 0.07) var(--horizon), transparent calc(var(--horizon) + 0.1%));
 }
 .dawn-sun {
   left: 50%;
@@ -2737,7 +2681,7 @@ a:focus-visible, button:focus-visible {
   height: 100vh;
   margin: -50vh 0 0 -70vw;
   border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(255, 206, 140, 0.6), rgba(246, 146, 96, 0.26) 38%, rgba(130, 74, 128, 0.1) 68%, transparent);
+  background: radial-gradient(closest-side, rgba(255, 214, 150, 0.34), rgba(226, 162, 78, 0.13) 40%, rgba(226, 162, 78, 0.04) 68%, transparent);
 }
 .dawn::after {
   content: '';
@@ -2757,6 +2701,8 @@ a:focus-visible, button:focus-visible {
   background: linear-gradient(90deg, transparent, rgba(255, 214, 160, 0.85) 28%, #fff1dc 50%, rgba(255, 214, 160, 0.85) 72%, transparent);
   box-shadow: 0 0 18px 2px rgba(255, 190, 120, 0.45);
 }
+.finale-light { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+.finale-word { display: inline; }
 .finale {
   position: relative;
   z-index: 1;
@@ -2917,7 +2863,6 @@ a:focus-visible, button:focus-visible {
   .chapter-container--handoff { height: calc(4.2 * var(--stage-h)); }
   .chapter-container--continues { height: calc(4.8 * var(--stage-h)); }
   .has-story .story--beyond { height: calc(5.4 * var(--stage-h)); }
-  .has-headset .story--beyond { --headset-hold: 1; height: calc((5.4 + var(--headset-hold)) * var(--stage-h)); }
   .has-story .story--works,
   .has-story .story--education,
   .has-story .story--contact { height: auto; margin-top: 0; }
@@ -3151,14 +3096,16 @@ a:focus-visible, button:focus-visible {
 .now-live { display: inline-flex; align-items: center; gap: 8px; color: var(--accent); }
 .now-live::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px rgba(var(--accent-rgb), .9); }
 
-.has-story .story--now { height: calc(14 * var(--stage-h)); }
+.has-story .story--now { height: calc(10 * var(--stage-h)); }
 .has-story .story--now .story-stage { background: #030304; }
+/* the slate reads over the light coming down behind it */
+.story--now .slate { text-shadow: 0 0 14px rgba(3, 3, 4, .95), 0 0 32px rgba(3, 3, 4, .8); }
 .has-story .now-scene { display: block; position: absolute; inset: 0; }
 .has-story .now-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block;
   touch-action: pan-y; cursor: grab; -webkit-user-select: none; user-select: none; }
 .has-story .now-canvas.is-grabbing { cursor: grabbing; }
 /* a quiet note while the models arrive */
-.now-scene.is-loading::after { content: 'Loading the headset…'; position: absolute; left: 0; right: 0; top: 54%; text-align: center;
+.now-scene.is-loading::after { content: 'Loading…'; position: absolute; left: 0; right: 0; top: 54%; text-align: center;
   font-size: .8rem; letter-spacing: .18em; text-transform: uppercase; color: var(--text-faint); animation: nowPulse 1.6s ease-in-out infinite; }
 @keyframes nowPulse { 50% { opacity: .35; } }
 .now-scene.is-failed .now-canvas { display: none; }
@@ -3210,7 +3157,60 @@ a:focus-visible, button:focus-visible {
 
 @media (max-width: 720px), (max-height: 600px) {
   /* Phones keep this chapter pinned (it is handled by touch); it follows Education's ordinary flow. */
-  .has-story .story--now { height: calc(13 * var(--stage-h)); margin-top: 0; }
+  .has-story .story--now { height: calc(9.5 * var(--stage-h)); margin-top: 0; }
   .has-story .now-card { font-size: 1.75rem; }
   .has-story .now-cards { bottom: max(40px, 7vh); }
 }
+
+/* ---------- The opening (js/opening.js): the headset forms from light, the camera goes
+   through its lens to the name. Over everything, dark from the first paint. ---------- */
+.opening { display: none; }
+.has-opening .opening {
+  display: block; position: fixed; inset: 0; z-index: 1000; background: var(--bg);   /* the page's own dark, so the hand-over has no seam */
+  touch-action: none; cursor: pointer; transition: opacity .6s ease; -webkit-tap-highlight-color: transparent;
+  /* a hair short of opaque, so the page under it is still drawn (and its first frames are
+     over before the lens shows it) rather than skipped as hidden */
+  opacity: .996;
+}
+.opening-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity .5s ease; }
+.opening.is-live .opening-canvas { opacity: 1; }
+.opening.is-leaving { opacity: 0; pointer-events: none; }
+/* "Tap to put it on": comes up once the headset has formed, goes as it is put on. A hairline
+   gold ring with one slow ripple, and a quiet line under it (nothing blinks). */
+.opening-begin {
+  position: absolute; left: 50%; bottom: clamp(18px, 4.5vh, 52px); transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 14px;
+  padding: 12px 22px; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  font: inherit; opacity: 0; pointer-events: none; transition: opacity 1.4s ease;
+}
+.opening.is-waiting .opening-begin { opacity: 1; pointer-events: auto; transition-delay: .4s; }
+.opening-begin__ring {
+  position: relative; width: 30px; height: 30px; border-radius: 50%;
+  border: 1px solid rgba(226, 162, 78, .55);
+  transition: border-color .4s ease, transform .4s ease;
+}
+.opening-begin__ring::before {
+  content: ''; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px;
+  border-radius: 50%; background: rgba(240, 196, 128, .9);
+}
+.opening-begin__ring::after {
+  content: ''; position: absolute; inset: -1px; border-radius: 50%; border: 1px solid rgba(226, 162, 78, .35);
+  opacity: 0; animation: opening-begin-ripple 4.2s cubic-bezier(.22, .61, .36, 1) 1.4s infinite;
+}
+@keyframes opening-begin-ripple {
+  0% { transform: scale(1); opacity: 0; }
+  12% { opacity: .7; }
+  60%, 100% { transform: scale(2.1); opacity: 0; }
+}
+.opening-begin__label {
+  font-size: .82rem; font-weight: 400; letter-spacing: .02em; color: rgba(236, 238, 244, .58);
+  transition: color .4s ease;
+}
+.opening-begin:hover .opening-begin__label { color: rgba(236, 238, 244, .9); }
+.opening-begin:hover .opening-begin__ring { border-color: rgba(240, 196, 128, .9); transform: scale(1.06); }
+.opening-begin:focus { outline: none; }
+.opening-begin:focus-visible .opening-begin__ring { border-color: rgba(240, 196, 128, .95); }
+@media (prefers-reduced-motion: reduce) { .opening-begin__ring::after { animation: none; } }
+/* the dial waits for the page: drawn under the opening, its first frame (cold graphics
+   effects) stalled the headset's formation for a third of a second at a time */
+.has-opening #siteDial, .opening-after #siteDial { visibility: hidden; }
