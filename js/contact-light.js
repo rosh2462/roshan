@@ -93,11 +93,11 @@
       for (let y = 0; y < H; y += step) for (let x = 0; x < W; x += step) if (data[(y * W + x) * 4 + 3] > 120) hits.push(x, y);
       const n = hits.length / 2, keep = Math.min(MAXN, n);
       P = [];
-      let minY = H, maxY = 0;
+      let minY = H, maxY = 0, minX = W, maxX = 0;
       for (let k = 0; k < keep; k++) {
         const j = Math.floor((k / keep) * n + rand(k * 3.7) * (n / keep)) % n;
         const tx = hits[j * 2] + (rand(k * 1.3) - 0.5) * step, ty = hits[j * 2 + 1] + (rand(k * 2.9) - 0.5) * step;
-        minY = Math.min(minY, ty); maxY = Math.max(maxY, ty);
+        minY = Math.min(minY, ty); maxY = Math.max(maxY, ty); minX = Math.min(minX, tx); maxX = Math.max(maxX, tx);
         P.push({
           tx, ty,
           // it rises from below the frame, a little to either side, like light lifting off the city
@@ -105,9 +105,9 @@
           d: rand(k * 9.3), sw: (rand(k * 11.1) - 0.5) * 2, ph: rand(k * 13.7) * 6.283,
         });
       }
-      titleBox = { top: minY, bottom: maxY, cx: W / 2 };
+      titleBox = { top: minY, bottom: maxY, cx: W / 2, left: minX, right: maxX };
     }
-    let titleBox = { top: 0, bottom: 0, cx: 0 };
+    let titleBox = { top: 0, bottom: 0, cx: 0, left: 0, right: 0 };
 
     /* ---- the motes that stay, drifting up in the glow ---- */
     const ND = coarse ? 70 : 140;
@@ -184,6 +184,31 @@
           ctx.fillStyle = landed > 0.5 ? '#f6efe2' : '#f2c278';
           const s = (coarse ? 1.5 : 1.35) * (1 + 0.5 * (1 - landed));
           ctx.fillRect(x - s / 2, y - s / 2, s, s);
+        }
+      }
+      /* once the type has landed it stays alive: every few seconds a slow band of
+         gold glints travels along it, the light still in the letters */
+      if (settle > 0 && P.length) {
+        const period = 6.5, sweep = 0.55;
+        const ph = (t % period) / period;
+        if (ph < sweep) {
+          // across the title itself, from just before its first letter to just past its last
+          const u = smooth(ph / sweep);
+          const band = Math.max(40, (titleBox.right - titleBox.left) * 0.12);
+          const sx = titleBox.left - band + u * (titleBox.right - titleBox.left + 2 * band);
+          // (this canvas is under the type, so each glint is a soft halo that
+          // spills out around the letters' edges as the band passes)
+          const r = coarse ? 8 : 10;
+          for (let i = 0; i < P.length; i += 2) {
+            const q = P[i];
+            const d = (q.tx - sx) / band;
+            if (d <= -1 || d >= 1) continue;
+            const w = 1 - d * d;
+            const a = w * w * 0.75 * settle * (0.65 + 0.35 * Math.sin(t * 9 + q.ph * 3));
+            if (a < 0.02) continue;
+            ctx.globalAlpha = Math.min(1, a);
+            ctx.drawImage(dot, q.tx - r, q.ty - r, r * 2, r * 2);
+          }
         }
       }
       ctx.globalAlpha = 1;

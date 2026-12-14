@@ -1,5 +1,5 @@
 (() => {
-  const bundleUrl = new URL('../lab/lab.bundle.js?v=89', document.currentScript.src).href;
+  const bundleUrl = new URL('../lab/lab.bundle.js?v=91', document.currentScript.src).href;
   let bundlePromise;
 
   // Background preparation (downloads, GPU programs, texture uploads) waits
@@ -106,6 +106,7 @@
   let black;
   let canvas;
   let photo;
+  let glow;
   let hint;
   let presentation;
   let bounds;
@@ -200,6 +201,13 @@
       photo.style.width = `${photoWidth}px`;
       photo.style.height = `${photoHeight}px`;
     }
+    if (glow && state.frame) {
+      const frame = state.frame;
+      const size = Math.max(frame.width, frame.height) * 1.1;
+      glow.style.left = `${frame.x + frame.width / 2 - size / 2}px`;
+      glow.style.top = `${frame.y + frame.height * 0.42 - size / 2}px`;
+      glow.style.width = glow.style.height = `${size}px`;
+    }
     clearTimeout(sampleTimer);
     if (experience) sampleTimer = setTimeout(sampleCopy, 120);
     sync();
@@ -234,8 +242,8 @@
     state.progress = bosch < 1
       ? 0.22 * smooth((bosch - 0.885) / 0.105)
       : clamp(0.22 + 0.78 * intro / 0.235);
-    // Let the fully assembled dots settle before the original photo arrives.
-    state.photoOpacity = smooth((state.progress - 0.94) / 0.06);
+    // The original photo develops through the assembled dots, slowly.
+    state.photoOpacity = smooth((state.progress - 0.84) / 0.16);
     const inIntro = intro < 0.50;
     state.textProgress = [0.12, 0.14, 0.16].map((start) => textReady ? clamp((intro - start) / 0.115) : 0);
     state.textOpacity = state.textProgress.map((progress) => smooth((progress - 0.86) / 0.14));
@@ -293,11 +301,23 @@
       style(layer, 'opacity', entered ? String(inIntro ? state.introOpacity : 0) : '0');
       layer.style.clipPath = fullView ? 'none' : state.dashboardClip || 'inset(50%)';
     }
-    if (black) black.style.opacity = inIntro ? String(1 - state.photoOpacity) : '0';
+    if (black) {
+      black.style.opacity = inIntro ? String(1 - state.photoOpacity) : '0';
+      // the haze comes up with the stars and goes as they gather into the face
+      cssVar(black, '--haze', (smooth((state.progress - 0.08) / 0.22) * (1 - smooth((state.progress - 0.5) / 0.3))).toFixed(3));
+    }
     if (canvas) canvas.style.opacity = state.visible ? '1' : '0';
+    // While the visitor reads, the camera keeps moving: a slow push in on
+    // the portrait, and a warm light coming up behind him.
+    const hold = smooth((intro - 0.2) / 0.21);
     if (photo) {
       photo.style.opacity = inIntro ? String(state.photoOpacity) : '0';
-      style(photo, 'transform', lightsDown > 0 && inIntro ? `scale(${(1 - 0.035 * lightsDown).toFixed(4)})` : '');
+      const push = inIntro ? (1 + 0.04 * hold) * (1 - 0.035 * lightsDown) : 1;
+      style(photo, 'transform', push !== 1 ? `scale(${push.toFixed(4)})` : '');
+    }
+    if (glow) {
+      style(glow, 'opacity', inIntro ? (smooth((intro - 0.17) / 0.12) * (0.55 + 0.45 * hold) * state.introOpacity).toFixed(4) : '0');
+      style(glow, 'transform', `scale(${(0.9 + 0.18 * hold).toFixed(4)})`);
     }
     if (hint) hint.style.opacity = String(
       smooth((state.progress - 0.25) / 0.08) * (1 - smooth((state.progress - 0.58) / 0.1)),
@@ -340,6 +360,8 @@
       canvas.className = 'face-portrait__canvas';
       photo = document.createElement('div');
       photo.className = 'face-portrait__photo';
+      glow = document.createElement('div');
+      glow.className = 'face-portrait__glow';
       const crop = document.createElement('div');
       crop.className = 'face-portrait__crop';
       hint = document.createElement('p');
@@ -357,7 +379,7 @@
       image.src = section.querySelector('.reveal-photo--after').src;
       crop.appendChild(image);
       photo.appendChild(crop);
-      layer.append(black, canvas, photo, hint);
+      layer.append(black, glow, canvas, photo, hint);
       document.body.appendChild(layer);
       const portraitData = await bundle.loadPortraitAsset();
       presentation = portraitData.presentation || bundle.portraitPresentation;

@@ -170,7 +170,9 @@ const vertexShader = /* glsl */ `
   void main() {
     float rise = ease(clamp((uProgress - aSeed.x * 0.045) / 0.35, 0.0, 1.0));
     float delay = aSeed.x * 0.025 + aSeed.w * 0.030;
-    float assembly = uProgress >= 0.90 ? 1.0 : ease(clamp((uProgress - 0.58 - delay) / 0.265, 0.0, 1.0));
+    // The face starts gathering early (no long empty stretch of stars), and
+    // takes its time: most of the scroll is the face coming together.
+    float assembly = uProgress >= 0.90 ? 1.0 : ease(clamp((uProgress - 0.46 - delay) / 0.34, 0.0, 1.0));
     float depth = aCloud.z + 0.5;
     float extent = min(uViewport.x, uViewport.y);
     float along = 0.5 - aCloud.y;
@@ -190,9 +192,14 @@ const vertexShader = /* glsl */ `
     float firstY = mix(-uViewport.y * (0.52 + aCloud.y * 0.45),
       uViewport.y * (-0.50 + aCloud.y * 0.34
         + sin(aCloud.x * 4.0 + aCloud.z * 3.0) * 0.06), surroundingField);
+    // The camera drifts on into the stream: the field opens out around the
+    // viewer, the near stars faster than the far ones (parallax, not a zoom).
+    float drift = smoothstep(0.06, 0.62, uProgress);
+    vec2 open = vec2(destination.x, mix(firstY, destination.y, rise))
+      * (1.0 + drift * (0.08 + 0.26 * depth * depth));
     vec3 galaxy = vec3(
-      destination.x + uFieldCenter.x,
-      mix(firstY, destination.y, rise) + uFieldCenter.y,
+      open.x + uFieldCenter.x,
+      open.y + uFieldCenter.y,
       aCloud.z * uViewport.y * 0.15
     );
     vec3 target = vec3(uTargetCenter + position.xy * uTargetScale, 0.0);
@@ -216,16 +223,22 @@ const vertexShader = /* glsl */ `
     assembled.xy += (outward * 0.78 + tangent * 0.36)
       * clamp(extent * 0.025, 10.0, 16.0) * influence * influence * uPointerStrength * motion;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(assembled, 1.0);
-    float starSize = uPointSize * aSeed.y * (0.55 + depth * 0.65);
+    // one star in fifteen is a bright near one, for depth
+    float starSize = uPointSize * aSeed.y * (0.7 + depth * 0.95) * (1.0 + 1.3 * step(0.935, aSeed.w));
     gl_PointSize = min(uPointLimit, mix(starSize, uPointSize, assembly) * uPixelRatio);
-    vec3 white = vec3(0.74, 0.82, 0.90);
-    vec3 boschRed = vec3(0.42, 0.017, 0.026);
-    vec3 starColor = mix(white, boschRed, aSeed.z);
+    // Warm dust, the same light the site opened with; a few embers keep the
+    // Bosch display's red (it is where they came from).
+    vec3 white = vec3(0.98, 0.90, 0.76);
+    vec3 boschRed = vec3(0.78, 0.16, 0.12);
+    vec3 starColor = mix(white, boschRed, step(0.86, aSeed.z) * 0.85);
+    starColor = mix(starColor, vec3(1.0, 0.80, 0.50), smoothstep(0.55, 0.0, depth) * 0.35);
     vColor = mix(starColor, color, smoothstep(0.65, 0.98, assembly));
     float bottomFade = smoothstep(uBottomY, uBottomY + uPortraitHeight * 0.085, position.y);
     vAlpha = smoothstep(0.0, 0.065, uProgress)
-      * mix(0.55 + depth * 0.35, bottomFade, assembly);
-    vAlpha *= mix(1.0, 0.94 + 0.06 * sin(uTime * 0.70 + flowPhase), motion);
+      * mix(0.72 + depth * 0.28, bottomFade, assembly);
+    // each star glints at its own pace while it drifts
+    float glint = sin(uTime * (0.9 + aSeed.y * 1.6) + flowPhase * 3.0);
+    vAlpha *= mix(1.0, 0.82 + 0.18 * glint, motion);
     vAssembly = assembly;
     if (uExitProgress > 0.0 && uWorkMode < 0.5) {
       float normalizedX = clamp(position.x / uPortraitWidth + 0.5, 0.0, 1.0);
@@ -267,7 +280,7 @@ const fragmentShader = /* glsl */ `
   void main() {
     float radius = length(gl_PointCoord - vec2(0.5));
     float core = 1.0 - smoothstep(0.08, 0.31, radius);
-    float halo = (1.0 - smoothstep(0.15, 0.5, radius)) * 0.13 * (1.0 - vAssembly);
+    float halo = (1.0 - smoothstep(0.15, 0.5, radius)) * 0.24 * (1.0 - vAssembly);
     float sharpDot = 1.0 - smoothstep(0.37, 0.5, radius);
     float sprite = mix(core + halo, sharpDot, vAssembly);
     float alpha = min(1.0, sprite) * vAlpha * uOpacity;
@@ -661,7 +674,9 @@ export function startPortrait({
       * (1 - Math.exp(-deltaTime * (pointerGoal ? 14 : 4.3)));
     if (pointerStrength < 0.001 && !pointerGoal) pointerStrength = 0;
     const progress = clamp(Number(state.progress) || 0, 0, 1);
-    const opacity = state.workActive || exitValue() > 0 ? 1 : 1 - clamp(Number(state.photoOpacity) || 0, 0, 1);
+    // The photograph develops over the dots: they stay under it most of the
+    // way, so it comes up through them rather than replacing them.
+    const opacity = state.workActive || exitValue() > 0 ? 1 : 1 - smooth(0.45, 1, clamp(Number(state.photoOpacity) || 0, 0, 1));
     const uniforms = points.material.uniforms;
     uniforms.uProgress.value = progress;
     uniforms.uPixelRatio.value = dpr;

@@ -110,7 +110,9 @@
       tl.set(portraitHandoff.layer, { autoAlpha: 0 }, 0.016);
     } else {
       gsap.set(stage, { autoAlpha: 0 });
-      tl.to(stage, { autoAlpha: 1, duration: 0.012, ease: 'none' }, 0);
+      // (Creative works takes a little longer, so the lab dims under its
+      // spotlight coming up: a crossfade, never a cut)
+      tl.to(stage, { autoAlpha: 1, duration: scene.id === 'chapter-work' ? 0.05 : 0.012, ease: scene.id === 'chapter-work' ? 'sine.inOut' : 'none' }, 0);
     }
 
     scene.build(tl, { $, $$, geo, compact });
@@ -184,8 +186,8 @@
 
       // The unchanged photograph remains the accessible fallback. Its gate
       // also prevents an early portrait if WebGL or a lazy asset is unavailable.
-      // Match face/boot.js: particle progress .94 is the photo's first frame.
-      const photoStart = (0.94 - 0.22) / 0.78 * 0.235;
+      // Match face/boot.js: particle progress .84 is the photo's first frame.
+      const photoStart = (0.84 - 0.22) / 0.78 * 0.235;
       tl.fromTo($('.reveal-photo--after'), { opacity: 0 }, {
         opacity: 1, duration: 0.235 - photoStart, ease: 'sine.inOut', immediateRender: false,
       }, photoStart);
@@ -280,34 +282,81 @@
   };
 
   /* ---------- Chapter 04 · Creative works ----------
-   * A shelf of three games. After the slate, the cards are dealt onto it,
-   * rising out of the dark and settling from a slight turn. They hold there,
-   * drifting a little at their own depths while the page moves on, until the
-   * chapter dims. Opening a game, and the full-screen player it opens into,
-   * belong to js/works.js. Coming from the lab's monitor, works.js lands on
-   * this timeline at .42 (its LANDING), once the shelf has settled.
+   * A shelf of three games on a dark stage, shot like one. A spotlight comes
+   * up on the title; the camera looks down on the shelf from a little height
+   * and slowly comes down level with it and in, as the cards are dealt out of
+   * the depth. Then the light finds each game in turn, its colour pooling on
+   * the floor, and at the end opens out over all three before the chapter
+   * dims. Opening a game, and the full-screen player it opens into, belong
+   * to js/works.js. Coming from the lab's monitor, works.js lands on this
+   * timeline at .42 (its SHELF_AT): settled, with the light on NeuroMaze.
    */
   const WORKS = {
     id: 'chapter-work',
     transitions: [[0, 0.16], [0.9, 1]],
     build(tl, { $, $$, geo }) {
+      const section = document.getElementById('chapter-work');
+      const stage = $('.story-stage');
       const shelf = $('.shelf');
+      const row = $('.shelf-cards');
       const cards = $$('.game-card');
       const hint = $('.shelf-hint');
       const ambient = $('.shelf-ambient');
+      const floor = $('.shelf-floor');
+      const spot = $('.shelf-spot');
       const turn = [-5, 0, 5];
+      const swing = [-26, 0, 26];
       const drift = [0.03, 0.055, 0.04];
+      // each game's colour, for the light on the floor under it
+      const rgb = cards.map((c) => (c.style.getPropertyValue('--card-glow') || '244, 207, 142').split(',').map(Number));
+      // a card's centre across the stage, in % (layout only: the camera's own
+      // transforms are left out, so the light lands where the card settles)
+      const xOf = (i) => {
+        const card = cards[i];
+        if (!card || !stage.clientWidth) return '50%';
+        let x = card.offsetWidth / 2;
+        for (let n = card; n && n !== stage; n = n.offsetParent) x += n.offsetLeft;
+        return `${Math.max(0, Math.min(100, (x / stage.clientWidth) * 100)).toFixed(2)}%`;
+      };
 
-      gsap.set(ambient, { opacity: 0 });
-      gsap.set(cards, { opacity: 0, y: () => geo.ch * 0.16, rotation: (i) => turn[i] || 0, scale: 0.94, transformOrigin: '50% 100%' });
+      gsap.set([ambient, floor, spot], { opacity: 0 });
+      gsap.set(section, { '--spot-x': '50%', '--spot-w': 1.6, '--sr': 244, '--sg': 207, '--sb': 142 });
+      // the camera: a little above the shelf, looking down at it, further back
+      gsap.set(row, { transformPerspective: 1600, transformOrigin: '50% 100%', rotationX: 16, scale: 0.86, y: () => geo.ch * 0.05 });
+      // the cards come out of the depth, turned toward the middle
+      gsap.set(cards, {
+        opacity: 0, y: () => geo.ch * 0.1, z: -320, rotationY: (i) => swing[i] || 0, rotation: (i) => turn[i] || 0,
+        transformPerspective: 1100, transformOrigin: '50% 100%', '--lit': 0.3,
+      });
       gsap.set(hint, { opacity: 0, y: 10 });
 
+      // the light comes up on the title first
+      // (straight away, as the lab dims: never a black frame between them)
+      tl.to(spot, { opacity: 1, duration: 0.06, ease: 'sine.inOut' }, 0)
+        .to(floor, { opacity: 1, duration: 0.1, ease: 'sine.out' }, 0.02);
       const dock = slateBeats(tl, $, { at: 0.02, dockAt: 0.16 });
       tl.to(ambient, { opacity: 1, duration: 0.1, ease: 'power1.out' }, 0.1)
-        .to(cards, { opacity: 1, y: 0, rotation: 0, scale: 1, duration: 0.1, stagger: 0.03, ease: 'power3.out' }, 0.17)
+        .to(row, { rotationX: 0, scale: 1, y: 0, duration: 0.3, ease: 'power2.inOut' }, 0.12)
+        .to(cards, { opacity: 1, y: 0, z: 0, rotationY: 0, rotation: 0, duration: 0.13, stagger: 0.035, ease: 'power3.out' }, 0.17)
         .to(hint, { opacity: 1, y: 0, duration: 0.04, ease: 'power2.out' }, 0.3)
         .to(cards, { y: (i) => -geo.ch * drift[i], duration: 0.5, ease: 'none' }, 0.4)
-        .to([shelf, ambient, dock], { opacity: 0, duration: 0.06, ease: 'power1.in' }, 0.92);
+        // and on, slowly, while the light moves along the shelf
+        .to(row, { scale: 1.045, duration: 0.5, ease: 'none' }, 0.42);
+
+      // the light narrows and finds each game in turn
+      const visits = [0.3, 0.46, 0.6];
+      visits.forEach((at, i) => {
+        tl.to(section, {
+          '--spot-x': () => xOf(i), '--spot-w': 1, '--sr': rgb[i][0], '--sg': rgb[i][1], '--sb': rgb[i][2],
+          duration: 0.08, ease: 'sine.inOut',
+        }, at)
+          .to(cards[i], { '--lit': 1, duration: 0.06, ease: 'sine.out' }, at + 0.03);
+        if (i > 0) tl.to(cards[i - 1], { '--lit': 0.5, duration: 0.06, ease: 'sine.inOut' }, at + 0.01);
+      });
+      // then opens out over all three
+      tl.to(section, { '--spot-x': '50%', '--spot-w': 3.4, '--sr': 244, '--sg': 207, '--sb': 142, duration: 0.1, ease: 'sine.inOut' }, 0.75)
+        .to(cards, { '--lit': 1, duration: 0.08, ease: 'sine.out' }, 0.77)
+        .to([shelf, ambient, dock, floor, spot], { opacity: 0, duration: 0.06, ease: 'power1.in' }, 0.92);
     },
   };
 
@@ -439,6 +488,9 @@
         .to(lede, { opacity: 1, y: 0, duration: 0.07, ease: 'power2.out' }, 0.44)
         .to(rows, { opacity: 1, y: 0, duration: 0.06, stagger: 0.03, ease: 'power2.out' }, 0.5)
         .to(footer, { opacity: 1, y: 0, duration: 0.06, ease: 'power2.out' }, 0.64);
+      // and while the way to get in touch is read, the dawn keeps coming up
+      tl.to(sun, { yPercent: -10, scale: 1.12, duration: 0.35, ease: 'none' }, 0.65)
+        .to(horizon, { scaleX: 1.18, duration: 0.5, ease: 'none' }, 0.5);
       document.getElementById('chapter-contact')._contactTl = tl;
     },
   };
@@ -467,7 +519,32 @@
       .to(layer, { autoAlpha: 0, duration: 0.3, ease: 'sine.inOut' }, 0.7)
       .fromTo(layer, { yPercent: 12, scale: 0.8 },
         { yPercent: 0, scale: 1.25, duration: 1, ease: 'sine.inOut' }, 0);
-    return () => layer.remove();
+
+    // Education → Now: the hall's dawn glow does not go out. It lifts off the
+    // floor as a band of gold light and rises up and out of the frame, and
+    // chapter 06's light then comes down out of the dark above.
+    const now = document.getElementById('chapter-now');
+    let rise = null;
+    if (now) {
+      rise = document.createElement('div');
+      rise.className = 'scene-bridge scene-bridge--rise';
+      rise.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(rise);
+      const top = () => now.getBoundingClientRect().top + window.scrollY;
+      const tl2 = gsap.timeline({ scrollTrigger: {
+        trigger: now,
+        start: () => top() - stageHeight() * 0.42,
+        end: () => top() + stageHeight() * 0.3,
+        scrub: 0.45,
+        invalidateOnRefresh: true,
+      } });
+      gsap.set(rise, { autoAlpha: 0 });
+      tl2.to(rise, { autoAlpha: 1, duration: 0.25, ease: 'sine.out' }, 0)
+        .to(rise, { autoAlpha: 0, duration: 0.3, ease: 'sine.inOut' }, 0.45)
+        .fromTo(rise, { yPercent: 30, scaleX: 1.15 },
+          { yPercent: -62, scaleX: 0.7, duration: 1, ease: 'power1.in' }, 0);
+    }
+    return () => { layer.remove(); rise?.remove(); };
   }
 
   function setupCompactLabExit() {

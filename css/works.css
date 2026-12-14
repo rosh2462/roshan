@@ -593,6 +593,64 @@ html.is-player-covered body > :not(.player, .court) { visibility: hidden; }
   35% { box-shadow: 0 0 0 6px rgba(var(--card-glow), 0.45), 0 0 48px rgba(var(--card-glow), 0.35); }
 }
 
+/* ---- the stage (large screens, staged by js/story.js) ----
+   The shelf stands on a dark floor under one spotlight. The light comes up
+   on the title, then finds each game in turn, its own colour pooling on the
+   floor, and finally opens out over all three. --spot-x / --spot-w and the
+   colour (--sr --sg --sb) are on the section; each card's --lit is how
+   much of the light is on it. */
+.shelf-floor, .shelf-spot { display: none; }
+@media (min-width: 721px) and (min-height: 601px) {
+  .has-story .story--works {
+    --spot-x: 50%;
+    --spot-w: 1.6;
+    --sr: 244; --sg: 207; --sb: 142;
+  }
+  .has-story .story--works .shelf-floor {
+    display: block;
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 44%;
+    opacity: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse calc(var(--spot-w) * 14%) 34% at var(--spot-x) 4%, rgba(var(--sr), var(--sg), var(--sb), 0.26), transparent 72%),
+      linear-gradient(to bottom, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.022) 6%, rgba(255, 255, 255, 0.007) 32%, transparent 70%);
+    /* no hard edges: the floor fades out to the sides and into the dark */
+    -webkit-mask-image: radial-gradient(ellipse 62% 100% at 50% 0%, #000 30%, transparent 100%);
+    mask-image: radial-gradient(ellipse 62% 100% at 50% 0%, #000 30%, transparent 100%);
+  }
+  .has-story .story--works .shelf-floor::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 4%;
+    right: 4%;
+    height: 1px;
+    background: radial-gradient(ellipse calc(var(--spot-w) * 26%) 100% at var(--spot-x) 50%, rgba(var(--sr), var(--sg), var(--sb), 0.5), rgba(255, 255, 255, 0.06) 60%, transparent);
+  }
+  .has-story .story--works .shelf-spot {
+    display: block;
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    pointer-events: none;
+    mix-blend-mode: screen;
+    background:
+      radial-gradient(ellipse calc(var(--spot-w) * 21%) 96% at var(--spot-x) -16%, rgba(255, 240, 216, 0.17), rgba(var(--sr), var(--sg), var(--sb), 0.07) 48%, transparent 74%),
+      radial-gradient(ellipse calc(var(--spot-w) * 8%) 70% at var(--spot-x) -8%, rgba(255, 247, 232, 0.12), transparent 70%);
+  }
+  .has-story .story--works .game-card__art {
+    filter: brightness(calc(0.42 + 0.58 * var(--lit, 1))) saturate(calc(0.55 + 0.45 * var(--lit, 1)));
+  }
+  .has-story .story--works .game-card::after { opacity: calc(0.12 + 0.8 * var(--lit, 1)); }
+  .has-story .story--works .game-card.is-hover,
+  .has-story .story--works .game-card:focus-visible,
+  .has-story .story--works .game-card.is-called { --lit: 1 !important; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .game-card__tilt, .game-card__art { transform: none !important; transition: none; }
   .shelf-hint::before, .game-card__play::after, .game-card.is-called .game-card__tilt,
