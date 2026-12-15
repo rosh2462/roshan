@@ -1676,7 +1676,7 @@ p { margin: 0; }
 .story .slate-dock { display: none; }
 
 .has-story .story { margin-top: calc(-1 * var(--stage-h)); pointer-events: none; }
-.has-story .story--beyond { height: calc(6 * var(--stage-h)); }
+.has-story .story--beyond { --portrait-stretch: 1.6; height: calc((6 + var(--portrait-stretch)) * var(--stage-h)); }
 .has-story .story--beyond .story-stage { background: #000; }
 .has-story .story--works { height: calc(3.2 * var(--stage-h)); }
 .has-story .story--education { height: calc(2.6 * var(--stage-h)); }
@@ -2246,6 +2246,17 @@ p { margin: 0; }
   opacity: 0;
   border-radius: 50%;
   background: radial-gradient(closest-side, rgba(255, 196, 120, 0.2), rgba(214, 140, 64, 0.08) 48%, rgba(120, 70, 30, 0) 100%);
+  will-change: opacity, transform;
+}
+.face-portrait__flash {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transform-origin: var(--fx, 50%) var(--fy, 45%);
+  pointer-events: none;
+  mix-blend-mode: screen;
+  background:
+    radial-gradient(circle max(70vw, 70vh) at var(--fx, 50%) var(--fy, 45%), rgba(255, 236, 200, 0.62), rgba(255, 190, 110, 0.3) 16%, rgba(214, 130, 60, 0.1) 40%, rgba(120, 60, 20, 0) 100%);
   will-change: opacity, transform;
 }
 .face-portrait__canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
@@ -2892,7 +2903,7 @@ a:focus-visible, button:focus-visible {
 @media (max-width: 720px), (max-height: 600px) {
   .chapter-container--handoff { height: calc(4.2 * var(--stage-h)); }
   .chapter-container--continues { height: calc(4.8 * var(--stage-h)); }
-  .has-story .story--beyond { height: calc(5.4 * var(--stage-h)); }
+  .has-story .story--beyond { --portrait-stretch: 1.8; height: calc((5.4 + var(--portrait-stretch)) * var(--stage-h)); }
   .has-story .story--works,
   .has-story .story--education,
   .has-story .story--contact { height: auto; margin-top: 0; }
@@ -2952,7 +2963,7 @@ a:focus-visible, button:focus-visible {
   .finale-title { font-size: clamp(2.2rem, 8vw, 4rem); }
   .has-story .finale-footer { position: relative; inset: auto; margin-top: 60px; }
   #work, #education, #contact { top: 0; scroll-margin-top: 80px; }
-  #beyond { top: calc(1.2 * var(--stage-h)); }
+  #beyond { top: calc((1.2 + var(--portrait-stretch, 0)) * var(--stage-h)); }
 }
 
 @media (max-width: 720px) and (orientation: portrait) {
@@ -3126,7 +3137,7 @@ a:focus-visible, button:focus-visible {
 .now-live { display: inline-flex; align-items: center; gap: 8px; color: var(--accent); }
 .now-live::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px rgba(var(--accent-rgb), .9); }
 
-.has-story .story--now { height: calc(10 * var(--stage-h)); }
+.has-story .story--now { height: calc(14 * var(--stage-h)); }
 .has-story .story--now .story-stage { background: #030304; }
 /* the slate reads over the light coming down behind it */
 .story--now .slate { text-shadow: 0 0 14px rgba(3, 3, 4, .95), 0 0 32px rgba(3, 3, 4, .8); }
@@ -3187,7 +3198,7 @@ a:focus-visible, button:focus-visible {
 
 @media (max-width: 720px), (max-height: 600px) {
   /* Phones keep this chapter pinned (it is handled by touch); it follows Education's ordinary flow. */
-  .has-story .story--now { height: calc(9.5 * var(--stage-h)); margin-top: 0; }
+  .has-story .story--now { height: calc(13 * var(--stage-h)); margin-top: 0; }
   .has-story .now-card { font-size: 1.75rem; }
   .has-story .now-cards { bottom: max(40px, 7vh); }
 }
@@ -3244,3 +3255,71 @@ a:focus-visible, button:focus-visible {
 /* the dial waits for the page: drawn under the opening, its first frame (cold graphics
    effects) stalled the headset's formation for a third of a second at a time */
 .has-opening #siteDial, .opening-after #siteDial { visibility: hidden; }
+
+/* ---------- The end card (js/end-card.js): the page ends like a film. The section fades
+   on to black from the page's own dark (no edge), the name gathers out of gold dust, holds,
+   lifts away, and the mark comes up last on the black. ---------- */
+.end-card { position: relative; height: calc(3 * var(--stage-h, 100vh)); }
+.end-card__frame {
+  position: sticky; top: 0; height: var(--stage-h, 100vh); overflow: hidden;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; --dark: 1; --halo: 1;
+}
+/* black comes up over the page's dark: a long soft gradient, never a line */
+.end-card::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0) 0, #000 calc(0.9 * var(--stage-h, 100vh)));
+}
+.end-card__frame::before {
+  content: ''; position: absolute; left: 50%; top: 50%; width: 140vmax; height: 140vmax;
+  transform: translate(-50%, -50%); pointer-events: none; opacity: calc(var(--halo) * 0.9);
+  background: radial-gradient(closest-side, rgba(226, 162, 78, 0.14), rgba(226, 162, 78, 0.04) 30%, rgba(0, 0, 0, 0) 60%);
+}
+.end-card__dust { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.end-card__name, .end-card__mark, .end-card__sub { position: relative; margin: 0; }
+.end-card__name {
+  position: absolute; left: 0; right: 0; top: 50%; translate: 0 -50%;
+  font-family: 'Space Grotesk', 'Inter', sans-serif; font-weight: 700;
+  font-size: clamp(3rem, 13vw, 9rem); line-height: 1; letter-spacing: -0.03em;
+  background: linear-gradient(180deg, #ffe9c4 0%, #f0b860 55%, #b9772e 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.end-card__mark {
+  font-family: 'Space Grotesk', 'Inter', sans-serif; font-weight: 700;
+  font-size: clamp(2.6rem, 9vw, 5.5rem); line-height: 1; color: var(--text);
+  letter-spacing: 0.02em;
+}
+.end-card__mark span { color: var(--accent-a); }
+.end-card__sub {
+  margin-top: 18px; font-size: 11px; letter-spacing: 0.32em; text-transform: uppercase;
+  color: rgba(238, 240, 246, 0.55);
+}
+.end-card.is-live .end-card__name,
+.end-card.is-live .end-card__mark,
+.end-card.is-live .end-card__sub { opacity: 0; will-change: opacity, transform; }
+.end-card.is-static { height: auto; }
+.end-card.is-static .end-card__frame { position: relative; padding: 30vh 0; }
+.end-card.is-static .end-card__name { position: relative; top: auto; translate: none; margin-bottom: 40px; }
+
+/* ---------- Phones: no hard edges between chapters ---------- */
+@media (max-width: 720px), (max-height: 600px) {
+  /* each chapter that follows a dark stage starts in that stage's own black and comes up into
+     the page's dark over most of a screen, so there is never a line where one ends */
+  .has-story .story--works .story-stage {
+    background: linear-gradient(to bottom, #000 0, #000 10vh, var(--bg) calc(0.9 * var(--stage-h)));
+  }
+  .has-story .story--contact .story-stage {
+    background: linear-gradient(to bottom, #030304 0, #030304 8vh, var(--bg) calc(0.9 * var(--stage-h)));
+  }
+  .has-story .story--works .shelf-floor,
+  .has-story .story--works .shelf-spot { display: none; }
+  .poster + .poster { border-top: 0; }
+  /* chapter 06's black is there before its stage fades up, so Education ends into it */
+  .has-story .story--now { background: #030304; }
+  /* the lab's picture ends softly as the chapter leaves, never on a line */
+  .has-story .story--beyond .lab-scene {
+    -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 72%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 0, #000 72%, transparent 100%);
+  }
+
+}

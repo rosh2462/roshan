@@ -152,6 +152,7 @@ const vertexShader = /* glsl */ `
   varying vec3 vColor;
   varying float vAlpha;
   varying float vAssembly;
+  varying vec3 vStreak;
   float ease(float t) {
     return t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
   }
@@ -197,6 +198,18 @@ const vertexShader = /* glsl */ `
     float drift = smoothstep(0.06, 0.62, uProgress);
     vec2 open = vec2(destination.x, mix(firstY, destination.y, rise))
       * (1.0 + drift * (0.08 + 0.26 * depth * depth));
+    // Then the camera flies through them: every star has its own distance,
+    // scroll carries the viewer forward, and near stars rush outward past
+    // the lens as streaks while new ones come out of the deep. The flight
+    // slows to a stop just as the stars turn and gather into the face.
+    float warp = smoothstep(0.17, 0.27, uProgress) * (1.0 - smoothstep(0.36, 0.5, uProgress));
+    float zr = fract(aSeed.w * 0.93 + aSeed.y * 0.37 + aCloud.z * 0.21 - uProgress * 3.2);
+    float near = 0.34 / mix(0.07, 1.0, zr);
+    vec2 flown = open * near;
+    float flyAlpha = smoothstep(1.0, 0.78, zr) * smoothstep(0.0, 0.1, zr);
+    open = mix(open, flown, warp);
+    vec2 streakDir = normalize(open + vec2(0.001));
+    float streak = 1.0 + warp * clamp((near - 0.6) * 1.6, 0.0, 5.0);
     vec3 galaxy = vec3(
       open.x + uFieldCenter.x,
       open.y + uFieldCenter.y,
@@ -208,6 +221,11 @@ const vertexShader = /* glsl */ `
     // It is driven only by scroll and vanishes exactly at both endpoints.
     assembled.xy += vec2(aCloud.y - 0.5, -aCloud.x)
       * assembly * (1.0 - assembly) * min(uViewport.x, uViewport.y) * 0.48;
+    // The face comes in two steps, like a lens finding focus: first the stars settle into a
+    // soft, glowing likeness of him (each a little off its place), then they draw in, sharp.
+    float focus = smoothstep(0.64, 0.82, uProgress);
+    assembled.xy += (vec2(aSeed.y, aSeed.z) - 0.5) * min(uViewport.x, uViewport.y) * 0.075
+      * assembly * (1.0 - focus);
     // Ambient flow and pointer influence are decorative offsets, independent
     // of the scroll formation. They become exactly zero at the photo endpoint.
     float motion = uMotionStrength * (1.0 - assembly);
@@ -225,21 +243,26 @@ const vertexShader = /* glsl */ `
     gl_Position = projectionMatrix * modelViewMatrix * vec4(assembled, 1.0);
     // one star in fifteen is a bright near one, for depth
     float starSize = uPointSize * aSeed.y * (0.7 + depth * 0.95) * (1.0 + 1.3 * step(0.935, aSeed.w));
-    gl_PointSize = min(uPointLimit, mix(starSize, uPointSize, assembly) * uPixelRatio);
+    starSize *= mix(1.0, clamp(near, 0.5, 2.6), warp);
+    float trail = mix(streak, 1.0, assembly);
+    gl_PointSize = min(uPointLimit, mix(starSize * trail, uPointSize * mix(1.4, 1.0, focus), assembly) * uPixelRatio);
+    vStreak = vec3(streakDir.x, -streakDir.y, trail);
     // Warm dust, the same light the site opened with; a few embers keep the
     // Bosch display's red (it is where they came from).
     vec3 white = vec3(0.98, 0.90, 0.76);
     vec3 boschRed = vec3(0.78, 0.16, 0.12);
     vec3 starColor = mix(white, boschRed, step(0.86, aSeed.z) * 0.85);
     starColor = mix(starColor, vec3(1.0, 0.80, 0.50), smoothstep(0.55, 0.0, depth) * 0.35);
-    vColor = mix(starColor, color, smoothstep(0.65, 0.98, assembly));
+    // (still warm light while it is soft; his own colours as it comes into focus)
+    vColor = mix(starColor, color, smoothstep(0.65, 0.98, assembly) * mix(0.35, 1.0, focus));
     float bottomFade = smoothstep(uBottomY, uBottomY + uPortraitHeight * 0.085, position.y);
     vAlpha = smoothstep(0.0, 0.065, uProgress)
       * mix(0.72 + depth * 0.28, bottomFade, assembly);
     // each star glints at its own pace while it drifts
     float glint = sin(uTime * (0.9 + aSeed.y * 1.6) + flowPhase * 3.0);
     vAlpha *= mix(1.0, 0.82 + 0.18 * glint, motion);
-    vAssembly = assembly;
+    vAlpha *= mix(1.0, flyAlpha, warp * (1.0 - assembly));
+    vAssembly = assembly * mix(0.35, 1.0, focus);
     if (uExitProgress > 0.0 && uWorkMode < 0.5) {
       float normalizedX = clamp(position.x / uPortraitWidth + 0.5, 0.0, 1.0);
       float release = smoothstep(0.0, 1.0, (uExitProgress - (1.0 - normalizedX) * 0.35) / 0.65);
@@ -254,6 +277,7 @@ const vertexShader = /* glsl */ `
       vColor = mix(color, white, travel * 0.8);
       vAlpha = bottomFade * release * (1.0 - smoothstep(0.60, 1.0, release));
       vAssembly = 1.0;
+      vStreak.z = 1.0;
     }
     if (uWorkMode > 0.5) {
       float travel = ease(clamp((uWorkProgress - aSeed.x * 0.05) / 0.85, 0.0, 1.0));
@@ -268,6 +292,7 @@ const vertexShader = /* glsl */ `
       vColor = starColor;
       vAlpha = smoothstep(0.0, 0.08, uWorkProgress) * (1.0 - smoothstep(0.55, 0.85, uWorkProgress));
       vAssembly = 0.7;
+      vStreak.z = 1.0;
     }
   }
 `;
@@ -277,13 +302,20 @@ const fragmentShader = /* glsl */ `
   varying vec3 vColor;
   varying float vAlpha;
   varying float vAssembly;
+  varying vec3 vStreak;
   void main() {
-    float radius = length(gl_PointCoord - vec2(0.5));
+    vec2 q = gl_PointCoord - vec2(0.5);
+    vec2 dir = normalize(vStreak.xy + vec2(0.0001));
+    float along = dot(q, dir);
+    float across = dot(q, vec2(-dir.y, dir.x)) * vStreak.z;
+    // a streak fades toward its tail and is brightest at the head
+    float tail = vStreak.z > 1.01 ? mix(1.0, smoothstep(-0.5, 0.35, along), 0.85) : 1.0;
+    float radius = length(vec2(along, across));
     float core = 1.0 - smoothstep(0.08, 0.31, radius);
     float halo = (1.0 - smoothstep(0.15, 0.5, radius)) * 0.24 * (1.0 - vAssembly);
     float sharpDot = 1.0 - smoothstep(0.37, 0.5, radius);
     float sprite = mix(core + halo, sharpDot, vAssembly);
-    float alpha = min(1.0, sprite) * vAlpha * uOpacity;
+    float alpha = min(1.0, sprite) * tail * vAlpha * uOpacity;
     if (alpha < 0.008) discard;
     gl_FragColor = vec4(vColor, alpha);
     #include <colorspace_fragment>
@@ -337,6 +369,7 @@ const textVertexShader = /* glsl */ `
   varying vec3 vColor;
   varying float vAlpha;
   varying float vAssembly;
+  varying vec3 vStreak;
   float ease(float t) {
     return t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
   }
@@ -402,6 +435,7 @@ const textVertexShader = /* glsl */ `
     }
     gl_Position = projectionMatrix * modelViewMatrix * vec4(formed, 0.0, 1.0);
     gl_PointSize = min(uPointLimit, uPointSize * mix(0.75 + aSeed.w * 0.4, 1.0, assembly) * uPixelRatio);
+    vStreak = vec3(0.0, 1.0, 1.0);
     vAssembly = assembly;
   }
 `;

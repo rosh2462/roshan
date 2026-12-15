@@ -33,7 +33,7 @@
       window.OpeningActive = true; window.HeroHold = true; window.HeroFromOpening = true;
       // what it needs, fetched from the start
       const pre = (href, as) => { const l = document.createElement('link'); l.rel = 'preload'; l.as = as; l.href = href; if (as === 'fetch') l.crossOrigin = 'anonymous'; document.head.appendChild(l); };
-      pre('js/lab/lab.bundle.js?v=91', 'script');
+      pre('js/lab/lab.bundle.js?v=99', 'script');
       if (location.protocol !== 'file:') pre('assets/now/quest3.glb?v=2', 'fetch');
     } catch (e) { /* storage refused: no opening */ }
   })();
@@ -78,7 +78,7 @@
   }
 </script>
 <link id="portfolioFonts" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="css/style.css?v=173" />
+<link rel="stylesheet" href="css/style.css?v=181" />
 <link rel="stylesheet" href="css/portrait-mask.css?v=7" />
 <link rel="stylesheet" href="css/bmw-bridge.css?v=5" />
 <link rel="stylesheet" href="css/hero-particles.css?v=16" />
@@ -453,7 +453,7 @@
          statement while the lab answers it. Driven by js/story.js
          (BEYOND). -->
     <section class="story story--beyond" id="chapter-beyond">
-      <span class="scene-anchor" id="beyond" style="--at: calc(var(--stage-h) * 1.35)"></span>
+      <span class="scene-anchor" id="beyond" style="--at: calc(var(--stage-h) * (1.35 + var(--portrait-stretch, 0)))"></span>
       <div class="story-stage">
 
         <!-- SCENE A — the portrait fills the stage, with the introduction
@@ -839,7 +839,7 @@
       <span class="scene-anchor" id="now" style="--at: calc(var(--stage-h) * 0.4)"></span>
       <div class="story-stage">
         <div class="now-scene">
-          <canvas class="now-canvas" aria-label="A city of light at night that turns out to be a microchip on a fingertip."></canvas>
+          <canvas class="now-canvas" aria-label="A VR headset seen as an X-ray, its boards, wiring and chips; the camera dives into its main chip, which is a city of light at night on a fingertip."></canvas>
           <div class="now-scrim" aria-hidden="true"></div>
           <div class="now-rew" aria-hidden="true">&#8634;</div>
         </div>
@@ -853,6 +853,9 @@
         <p class="slate-dock" aria-hidden="true"><b>06</b>OVGU<span>XR Researcher</span></p>
 
         <div class="now-cards">
+          <p class="now-card now-card--x">This is a VR headset.</p>
+          <p class="now-card now-card--x">Inside, it runs on chips.</p>
+          <p class="now-card now-card--x">Let’s go inside one.</p>
           <p class="now-card">Imagine a city…</p>
           <p class="now-card">…smaller than your fingernail.</p>
           <p class="now-card">It’s a microchip.</p>
@@ -897,6 +900,17 @@
       </div>
     </section>
 
+    <!-- The end card, like the end of a film: on black, gold dust gathers into
+         the name, it holds, lifts away, and the mark comes up last
+         (js/end-card.js). -->
+    <section class="end-card" id="end-card" aria-label="Roshan M.">
+      <div class="end-card__frame">
+        <p class="end-card__name" aria-hidden="true">Roshan M.</p>
+        <p class="end-card__mark">RM<span>.</span></p>
+        <p class="end-card__sub">Software Visualization Engineer</p>
+      </div>
+    </section>
+
   </main>
 
 
@@ -930,20 +944,21 @@
 
   <!-- Local particles initialize independently of the chapter animation CDN. -->
   <script src="assets/hero-bmw-points.js?v=1" defer></script>
-  <script src="js/hero-flow.js?v=24" defer></script>
-  <script src="js/hero-intro.js?v=43" defer></script>
+  <script src="js/hero-flow.js?v=27" defer></script>
+  <script src="js/hero-intro.js?v=48" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js" defer></script>
   <script src="js/chapters.js?v=86" defer></script>
-  <script src="js/story.js?v=73" defer></script>
+  <script src="js/story.js?v=79" defer></script>
   <script src="js/education-cap.js?v=3" defer></script>
   <script src="js/contact-light.js?v=6" defer></script>
+  <script src="js/end-card.js?v=1" defer></script>
   <script src="js/works.js?v=8" defer></script>
   <script src="js/dial-feel.js?v=3" defer></script>
   <script src="js/court.js?v=1" defer></script>
   <script src="js/dial.js?v=11" defer></script>
-  <script src="js/face/boot.js?v=75" defer></script>
-  <script src="js/opening.js?v=27" defer></script>
+  <script src="js/face/boot.js?v=84" defer></script>
+  <script src="js/opening.js?v=35" defer></script>
   <script src="js/bmw/boot.js?v=10" defer></script>
   <script src="js/bmw/goggles.js?v=21" defer></script>
   <script src="js/bmw-smoke.js?v=53" defer></script>
@@ -952,7 +967,7 @@
   <!-- The HiWi lab (chapter 03, scene B) is real-time 3D. boot.js is tiny; it
        loads js/lab/lab.bundle.js (the lab + three.js, one classic script)
        only once the visitor nears that chapter. -->
-  <script src="js/lab/boot.js?v=79" defer></script>
-  <script src="js/now/boot.js?v=37" defer></script>
+  <script src="js/lab/boot.js?v=87" defer></script>
+  <script src="js/now/boot.js?v=45" defer></script>
 </body>
 </html>

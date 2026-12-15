@@ -29,6 +29,17 @@
     s.onerror = () => reject(new Error(`could not load ${src}`));
     document.head.appendChild(s);
   });
+  async function model(name) {
+    const asset = (f) => new URL(`../../assets/now/${f}?v=2`, base).href;
+    if (location.protocol !== 'file:') {
+      try { const r = await fetch(asset(`${name}.glb`)); if (r.ok) return await r.arrayBuffer(); } catch (e) { /* the script copy */ }
+    }
+    if (!(window.NowAssets && window.NowAssets[name])) await script(asset(`${name}.js`));
+    const b64 = window.NowAssets[name];
+    const bin = atob(b64), out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out.buffer;
+  }
   const nextGap = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
   let loading = null;
   function load() {
@@ -40,7 +51,7 @@
         const gl = probe.getContext('webgl2');
         if (!gl) throw new Error('WebGL 2 unavailable');
         gl.getExtension('WEBGL_lose_context')?.loseContext();
-        const bundle = await (window.loadScene3D ? window.loadScene3D() : script(new URL('../lab/lab.bundle.js?v=91', base).href).then(() => window.HiWiLabBundle));
+        const bundle = await (window.loadScene3D ? window.loadScene3D() : script(new URL('../lab/lab.bundle.js?v=99', base).href).then(() => window.HiWiLabBundle));
         const ui = {
           scrim: section.querySelector('.now-scrim'),
           cards: [...section.querySelectorAll('.now-card')],
@@ -49,7 +60,9 @@
         // one step per frame; far from the chapter, steps also wait for a pause in the scrolling
         const idle = window.SceneIdle;
         const pause = () => (idle && !state.visible && !state.soon ? Promise.race([idle.quiet(120, 600), nextGap().then(nextGap)]) : nextGap());
-        const api = await bundle.startNow({ canvas, stage, state, ui, pause });
+        // the headset it opens on: the same model the site's opening puts on (failing soft: the city alone)
+        const quest = await model('quest3').catch((e) => { console.warn('Now chapter: no headset model —', e); return null; });
+        const api = await bundle.startNow({ canvas, stage, state, ui, quest, pause });
         window.NowScene = api;
         state.wake = api.wake;
         stage.classList.remove('is-loading');

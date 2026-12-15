@@ -21,7 +21,7 @@
     phase: 'preparing', progress: 0, transition: 0, handoff: 0, bmwProgress: 0,
     completed: false, running: false, frames: 0, elapsed: 0,
     // (after the opening its dust is already moving, out of the tunnel: it gathers a little sooner)
-    duration: (innerWidth <= 720 ? 2.50 : 2.40) - (window.HeroFromOpening ? 0.5 : 0), ready: false, fallback: null, noAdapt: true,
+    duration: (innerWidth <= 720 ? 2.50 : 2.40) - (window.HeroFromOpening ? -0.35 : 0), ready: false, fallback: null, noAdapt: true,
     startupDelayed: false, flow: 0, flowFar: 0,
   };
   // The released points glide after the scroll instead of stepping with each

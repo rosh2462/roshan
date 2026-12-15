@@ -86,7 +86,11 @@
       // dust was flowing: from far down the line of sight, towards you, out of the point the
       // tunnel ran to (the middle of the name). Each point grows as it nears and stops, softly,
       // where its letter is: the same motion as the tunnel, only this dust comes to rest.
-      float arrive = ease(aSeed.z * 0.18 + aSeed.y * 0.08, 0.42 + aSeed.z * 0.2 + aText.x * 0.1, p);
+      // (it leaves the far end at the tunnel's own speed, already rushing, and only slows as it
+      // lands: an ease out, never a slow start)
+      // (an even clock here: the approach below, nearO, already eases it out)
+      float arriveA = aSeed.z * 0.14 + aSeed.y * 0.06;
+      float arrive = clamp((p - arriveA) / (0.44 + aSeed.z * 0.18 + aText.x * 0.1 - arriveA), 0.0, 1.0);
       float nearO = 1.0 - pow(1.0 - arrive, 2.2);
       // It starts on the tunnel's walls far away (a small ring round the middle, as the tunnel's
       // far end looks), and on its way in draws across from the wall to its letter, turning a
@@ -110,7 +114,7 @@
       float introAlpha = mix(0.64 + foreground * 0.25, 0.91, assembly)
         * (1.0 - nativeTitle);
       // (out of the dark far away, like the tunnel's dust)
-      introAlpha *= mix(1.0, ease(0.2, 0.7, arrive), uOpening);
+      introAlpha *= mix(1.0, ease(0.02, 0.4, arrive), uOpening);
       vec2 fromCopy = abs(idle - screen(uCopyRect.xy + uCopyRect.zw * 0.5)) - uCopyRect.zw * 0.5;
       float copySpace = smoothstep(8.0, 34.0, max(fromCopy.x, fromCopy.y));
       float quietAlpha = (0.12 + foreground * 0.22) * copySpace * ease(0.94, 1.0, p);

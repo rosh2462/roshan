@@ -17,6 +17,7 @@
 import * as THREE from 'three';
 import { buildCity, LINES } from './city.js';
 import { createNowPost } from './post.js';
+import { buildXray } from './xray.js';
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const seg = (p, a, b) => clamp((p - a) / (b - a));
@@ -64,7 +65,7 @@ export function makePath(keys, endSlope, startSlope) {
 }
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 
-export async function startNow({ canvas, stage, state, ui, pause = nextFrame }) {
+export async function startNow({ canvas, stage, state, ui, quest, pause = nextFrame }) {
   // Loading is done in small steps, one per frame (or per pause in the
   // scrolling), so a scrolling visitor never meets a long freeze.
   const mark = (n) => performance.mark(`now:${n}`);
@@ -88,6 +89,13 @@ export async function startNow({ canvas, stage, state, ui, pause = nextFrame }) 
   const CWG = cw.group; CWG.visible = true; scene.add(CWG);
   mark('city'); await pause();
 
+  /* the way in: the headset, its X-ray, the dive into its chip (js/now/xray.js). The first XS of the
+     chapter is the X-ray's, the rest the city's (whose clock then starts inside that chip). */
+  let xr = null;
+  if (quest) { try { xr = await buildXray({ quest, renderer, pause, coarse }); scene.add(xr.group); } catch (err) { console.warn('Now chapter: no X-ray —', err); xr = null; } }
+  const XS = xr ? 0.34 : 0;
+  mark('xray'); await pause();
+
   /* post: a light glow, the grade, tone mapping, FXAA (js/now/post.js) */
   const post = createNowPost(renderer);
   post.setGlow(0.55, 0.5, 0.5);
@@ -96,9 +104,11 @@ export async function startNow({ canvas, stage, state, ui, pause = nextFrame }) 
   let VW = 1, VH = 1;
 
   /* ---------------- the words: one short line at a time ---------------- */
-  const R = (q) => q / Q_END;
+  const R = (q) => XS + (1 - XS) * q / Q_END;
+  // the X-ray's lines, on its own clock s (0..1 over the first XS of the chapter)
+  const XL = [[0.35, 0.39, 0.5, 0.54], [0.6, 0.64, 0.74, 0.78], [0.81, 0.84, 0.93, 0.97]];
   // the last line comes up as the camera rises, and stays to the end of the chapter
-  const CARDS = [...LINES.map((w) => w.map(R)), [R(1.0), R(1.035), 1.2, 1.3]];
+  const CARDS = [...(xr ? XL.map((w) => w.map((s) => s * XS)) : []), ...LINES.map((w) => w.map(R)), [R(1.0), R(1.035), 1.2, 1.3]];
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const split = (el) => {
     for (const n of [...el.childNodes]) {
@@ -113,19 +123,30 @@ export async function startNow({ canvas, stage, state, ui, pause = nextFrame }) 
       } else if (n.nodeType === 1 && n.tagName !== 'BR') split(n);
     }
   };
-  const lines = (ui?.cards || []).map((card) => { split(card); return { card, words: [...card.querySelectorAll('.w')], sIn: 0, sOut: 0, last: '' }; });
+  if (!xr) (ui?.cards || []).filter((c) => c.classList.contains('now-card--x')).forEach((c) => c.remove());
+  const lines = (ui?.cards || []).filter((c) => xr || !c.classList.contains('now-card--x')).map((card) => { split(card); return { card, words: [...card.querySelectorAll('.w')], sIn: 0, sOut: 0, last: '' }; });
   let lastT = -1;
 
   /* ---------------- render ---------------- */
   const view = { t: 0 };
   function render() {
     const p = clamp(state.progress || 0), T = view.t;
-    const q = p * Q_END;
-    cw.update(Math.min(q, 1), T);
+    const inX = xr && p < XS, s = XS ? clamp(p / XS) : 1;
+    const q = Math.max(0, (p - XS) / (1 - XS)) * Q_END;
     const fov = VW / VH < 1 ? 50 : 34;
-    cw.cameraAt(q, camera, fov, VW / VH);
+    CWG.visible = !inX;
+    if (xr) xr.group.visible = !!inX;
+    if (inX) {
+      xr.update(s, T);
+      xr.cameraAt(s, camera, fov, VW / VH);
+      post.setGlow(...xr.glowAt(s));
+    } else {
+      cw.update(Math.min(q, 1), T);
+      cw.cameraAt(q, camera, fov, VW / VH);
+      post.setGlow(0.55, 0.5, 0.5);
+    }
     camera.fov = fov; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
-    post.uniforms.uRew.value = cw.rewindAt(q); post.uniforms.uT.value = T;
+    post.uniforms.uRew.value = inX ? 0 : cw.rewindAt(q); post.uniforms.uT.value = T;
 
     if (ui) {
       // The words follow the scroll a moment behind it (about 80 ms), so a jerky
@@ -161,8 +182,8 @@ export async function startNow({ canvas, stage, state, ui, pause = nextFrame }) 
         });
       });
       // darker under the words only when the picture behind them is bright
-      if (ui.scrim) ui.scrim.style.opacity = (any * lerp(0.45, 0.95, cw.brightAt(Math.min(q, 1)))).toFixed(3);
-      if (ui.rew) ui.rew.style.opacity = cw.rewindAt(q).toFixed(3);
+      if (ui.scrim) ui.scrim.style.opacity = (any * lerp(0.45, 0.95, inX ? xr.brightAt(s) : cw.brightAt(Math.min(q, 1)))).toFixed(3);
+      if (ui.rew) ui.rew.style.opacity = (inX ? 0 : cw.rewindAt(q)).toFixed(3);
     }
     post.render(scene, camera);
   }
@@ -255,8 +276,10 @@ export async function startNow({ canvas, stage, state, ui, pause = nextFrame }) 
   };
   cw.showAll(); cw.update(0.45, 0); cw.showAll(); cw.cameraAt(0.45, camera, 34, VW / VH);
   camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+  if (xr) xr.showAll();
   const steps = [
     ['city', () => compileFor(CWG, camera)],
+    ...(xr ? [['xray', () => compileFor(xr.group, camera)]] : []),
     ['post', () => compileFor(postGroup(false), camera).then(() => compileFor(postGroup(true), camera, true))],
   ];
   for (const [name, step] of steps) { await step(); mark(`compiled-${name}`); await pause(); }

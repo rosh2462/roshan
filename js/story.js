@@ -22,42 +22,35 @@
   // (Chapter 03's headset clip, js/headset.js, has moved on: the headset is now chapter 01's
   // goggles, js/bmw/goggles.js. Without the has-headset class the clip and its hold are off.)
 
-  /* The headset hold. Chapter 03 is the old chapter plus `--headset-hold`
-   * screens of scroll (css/style.css). Over that extra stretch the timeline
-   * stands still on the dark beat between the portrait and the lab
-   * (HOLD_AT) while the clip plays; before it nothing has moved, after it
-   * the lab runs exactly as before. The clip itself runs a little longer,
-   * from as the portrait's light goes down (CLIP_FROM) to while the lab
-   * fades up over its last frame (CLIP_TO). Its progress is published as
-   * section._headsetProgress. */
+  /* The portrait's own time. Chapter 03 is the old chapter plus `--portrait-stretch`
+   * screens of scroll, all of it given to the first stretch of the timeline (to FACE_T):
+   * the flight through the stars and the face gathering, coming into focus and developing
+   * into the photograph, before any of the words begin. After it, everything runs exactly
+   * as before. (HOLD_AT: where the lab fades up.) */
   const HOLD_AT = 0.446;
-  const CLIP_FROM = 0.418;
-  const CLIP_TO = 0.49;
-  function holdScene(section, stage, range) {
-    let hold = 0;
+  const FACE_T = 0.12;
+  function stretchScene(section, stage, range) {
+    let extra = 0;
     const measure = () => {
-      hold = (parseFloat(getComputedStyle(section).getPropertyValue('--headset-hold')) || 0) * stage.clientHeight;
+      extra = (parseFloat(getComputedStyle(section).getPropertyValue('--portrait-stretch')) || 0) * stage.clientHeight;
     };
     measure();
     ScrollTrigger.addEventListener('refreshInit', measure);
     const spans = () => {
       const all = range.end - range.start;
-      return { all, base: all - hold };
+      const base = all - extra;
+      return { all, base, face: FACE_T * base + extra };
     };
     range._remap = (p) => {
-      const { all, base } = spans();
-      if (!(hold > 0 && base > 0)) { section._headsetProgress = 0; return p; }
+      const { all, base, face } = spans();
+      if (!(extra > 0 && base > 0)) return p;
       const x = p * all;
-      const at = HOLD_AT * base;
-      const from = at - (HOLD_AT - CLIP_FROM) * base;
-      const length = hold + (CLIP_TO - CLIP_FROM) * base;
-      section._headsetProgress = Math.max(0, Math.min(1, (x - from) / length));
-      return x < at ? x / base : x < at + hold ? HOLD_AT : (x - hold) / base;
+      return x < face ? FACE_T * x / face : FACE_T + (x - face) / base;
     };
     range._unmap = (t) => {
-      const { all, base } = spans();
-      if (!(hold > 0 && base > 0)) return t;
-      return (t <= HOLD_AT ? t * base : t * base + hold) / all;
+      const { all, base, face } = spans();
+      if (!(extra > 0 && base > 0)) return t;
+      return (t <= FACE_T ? t / FACE_T * face : face + (t - FACE_T) * base) / all;
     };
     return () => {
       ScrollTrigger.removeEventListener('refreshInit', measure);
@@ -132,7 +125,7 @@
     tl.eventCallback('onUpdate', render);
     ScrollTrigger.addEventListener('refresh', render);
     render();
-    const stopHold = shared ? holdScene(section, stage, range) : null;
+    const stopHold = shared ? stretchScene(section, stage, range) : null;
     const stopShared = shared ? driveSharedScene(section, tl, range) : null;
     // Keep refresh listeners from accumulating when responsive layouts change.
     return () => {
@@ -187,9 +180,10 @@
       // The unchanged photograph remains the accessible fallback. Its gate
       // also prevents an early portrait if WebGL or a lazy asset is unavailable.
       // Match face/boot.js: particle progress .84 is the photo's first frame.
-      const photoStart = (0.84 - 0.22) / 0.78 * 0.235;
+      // (js/face/boot.js: the progress the photo starts at, .84, back on this timeline)
+      const photoStart = (0.40 + ((0.78 - 0.22) / 0.78 - 0.3077) / 0.6923 * 0.60) * FACE_T;
       tl.fromTo($('.reveal-photo--after'), { opacity: 0 }, {
-        opacity: 1, duration: 0.235 - photoStart, ease: 'sine.inOut', immediateRender: false,
+        opacity: 1, duration: FACE_T - photoStart, ease: 'sine.inOut', immediateRender: false,
       }, photoStart);
 
       // The introduction follows the quiet handoff, leaving the photograph
@@ -440,6 +434,8 @@
       slateBeats(tl, $, { at: 0.004, dockAt: 0.14 });
       tl.fromTo(state, { progress: 0 }, { progress: 1, duration: NOW_TO - NOW_FROM, ease: 'none', immediateRender: false }, NOW_FROM);
       tl.to([scene, $('.now-cards'), $('.slate-dock')], { opacity: 0, duration: 0.045, ease: 'power1.in' }, 0.955);
+      // ... flying on into the city as it goes dark, rather than just fading
+      tl.fromTo(scene, { scale: 1 }, { scale: 1.45, duration: 0.06, ease: 'power2.in', immediateRender: false }, 0.94);
       // Draw only while the chapter is on screen.
       ScrollTrigger.create({
         trigger: section, start: 'top bottom', end: 'bottom top',
@@ -565,14 +561,64 @@
     // Fade a separate wrapper so reversing scroll preserves the reveal
     // timeline's visibility settings for the lab and its labels.
     gsap.fromTo(lab,
-      { opacity: 1 },
-      { opacity: 0, ease: 'sine.inOut', immediateRender: false, scrollTrigger: {
+      { opacity: 1, scale: 1, transformOrigin: '50% 44%' },
+      { opacity: 0, scale: 1.9, ease: 'power1.in', immediateRender: false, scrollTrigger: {
         trigger: next,
         start: () => `top ${Math.max(stage.clientHeight * 0.45, exitEnd() + stage.clientHeight * 0.1)}px`,
         end: () => `top ${exitEnd()}px`,
         scrub: 0.16,
         invalidateOnRefresh: true,
       } });
+  }
+
+  /* ---------- Phones · the camera through the flowing chapters ----------
+   * Works, Education and Contact are ordinary pages on a phone. So that
+   * they still feel shot rather than scrolled, each block comes up out of
+   * the depth (tilted back, small, in the dark) and settles as it reaches
+   * the middle; as it leaves, the camera flies on past it. All from the
+   * scroll position (no layout reads while scrolling).
+   */
+  function setupCompactCamera() {
+    const sel = [
+      '#chapter-work .slate', '#chapter-work .shelf',
+      '#chapter-education .slate', '#chapter-education .grad-cap',
+      '#chapter-education .degree-block', '#chapter-education .credential-strip',
+      '#chapter-contact .finale-index', '#chapter-contact .credits',
+    ];
+    const smoothstep = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
+    const triggers = [];
+    const els = sel.flatMap((q) => [...document.querySelectorAll(q)]);
+    // measure the blocks where they really are, not where the camera has them
+    const unset = () => gsap.set(els, { clearProps: 'transform' });
+    ScrollTrigger.addEventListener('refreshInit', unset);
+    els.forEach((el) => {
+      const apply = (self) => {
+        const vh = innerHeight || 1;
+        const travelled = self.scroll() - self.start;    // px since the block's top met the screen's bottom
+        const height = Math.max(0, self.end - self.start - vh);
+        const top = vh - travelled;                      // the block's top, on screen
+        const bottom = top + height;
+        const enter = smoothstep((vh - top) / (vh * 0.5));
+        const exit = smoothstep((vh * 0.26 - bottom) / (vh * 0.32));
+        gsap.set(el, {
+          transformPerspective: 900,
+          transformOrigin: '50% 100%',
+          rotationX: 24 * (1 - enter) - 10 * exit,
+          scale: (0.8 + 0.2 * enter) * (1 + 0.16 * exit),
+          y: 70 * (1 - enter) - 40 * exit,
+          opacity: enter * (1 - exit),
+        });
+      };
+      triggers.push(ScrollTrigger.create({
+        trigger: el, start: 'top bottom', end: 'bottom top', invalidateOnRefresh: true,
+        onUpdate: apply, onRefresh: apply, onToggle: apply,
+      }));
+    });
+    return () => {
+      ScrollTrigger.removeEventListener('refreshInit', unset);
+      triggers.forEach((t) => t.kill());
+      gsap.set(els, { clearProps: 'transform,opacity' });
+    };
   }
 
   function init() {
@@ -584,7 +630,10 @@
       const scenes = compact ? [BEYOND, NOW] : [BEYOND, WORKS, EDUCATION, NOW, CONTACT];
       const cleanup = scenes.map((scene) => setupStory(scene, compact));
       cleanup.push(setupHandoffs(compact));
-      if (compact) setupCompactLabExit();
+      if (compact) {
+        setupCompactLabExit();
+        cleanup.push(setupCompactCamera());
+      }
       ScrollTrigger.refresh();
       return () => cleanup.forEach((dispose) => dispose?.());
     });

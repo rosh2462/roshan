@@ -90,7 +90,7 @@
     }
   }
   const bundle = () => (window.loadScene3D ? window.loadScene3D()
-    : script(new URL('lab/lab.bundle.js?v=91', base).href).then(() => window.HiWiLabBundle));
+    : script(new URL('lab/lab.bundle.js?v=99', base).href).then(() => window.HiWiLabBundle));
 
   const late = setTimeout(() => end(true), Math.max(0, READY_BY - performance.now()));
   (async () => {
@@ -143,9 +143,14 @@
 
   /* ---- the clock ---- */
   const PACE = 1.5;     // the formation's clock runs this much faster than real time (about 3 s in all)
-  let frame = 0, last = 0, clock = 0, shownAt = 0, time = 0, speed = PACE, p = 0;
+  let frame = 0, last = 0, clock = 0, shownAt = 0, time = 0, speed = PACE, p = 0, w = 0, run = 0;
   const FORMED = 5.0;
   const PUT_ON = 4.6;   // s: the whole move, from the headset at rest, by its lenses, to the page
+  // Through the lens it doesn't stop: the stream keeps speeding up, faster and faster, for WARP
+  // seconds more (to RUSH times the speed it went through the lens at), and the name comes in
+  // out of its fastest moment.
+  const WARP = 1.7, RUSH = 6;
+  const NAME_AT = 0.62;   // of WARP: the name sets off from the far end (it lands as the stream goes)
   // eased in and out with no sudden start or stop (smootherstep)
   const glide = (x) => x * x * x * (x * (x * 6 - 15) + 10);
   const put = (() => { const memo = new Map(); return (el, prop, v) => {
@@ -189,16 +194,25 @@
     if (wait !== waiting) {
       waiting = wait; host.classList.toggle('is-waiting', wait);   // (Enter or Space also begins)
     }
-    if (going && reveal > 0.8) p = Math.min(1, p + dt / PUT_ON);
+    if (going && reveal > 0.8) {
+      if (p < 1) p = Math.min(1, p + dt / PUT_ON); else w = Math.min(1, w + dt / WARP);
+    }
     const d = glide(p);
     if (window.OpeningState) window.OpeningState.d = d;
-    try { api.render({ t: time, intro, form, reveal, d }); }
+    // the stream's speed, in tunnel lengths a second: rising through the move, then (past the
+    // lens) on and on, ever faster, never a step in it
+    const v0 = (2.6 + 7.5 * p * p) / PUT_ON;
+    run += dt * (p < 1 ? v0 : v0 * Math.pow(RUSH, w));
+    try { api.render({ t: time, intro, form, reveal, d, p, run, w }); }
     catch (err) { console.warn('Opening stopped —', err); end(true); return; }
     // through the lens, in the stream (the dark round it full from about .96), the name starts
     // forming and the page comes up under it
-    if (d > 0.92) { release(); handOver(); }
-    put(host, 'opacity', (0.996 * (1 - smooth(seg(d, 0.94, 1)))).toFixed(3));
-    if (p >= 1) { end(false); return; }
+    // (a little before the stream is all there is, so the name's dust is already on its way in,
+    // in the stream's rhythm, as the stream fades through to it: one flow, not two)
+    if (d > 0.88) handOver();
+    if (w >= NAME_AT) release();
+    put(host, 'opacity', (0.996 * (1 - smooth(seg(w, NAME_AT + 0.08, 1)))).toFixed(3));
+    if (w >= 1) { end(false); return; }
     frame = requestAnimationFrame(tick);
   }
 })();

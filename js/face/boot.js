@@ -1,5 +1,5 @@
 (() => {
-  const bundleUrl = new URL('../lab/lab.bundle.js?v=91', document.currentScript.src).href;
+  const bundleUrl = new URL('../lab/lab.bundle.js?v=99', document.currentScript.src).href;
   let bundlePromise;
 
   // Background preparation (downloads, GPU programs, texture uploads) waits
@@ -107,6 +107,7 @@
   let canvas;
   let photo;
   let glow;
+  let flash;
   let hint;
   let presentation;
   let bounds;
@@ -207,11 +208,19 @@
       glow.style.left = `${frame.x + frame.width / 2 - size / 2}px`;
       glow.style.top = `${frame.y + frame.height * 0.42 - size / 2}px`;
       glow.style.width = glow.style.height = `${size}px`;
+      if (flash) {
+        flash.style.setProperty('--fx', `${frame.x + frame.width / 2}px`);
+        flash.style.setProperty('--fy', `${frame.y + frame.height * 0.4}px`);
+      }
     }
     clearTimeout(sampleTimer);
     if (experience) sampleTimer = setTimeout(sampleCopy, 120);
     sync();
   }
+
+  // The first half of the way is the flight through the stars (the galaxy, to
+  // progress .46); the second, the face gathering. Continuous at the joint.
+  const flight = (x) => (x < 0.40 ? 0.3077 * x / 0.40 : 0.3077 + 0.6923 * (x - 0.40) / 0.60);
 
   function sync() {
     const bosch = source._sceneProgress || 0;
@@ -241,9 +250,10 @@
     state.exitTarget = { x: state.viewport.width * 0.5, y: state.viewport.height * 0.61 };
     state.progress = bosch < 1
       ? 0.22 * smooth((bosch - 0.885) / 0.105)
-      : clamp(0.22 + 0.78 * intro / 0.235);
+      // (all of it before the words begin, on the chapter's stretched first part: js/story.js)
+      : 0.22 + 0.78 * flight(clamp(intro / 0.12));
     // The original photo develops through the assembled dots, slowly.
-    state.photoOpacity = smooth((state.progress - 0.84) / 0.16);
+    state.photoOpacity = smooth((state.progress - 0.78) / 0.22);
     const inIntro = intro < 0.50;
     state.textProgress = [0.12, 0.14, 0.16].map((start) => textReady ? clamp((intro - start) / 0.115) : 0);
     state.textOpacity = state.textProgress.map((progress) => smooth((progress - 0.86) / 0.14));
@@ -298,7 +308,10 @@
     document.documentElement.classList.toggle('is-galaxy-reveal', bosch >= 0.855 && intro < 0.50);
     root.classList.toggle('is-portrait-intro', inIntro);
     if (layer) {
-      style(layer, 'opacity', entered ? String(inIntro ? state.introOpacity : 0) : '0');
+      // Nothing of it shows until it is really ready: before that the page's own photograph is
+      // the portrait, and showing this layer's copy of it too put two of him on the screen
+      // (on a slow phone, while the points were still being prepared).
+      style(layer, 'opacity', entered && state.ready && !failed ? String(inIntro ? state.introOpacity : 0) : '0');
       layer.style.clipPath = fullView ? 'none' : state.dashboardClip || 'inset(50%)';
     }
     if (black) {
@@ -311,13 +324,28 @@
     // the portrait, and a warm light coming up behind him.
     const hold = smooth((intro - 0.2) / 0.21);
     if (photo) {
-      photo.style.opacity = inIntro ? String(state.photoOpacity) : '0';
+      // the photograph develops through the points from the top down, behind a soft band of
+      // light, rather than fading in all at once
+      const dev = state.photoOpacity;
+      photo.style.opacity = inIntro ? String(Math.min(1, dev * 2.2)) : '0';
+      const edge = -25 + dev * 150;
+      const develop = dev > 0 && dev < 1
+        ? `linear-gradient(to bottom, #000 ${edge.toFixed(1)}%, rgba(0,0,0,0) ${(edge + 25).toFixed(1)}%)` : 'none';
+      style(photo, 'maskImage', develop);
+      style(photo, 'webkitMaskImage', develop);
       const push = inIntro ? (1 + 0.04 * hold) * (1 - 0.035 * lightsDown) : 1;
       style(photo, 'transform', push !== 1 ? `scale(${push.toFixed(4)})` : '');
     }
     if (glow) {
       style(glow, 'opacity', inIntro ? (smooth((intro - 0.17) / 0.12) * (0.55 + 0.45 * hold) * state.introOpacity).toFixed(4) : '0');
       style(glow, 'transform', `scale(${(0.9 + 0.18 * hold).toFixed(4)})`);
+    }
+    // The moment the photo comes through the dots, warm light blooms out of
+    // it, like a flashbulb, and settles into the backlight.
+    if (flash) {
+      const flare = inIntro ? Math.pow(Math.sin(Math.PI * Math.min(1, state.photoOpacity * 1.15)), 1.6) : 0;
+      style(flash, 'opacity', flare.toFixed(4));
+      style(flash, 'transform', `scale(${(0.7 + 0.5 * state.photoOpacity).toFixed(4)})`);
     }
     if (hint) hint.style.opacity = String(
       smooth((state.progress - 0.25) / 0.08) * (1 - smooth((state.progress - 0.58) / 0.1)),
@@ -362,6 +390,8 @@
       photo.className = 'face-portrait__photo';
       glow = document.createElement('div');
       glow.className = 'face-portrait__glow';
+      flash = document.createElement('div');
+      flash.className = 'face-portrait__flash';
       const crop = document.createElement('div');
       crop.className = 'face-portrait__crop';
       hint = document.createElement('p');
@@ -379,7 +409,7 @@
       image.src = section.querySelector('.reveal-photo--after').src;
       crop.appendChild(image);
       photo.appendChild(crop);
-      layer.append(black, glow, canvas, photo, hint);
+      layer.append(black, glow, canvas, photo, flash, hint);
       document.body.appendChild(layer);
       const portraitData = await bundle.loadPortraitAsset();
       presentation = portraitData.presentation || bundle.portraitPresentation;
@@ -400,6 +430,7 @@
       if (failed) return;
       state.ready = true;
       document.documentElement.classList.add('has-face-portrait');
+      sync();   // (its layer may only show from now on)
       sampleTextTargets = bundle.sampleTextTargets;
       await document.fonts.ready;
       await SceneIdle.quiet(300, 1000);

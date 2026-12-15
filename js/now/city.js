@@ -495,7 +495,8 @@ export async function buildCity({ pause, coarse }) {
   function update(q, T) {
     common.uT.value = T;
     // the city forms: light comes down, buildings rise from the middle out, lights follow
-    rainU.uK.value = seg(q, 0.0, 0.2); rainU.uA.value = 1 - smooth(seg(q, 0.19, 0.27)); rain.visible = rainU.uA.value > 0.002;
+    // (the light no longer comes down as a floating cloud: the city now rises out of the headset's chip, js/now/xray.js)
+    rain.visible = false;
     bU.uForm.value = seg(q, 0.0, 0.2);
     lightU.uOn.value = seg(q, 0.04, 0.26);
     // the mistake: the block arrives crooked, sparks, a flicker, and the dark spreads from it

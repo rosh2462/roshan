@@ -300,7 +300,7 @@ export async function startOpening({ canvas, quest, pause = () => Promise.resolv
   veil.frustumCulled = false; veil.renderOrder = 20; veil.visible = false; scene.add(veil);
   const NF = coarse ? 1600 : 2800;
   const flowU = { uA: { value: 0 }, uRun: { value: 0 }, uT: { value: 0 }, uH: ptsMat.uniforms.uH, uAsp: { value: 1 },
-    uLA: { value: new THREE.Vector3(0, 0, 1) }, uLB: { value: new THREE.Vector3(0, 0, 1) }, uHalf: { value: new THREE.Vector2(1, 1) }, uOpen: { value: 0 } };
+    uLA: { value: new THREE.Vector3(0, 0, 1) }, uLB: { value: new THREE.Vector3(0, 0, 1) }, uHalf: { value: new THREE.Vector2(1, 1) }, uOpen: { value: 0 }, uRush: { value: 0 } };
   const flow = (() => {
     const a = new Float32Array(NF * 4);
     for (let i = 0; i < NF; i++) {
@@ -313,7 +313,7 @@ export async function startOpening({ canvas, quest, pause = () => Promise.resolv
     g.setAttribute('aF', new THREE.BufferAttribute(a, 4));
     const m = new THREE.Points(g, new THREE.ShaderMaterial({
       uniforms: flowU, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
-      vertexShader: `attribute vec4 aF; uniform float uA, uRun, uT, uH, uAsp, uOpen; uniform vec3 uLA, uLB; uniform vec2 uHalf; varying float vA; varying vec3 vC;
+      vertexShader: `attribute vec4 aF; uniform float uA, uRun, uT, uH, uAsp, uOpen, uRush; uniform vec3 uLA, uLB; uniform vec2 uHalf; varying float vA; varying vec3 vC;
         ${POINT_VS}
         void main() {
           // each point travels down a long tunnel towards you, wrapping round to the far end
@@ -336,7 +336,8 @@ export async function startOpening({ canvas, quest, pause = () => Promise.resolv
           // out of the dark far away, gone just before it reaches you
           float life = smoothstep(-L, -L * 0.55, z) * (1.0 - smoothstep(-0.35, -0.08, z));
           float size = (0.0028 + 0.0028 * aF.w) * projectionMatrix[1][1] * uH / -z * mix(clamp(sc, 0.4, 1.0), 1.0, open);
-          vA = 1.3 * uA * life * mix(inside, 1.0, uOpen) * (1.0 - uOpen * (1.0 - A)) * (0.45 + 0.55 * fract(aF.w * 7.3)) * softPoint(min(size, 9.0), 0.42);
+          size *= 1.0 + 0.6 * uRush;
+          vA = 1.3 * (1.0 + 0.5 * uRush) * uA * life * mix(inside, 1.0, uOpen) * (1.0 - uOpen * (1.0 - A)) * (0.45 + 0.55 * fract(aF.w * 7.3)) * softPoint(min(size, 9.0), 0.42);
           vC = mix(vec3(1.0, 0.76, 0.48), vec3(1.0, 0.9, 0.75), step(0.85, aF.w));   // the same warm gold as the name's dust
         }`,
       fragmentShader: `varying float vA; varying vec3 vC; ${POINT_FS}
@@ -388,7 +389,7 @@ export async function startOpening({ canvas, quest, pause = () => Promise.resolv
   const tmp = V(0, 0, 0), tmpL = V(0, 0, 0), tmpC = V(0, 0, 0);
   const c0 = V(0, 0, 0), c1 = V(0, 0, 0), c2 = V(0, 0, 0);
   let lastD = 0;
-  function pose({ t = 0, intro = 1, form = 1, reveal = 1, d = 0 } = {}) {
+  function pose({ t = 0, intro = 1, form = 1, reveal = 1, d = 0, p = d, run, w = 0 } = {}) {
     lastD = d;
     // it turns slowly into place as it forms, and sways a little at rest; the dive swings its lenses round
     const rest = REST_YAW - 0.55 * (1 - ease(clamp(form * 0.6 + reveal * 0.4))) + 0.035 * Math.sin(t * 0.4) * (1 - smooth(seg(d, 0, 0.1)));
@@ -439,7 +440,12 @@ export async function startOpening({ canvas, quest, pause = () => Promise.resolv
     // the dust starts in the glass as the camera settles on the lenses
     flowU.uA.value = smooth(seg(d, 0.48, 0.66));
     flowU.uOpen.value = smooth(seg(d, 0.88, 0.99));
-    flowU.uRun.value = 3.0 * d; flowU.uT.value = t;
+    // the stream keeps speeding up all the way through the lens (on the move's own, even clock,
+    // so it never slows as the camera settles): it is still rushing when it hands on to the name
+    // (its speed grows smoothly, about four times over the whole move: 2.6 + 7.5 p^2)
+    flowU.uRun.value = run ?? (2.6 * p + 2.5 * p * p * p); flowU.uT.value = t;
+    // faster, brighter and a little larger as it rushes past the lens
+    flowU.uRush.value = w;
     flow.visible = flowU.uA.value > 0;
     backdropU.uA.value = 0.45 * room * dark;
     floorMat.opacity = 0.7 * room * dark; contact.material.opacity = lit * dark;
