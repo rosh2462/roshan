@@ -187,7 +187,8 @@
       // The unchanged photograph remains the accessible fallback. Its gate
       // also prevents an early portrait if WebGL or a lazy asset is unavailable.
       // Match face/boot.js: particle progress .84 is the photo's first frame.
-      const photoStart = (0.84 - 0.22) / 0.78 * 0.235;
+      // (js/face/boot.js: the progress the photo starts at, .84, back on this timeline)
+      const photoStart = (0.48 + ((0.84 - 0.22) / 0.78 - 0.3077) / 0.6923 * 0.52) * 0.235;
       tl.fromTo($('.reveal-photo--after'), { opacity: 0 }, {
         opacity: 1, duration: 0.235 - photoStart, ease: 'sine.inOut', immediateRender: false,
       }, photoStart);
@@ -440,6 +441,8 @@
       slateBeats(tl, $, { at: 0.004, dockAt: 0.14 });
       tl.fromTo(state, { progress: 0 }, { progress: 1, duration: NOW_TO - NOW_FROM, ease: 'none', immediateRender: false }, NOW_FROM);
       tl.to([scene, $('.now-cards'), $('.slate-dock')], { opacity: 0, duration: 0.045, ease: 'power1.in' }, 0.955);
+      // ... flying on into the city as it goes dark, rather than just fading
+      tl.fromTo(scene, { scale: 1 }, { scale: 1.45, duration: 0.06, ease: 'power2.in', immediateRender: false }, 0.94);
       // Draw only while the chapter is on screen.
       ScrollTrigger.create({
         trigger: section, start: 'top bottom', end: 'bottom top',
@@ -565,14 +568,144 @@
     // Fade a separate wrapper so reversing scroll preserves the reveal
     // timeline's visibility settings for the lab and its labels.
     gsap.fromTo(lab,
-      { opacity: 1 },
-      { opacity: 0, ease: 'sine.inOut', immediateRender: false, scrollTrigger: {
+      { opacity: 1, scale: 1, transformOrigin: '50% 44%' },
+      { opacity: 0, scale: 1.9, ease: 'power1.in', immediateRender: false, scrollTrigger: {
         trigger: next,
         start: () => `top ${Math.max(stage.clientHeight * 0.45, exitEnd() + stage.clientHeight * 0.1)}px`,
         end: () => `top ${exitEnd()}px`,
         scrub: 0.16,
         invalidateOnRefresh: true,
       } });
+  }
+
+  /* ---------- Phones · Creative works as a trailer ----------
+   * Each game gets its moment: its card grows until it fills the whole
+   * screen, its art slowly pushing in, its name set big over it; it holds
+   * for a beat, then shrinks back into a card and the next one grows. After
+   * the third, the shelf follows in the page, to tap and play.
+   */
+  function setupCompactTrailer() {
+    const section = document.getElementById('chapter-work');
+    const shelf = section?.querySelector('.shelf');
+    const cards = section ? [...section.querySelectorAll('.game-card')] : [];
+    if (!shelf || !cards.length) return () => {};
+    const trailer = document.createElement('div');
+    trailer.className = 'works-trailer';
+    trailer.setAttribute('aria-hidden', 'true');
+    const frame = document.createElement('div');
+    frame.className = 'works-trailer__frame';
+    trailer.append(frame);
+    const shots = cards.map((card) => {
+      const art = card.querySelector('.game-card__art');
+      const shot = document.createElement('div');
+      shot.className = 'trailer-shot';
+      shot.style.setProperty('--glow', card.style.getPropertyValue('--card-glow') || '226, 162, 78');
+      const img = document.createElement('div');
+      img.className = 'trailer-shot__art';
+      img.style.backgroundImage = art ? art.style.backgroundImage : '';
+      const shade = document.createElement('div');
+      shade.className = 'trailer-shot__shade';
+      const text = document.createElement('div');
+      text.className = 'trailer-shot__text';
+      const index = document.createElement('span');
+      index.className = 'trailer-shot__index';
+      index.textContent = card.querySelector('.game-card__index')?.textContent || '';
+      const title = document.createElement('span');
+      title.className = 'trailer-shot__title';
+      title.textContent = card.querySelector('.game-card__title')?.textContent || '';
+      const genre = document.createElement('span');
+      genre.className = 'trailer-shot__genre';
+      genre.textContent = card.querySelector('.game-card__genre')?.textContent || '';
+      text.append(index, title, genre);
+      shot.append(img, shade, text);
+      frame.append(shot);
+      return { shot, img, parts: [index, title, genre] };
+    });
+    shelf.parentNode.insertBefore(trailer, shelf);
+
+    // the card's own shape, in the middle of the screen
+    const CARD = 'inset(24% 17% 24% 17% round 22px)';
+    const FULL = 'inset(0% 0% 0% 0% round 0px)';
+    const tl = gsap.timeline({ scrollTrigger: {
+      trigger: trailer, start: 'top 65%', end: 'bottom bottom', scrub: 0.3, invalidateOnRefresh: true,
+    } });
+    tl.to({}, { duration: 1 }, 0);
+    const n = shots.length;
+    const lead = 0.1;              // the first card comes up while the frame settles
+    const span = (1 - lead) / n;
+    shots.forEach(({ shot, img, parts }, i) => {
+      const s = lead + i * span;
+      const grow = i === 0 ? 0 : s - span * 0.18;
+      gsap.set(shot, { clipPath: CARD, autoAlpha: 0, scale: 0.9 });
+      gsap.set(img, { scale: 1.35 });
+      gsap.set(parts, { autoAlpha: 0, y: 36 });
+      tl.to(shot, { autoAlpha: 1, duration: i === 0 ? 0.05 : 0.03, ease: 'sine.out' }, grow);
+      tl.to(shot, { clipPath: FULL, scale: 1, duration: span * 0.32, ease: 'power3.inOut' }, i === 0 ? lead * 0.6 : grow);
+      tl.to(img, { scale: 1.04, duration: span * 1.1, ease: 'none' }, grow);
+      tl.to(parts, { autoAlpha: 1, y: 0, duration: span * 0.2, stagger: span * 0.06, ease: 'power2.out' }, (i === 0 ? lead * 0.6 : grow) + span * 0.24);
+      // let go: the name leaves, and the shot shrinks back into a card
+      // (the last one stays a card, and leaves with the frame, into the shelf below)
+      const last = i === n - 1;
+      const out = s + span * (last ? 0.66 : 0.62);
+      tl.to(parts, { autoAlpha: 0, y: -24, duration: span * 0.14, stagger: span * 0.03, ease: 'power1.in' }, out);
+      tl.to(shot, { clipPath: CARD, scale: 0.86, duration: span * 0.3, ease: 'power3.inOut' }, out + span * 0.1);
+      if (!last) tl.to(shot, { autoAlpha: 0, duration: span * 0.12, ease: 'sine.in' }, out + span * 0.3);
+    });
+    return () => {
+      tl.scrollTrigger?.kill();
+      tl.kill();
+      trailer.remove();
+    };
+  }
+
+  /* ---------- Phones · the camera through the flowing chapters ----------
+   * Works, Education and Contact are ordinary pages on a phone. So that
+   * they still feel shot rather than scrolled, each block comes up out of
+   * the depth (tilted back, small, in the dark) and settles as it reaches
+   * the middle; as it leaves, the camera flies on past it. All from the
+   * scroll position (no layout reads while scrolling).
+   */
+  function setupCompactCamera() {
+    const sel = [
+      '#chapter-work .slate', '#chapter-work .shelf',
+      '#chapter-education .slate', '#chapter-education .grad-cap',
+      '#chapter-education .degree-block', '#chapter-education .credential-strip',
+      '#chapter-contact .finale-index', '#chapter-contact .credits',
+    ];
+    const smoothstep = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
+    const triggers = [];
+    const els = sel.flatMap((q) => [...document.querySelectorAll(q)]);
+    // measure the blocks where they really are, not where the camera has them
+    const unset = () => gsap.set(els, { clearProps: 'transform' });
+    ScrollTrigger.addEventListener('refreshInit', unset);
+    els.forEach((el) => {
+      const apply = (self) => {
+        const vh = innerHeight || 1;
+        const travelled = self.scroll() - self.start;    // px since the block's top met the screen's bottom
+        const height = Math.max(0, self.end - self.start - vh);
+        const top = vh - travelled;                      // the block's top, on screen
+        const bottom = top + height;
+        const enter = smoothstep((vh - top) / (vh * 0.5));
+        const exit = smoothstep((vh * 0.26 - bottom) / (vh * 0.32));
+        gsap.set(el, {
+          transformPerspective: 900,
+          transformOrigin: '50% 100%',
+          rotationX: 24 * (1 - enter) - 10 * exit,
+          scale: (0.8 + 0.2 * enter) * (1 + 0.16 * exit),
+          y: 70 * (1 - enter) - 40 * exit,
+          opacity: enter * (1 - exit),
+        });
+      };
+      triggers.push(ScrollTrigger.create({
+        trigger: el, start: 'top bottom', end: 'bottom top', invalidateOnRefresh: true,
+        onUpdate: apply, onRefresh: apply, onToggle: apply,
+      }));
+    });
+    return () => {
+      ScrollTrigger.removeEventListener('refreshInit', unset);
+      triggers.forEach((t) => t.kill());
+      gsap.set(els, { clearProps: 'transform,opacity' });
+    };
   }
 
   function init() {
@@ -584,7 +717,10 @@
       const scenes = compact ? [BEYOND, NOW] : [BEYOND, WORKS, EDUCATION, NOW, CONTACT];
       const cleanup = scenes.map((scene) => setupStory(scene, compact));
       cleanup.push(setupHandoffs(compact));
-      if (compact) setupCompactLabExit();
+      if (compact) {
+        setupCompactLabExit();
+        cleanup.push(setupCompactTrailer(), setupCompactCamera());
+      }
       ScrollTrigger.refresh();
       return () => cleanup.forEach((dispose) => dispose?.());
     });
