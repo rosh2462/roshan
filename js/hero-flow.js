@@ -38,6 +38,7 @@
     uniform float uAmbientCount;
     uniform float uDpr;
     uniform float uOpening;
+    uniform float uOpenDur;
     uniform float uPointBase;
     varying mediump vec3 vColor;
     varying mediump float vAlpha;
@@ -82,25 +83,32 @@
       float assembly = ease(0.33 + aText.x * 0.13 + aSeed.z * 0.045,
         0.72 + aText.x * 0.09 + aSeed.z * 0.025, p);
       intro = mix(intro, titlePoint, assembly);
-      // After the site's opening (js/opening.js) the name comes the way the opening's tunnel of
-      // dust was flowing: from far down the line of sight, towards you, out of the point the
-      // tunnel ran to (the middle of the name). Each point grows as it nears and stops, softly,
-      // where its letter is: the same motion as the tunnel, only this dust comes to rest.
-      // (it leaves the far end at the tunnel's own speed, already rushing, and only slows as it
-      // lands: an ease out, never a slow start)
-      // (an even clock here: the approach below, nearO, already eases it out)
-      float arriveA = aSeed.z * 0.14 + aSeed.y * 0.06;
-      float arrive = clamp((p - arriveA) / (0.44 + aSeed.z * 0.18 + aText.x * 0.1 - arriveA), 0.0, 1.0);
-      float nearO = 1.0 - pow(1.0 - arrive, 2.2);
-      // It starts on the tunnel's walls far away (a small ring round the middle, as the tunnel's
-      // far end looks), and on its way in draws across from the wall to its letter, turning a
-      // little with the tunnel's drift.
+      // After the site's opening (js/opening.js) these points are the stream's own dust: each is
+      // in the opening's tunnel, flowing towards you as the stream did (its speed easing off, never
+      // a stop), until it peels away and drifts, slowing, onto its letter. The tunnel is the
+      // opening's exactly (its shape, its lens, its pace), so the stream doesn't change as the
+      // opening's picture gives way to this one: it simply comes to rest as the name.
+      float tauO = p * uOpenDur;
+      float spO = 0.6 + 0.5 * aSeed.w;
+      // All along the tunnel, near and far, as the stream was; each flows on at the stream's speed
+      // and brakes smoothly before it would reach you (the near ones sooner), so the whole stream
+      // slows, and then its dust gathers in to the letters.
+      float zmaxO = 0.8 + 0.15 * fract(aSeed.w * 5.13);
+      float baseO = mix(-0.6, zmaxO - 0.02, fract(aSeed.y * 7.31 + aSeed.z * 3.17));
+      float spanO = zmaxO - baseO;
+      float zzO = baseO + spanO * (1.0 - exp(-tauO * 2.2 * spO / spanO));
+      float zO = -0.06 - 2.4 * (1.0 - zzO);
       float angO = aSeed.x * pi * 2.0;
-      vec2 wallO = vec2(cos(angO), sin(angO) * 0.78) * min(uViewport.x, uViewport.y) * (0.55 + 0.35 * aSeed.y);
-      vec2 relO = mix(wallO, titlePoint - titleCenter, 1.0 - pow(1.0 - arrive, 1.6));
-      float swirlO = (1.0 - nearO) * 0.5 * (aSeed.w - 0.5);
-      relO = vec2(relO.x * cos(swirlO) - relO.y * sin(swirlO), relO.x * sin(swirlO) + relO.y * cos(swirlO));
-      intro = mix(intro, titleCenter + relO / mix(9.0 + 5.0 * aSeed.w, 1.0, nearO), uOpening);
+      float RO = (0.09 + 0.07 * sqrt(aSeed.z)) * mix(1.0, max(1.0, uViewport.x / uViewport.y), 0.35);
+      float FO = uViewport.x < uViewport.y ? 1.664 : 2.747;
+      vec2 tunnelO = vec2(cos(angO), sin(angO) * 0.78) * RO * FO * uViewport.y * 0.5 / -zO;
+      float lifeO = smoothstep(-2.4, -1.32, zO) * (1.0 - smoothstep(-0.35, -0.08, zO));
+      float sizeO = (0.0028 + 0.0028 * aSeed.w) * FO * uViewport.y * 0.5 / -zO;
+      // peeling away, gently (no sudden start or stop): the name fills in from its middle out
+      float arriveA = 0.1 + aSeed.z * 0.2 + abs(aText.x - 0.5) * 0.14;
+      float arrive = clamp((p - arriveA) / 0.52, 0.0, 1.0);
+      float nearO = arrive * arrive * arrive * (arrive * (arrive * 6.0 - 15.0) + 10.0);
+      intro = mix(intro, mix(tunnelO, titlePoint, nearO), uOpening);
       assembly = mix(assembly, arrive, uOpening);
       float nativeTitle = ease(0.72 + aText.x * 0.20, 0.80 + aText.x * 0.20, p);
       float ambientMix = ease(0.83, 1.0, p) * ambient;
@@ -114,7 +122,7 @@
       float introAlpha = mix(0.64 + foreground * 0.25, 0.91, assembly)
         * (1.0 - nativeTitle);
       // (out of the dark far away, like the tunnel's dust)
-      introAlpha *= mix(1.0, ease(0.02, 0.4, arrive), uOpening);
+      introAlpha *= mix(1.0, mix(lifeO, 1.0, ease(0.0, 0.4, arrive)), uOpening);
       vec2 fromCopy = abs(idle - screen(uCopyRect.xy + uCopyRect.zw * 0.5)) - uCopyRect.zw * 0.5;
       float copySpace = smoothstep(8.0, 34.0, max(fromCopy.x, fromCopy.y));
       float quietAlpha = (0.12 + foreground * 0.22) * copySpace * ease(0.94, 1.0, p);
@@ -237,7 +245,7 @@
       float pearl = step(0.97, aSeed.y) * (1.0 - uOpening);
       float pointSize = uPointBase * (0.77 + foreground * 0.36) * mix(lens, 1.0, assembly);
       pointSize = mix(pointSize, uPointBase * 1.2, pearl * (1.0 - assembly));
-      pointSize *= mix(1.0, mix(0.35, 1.0, nearO) / mix(lens, 1.0, assembly), uOpening * (1.0 - ambientMix));
+      pointSize = mix(pointSize, mix(sizeO, pointSize / mix(lens, 1.0, assembly), nearO), uOpening * (1.0 - ambientMix));
       pointSize = mix(pointSize, 0.95 + foreground * 0.55, ambientMix);
       pointSize = mix(pointSize, (1.25 + aSeed.w * 0.20 + (charge * 0.45 + flare * 0.6) * carriesEnergy)
         * mix(1.0, mix(0.80, 1.18, nearness), travelPulse * carriesEnergy), bridgeMix);
@@ -413,7 +421,7 @@
         throw new Error(`Hero flow link: ${gl.getProgramInfoLog(program) || detail || 'unknown shader error'}`);
       }
       for (const name of ['uViewport', 'uPointer', 'uInputActive', 'uTitleRect', 'uCopyRect', 'uBMWRect', 'uTime', 'uProgress',
-        'uTransition', 'uHandoff', 'uBMWProgress', 'uFlow', 'uNativeLight', 'uMobile', 'uAmbientCount', 'uDpr', 'uPointBase', 'uOpening'])
+        'uTransition', 'uHandoff', 'uBMWProgress', 'uFlow', 'uNativeLight', 'uMobile', 'uAmbientCount', 'uDpr', 'uPointBase', 'uOpening', 'uOpenDur'])
         uniforms[name] = gl.getUniformLocation(program, name);
       buffer = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.useProgram(program);
       const layout = [['aSeed', 4, 0], ['aId', 1, 16], ['aText', 2, 20], ['aBMW', 2, 28], ['aBMWColor', 3, 36]];
@@ -509,6 +517,7 @@
       gl.uniform3f(uniforms.uNativeLight, ...nativeLight);
       gl.uniform1f(uniforms.uAmbientCount, ambientCount); gl.uniform1f(uniforms.uDpr, dpr);
       gl.uniform1f(uniforms.uOpening, window.HeroFromOpening ? 1 : 0);
+      gl.uniform1f(uniforms.uOpenDur, window.HeroIntroState?.duration || 3);
       gl.uniform1f(uniforms.uPointBase, mobile ? 2.10 : 1.95);
       drawnCount = lastProgress >= .999 && lastTransition <= .00001 ? Math.min(count, ambientCount) : count;
       gl.drawArrays(gl.POINTS, 0, drawnCount); drawCalls = 1; frames++;
