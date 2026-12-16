@@ -1,5 +1,5 @@
 (() => {
-  const bundleUrl = new URL('../lab/lab.bundle.js?v=99', document.currentScript.src).href;
+  const bundleUrl = new URL('../lab/lab.bundle.js?v=100', document.currentScript.src).href;
   let bundlePromise;
 
   // Background preparation (downloads, GPU programs, texture uploads) waits
@@ -409,7 +409,7 @@
       image.src = section.querySelector('.reveal-photo--after').src;
       crop.appendChild(image);
       photo.appendChild(crop);
-      layer.append(black, glow, canvas, photo, flash, hint);
+      layer.append(black, canvas, photo, hint);
       document.body.appendChild(layer);
       const portraitData = await bundle.loadPortraitAsset();
       presentation = portraitData.presentation || bundle.portraitPresentation;

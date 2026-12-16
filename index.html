@@ -33,7 +33,7 @@
       window.OpeningActive = true; window.HeroHold = true; window.HeroFromOpening = true;
       // what it needs, fetched from the start
       const pre = (href, as) => { const l = document.createElement('link'); l.rel = 'preload'; l.as = as; l.href = href; if (as === 'fetch') l.crossOrigin = 'anonymous'; document.head.appendChild(l); };
-      pre('js/lab/lab.bundle.js?v=99', 'script');
+      pre('js/lab/lab.bundle.js?v=100', 'script');
       if (location.protocol !== 'file:') pre('assets/now/quest3.glb?v=2', 'fetch');
     } catch (e) { /* storage refused: no opening */ }
   })();
@@ -79,7 +79,7 @@
 </script>
 <link id="portfolioFonts" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="css/style.css?v=181" />
-<link rel="stylesheet" href="css/portrait-mask.css?v=7" />
+<link rel="stylesheet" href="css/portrait-mask.css?v=8" />
 <link rel="stylesheet" href="css/bmw-bridge.css?v=5" />
 <link rel="stylesheet" href="css/hero-particles.css?v=16" />
 <link rel="stylesheet" href="css/works.css?v=9" />
@@ -112,7 +112,6 @@
        opens it into a large corner wheel; turning it travels through the
        chapters, which click into place like detents. The links below are the
        real navigation for keyboards, screen readers and no-script visits. -->
-  <a class="site-mark" href="#top" aria-label="Roshan M, home">RM<span>.</span></a>
   <nav class="dial" id="siteDial" aria-label="Chapters">
     <button class="dial-knob" type="button" aria-expanded="false" aria-controls="dialList">
       <span class="dial-knob__halo" aria-hidden="true"></span>
@@ -462,7 +461,7 @@
           <div class="reveal-frame">
             <!-- The source remains My_picture_after_reveal.png; the WebP is
                  re-encoded without resizing so the portrait stays sharp. -->
-            <img class="reveal-photo reveal-photo--after" src="assets/roshan-reveal-after.webp" width="1672" height="941" alt="Portrait of Roshan M" />
+            <img class="reveal-photo reveal-photo--after" src="assets/roshan-portrait.webp" width="1672" height="941" alt="Portrait of Roshan M" />
           </div>
           <div class="reveal-copy">
             <h2 class="intro-pull">I turn real-time 3D pipelines into experiences people can step into.</h2>
@@ -900,16 +899,6 @@
       </div>
     </section>
 
-    <!-- The end card, like the end of a film: on black, gold dust gathers into
-         the name, it holds, lifts away, and the mark comes up last
-         (js/end-card.js). -->
-    <section class="end-card" id="end-card" aria-label="Roshan M.">
-      <div class="end-card__frame">
-        <p class="end-card__name" aria-hidden="true">Roshan M.</p>
-        <p class="end-card__mark">RM<span>.</span></p>
-        <p class="end-card__sub">Software Visualization Engineer</p>
-      </div>
-    </section>
 
   </main>
 
@@ -952,13 +941,12 @@
   <script src="js/story.js?v=79" defer></script>
   <script src="js/education-cap.js?v=3" defer></script>
   <script src="js/contact-light.js?v=6" defer></script>
-  <script src="js/end-card.js?v=1" defer></script>
   <script src="js/works.js?v=8" defer></script>
   <script src="js/dial-feel.js?v=3" defer></script>
   <script src="js/court.js?v=1" defer></script>
   <script src="js/dial.js?v=11" defer></script>
-  <script src="js/face/boot.js?v=84" defer></script>
-  <script src="js/opening.js?v=37" defer></script>
+  <script src="js/face/boot.js?v=85" defer></script>
+  <script src="js/opening.js?v=38" defer></script>
   <script src="js/bmw/boot.js?v=10" defer></script>
   <script src="js/bmw/goggles.js?v=21" defer></script>
   <script src="js/bmw-smoke.js?v=53" defer></script>
@@ -967,7 +955,7 @@
   <!-- The HiWi lab (chapter 03, scene B) is real-time 3D. boot.js is tiny; it
        loads js/lab/lab.bundle.js (the lab + three.js, one classic script)
        only once the visitor nears that chapter. -->
-  <script src="js/lab/boot.js?v=87" defer></script>
-  <script src="js/now/boot.js?v=45" defer></script>
+  <script src="js/lab/boot.js?v=88" defer></script>
+  <script src="js/now/boot.js?v=46" defer></script>
 </body>
 </html>
