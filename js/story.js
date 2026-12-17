@@ -24,9 +24,8 @@
 
   /* The portrait's own time. Chapter 03 is the old chapter plus `--portrait-stretch`
    * screens of scroll, all of it given to the first stretch of the timeline (to FACE_T):
-   * the flight through the stars and the face gathering, coming into focus and developing
-   * into the photograph, before any of the words begin. After it, everything runs exactly
-   * as before. (HOLD_AT: where the lab fades up.) */
+   * the photo lighting up out of the dark, before any of the words begin. After it,
+   * everything runs exactly as before. (HOLD_AT: where the lab fades up.) */
   const HOLD_AT = 0.446;
   const FACE_T = 0.12;
   function stretchScene(section, stage, range) {
@@ -156,14 +155,18 @@
     id: 'chapter-beyond',
     transitions: [[0, 0.24], [0.40, 0.48], [0.88, 1]],
     build(tl, { $, $$, geo, compact }) {
-      // Scene A holds a single, sharp portrait while the introduction
-      // settles in. The particles arrive through the dashboard display;
-      // this image never needs to be blurred or relit.
+      // Scene A: out of the black the dashboard's glass became, the photograph lights
+      // up. A soft pool of light opens on his face and spreads until all of him is lit,
+      // while the camera settles back from close; then the words, one line at a time,
+      // and through the reading the camera keeps drifting in. No glow, no particles.
       const dock = $('.slate-dock');
       const pull = $('.intro-pull');
       const support = $('.intro-support');
       const now = $('.intro-now');
       const marquee = $('.toolkit-marquee');
+      const frame = $('.reveal-frame');
+      const photo = $('.reveal-photo--after');
+      const shade = $('.reveal-shade');
 
       // This chapter skips the shared big title card entirely (never
       // animated in, so never visible) — only the small dock ever shows,
@@ -171,32 +174,41 @@
       // hero's headline already; this chapter doesn't repeat them.
       gsap.set($$('.slate-index, .slate-org, .slate-role, .slate-lede'), { opacity: 0 });
       gsap.set(dock, { opacity: 0, x: -8 });
-      gsap.set([pull, support, now], { opacity: 0, y: 16 });
+      gsap.set([pull, support, now], { opacity: 0, y: 18 });
       gsap.set(marquee, { opacity: 0 });
-      gsap.set($('.reveal-photo--after'), { opacity: 0 });
 
-      tl.to(dock, { opacity: 1, x: 0, duration: 0.035, ease: 'power2.out' }, 0.235);
+      // Where his face is in the frame (the photo is laid out with object-fit: cover), so
+      // the light opens on it and the camera moves about it, at every size.
+      const placeFace = () => {
+        const w = frame.clientWidth, h = frame.clientHeight;
+        if (!w || !h) return;
+        const s = Math.max(w / 1672, h / 941);
+        const pos = getComputedStyle(photo).objectPosition.split(' ').map((v) => (parseFloat(v) || 0) / 100);
+        const fx = (w - 1672 * s) * pos[0] + 435 * s, fy = (h - 941 * s) * (pos[1] ?? 0.5) + 250 * s;
+        frame.style.setProperty('--face-x', `${(fx / w * 100).toFixed(2)}%`);
+        frame.style.setProperty('--face-y', `${(fy / h * 100).toFixed(2)}%`);
+      };
+      placeFace();
+      ScrollTrigger.addEventListener('refreshInit', placeFace);
 
-      // The unchanged photograph remains the accessible fallback. Its gate
-      // also prevents an early portrait if WebGL or a lazy asset is unavailable.
-      // Match face/boot.js: particle progress .84 is the photo's first frame.
-      // (js/face/boot.js: the progress the photo starts at, .84, back on this timeline)
-      const photoStart = (0.40 + ((0.78 - 0.22) / 0.78 - 0.3077) / 0.6923 * 0.60) * FACE_T;
-      tl.fromTo($('.reveal-photo--after'), { opacity: 0 }, {
-        opacity: 1, duration: FACE_T - photoStart, ease: 'sine.inOut', immediateRender: false,
-      }, photoStart);
+      gsap.set(photo, { opacity: 0, scale: 1.12 });
+      gsap.set(shade, { opacity: 1, scale: 0.3 });
+      tl.to(photo, { opacity: 1, duration: 0.055, ease: 'sine.inOut' }, 0.013)
+        .to(shade, { scale: 2.8, duration: 0.075, ease: 'power1.inOut' }, 0.013)
+        .to(shade, { opacity: 0, duration: 0.03, ease: 'sine.in' }, 0.062)
+        .to(photo, { scale: 1, duration: 0.085, ease: 'power2.out' }, 0.013)
+        .to(photo, { scale: 1.035, duration: 0.405 - 0.098, ease: 'none' }, 0.098);
 
-      // The introduction follows the quiet handoff, leaving the photograph
-      // unobstructed when the chapter first arrives.
-      tl.to(pull, { opacity: 1, y: 0, duration: 0.04, ease: 'power2.out' }, 0.245)
-        .to(support, { opacity: 1, y: 0, duration: 0.035, ease: 'power2.out' }, 0.265)
-        .to(now, { opacity: 1, y: 0, duration: 0.035, ease: 'power2.out' }, 0.285)
-        .to(marquee, { opacity: 1, duration: 0.04, ease: 'power1.out' }, 0.28);
+      // the words come in as the light settles, so he is never left alone in a half-empty frame
+      tl.to(dock, { opacity: 1, x: 0, duration: 0.03, ease: 'power2.out' }, 0.08);
+      tl.to(pull, { opacity: 1, y: 0, duration: 0.04, ease: 'power3.out' }, 0.084)
+        .to(support, { opacity: 1, y: 0, duration: 0.035, ease: 'power3.out' }, 0.106)
+        .to(now, { opacity: 1, y: 0, duration: 0.035, ease: 'power3.out' }, 0.126)
+        .to(marquee, { opacity: 1, duration: 0.04, ease: 'power1.out' }, 0.13);
 
       // (to 0.405: held.) A scene change, not a crossfade: the lines leave
       // in turn, rising as they fade; then the portrait's light goes down as
       // it recedes a touch. The lab comes up after a beat of darkness (.44).
-      // (With the particle portrait, js/face/boot.js plays the same beats.)
       tl.to([pull, support, now], { opacity: 0, y: -14, duration: 0.025, stagger: 0.005, ease: 'power1.in' }, 0.405)
         .to($('.reveal-frame'), { opacity: 0, scale: 0.965, duration: 0.035, ease: 'sine.inOut' }, 0.41)
         .to(marquee, { opacity: 0, duration: 0.03, ease: 'sine.inOut' }, 0.41)
@@ -355,57 +367,69 @@
   };
 
   /* ---------- Chapter 05 · Education ----------
-   * The same stage the hero opened on: one beam, drifting dust. The degree
-   * arrives as massive type, then a foil-stamp sweep catches the light
-   * across it, the institution and focus settle in beneath, and a thin
-   * credential strip holds the details and the one link out. The hall
-   * dims at the end.
+   * Type and light, like a film's title card. The one overhead beam comes
+   * up on the dark stage; a place card ("Weimar, Germany"); then a bar of
+   * light crosses the dark and leaves the degree behind it, a line of light
+   * is drawn out beneath, and the foil catches the light once. The school
+   * and the details settle in while the camera eases back. At the end the
+   * line draws in, the words go, and the floor light opens into dawn.
    */
+  // The title's light crossing, shared by the pinned scene and the phones' flow.
+  function degreeLight(tl, $, at, len) {
+    const type = $('.degree-type');
+    const foil = $('.foil');
+    const rule = $('.degree-rule');
+    gsap.set(type, { '--reveal': 0, '--light': 0 });
+    gsap.set(foil, { '--foil-x': '-40%' });
+    gsap.set(rule, { scaleX: 0, opacity: 0 });
+    tl.to(type, { '--light': 1, duration: len * 0.12, ease: 'sine.out' }, at)
+      .to(type, { '--reveal': 1, duration: len, ease: 'power1.inOut' }, at)
+      .to(type, { '--light': 0, duration: len * 0.25, ease: 'sine.in' }, at + len * 0.82)
+      .to(rule, { scaleX: 1, opacity: 1, duration: len * 0.55, ease: 'power2.out' }, at + len * 0.8)
+      .to(foil, { '--foil-x': '80%', duration: len * 1.3, ease: 'power1.inOut' }, at + len * 0.9);
+  }
+
   const EDUCATION = {
     id: 'chapter-education',
     transitions: [[0, 0.18], [0.88, 1]],
     build(tl, { $, $$ }) {
-      const hall = $('.grad-hall');
-      const seats = $('.grad-seats');
       const beam = $('.grad-beam');
-      const dust = $('.grad-dust');
       const floorGlow = $('.grad-floor-glow');
       const block = $('.degree-block');
-      const foil = $('.foil');
+      const camera = $('.degree-camera');
+      const place = $('.degree-place');
+      const rule = $('.degree-rule');
       const institution = $('.degree-institution');
       const focus = $('.degree-focus');
       const strip = $('.credential-strip');
       const cells = $$('.credential-strip > *');
-      // the graduation cap made of light (js/education-cap.js) follows this same timeline
-      document.getElementById('chapter-education')._eduTl = tl;
 
-      gsap.set([seats, floorGlow], { opacity: 0 });
-      gsap.set(beam, { opacity: 0 });
-      gsap.set(dust, { opacity: 0 });
-      gsap.set(foil, { opacity: 0, y: 20 });
-      gsap.set([institution, focus], { opacity: 0, y: 16 });
+      gsap.set([beam, floorGlow], { opacity: 0 });
+      gsap.set(place, { opacity: 0, letterSpacing: '0.6em' });
+      gsap.set([institution, focus], { opacity: 0, y: 14 });
       gsap.set(strip, { opacity: 0, y: 16 });
       gsap.set(cells, { opacity: 0 });
-      gsap.set(foil, { '--foil-x': '-40%' });
+      gsap.set(camera, { scale: 1.07 });
 
-      tl.to(seats, { opacity: 1, duration: 0.1, ease: 'power1.out' }, 0.01)
-        .to(beam, { opacity: 1, duration: 0.12, ease: 'power1.out' }, 0.02)
-        .to(dust, { opacity: 1, duration: 0.18, ease: 'power1.out' }, 0.04)
-        .to(floorGlow, { opacity: 1, duration: 0.12, ease: 'power1.out' }, 0.05);
+      tl.to(beam, { opacity: 1, duration: 0.14, ease: 'sine.inOut' }, 0.02)
+        .to(floorGlow, { opacity: 1, duration: 0.14, ease: 'sine.inOut' }, 0.06);
       const dock = slateBeats(tl, $, { at: 0.03, dockAt: 0.18 });
 
-      // 0.05-0.34: the cap gathers out of the light (js/education-cap.js); the degree comes in beside it
-      tl.to(foil, { opacity: 1, y: 0, duration: 0.05, ease: 'power2.out' }, 0.3)
-        .to(foil, { '--foil-x': '80%', duration: 0.16, ease: 'power1.inOut' }, 0.34)
-        .to(institution, { opacity: 1, y: 0, duration: 0.04, ease: 'power2.out' }, 0.36)
-        .to(focus, { opacity: 1, y: 0, duration: 0.04, ease: 'power2.out' }, 0.39)
-        .to(strip, { opacity: 1, y: 0, duration: 0.04, ease: 'power2.out' }, 0.42)
-        .to(cells, { opacity: 1, duration: 0.02, stagger: 0.01 }, 0.44);
+      // the camera eases back over the whole reveal, then keeps drifting, barely
+      tl.to(camera, { scale: 1, duration: 0.4, ease: 'power2.out' }, 0.18)
+        .to(camera, { scale: 0.975, duration: 0.3, ease: 'none' }, 0.58);
+      tl.to(place, { opacity: 1, letterSpacing: '0.34em', duration: 0.08, ease: 'power2.out' }, 0.185);
+      degreeLight(tl, $, 0.22, 0.17);
+      tl.to(institution, { opacity: 1, y: 0, duration: 0.05, ease: 'power2.out' }, 0.39)
+        .to(focus, { opacity: 1, y: 0, duration: 0.05, ease: 'power2.out' }, 0.42)
+        .to(strip, { opacity: 1, y: 0, duration: 0.05, ease: 'power2.out' }, 0.46)
+        .to(cells, { opacity: 1, duration: 0.03, stagger: 0.012 }, 0.48);
 
-      // The floor light opens into dawn as the text leaves the stage.
+      // The line draws in, the words go, and the floor light opens into dawn.
       tl.to(floorGlow, { scaleX: 1.7, opacity: 0.65, duration: 0.18, ease: 'sine.inOut' }, 0.78)
+        .to(rule, { scaleX: 0, duration: 0.06, ease: 'power2.in' }, 0.86)
         .to([block, strip, dock], { opacity: 0, duration: 0.07, ease: 'power1.in' }, 0.9)
-        .to([seats, beam, dust], { opacity: 0, duration: 0.1 }, 0.9);
+        .to(beam, { opacity: 0, duration: 0.1 }, 0.9);
     },
   };
 
@@ -581,7 +605,7 @@
   function setupCompactCamera() {
     const sel = [
       '#chapter-work .slate', '#chapter-work .shelf',
-      '#chapter-education .slate', '#chapter-education .grad-cap',
+      '#chapter-education .slate',
       '#chapter-education .degree-block', '#chapter-education .credential-strip',
       '#chapter-contact .finale-index', '#chapter-contact .credits',
     ];
@@ -621,6 +645,28 @@
     };
   }
 
+  // Phones: chapter 05 is an ordinary page, so its title's light crossing follows the
+  // block's own way up the screen.
+  function setupCompactDegree() {
+    const section = document.getElementById('chapter-education');
+    const title = section && section.querySelector('.degree-title');
+    if (!title) return null;
+    const $ = (sel) => section.querySelector(sel);
+    const place = $('.degree-place');
+    gsap.set(place, { opacity: 0 });
+    const tl = gsap.timeline({
+      scrollTrigger: { trigger: title, start: 'top 88%', end: 'top 42%', scrub: 0.3 },
+    });
+    tl.to({}, { duration: 1 }, 0)
+      .to(place, { opacity: 1, duration: 0.25, ease: 'power1.out' }, 0);
+    degreeLight(tl, $, 0.12, 0.6);
+    return () => {
+      tl.scrollTrigger?.kill();
+      tl.kill();
+      gsap.set([place, $('.degree-type'), $('.degree-rule'), $('.foil')], { clearProps: 'all' });
+    };
+  }
+
   function init() {
     const media = gsap.matchMedia();
     media.add({ compact: '(max-width: 720px), (max-height: 600px)', full: '(min-width: 721px) and (min-height: 601px)' }, (context) => {
@@ -633,6 +679,7 @@
       if (compact) {
         setupCompactLabExit();
         cleanup.push(setupCompactCamera());
+        cleanup.push(setupCompactDegree());
       }
       ScrollTrigger.refresh();
       return () => cleanup.forEach((dispose) => dispose?.());

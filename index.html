@@ -78,12 +78,12 @@
   }
 </script>
 <link id="portfolioFonts" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="css/style.css?v=181" />
+<link rel="stylesheet" href="css/style.css?v=182" />
 <link rel="stylesheet" href="css/portrait-mask.css?v=8" />
 <link rel="stylesheet" href="css/bmw-bridge.css?v=5" />
 <link rel="stylesheet" href="css/hero-particles.css?v=16" />
 <link rel="stylesheet" href="css/works.css?v=9" />
-<link rel="stylesheet" href="css/dial.css?v=6" />
+<link rel="stylesheet" href="css/dial.css?v=7" />
 <link rel="stylesheet" href="css/court.css?v=1" />
 <style>#hero .stage-text { opacity: 1; }</style>
 </head>
@@ -462,6 +462,7 @@
             <!-- The source remains My_picture_after_reveal.png; the WebP is
                  re-encoded without resizing so the portrait stays sharp. -->
             <img class="reveal-photo reveal-photo--after" src="assets/roshan-portrait.webp" width="1672" height="941" alt="Portrait of Roshan M" />
+            <div class="reveal-shade" aria-hidden="true"></div>
           </div>
           <div class="reveal-copy">
             <h2 class="intro-pull">I turn real-time 3D pipelines into experiences people can step into.</h2>
@@ -781,26 +782,16 @@
       </div>
     </section>
 
-    <!-- CHAPTER 05: EDUCATION — the same full-bleed stage the hero opened
-         on (the throughline made explicit): one beam, drifting dust, and
-         the degree set in massive, foil-stamped type rather than an
-         illustrated diploma. A thin credential strip holds the details and
+    <!-- CHAPTER 05: EDUCATION — type and light, like a film's title card:
+         under the one overhead beam, a bar of light crosses the dark and
+         leaves the degree behind it, a line of light is drawn beneath, and
+         the school and the details settle in. A thin credential strip holds
          the one link out. Driven by js/story.js (EDUCATION). -->
     <section class="story story--education" id="chapter-education">
       <span class="scene-anchor" id="education" style="--at: calc(var(--stage-h) * 0.6)"></span>
       <div class="story-stage">
         <div class="grad-hall" aria-hidden="true">
-          <div class="grad-seats"></div>
           <div class="grad-beam"></div>
-          <div class="dust-field grad-dust">
-            <span class="dust-mote" style="--size:1.6px; --x:44%; --y:20%; --duration:10.5s; --delay:-3.2s; --dx:9px; --dy:-24px; --peak:0.55;"></span>
-            <span class="dust-mote" style="--size:1.2px; --x:56%; --y:32%; --duration:8.4s; --delay:-1.1s; --dx:-11px; --dy:-20px; --peak:0.5;"></span>
-            <span class="dust-mote" style="--size:1.8px; --x:50%; --y:46%; --duration:12.2s; --delay:-6.5s; --dx:6px; --dy:-30px; --peak:0.6;"></span>
-            <span class="dust-mote" style="--size:1.3px; --x:38%; --y:38%; --duration:9.6s; --delay:-4.4s; --dx:-8px; --dy:-22px; --peak:0.45;"></span>
-            <span class="dust-mote" style="--size:1.5px; --x:60%; --y:58%; --duration:11s; --delay:-2.6s; --dx:10px; --dy:-26px; --peak:0.5;"></span>
-            <span class="dust-mote" style="--size:1.1px; --x:46%; --y:64%; --duration:8.9s; --delay:-5.8s; --dx:-6px; --dy:-18px; --peak:0.4;"></span>
-            <span class="dust-mote" style="--size:1.7px; --x:53%; --y:26%; --duration:13.1s; --delay:-0.6s; --dx:7px; --dy:-28px; --peak:0.55;"></span>
-          </div>
           <div class="grad-floor-glow"></div>
           <div class="grad-vignette"></div>
         </div>
@@ -812,11 +803,14 @@
         </header>
         <p class="slate-dock" aria-hidden="true"><b>05</b>Education<span>The foundation</span></p>
 
-        <div class="grad-cap" aria-hidden="true"></div>
         <div class="degree-block">
-          <h3 class="degree-title"><span class="foil">MSc, Computer Science<br>for Digital Media</span></h3>
-          <p class="degree-institution">Bauhaus-Universität Weimar</p>
-          <p class="degree-focus">Specialization in immersive systems and real-time 3D interaction — the graduate research that pointed straight at every chapter before this one.</p>
+          <div class="degree-camera">
+            <p class="degree-place">Weimar, Germany</p>
+            <h3 class="degree-title"><span class="degree-type"><span class="foil">MSc, Computer Science<br>for Digital Media</span><span class="degree-light" aria-hidden="true"></span></span></h3>
+            <span class="degree-rule" aria-hidden="true"></span>
+            <p class="degree-institution">Bauhaus-Universität Weimar</p>
+            <p class="degree-focus">Specialization in immersive systems and real-time 3D interaction — the graduate research that pointed straight at every chapter before this one.</p>
+          </div>
         </div>
 
         <div class="credential-strip">
@@ -938,14 +932,13 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js" defer></script>
   <script src="js/chapters.js?v=86" defer></script>
-  <script src="js/story.js?v=79" defer></script>
-  <script src="js/education-cap.js?v=3" defer></script>
+  <script src="js/story.js?v=80" defer></script>
   <script src="js/contact-light.js?v=6" defer></script>
   <script src="js/works.js?v=8" defer></script>
   <script src="js/dial-feel.js?v=3" defer></script>
   <script src="js/court.js?v=1" defer></script>
   <script src="js/dial.js?v=11" defer></script>
-  <script src="js/face/boot.js?v=85" defer></script>
+  <script src="js/face/boot.js?v=86" defer></script>
   <script src="js/opening.js?v=38" defer></script>
   <script src="js/bmw/boot.js?v=10" defer></script>
   <script src="js/bmw/goggles.js?v=21" defer></script>

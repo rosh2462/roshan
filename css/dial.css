@@ -596,7 +596,6 @@ html.is-player-open .site-mark { opacity: 0 !important; visibility: hidden !impo
       rgba(8, 9, 15, 0.94) 0, rgba(8, 9, 15, 0.88) calc(320px * var(--s)), rgba(8, 9, 15, 0) calc(540px * var(--s)));
   }
   .has-story .console-beats { padding: 0 var(--dial-lane) 0 20px; }
-  .face-portrait__hint { right: var(--dial-lane); }
   .has-story .story--contact .story-stage { padding-bottom: var(--dial-floor); }
   /* No top bar any more: chapters land flush, their own padding clears the mark. */
   #work, #education, #contact { scroll-margin-top: 0; }
