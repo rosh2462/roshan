@@ -85,14 +85,10 @@
 <link rel="stylesheet" href="css/works.css?v=10" />
 <link rel="stylesheet" href="css/dial.css?v=8" />
 <link rel="stylesheet" href="css/court.css?v=1" />
-<link rel="stylesheet" href="css/quick.css?v=1" />
+<link rel="stylesheet" href="css/quick.css?v=2" />
 <style>#hero .stage-text { opacity: 1; }</style>
 </head>
 <body>
-  <!-- For a visitor in a hurry: the whole site on one screen (js/quick.js).
-       In the top corner from the first screen (over the opening too) until
-       the visitor scrolls on into the story. -->
-  <a class="quick-link" href="#quick" aria-haspopup="dialog">In a hurry? <span>The 30-second version</span><i aria-hidden="true">→</i></a>
   <!-- The opening, once per visit (js/opening.js, js/opening/opening.js). -->
   <div class="opening">
     <canvas class="opening-canvas" aria-hidden="true"></canvas>
@@ -930,9 +926,9 @@
   </section>
 
   <!-- THE 30-SECOND VERSION: the whole site on one screen, for a visitor
-       with little time (a recruiter between applications). Opened by the
-       link in the opening's corner, or straight from a link to #quick
-       (js/quick.js, css/quick.css). Every word here is told at length by the
+       with little time (a recruiter between applications). Opened only by a
+       link to #quick (on a CV or in an application: there is no button for
+       it on the page, so visitors take the story) (js/quick.js, css/quick.css). Every word here is told at length by the
        chapters; it says nothing they don't. Hidden until it is opened. -->
   <section class="quick" id="quick" role="dialog" aria-modal="true" aria-labelledby="quickTitle" tabindex="-1" hidden>
     <div class="quick__sheet">
@@ -1028,7 +1024,7 @@
   <script src="js/works.js?v=9" defer></script>
   <script src="js/dial-feel.js?v=3" defer></script>
   <script src="js/court.js?v=1" defer></script>
-  <script src="js/quick.js?v=1" defer></script>
+  <script src="js/quick.js?v=2" defer></script>
   <script src="js/dial.js?v=11" defer></script>
   <script src="js/face/boot.js?v=89" defer></script>
   <script src="js/opening.js?v=39" defer></script>

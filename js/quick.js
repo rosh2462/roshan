@@ -1,9 +1,9 @@
 (() => {
   /* ---------- The 30-second version ----------
    * The whole site on one screen, for a visitor in a hurry: who, what he has
-   * done, three games with their own footage, and how to reach him. Opened by
-   * the link in the opening's corner (or any link to #quick, so it can be
-   * sent straight to someone); Esc, the close button or "Watch the full
+   * done, three games with their own footage, and how to reach him. Opened
+   * only by a link to #quick, sent straight to someone (there is no button
+   * for it on the page, so visitors take the story); Esc, the close button or "Watch the full
    * story" closes it, and the page is where it was. While it covers the
    * screen, the page under it is not painted (css/quick.css), and its clips
    * play only while it is open.
@@ -140,18 +140,6 @@
       first.focus();
     }
   }, true);
-
-  // The way in shows from the first screen until the visitor scrolls on.
-  const link = document.querySelector('.quick-link');
-  if (link) {
-    let away = false;
-    const place = () => {
-      const next = scrollY > innerHeight * 0.5;
-      if (next !== away) { away = next; link.classList.toggle('is-away', away); link.tabIndex = away ? -1 : 0; }
-    };
-    addEventListener('scroll', place, { passive: true });
-    place();
-  }
 
   const fromAddress = () => { if (location.hash === '#quick') open(); };
   window.addEventListener('hashchange', fromAddress);

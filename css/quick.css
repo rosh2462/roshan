@@ -2,51 +2,6 @@
    visitor in a hurry. Plain type on the site's dark, in its warm light; the
    games' own footage is the only thing that moves. */
 
-/* The way in: a quiet pill in the top corner, from the very first screen
-   (above the opening's headset, z-index 1000) until the visitor scrolls on
-   into the story (js/quick.js sets .is-away). */
-.quick-link {
-  position: fixed;
-  z-index: 1001;
-  top: 24px;
-  right: 28px;
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  padding: 9px 16px 9px 14px;
-  border: 1px solid rgba(244, 207, 142, 0.22);
-  border-radius: 999px;
-  background: rgba(10, 10, 14, 0.55);
-  color: rgba(232, 224, 206, 0.8);
-  font-family: 'Space Grotesk', 'Inter', sans-serif;
-  font-size: 0.7rem;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  text-decoration: none;
-  white-space: nowrap;
-  -webkit-tap-highlight-color: transparent;
-  animation: quick-link-in 1s ease 0.8s both;
-  transition: opacity 0.5s ease, visibility 0.5s, color 0.3s ease, border-color 0.3s ease, background 0.3s ease;
-}
-@keyframes quick-link-in { from { opacity: 0; } }
-.quick-link span { color: rgba(232, 224, 206, 0.52); font-weight: 500; }
-.quick-link i { font-style: normal; transition: transform 0.4s var(--ease-fluid); }
-.quick-link:hover, .quick-link:focus-visible {
-  color: #fff;
-  border-color: rgba(244, 207, 142, 0.6);
-  background: rgba(244, 207, 142, 0.1);
-  outline: none;
-}
-.quick-link:hover i, .quick-link:focus-visible i { transform: translateX(3px); }
-.quick-link.is-away { opacity: 0; visibility: hidden; pointer-events: none; }
-html:not(.identity-fonts-ready) .quick-link { font-family: system-ui, -apple-system, sans-serif; }
-@media (max-width: 600px) {
-  .quick-link { top: 14px; right: 14px; padding: 8px 13px 8px 12px; font-size: 0.64rem; gap: 8px; }
-  .quick-link span { display: none; }
-}
-@media (prefers-reduced-motion: reduce) { .quick-link { animation: none; } }
-
 /* ---- the sheet ---- */
 .quick {
   position: fixed;
