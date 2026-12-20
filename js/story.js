@@ -24,8 +24,9 @@
 
   /* The portrait's own time. Chapter 03 is the old chapter plus `--portrait-stretch`
    * screens of scroll, all of it given to the first stretch of the timeline (to FACE_T):
-   * the photo lighting up out of the dark, before any of the words begin. After it,
-   * everything runs exactly as before. (HOLD_AT: where the lab fades up.) */
+   * the flight through the stars and the face gathering, coming into focus and developing
+   * into the photograph, before any of the words begin. After it, everything runs exactly
+   * as before. (HOLD_AT: where the lab fades up.) */
   const HOLD_AT = 0.446;
   const FACE_T = 0.12;
   function stretchScene(section, stage, range) {
@@ -155,18 +156,14 @@
     id: 'chapter-beyond',
     transitions: [[0, 0.24], [0.40, 0.48], [0.88, 1]],
     build(tl, { $, $$, geo, compact }) {
-      // Scene A: out of the black the dashboard's glass became, the photograph lights
-      // up. A soft pool of light opens on his face and spreads until all of him is lit,
-      // while the camera settles back from close; then the words, one line at a time,
-      // and through the reading the camera keeps drifting in. No glow, no particles.
+      // Scene A holds a single, sharp portrait while the introduction
+      // settles in. The particles arrive through the dashboard display;
+      // this image never needs to be blurred or relit.
       const dock = $('.slate-dock');
       const pull = $('.intro-pull');
       const support = $('.intro-support');
       const now = $('.intro-now');
       const marquee = $('.toolkit-marquee');
-      const frame = $('.reveal-frame');
-      const photo = $('.reveal-photo--after');
-      const shade = $('.reveal-shade');
 
       // This chapter skips the shared big title card entirely (never
       // animated in, so never visible) — only the small dock ever shows,
@@ -174,41 +171,32 @@
       // hero's headline already; this chapter doesn't repeat them.
       gsap.set($$('.slate-index, .slate-org, .slate-role, .slate-lede'), { opacity: 0 });
       gsap.set(dock, { opacity: 0, x: -8 });
-      gsap.set([pull, support, now], { opacity: 0, y: 18 });
+      gsap.set([pull, support, now], { opacity: 0, y: 16 });
       gsap.set(marquee, { opacity: 0 });
+      gsap.set($('.reveal-photo--after'), { opacity: 0 });
 
-      // Where his face is in the frame (the photo is laid out with object-fit: cover), so
-      // the light opens on it and the camera moves about it, at every size.
-      const placeFace = () => {
-        const w = frame.clientWidth, h = frame.clientHeight;
-        if (!w || !h) return;
-        const s = Math.max(w / 1672, h / 941);
-        const pos = getComputedStyle(photo).objectPosition.split(' ').map((v) => (parseFloat(v) || 0) / 100);
-        const fx = (w - 1672 * s) * pos[0] + 435 * s, fy = (h - 941 * s) * (pos[1] ?? 0.5) + 250 * s;
-        frame.style.setProperty('--face-x', `${(fx / w * 100).toFixed(2)}%`);
-        frame.style.setProperty('--face-y', `${(fy / h * 100).toFixed(2)}%`);
-      };
-      placeFace();
-      ScrollTrigger.addEventListener('refreshInit', placeFace);
+      tl.to(dock, { opacity: 1, x: 0, duration: 0.035, ease: 'power2.out' }, 0.235);
 
-      gsap.set(photo, { opacity: 0, scale: 1.12 });
-      gsap.set(shade, { opacity: 1, scale: 0.3 });
-      tl.to(photo, { opacity: 1, duration: 0.055, ease: 'sine.inOut' }, 0.013)
-        .to(shade, { scale: 2.8, duration: 0.075, ease: 'power1.inOut' }, 0.013)
-        .to(shade, { opacity: 0, duration: 0.03, ease: 'sine.in' }, 0.062)
-        .to(photo, { scale: 1, duration: 0.085, ease: 'power2.out' }, 0.013)
-        .to(photo, { scale: 1.035, duration: 0.405 - 0.098, ease: 'none' }, 0.098);
+      // The unchanged photograph remains the accessible fallback. Its gate
+      // also prevents an early portrait if WebGL or a lazy asset is unavailable.
+      // Match face/boot.js: particle progress .84 is the photo's first frame.
+      // (js/face/boot.js: the progress the photo starts at, .84, back on this timeline)
+      const photoStart = (0.40 + ((0.78 - 0.22) / 0.78 - 0.3077) / 0.6923 * 0.60) * FACE_T;
+      tl.fromTo($('.reveal-photo--after'), { opacity: 0 }, {
+        opacity: 1, duration: FACE_T - photoStart, ease: 'sine.inOut', immediateRender: false,
+      }, photoStart);
 
-      // the words come in as the light settles, so he is never left alone in a half-empty frame
-      tl.to(dock, { opacity: 1, x: 0, duration: 0.03, ease: 'power2.out' }, 0.08);
-      tl.to(pull, { opacity: 1, y: 0, duration: 0.04, ease: 'power3.out' }, 0.084)
-        .to(support, { opacity: 1, y: 0, duration: 0.035, ease: 'power3.out' }, 0.106)
-        .to(now, { opacity: 1, y: 0, duration: 0.035, ease: 'power3.out' }, 0.126)
-        .to(marquee, { opacity: 1, duration: 0.04, ease: 'power1.out' }, 0.13);
+      // The introduction follows the quiet handoff, leaving the photograph
+      // unobstructed when the chapter first arrives.
+      tl.to(pull, { opacity: 1, y: 0, duration: 0.04, ease: 'power2.out' }, 0.245)
+        .to(support, { opacity: 1, y: 0, duration: 0.035, ease: 'power2.out' }, 0.265)
+        .to(now, { opacity: 1, y: 0, duration: 0.035, ease: 'power2.out' }, 0.285)
+        .to(marquee, { opacity: 1, duration: 0.04, ease: 'power1.out' }, 0.28);
 
       // (to 0.405: held.) A scene change, not a crossfade: the lines leave
       // in turn, rising as they fade; then the portrait's light goes down as
       // it recedes a touch. The lab comes up after a beat of darkness (.44).
+      // (With the particle portrait, js/face/boot.js plays the same beats.)
       tl.to([pull, support, now], { opacity: 0, y: -14, duration: 0.025, stagger: 0.005, ease: 'power1.in' }, 0.405)
         .to($('.reveal-frame'), { opacity: 0, scale: 0.965, duration: 0.035, ease: 'sine.inOut' }, 0.41)
         .to(marquee, { opacity: 0, duration: 0.03, ease: 'sine.inOut' }, 0.41)

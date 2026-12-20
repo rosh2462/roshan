@@ -1676,7 +1676,7 @@ p { margin: 0; }
 .story .slate-dock { display: none; }
 
 .has-story .story { margin-top: calc(-1 * var(--stage-h)); pointer-events: none; }
-.has-story .story--beyond { --portrait-stretch: 0.35; height: calc((6 + var(--portrait-stretch)) * var(--stage-h)); }
+.has-story .story--beyond { --portrait-stretch: 1.6; height: calc((6 + var(--portrait-stretch)) * var(--stage-h)); }
 .has-story .story--beyond .story-stage { background: #000; }
 .has-story .story--works { height: calc(3.2 * var(--stage-h)); }
 .has-story .story--education { height: calc(2.6 * var(--stage-h)); }
@@ -1741,24 +1741,7 @@ p { margin: 0; }
   object-position: center;
 }
 .reveal-photo--after { opacity: 1; }
-.has-story .reveal-photo--after { opacity: 1; transform-origin: var(--face-x, 26%) var(--face-y, 26%); will-change: transform, opacity; }
-.has-story .reveal-frame { overflow: hidden; }
-/* Chapter 03 opens in the dark: a soft pool of light, centred on his face, opens out until the
-   whole photo is lit (js/story.js scales it; nothing here glows, it only lets the dark go). */
-.reveal-shade { display: none; }
-.has-story .reveal-shade {
-  display: block;
-  position: absolute;
-  left: var(--face-x, 26%);
-  top: var(--face-y, 26%);
-  width: 300vmax;
-  height: 300vmax;
-  margin: -150vmax 0 0 -150vmax;
-  opacity: 0;
-  pointer-events: none;
-  background: radial-gradient(closest-side, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0) 7%, rgba(0, 0, 0, 0.55) 13%, rgba(0, 0, 0, 0.92) 21%, #000 28%);
-  will-change: transform, opacity;
-}
+.has-story .reveal-photo--after { opacity: 1; }
 
 /* ---- The introduction: waits in the negative space the photo's own
    composition leaves beside him, never over his face or shoulders ---- */
@@ -2228,6 +2211,119 @@ p { margin: 0; }
   visibility: hidden !important;
 }
 
+/* The display opens into one GPU starfield, then the sharp native image. */
+.face-portrait {
+  position: fixed;
+  inset: 0;
+  bottom: auto;
+  height: var(--stage-h);
+  z-index: 5;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.face-portrait__black {
+  position: absolute;
+  inset: 0;
+  background: #000;
+}
+/* The stars' own haze: a faint warm glow along the band they rise into
+   (strength set as --haze by js/face/boot.js). */
+.face-portrait__black::after {
+  content: '';
+  position: absolute;
+  inset: -10%;
+  opacity: var(--haze, 0);
+  background:
+    linear-gradient(to bottom right, transparent 36%, rgba(214, 150, 84, 0.07) 45%, rgba(255, 214, 160, 0.12) 50%, rgba(214, 150, 84, 0.07) 55%, transparent 64%),
+    radial-gradient(ellipse 40% 30% at 62% 40%, rgba(255, 196, 130, 0.06), transparent 70%);
+  transform: translate3d(0, calc((1 - var(--haze, 0)) * 6%), 0);
+}
+/* A warm light behind him that comes up while the introduction is read
+   (js/face/boot.js places it on the portrait and sets its strength). */
+.face-portrait__glow {
+  position: absolute;
+  opacity: 0;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 196, 120, 0.2), rgba(214, 140, 64, 0.08) 48%, rgba(120, 70, 30, 0) 100%);
+  will-change: opacity, transform;
+}
+.face-portrait__flash {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transform-origin: var(--fx, 50%) var(--fy, 45%);
+  pointer-events: none;
+  mix-blend-mode: screen;
+  background:
+    radial-gradient(circle max(70vw, 70vh) at var(--fx, 50%) var(--fy, 45%), rgba(255, 236, 200, 0.62), rgba(255, 190, 110, 0.3) 16%, rgba(214, 130, 60, 0.1) 40%, rgba(120, 60, 20, 0) 100%);
+  will-change: opacity, transform;
+}
+.face-portrait__canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.face-portrait__hint {
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  bottom: max(36px, env(safe-area-inset-bottom, 0px));
+  margin: 0;
+  opacity: 0;
+  color: rgba(220, 226, 237, 0.58);
+  font-size: clamp(0.65rem, 1.1vw, 0.75rem);
+  letter-spacing: 0.04em;
+  text-align: center;
+}
+.face-portrait__photo {
+  position: absolute;
+  opacity: 0;
+  overflow: hidden;
+  transform-origin: 50% 46%;
+}
+.face-portrait__crop {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 91.5%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 91.5%, transparent 100%);
+}
+.face-portrait__image {
+  position: absolute;
+  display: block;
+  max-width: none;
+  border: 0;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.has-face-portrait.has-story .reveal-photo--after { opacity: 0 !important; }
+/* Enhanced particles hand back to the real text; fallback timelines remain
+   untouched when WebGL, font sampling, or reduced-motion prevents enhancement. */
+.has-particle-copy.has-story #chapter-beyond .reveal {
+  opacity: var(--portrait-copy-alpha, 1) !important;
+  z-index: 2;
+  pointer-events: none;
+}
+.has-particle-copy.has-story.is-portrait-intro .reveal-copy { pointer-events: auto; }
+.has-particle-copy.has-story :is(.intro-pull, .intro-support, .intro-now) {
+  opacity: var(--particle-copy-alpha, 0) !important;
+  transform: none !important;
+}
+/* Leaving for the lab, each line rises as it fades (js/face/boot.js). */
+.has-particle-copy.has-story :is(.intro-pull, .intro-support, .intro-now) {
+  opacity: calc(var(--particle-copy-alpha, 0) * var(--portrait-line-alpha, 1)) !important;
+  transform: translateY(var(--portrait-line-lift, 0px)) !important;
+}
+.has-particle-copy.has-story :is(.intro-pull, .intro-support, .intro-now) {
+  -webkit-mask-image: var(--particle-exit-mask, none);
+  mask-image: var(--particle-exit-mask, none);
+}
+@media (prefers-reduced-motion: reduce) {
+  .face-portrait { display: none; }
+  .has-face-portrait.has-story .reveal-photo--after { opacity: 1 !important; }
+  .has-particle-copy.has-story :is(.intro-pull, .intro-support, .intro-now) {
+    opacity: 1 !important;
+    -webkit-mask-image: none !important;
+    mask-image: none !important;
+  }
+}
 .scene-bridge--portrait .scene-bridge__matte {
   position: absolute;
   inset: 0;
@@ -2827,7 +2923,7 @@ a:focus-visible, button:focus-visible {
 @media (max-width: 720px), (max-height: 600px) {
   .chapter-container--handoff { height: calc(4.2 * var(--stage-h)); }
   .chapter-container--continues { height: calc(4.8 * var(--stage-h)); }
-  .has-story .story--beyond { --portrait-stretch: 0.45; height: calc((5.4 + var(--portrait-stretch)) * var(--stage-h)); }
+  .has-story .story--beyond { --portrait-stretch: 1.8; height: calc((5.4 + var(--portrait-stretch)) * var(--stage-h)); }
   .has-story .story--works,
   .has-story .story--education,
   .has-story .story--contact { height: auto; margin-top: 0; }
