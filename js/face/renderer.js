@@ -104,11 +104,6 @@ function makeParticles(data, bounds, count) {
       blue += data.colors[offset + 2] * weight;
     }
     positions.set([x - bounds.center.x, y - bounds.center.y, 0], particle * 3);
-    // The darkest tones (his black shirt, the shadows of his hair) carry a faint cast in
-    // the photo that the dots exaggerated into green: those go neutral, skin keeps its colour.
-    const lum = 0.2126 * r + 0.7152 * g + 0.0722 * blue;
-    const keep = 0.25 + 0.75 * clamp((lum - 0.06) / 0.14, 0, 1);
-    r = lum + (r - lum) * keep; g = lum + (g - lum) * keep; blue = lum + (blue - lum) * keep;
     color.setRGB(r, g, blue, THREE.SRGBColorSpace);
     colors.set([color.r, color.g, color.b], particle * 3);
     cloud.set([(random() - 0.5) * 1.7, random(), random() - 0.5], particle * 3);
@@ -222,16 +217,20 @@ const vertexShader = /* glsl */ `
       * clamp(extent * 0.025, 10.0, 16.0) * influence * influence * uPointerStrength * motion;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(assembled, 1.0);
     float starSize = uPointSize * aSeed.y * (0.55 + depth * 0.65);
-    gl_PointSize = min(uPointLimit, mix(starSize, uPointSize, assembly) * uPixelRatio);
+    // The stars stay stars: they never settle into a dotted copy of his face. Each one
+    // goes out as it arrives at its place, while the photograph comes up through them
+    // (js/face/boot.js), so what is left at the end is simply the portrait.
+    gl_PointSize = min(uPointLimit, starSize * uPixelRatio);
     vec3 white = vec3(0.74, 0.82, 0.90);
     vec3 boschRed = vec3(0.42, 0.017, 0.026);
     vec3 starColor = mix(white, boschRed, aSeed.z);
-    vColor = mix(starColor, color, smoothstep(0.65, 0.98, assembly));
+    vColor = starColor;
     float bottomFade = smoothstep(uBottomY, uBottomY + uPortraitHeight * 0.085, position.y);
     vAlpha = smoothstep(0.0, 0.065, uProgress)
-      * mix(0.55 + depth * 0.35, bottomFade, assembly);
+      * mix(0.55 + depth * 0.35, bottomFade, assembly)
+      * (1.0 - smoothstep(0.45, 0.92, assembly));
     vAlpha *= mix(1.0, 0.94 + 0.06 * sin(uTime * 0.70 + flowPhase), motion);
-    vAssembly = assembly;
+    vAssembly = 0.0; // soft star sprites all the way (never the hard portrait dots)
     if (uExitProgress > 0.0 && uWorkMode < 0.5) {
       float normalizedX = clamp(position.x / uPortraitWidth + 0.5, 0.0, 1.0);
       float release = smoothstep(0.0, 1.0, (uExitProgress - (1.0 - normalizedX) * 0.35) / 0.65);

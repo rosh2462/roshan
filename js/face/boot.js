@@ -1,5 +1,5 @@
 (() => {
-  const bundleUrl = new URL('../lab/lab.bundle.js?v=107', document.currentScript.src).href;
+  const bundleUrl = new URL('../lab/lab.bundle.js?v=108', document.currentScript.src).href;
   let bundlePromise;
 
   // Background preparation (downloads, GPU programs, texture uploads) waits
@@ -132,8 +132,12 @@
     if (node.style.getPropertyValue(key) !== next) node.style.setProperty(key, next);
   };
 
+  // The words are not formed out of the stars any more (the user found it didn't look
+  // good): they come in plainly, line by line, with the page's own animation in
+  // js/story.js. Set to true to bring the star-formed copy back.
+  const STAR_COPY = false;
   async function sampleCopy() {
-    if (!experience || !sampleTextTargets || failed) return;
+    if (!STAR_COPY || !experience || !sampleTextTargets || failed) return;
     const generation = ++sampleGeneration;
     state.textEnabled = false;
     sync();
@@ -249,10 +253,10 @@
       ? 0.22 * smooth((bosch - 0.885) / 0.105)
       // (all of it before the words begin, on the chapter's stretched first part: js/story.js)
       : 0.22 + 0.78 * clamp(intro / 0.12);
-    // Let the fully assembled dots settle before the original photo arrives. The photo
-    // then comes up over about a second of time, not of scroll: tied to the scroll, its
-    // whole dissolve fit in ~50 px on a phone, so the smallest flick made it pop in.
-    const photoGoal = smooth((state.progress - 0.9) / 0.04);
+    // The photograph comes up through the gathering stars (they go out as they arrive:
+    // js/face/renderer.js), so a dotted copy of his face is never held on screen. It
+    // follows the scroll with about a third of a second's ease, so no flick makes it pop.
+    const photoGoal = smooth((state.progress - 0.68) / 0.2);
     const photoNow = performance.now();
     const photoDt = photoClock ? Math.min(0.1, (photoNow - photoClock) / 1000) : 0;
     photoClock = photoNow;
