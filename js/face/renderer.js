@@ -104,6 +104,11 @@ function makeParticles(data, bounds, count) {
       blue += data.colors[offset + 2] * weight;
     }
     positions.set([x - bounds.center.x, y - bounds.center.y, 0], particle * 3);
+    // The darkest tones (his black shirt, the shadows of his hair) carry a faint cast in
+    // the photo that the dots exaggerated into green: those go neutral, skin keeps its colour.
+    const lum = 0.2126 * r + 0.7152 * g + 0.0722 * blue;
+    const keep = 0.25 + 0.75 * clamp((lum - 0.06) / 0.14, 0, 1);
+    r = lum + (r - lum) * keep; g = lum + (g - lum) * keep; blue = lum + (blue - lum) * keep;
     color.setRGB(r, g, blue, THREE.SRGBColorSpace);
     colors.set([color.r, color.g, color.b], particle * 3);
     cloud.set([(random() - 0.5) * 1.7, random(), random() - 0.5], particle * 3);

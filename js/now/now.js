@@ -200,7 +200,10 @@ export async function startNow({ canvas, stage, state, ui, quest, pause = nextFr
     } catch (err) { return ''; }
   })();
   const LEVELS = [{ samples: 4 }, { samples: 2 }, { samples: 0 }];
-  const Z = { level: 0, top: 0, good: 0, blocked: new Map(), fails: new Map() };
+  // A phone's 3x screen is already finer than the eye: 2x multisampling is the most it takes there.
+  // (4x on a 1206x2622 half-float target is ~100 MB of graphics memory on its own.)
+  const TOP = coarse && baseDpr >= 2.5 ? 1 : 0;
+  const Z = { level: TOP, top: TOP, good: 0, blocked: new Map(), fails: new Map() };
   const lv = () => LEVELS[Z.level];
   let sized = '';
   function resize() {
@@ -295,7 +298,7 @@ export async function startNow({ canvas, stage, state, ui, quest, pause = nextFr
   for (const t of texs) { renderer.initTexture(t); await tick(); }
   mark('textures');
   // draw it once off screen at each quality's target, so nothing is first made as it is seen
-  for (const n of new Set(LEVELS.slice(0, 1).map((l) => l.samples))) { post.setSamples(n); post.render(scene, camera); await pause(); }
+  for (const n of new Set(LEVELS.slice(Z.top, Z.top + 1).map((l) => l.samples))) { post.setSamples(n); post.render(scene, camera); await pause(); }
   post.setSamples(lv().samples);
   render(); mark('ready');
   live = true;

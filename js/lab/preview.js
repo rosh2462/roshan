@@ -49,7 +49,7 @@ function paintPicture(g, w, h, image) {
   g.fillRect(0, 0, w, h);
 }
 
-function paintChrome(g, w, h, hint) {
+function paintChrome(g, w, h) {
   g.textBaseline = 'alphabetic';
   // REC, as on the poster's capture.
   g.fillStyle = '#ff3355';
@@ -66,18 +66,11 @@ function paintChrome(g, w, h, hint) {
   g.shadowColor = 'rgba(255,51,85,0.75)';
   g.shadowBlur = 28;
   g.fillStyle = '#fff3f3';
-  g.fillText('NeuroMaze', 40, h - 70);
+  g.fillText('NeuroMaze', 40, h - 48);
   g.restore();
-  g.font = `600 26px ${FONT}`;
-  g.fillStyle = 'rgba(255,214,222,0.88)';
-  spaced(g, 'UNITY · 3D HORROR', 44, h - 30, 4);
-
-  // Where the game lives, under the play button.
-  g.font = `700 30px ${FONT}`;
-  g.fillStyle = 'rgba(255,255,255,0.95)';
-  g.shadowColor = 'rgba(0,0,0,0.85)';
-  g.shadowBlur = 12;
-  spaced(g, hint, w / 2, (1 - BUTTON.y + BUTTON.r) * h + 52, 6, 'center');
+  // Just the title: the genre (too small to read at a monitor's size on a phone) is on
+  // the shelf card, and where the game lives is the label's job ("Up next"), so the
+  // play button has the middle of the screen to itself.
 }
 
 const vertexShader = /* glsl */ `
@@ -147,7 +140,7 @@ const fragmentShader = /* glsl */ `
 export function neuroMazePreview(geometry) {
   const image = new Image();
   const picture = drawTexture((g, w, h) => paintPicture(g, w, h, image), W, H);
-  const chrome = drawTexture((g, w, h) => paintChrome(g, w, h, 'IN CREATIVE WORKS'),
+  const chrome = drawTexture((g, w, h) => paintChrome(g, w, h),
     W, H, { redraw: true });
   image.onload = () => {
     paintPicture(picture.image.getContext('2d'), W, H, image);

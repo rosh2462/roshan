@@ -124,7 +124,8 @@ const mat = (fragmentShader, uniforms) => new THREE.ShaderMaterial({
 
 export function createNowPost(renderer) {
   const hdr = (depth) => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: depth });
-  // one scene target per multisampling setting, kept, so switching between them is a swap
+  // the scene target for the current multisampling setting; the one it replaces is let go
+  // (a phone's 3x screen made each of them up to ~100 MB, and keeping all three crashed iOS)
   const targets = new Map();
   let size = [4, 4];
   const targetFor = (n) => {
@@ -148,6 +149,8 @@ export function createNowPost(renderer) {
   const quad = new FullScreenQuad(bright);
   let useFxaa = true, glow = true, samples = 0, dprNow = 1;
 
+  // the FXAA input only takes memory while FXAA is in use (at 3x it never is)
+  const fitLdr = () => { const [w, h] = useFxaa ? size : [4, 4]; if (ldr.width !== w || ldr.height !== h) ldr.setSize(w, h); };
   const run = (m, target) => { quad.material = m; renderer.setRenderTarget(target); quad.render(renderer); };
   const blurPair = ([a, b]) => {
     blur.uniforms.uDir.value.set(1 / a.width, 0); blur.uniforms.tDiffuse.value = a.texture; run(blur, b);
@@ -180,12 +183,13 @@ export function createNowPost(renderer) {
     setSize(w, h, dpr) {
       const W = Math.max(1, Math.round(w * dpr)), H = Math.max(1, Math.round(h * dpr));
       size = [W, H];
-      targets.forEach((t) => t.setSize(W, H)); ldr.setSize(W, H);
+      targets.forEach((t) => t.setSize(W, H));
       near.forEach((t) => t.setSize(Math.max(2, Math.round(W / 4)), Math.max(2, Math.round(H / 4))));
       far.forEach((t) => t.setSize(Math.max(2, Math.round(W / 16)), Math.max(2, Math.round(H / 16))));
       // FXAA stands in for resolution; above ~1.75 device pixels per CSS pixel the eye does it already
       dprNow = dpr;
       useFxaa = samples === 0 && dpr < 1.75;
+      fitLdr();
       fxaa.uniforms.uTexel.value.set(1 / W, 1 / H);
     },
     // every program, with whether it draws to the screen, so they can be compiled ahead of time
@@ -194,9 +198,18 @@ export function createNowPost(renderer) {
     // multisampling: 4, 2 or off (0)
     setSamples(n) {
       if (n === samples) return;
+      const prev = samples, old = targets.get(prev);
       samples = n; sceneRT = targetFor(n);
       bright.uniforms.tDiffuse.value = composite.uniforms.tDiffuse.value = sceneRT.texture;
       useFxaa = samples === 0 && dprNow < 1.75;
+      fitLdr();
+      if (old) { targets.delete(prev); old.dispose(); }
+    },
+    dispose() {
+      targets.forEach((t) => t.dispose()); targets.clear();
+      [...near, ...far, ldr].forEach((t) => t.dispose());
+      [bright, down, blur, composite, fxaa].forEach((m) => m.dispose());
+      quad.dispose();
     },
   };
 }

@@ -85,7 +85,9 @@
   const SEAT_ZETA = 0.7, SEAT_WN = 14, SEAT_OVERSHOOT = 2.5;
   const FOLLOW_WN = 16, GLIDE_WN = 6.5, VMAX_STAGE = 4.5, GLIDE_MAX_DETENTS = 1.5;
   const FLY_ON = 18.75, FLY_OFF = 11.25, DWELL_MS = 350, DWELL_SPEED = 20;
-  const VEIL_IN = 200, VEIL_OUT = 420, VEIL_CAP = 900, CALM_FRAME = 34, VEIL_HOLD = 220, VEIL_HOLD_LIVE = 110;
+  const VEIL_IN = 200, VEIL_OUT = 420, VEIL_CAP = 900, CALM_FRAME = 34, VEIL_HOLD = 380, VEIL_HOLD_LIVE = 110;
+  // the chapter card shows only on full black; it leaves before the black lifts
+  const CARD_OUT = 140;
   const DWELL_DIRECT_MS = 240, SETTLE_MS = 420;
   const HOVER_INTENT = 120, LEAVE_COLLAPSE = 600, TOUCH_IDLE = 2200, SCROLL_COLLAPSE = 600, ARRIVE_COLLAPSE = 700;
 
@@ -803,6 +805,7 @@
   function cancelCut() {
     cutToken += 1;
     cutting = false;
+    veil.classList.remove('is-dark');
     if (!veil.classList.contains('is-on')) return;
     const fade = veil.animate([{ opacity: Number(getComputedStyle(veil).opacity) || 1 }, { opacity: 0 }], { duration: VEIL_OUT, easing: 'cubic-bezier(0,0,.2,1)', fill: 'forwards' });
     const token = cutToken;
@@ -828,6 +831,7 @@
     veil.classList.add('is-on');
     fadeIn.finished.catch(() => {}).then(() => {
       if (token !== cutToken) return;
+      veil.classList.add('is-dark');
       writeScroll(y);
       yw = y; vy = 0;
       window.SceneKit?.settle?.();
@@ -842,8 +846,14 @@
         last = t;
         if ((calm >= 2 && t - t0 >= hold) || t - t0 > VEIL_CAP) {
           cutting = false;
-          const fadeOut = veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: VEIL_OUT, easing: 'cubic-bezier(0,0,.2,1)', fill: 'forwards' });
-          fadeOut.finished.catch(() => {}).then(() => { if (token === cutToken) veil.classList.remove('is-on'); });
+          const card = veil.classList.contains('has-card');
+          veil.classList.remove('is-dark');
+          const lift = () => {
+            if (token !== cutToken) return;
+            const fadeOut = veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: VEIL_OUT, easing: 'cubic-bezier(0,0,.2,1)', fill: 'forwards' });
+            fadeOut.finished.catch(() => {}).then(() => { if (token === cutToken) veil.classList.remove('is-on'); });
+          };
+          if (card) setTimeout(lift, CARD_OUT); else lift();
           if (!live && page === 'cut') arrive();
           return;
         }

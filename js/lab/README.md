@@ -30,7 +30,7 @@ during the same pauses. `HiWiLabState.prepareLog` records the steps.
 
 Once the monitor is selected it powers on (a CRT-style line opening into the
 picture) into a NeuroMaze preview: the real gameplay capture with REC, the
-title, a pulsing play button and an "In Creative works" caption (`preview.js`).
+title and a pulsing play button (`preview.js`).
 Mouse/pen hover lifts the button; a short click/tap on the monitor, or its
 "NeuroMaze · Up next" label (also a keyboard button), flashes the screen and
 glides the page on to chapter 04's shelf, where NeuroMaze waits in front and

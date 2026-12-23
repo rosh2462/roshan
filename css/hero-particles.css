@@ -9,7 +9,6 @@
 #hero .stage-floor { opacity: .09; }
 #hero .hero-title { line-height: 1.12; margin: 0 0 18px; text-shadow: 0 2px 3px rgba(0, 0, 0, .3); }
 #hero .hero-inner { width: min(100%, 480px); }
-#hero .sleeping-cat { bottom: .9em; }
 #hero .hero-sub { color: rgba(210, 204, 192, .74); text-wrap: pretty; }
 #hero .hero-role { text-wrap: balance; }
 #hero .scroll-hint { width: max-content; white-space: nowrap; }
@@ -52,7 +51,6 @@
 }
 .hero-vortex-active #hero :is(.hero-role, .hero-sub, .scroll-hint) { opacity: var(--hero-copy-alpha, 0); }
 .hero-vortex-active #hero :is(.hero-role, .hero-sub) { transform: translateY(var(--hero-copy-offset, 8px)); }
-.hero-vortex-active #hero .sleeping-cat { opacity: var(--hero-cat-alpha, 0); }
 .hero-vortex-pending #hero .stage-text { opacity: 0; }
 /* Static HTML remains complete when scripts, motion or WebGL are unavailable. */
 #hero .stage-text { opacity: 1; animation: none; }

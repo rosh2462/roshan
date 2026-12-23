@@ -229,7 +229,6 @@
     const copy = smooth(.78, .99, intro) * (1 - smooth(.006, .06, state.bmwProgress));
     writeStyle(hero, '--hero-copy-alpha', copy.toFixed(4));
     writeStyle(hero, '--hero-copy-offset', `${((1 - smooth(.78, .99, intro)) * 8).toFixed(2)}px`);
-    writeStyle(hero, '--hero-cat-alpha', (smooth(.93, 1, intro) * (1 - smooth(0, .13, state.transition))).toFixed(4));
     writeStyle(hero, '--hero-cover', (1 - smooth(.10, .78, state.transition)).toFixed(4));
   }
   function measurePin() {

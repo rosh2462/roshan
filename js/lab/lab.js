@@ -33,7 +33,8 @@ function pickQuality() {
   const low = coarse || small;
   return {
     low,
-    maxDpr: low ? 1.5 : 2,
+    // phones get 2: at 1.5 the NeuroMaze screen and the type on the monitors went soft
+    maxDpr: 2,
     shadowSize: low ? 1024 : 2048,
     bloom: !low,
   };

@@ -690,11 +690,14 @@ export async function startOpening({ canvas, quest, pause = () => Promise.resolv
       scene.traverse((o) => {
         o.geometry?.dispose?.();
         for (const m of [].concat(o.material || [])) {
-          for (const v of Object.values(m)) if (v && v.isTexture) v.dispose();
+          for (const v of [...Object.values(m), ...Object.values(m.uniforms || {}).map((x) => x && x.value)]) if (v && v.isTexture) v.dispose();
           m.dispose();
         }
       });
       envTex.dispose(); post.dispose?.(); renderer.dispose();
+      // and the context itself: its screen-sized buffers stay held until it is lost
+      // (on a phone that was ~130 MB kept for the rest of the visit)
+      renderer.forceContextLoss();
     },
   };
 }

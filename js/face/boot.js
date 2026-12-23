@@ -1,5 +1,5 @@
 (() => {
-  const bundleUrl = new URL('../lab/lab.bundle.js?v=106', document.currentScript.src).href;
+  const bundleUrl = new URL('../lab/lab.bundle.js?v=107', document.currentScript.src).href;
   let bundlePromise;
 
   // Background preparation (downloads, GPU programs, texture uploads) waits
@@ -218,6 +218,7 @@
     sync();
   }
 
+  let photoShown = 0, photoClock = 0, photoFrame = 0;
   function sync() {
     const bosch = source._sceneProgress || 0;
     // Both sides use the rendered camera clock. During a fast reverse flick,
@@ -248,8 +249,18 @@
       ? 0.22 * smooth((bosch - 0.885) / 0.105)
       // (all of it before the words begin, on the chapter's stretched first part: js/story.js)
       : 0.22 + 0.78 * clamp(intro / 0.12);
-    // Let the fully assembled dots settle before the original photo arrives.
-    state.photoOpacity = smooth((state.progress - 0.94) / 0.06);
+    // Let the fully assembled dots settle before the original photo arrives. The photo
+    // then comes up over about a second of time, not of scroll: tied to the scroll, its
+    // whole dissolve fit in ~50 px on a phone, so the smallest flick made it pop in.
+    const photoGoal = smooth((state.progress - 0.9) / 0.04);
+    const photoNow = performance.now();
+    const photoDt = photoClock ? Math.min(0.1, (photoNow - photoClock) / 1000) : 0;
+    photoClock = photoNow;
+    photoShown += (photoGoal - photoShown) * (1 - Math.exp(-photoDt / 0.32));
+    if (Math.abs(photoGoal - photoShown) < 0.004) photoShown = photoGoal;
+    state.photoOpacity = photoShown;
+    if (photoShown !== photoGoal && !photoFrame) photoFrame = requestAnimationFrame(() => { photoFrame = 0; sync(); });
+    if (photoShown === photoGoal) photoClock = 0;
     const inIntro = intro < 0.50;
     state.textProgress = [0.12, 0.14, 0.16].map((start) => textReady ? clamp((intro - start) / 0.115) : 0);
     state.textOpacity = state.textProgress.map((progress) => smooth((progress - 0.86) / 0.14));

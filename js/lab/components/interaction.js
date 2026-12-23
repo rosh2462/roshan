@@ -222,11 +222,12 @@ export function createInteraction({ workstation, stage, onChange = () => {}, onO
     const select = smooth(seg(L, ...SCHEDULE.select));
     const hover = Math.max(select, activeInput && manualHover !== null ? Number(manualHover) : smooth(seg(L, ...SCHEDULE.hover)));
 
-    // outline: fine on hover, firm on select
-    const th = 0.005 + 0.009 * select;
+    // outline: a fine line of light on hover that stays fine when selected (a thick
+    // one read as a wooden picture frame on a phone); the lift and the screen say "picked"
+    const th = 0.0035 + 0.0015 * select;
     hull.visible = hover > 0.001;
-    hull.scale.set(1 + (2 * th) / b.w, 1 + (2 * th) / b.h, 1 + 5 * select);
-    hullMat.opacity = 0.5 * hover + 0.4 * select;
+    hull.scale.set(1 + (2 * th) / b.w, 1 + (2 * th) / b.h, 1 + (2 * th) / b.d);
+    hullMat.opacity = 0.55 * hover - 0.15 * select;
 
     // the monitor is picked up a hair, and its screen answers
     t.group.position.y = 0.045 * select;
@@ -244,10 +245,13 @@ export function createInteraction({ workstation, stage, onChange = () => {}, onO
     ray.position.copy(origin);
     ray.quaternion.setFromUnitVectors(UP, dir);
     ray.scale.set(1, full * reach, 1);
-    rayMat.opacity = 0.34 * hover * (1 - 0.6 * select);
-    dot.visible = reach > 0.98;
+    // once the monitor is picked the hand has done its job: the ray and its dot go
+    // (left on, the ray read as a scratch across the screen and the dot sat on the play button)
+    rayMat.opacity = 0.34 * hover * (1 - select);
+    ray.visible = ray.visible && select < 0.999;
+    dot.visible = reach > 0.98 && select < 0.999;
     dot.position.copy(anchor);
-    dotMat.opacity = 0.9 * hover;
+    dotMat.opacity = 0.9 * hover * (1 - select);
     dot.scale.setScalar(1 - 0.35 * select);
 
     // label, pinned beside the monitor's upper-right corner
@@ -260,12 +264,18 @@ export function createInteraction({ workstation, stage, onChange = () => {}, onO
     if (labelOpacity > 0.001) {
       if (!labelVisible) measureLabel();
       anchor.set(t.x + b.w / 2, b.cy + b.h / 2 + t.group.position.y, b.z).project(camera);
-      const x = (anchor.x * 0.5 + 0.5) * size.w;
-      const y = Math.max(96, (-anchor.y * 0.5 + 0.5) * size.h);
-      // On a narrow screen there may be no room to the right of the monitor:
-      // then the label sits to its left instead.
-      const room = size.w - x - 30 - labelWidth - 12;
-      tag.classList.toggle('is-left', room < 0 && x > size.w / 2);
+      let x = (anchor.x * 0.5 + 0.5) * size.w;
+      let y = (-anchor.y * 0.5 + 0.5) * size.h;
+      // On a narrow screen there is no room beside the monitor: the label then
+      // stands centred just above it, clear of the screen, on a short stem.
+      const above = size.w - x - 30 - labelWidth - 12 < 0;
+      if (above) {
+        anchor.set(t.x, b.cy + b.h / 2 + t.group.position.y, b.z).project(camera);
+        x = Math.min(size.w - labelWidth / 2 - 12, Math.max(labelWidth / 2 + 12, (anchor.x * 0.5 + 0.5) * size.w));
+        y = (-anchor.y * 0.5 + 0.5) * size.h;
+      }
+      y = Math.max(above ? 140 : 96, y);
+      tag.classList.toggle('is-above', above);
       tag.style.transform = `translate(${(x + (size.x || 0)).toFixed(1)}px, ${(y + (size.y || 0)).toFixed(1)}px)`;
     }
     labelVisible = labelOpacity > 0.001;
