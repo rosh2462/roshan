@@ -40,9 +40,17 @@
     uniform float uOpening;
     uniform float uOpenDur;
     uniform float uPointBase;
+    uniform float uVisit;
     varying mediump vec3 vColor;
     varying mediump float vAlpha;
     varying mediump float vGlow;
+    varying mediump float vPx;
+    varying mediump float vDisc;
+    varying mediump float vR;
+    varying mediump float vBloom;
+    varying mediump float vEdge;
+    varying mediump float vSoft;
+    varying mediump float vHalo;
     float ease(float a, float b, float value) {
       float t = clamp((value - a) / max(0.0001, b - a), 0.0, 1.0);
       return t * t * (3.0 - 2.0 * t);
@@ -83,33 +91,63 @@
       float assembly = ease(0.33 + aText.x * 0.13 + aSeed.z * 0.045,
         0.72 + aText.x * 0.09 + aSeed.z * 0.025, p);
       intro = mix(intro, titlePoint, assembly);
-      // After the site's opening (js/opening.js) these points are the stream's own dust: each is
-      // in the opening's tunnel, flowing towards you as the stream did (its speed easing off, never
-      // a stop), until it peels away and drifts, slowing, onto its letter. The tunnel is the
-      // opening's exactly (its shape, its lens, its pace), so the stream doesn't change as the
-      // opening's picture gives way to this one: it simply comes to rest as the name.
+      // After the site's opening (js/opening.js) these points are the stream's own dust, in the
+      // opening's tunnel exactly as it drew it (its shape, its lens, its pace, its size and
+      // brightness), flowing on at you and past you. The name is made of the dust that comes up
+      // out of the dark behind it: each mote leaves the stream at the stream's own speed and slows
+      // as dust in air does (critically damped: no stop, no turn back, no overshoot), coming to
+      // rest a little way down the tunnel as its letter, with a breath of air in it on the way.
+      // Nothing gathers in or shrinks: everything keeps moving the way the stream moved. And
+      // the camera's focus settles on the name as it forms, so dust passing close goes soft.
       float tauO = p * uOpenDur;
-      float spO = 0.6 + 0.5 * aSeed.w;
-      // All along the tunnel, near and far, as the stream was; each flows on at the stream's speed
-      // and brakes smoothly before it would reach you (the near ones sooner), so the whole stream
-      // slows, and then its dust gathers in to the letters.
-      float zmaxO = 0.8 + 0.15 * fract(aSeed.w * 5.13);
-      float baseO = mix(-0.6, zmaxO - 0.02, fract(aSeed.y * 7.31 + aSeed.z * 3.17));
-      float spanO = zmaxO - baseO;
-      float zzO = baseO + spanO * (1.0 - exp(-tauO * 2.2 * spO / spanO));
-      float zO = -0.06 - 2.4 * (1.0 - zzO);
+      float rateO = 2.2 * (0.6 + 0.5 * aSeed.w);
+      float phO = fract(aSeed.y * 7.31 + aSeed.z * 3.17);
       float angO = aSeed.x * pi * 2.0;
       float RO = (0.09 + 0.07 * sqrt(aSeed.z)) * mix(1.0, max(1.0, uViewport.x / uViewport.y), 0.35);
       float FO = uViewport.x < uViewport.y ? 1.664 : 2.747;
-      vec2 tunnelO = vec2(cos(angO), sin(angO) * 0.78) * RO * FO * uViewport.y * 0.5 / -zO;
-      float lifeO = smoothstep(-2.4, -1.32, zO) * (1.0 - smoothstep(-0.35, -0.08, zO));
-      float sizeO = (0.0028 + 0.0028 * aSeed.w) * FO * uViewport.y * 0.5 / -zO;
-      // peeling away, gently (no sudden start or stop): the name fills in from its middle out
-      float arriveA = 0.1 + aSeed.z * 0.2 + abs(aText.x - 0.5) * 0.14;
-      float arrive = clamp((p - arriveA) / 0.52, 0.0, 1.0);
-      float nearO = arrive * arrive * arrive * (arrive * (arrive * 6.0 - 15.0) + 10.0);
-      intro = mix(intro, mix(tunnelO, titlePoint, nearO), uOpening);
-      assembly = mix(assembly, arrive, uOpening);
+      float projO = FO * uViewport.y * 0.5;
+      // Only as many are in the stream as the opening had; the rest are still in the dark beyond
+      // its far end. Those come up out of it at once (the name's middle first); the ones in the
+      // stream go on past you first, and come round again out of the dark.
+      float shownO = step(fract(aSeed.w * 13.1 + aSeed.x * 3.3), 0.33);
+      // (one after another, over most of a second, so the letters build up as the dust settles)
+      float leaveO = mix(0.03 + 0.8 * fract(aSeed.z * 5.71 + aSeed.y * 1.37) + 0.14 * abs(aText.x - 0.5),
+        (1.0 - phO) / rateO, shownO);
+      float leftO = leaveO;
+      float zLeft = -3.0 - 0.6 * fract(aSeed.y * 5.3 + aSeed.w * 2.9);
+      float zName = -1.8;
+      vec3 goalO = vec3(titlePoint * -zName / projO, zName);
+      // (from the dark behind its own letter, a little in towards the stream: so it comes to you
+      // out of the depth, nearly where it will rest, rather than the name being drawn in or out)
+      vec3 awayO = vec3(mix(goalO.xy * zLeft / zName, vec2(cos(angO), sin(angO) * 0.78) * RO, 0.18), zLeft) - goalO;
+      float speedO = 2.4 * rateO;
+      float wO = max(5.2, 1.15 * speedO / max(0.05, -awayO.z));
+      float sO = max(0.0, tauO - leftO);
+      float kO = exp(-wO * sO);
+      vec3 flightO = goalO + (awayO + (vec3(0.0, 0.0, speedO) + wO * awayO) * sO) * kO;
+      float airO = wO * sO * exp(1.0 - wO * sO);
+      flightO.xy += vec2(sin(aSeed.w * 37.0 + sO * 2.1), cos(aSeed.x * 41.0 + sO * 1.7)) * 0.03 * airO;
+      float settleO = 1.0 - (1.0 + wO * sO) * kO;
+      vec3 streamO = vec3(cos(angO) * RO, sin(angO) * RO * 0.78, -0.06 - 2.4 * (1.0 - fract(phO + rateO * tauO)));
+      vec3 atO = tauO >= leftO ? flightO : mix(vec3(streamO.xy, -3.6), streamO, shownO);
+      vec2 tunnelO = atO.xy * projO / -atO.z;
+      // as the opening drew it: out of the dark far away, gone just before it reaches you, and only
+      // as many in the stream as the opening had (the rest come up out of the dark as the name)
+      float lifeO = tauO >= leftO ? smoothstep(-3.0, -2.1, atO.z)
+        : smoothstep(-2.4, -1.32, atO.z) * (1.0 - smoothstep(-0.35, -0.08, atO.z));
+      float alphaO = lifeO * mix(1.3, 0.95, settleO) * smoothstep(0.0, 0.46, tauO);
+      // Its size as the opening drew it (in device pixels), a little finer once at rest, and the
+      // camera's depth of field: in focus at the name once it has racked there, and the further
+      // from it, the wider the same light spreads (a soft disc, as a lens draws it).
+      float sizeO = min((0.0028 + 0.0028 * aSeed.w) * projO / -atO.z * uDpr, 9.0);
+      // (a speck of dust is finer than a pixel or two: a larger one is a near one, out of focus,
+      // its light spread wider and fainter, never a big hard disc)
+      float coreO = mix(min(0.3 * sizeO, 1.2), 0.7 * uDpr, settleO);
+      float spreadO = sqrt(max(0.09 * sizeO * sizeO - coreO * coreO, 0.0)) * (1.0 - settleO);
+      float focusO = smoothstep(0.12, 0.9, tauO);
+      float cocO = min(1.7 * abs(1.0 / -atO.z - 1.0 / -zName) * focusO, 3.2) * uDpr;
+      intro = mix(intro, tunnelO, uOpening);
+      assembly = mix(assembly, settleO, uOpening);
       float nativeTitle = ease(0.72 + aText.x * 0.20, 0.80 + aText.x * 0.20, p);
       float ambientMix = ease(0.83, 1.0, p) * ambient;
       // A sparse depth field, never an orbit or outline around the name.
@@ -121,12 +159,29 @@
       intro = mix(intro, idle, ambientMix);
       float introAlpha = mix(0.64 + foreground * 0.25, 0.91, assembly)
         * (1.0 - nativeTitle);
-      // (out of the dark far away, like the tunnel's dust)
-      introAlpha *= mix(1.0, mix(lifeO, 1.0, ease(0.0, 0.4, arrive)), uOpening);
+      introAlpha = mix(introAlpha, alphaO * (1.0 - nativeTitle), uOpening);
       vec2 fromCopy = abs(idle - screen(uCopyRect.xy + uCopyRect.zw * 0.5)) - uCopyRect.zw * 0.5;
       float copySpace = smoothstep(8.0, 34.0, max(fromCopy.x, fromCopy.y));
       float quietAlpha = (0.12 + foreground * 0.22) * copySpace * ease(0.94, 1.0, p);
       introAlpha = mix(introAlpha, quietAlpha, ambientMix);
+      // ---- The light on the dust ----
+      // Each mote is a flake: a tiny flat mirror, tumbling as it flies and turning slowly once at
+      // rest. It is lit a little by the key light whichever way it faces, and flashes only while
+      // its face turns between the light and you (a narrow highlight), so the dust sparkles as
+      // real dust in a beam of light does, never twice the same. The light comes from a new side
+      // on every visit, drifts slowly, and follows the pointer.
+      float azL = uVisit * 6.2832 + uTime * 0.06 + uPointer.x * 1.1 * uInputActive;
+      vec3 lightL = normalize(vec3(cos(azL) * 0.8, sin(azL) * 0.5 + 0.55 - uPointer.y * 0.35 * uInputActive, 0.75));
+      float turnL = 0.6 + 0.8 * fract(aSeed.y * 9.1);
+      float tumbleL = (uTime * 0.25 + 5.0 * (1.0 - assembly) + uOpening * min(tauO, leftO) * 1.4) * turnL;
+      float thL = aSeed.x * 6.2832 + tumbleL;
+      float phL = aSeed.w * 6.2832 + tumbleL * 0.73 * (fract(aSeed.z * 3.3) > 0.5 ? 1.0 : -1.0);
+      vec3 normalL = vec3(sin(thL) * cos(phL), sin(thL) * sin(phL), cos(thL));
+      float glintL = pow(abs(dot(normalL, normalize(lightL + vec3(0.0, 0.0, 1.0)))), 40.0);
+      float diffuseL = abs(dot(normalL, lightL));
+      float shineL = mix(mix(0.2 + 0.8 * diffuseL * diffuseL + 3.6 * glintL, 0.85 + 0.2 * diffuseL + 1.1 * glintL, assembly),
+        0.2 + 0.8 * diffuseL * diffuseL + 3.6 * glintL, ambientMix);
+      introAlpha *= shineL;
 
       // ---- The journey into the headlamps, in BMW scroll progress (bp) ----
       // The name evaporates left to right (bp .012-.11), sharing its band
@@ -228,7 +283,7 @@
 
       // Tiny autonomous/input displacement is zero for settled glyphs and
       // the exact BMW endpoint. Scrolling backwards reproduces registration.
-      float motion = mix((1.0 - assembly) * 0.7 + ambientMix,
+      float motion = mix((1.0 - assembly) * 0.7 * (1.0 - uOpening) + ambientMix,
         ease(releaseAt, releaseAt + 0.03, lift) * (1.0 - max(travel, converge)) * 0.50, bridgeMix);
       point += vec2(sin(uTime * 0.50 + aSeed.w * 6.0), cos(uTime * 0.43 + aSeed.y * 5.0)) * motion * 3.3;
       point += vec2(uPointer.x, -uPointer.y) * vec2(5.0, 3.5)
@@ -245,7 +300,6 @@
       float pearl = step(0.97, aSeed.y) * (1.0 - uOpening);
       float pointSize = uPointBase * (0.77 + foreground * 0.36) * mix(lens, 1.0, assembly);
       pointSize = mix(pointSize, uPointBase * 1.2, pearl * (1.0 - assembly));
-      pointSize = mix(pointSize, mix(sizeO, pointSize / mix(lens, 1.0, assembly), nearO), uOpening * (1.0 - ambientMix));
       pointSize = mix(pointSize, 0.95 + foreground * 0.55, ambientMix);
       pointSize = mix(pointSize, (1.25 + aSeed.w * 0.20 + (charge * 0.45 + flare * 0.6) * carriesEnergy)
         * mix(1.0, mix(0.80, 1.18, nearness), travelPulse * carriesEnergy), bridgeMix);
@@ -253,7 +307,23 @@
       // Points on the drawn LED outline carry a soft halo, so the contour
       // reads as light rather than wire; the sprite grows, its core doesn't.
       float glow = clamp(converge * 0.55 + charge * 0.30 + flare * 0.45, 0.0, 1.0) * bridgeMix;
-      gl_PointSize = clamp(pointSize, mix(minimumSize, 0.84, bridgeMix), 2.6) * (1.0 + 1.7 * glow) * uDpr;
+      float discSize = clamp(pointSize, mix(minimumSize, 0.84, bridgeMix), 2.6) * (1.0 + 1.7 * glow) * uDpr;
+      // A crisp mote (its own edge, antialiased to the pixel, never a soft blob): the opening's
+      // dust at its own size and focus, the rest at the size they always had. One finer than a
+      // pixel is a pixel, dimmer. Out of focus, the same light spreads over a wider disc. A glint
+      // blooms, as a bright point does in a lens. (The BMW journey keeps its own light.)
+      float onOpen = uOpening * (1.0 - ambientMix);
+      float coreR = mix(discSize * 0.36, coreO, onOpen);
+      float blurR = sqrt(cocO * cocO + spreadO * spreadO) * onOpen;
+      float spotR = sqrt(coreR * coreR + blurR * blurR);
+      float lightK = pow(coreR / spotR, 1.6) * min(1.0, coreR * coreR * 4.0);
+      spotR = max(spotR, 0.5);
+      float softO = 1.0 - bridgeMix;
+      alpha *= mix(1.0, lightK, softO);
+      vHalo = 0.3 * pow(glintL, 1.5) * mix(1.0, 0.45, assembly) * softO * lightK;
+      vBloom = 2.0 * uDpr;
+      gl_PointSize = softO > 0.001 ? max(discSize, max(2.0 * spotR + 2.0 + blurR, vHalo > 0.01 ? 6.0 * vBloom : 0.0)) : discSize;
+      vPx = gl_PointSize; vDisc = discSize; vR = spotR; vSoft = softO; vEdge = 1.0 + 0.6 * blurR;
       vGlow = glow;
       vec2 rim = uViewport * 0.5 - abs(point);
       alpha *= ease(0.0, min(uViewport.x, uViewport.y) * 0.018, min(rim.x, rim.y));
@@ -263,9 +333,11 @@
       vec3 energyColor = mix(vec3(0.91, 0.74, 0.47), vec3(0.75, 0.88, 1.0), ease(0.02, 0.18, lift));
       energyColor = mix(energyColor, vec3(0.88, 0.95, 1.0), clamp(charge * 0.45 + flare * 0.5, 0.0, 1.0));
       // after the opening: the tunnel's warm gold while it flies, white only as it lands
-      gold = mix(gold, mix(vec3(1.0, 0.76, 0.48), vec3(1.0, 0.9, 0.75), step(0.85, aSeed.w)), uOpening);
-      vColor = mix(gold, titleColor, mix(assembly, ease(0.75, 1.0, arrive), uOpening));
+      gold = mix(gold, mix(vec3(1.0, 0.82, 0.6), vec3(1.0, 0.92, 0.8), step(0.85, aSeed.w)), uOpening);
+      vColor = mix(gold, titleColor, mix(assembly, smoothstep(0.55, 1.0, settleO), uOpening));
       vColor = mix(vColor, vec3(0.69, 0.76, 0.84), ambientMix);
+      // (a glint is the light's own colour, a little warmer than white)
+      vColor = mix(vColor, vec3(1.0, 0.96, 0.9), clamp(glintL * 0.7, 0.0, 1.0));
       vColor = mix(vColor, energyColor, bridgeMix);
     }
   `;
@@ -274,13 +346,25 @@
     varying mediump vec3 vColor;
     varying mediump float vAlpha;
     varying mediump float vGlow;
+    varying mediump float vPx;
+    varying mediump float vDisc;
+    varying mediump float vR;
+    varying mediump float vBloom;
+    varying mediump float vEdge;
+    varying mediump float vSoft;
+    varying mediump float vHalo;
     void main() {
-      float radius = length(gl_PointCoord - vec2(0.5));
-      float core = 1.0 - smoothstep(0.24, 0.5, radius * (1.0 + 1.7 * vGlow));
-      float halo = 1.0 - smoothstep(0.0, 0.5, radius);
-      float alpha = (core + halo * halo * 0.32 * vGlow) * vAlpha;
-      if (alpha < 0.008) discard;
-      gl_FragColor = vec4(vColor, alpha);
+      // (in device pixels, so the disc is the one it always was, whatever size the sprite is)
+      float r = length(gl_PointCoord - vec2(0.5)) * vPx;
+      float core = 1.0 - smoothstep(0.24 * vDisc, 0.5 * vDisc, r * (1.0 + 1.7 * vGlow));
+      float halo = 1.0 - smoothstep(0.0, 0.5 * vDisc, r);
+      float disc = core + halo * halo * 0.32 * vGlow;
+      // (a lens draws a mote out of focus as a disc with a slightly brighter rim)
+      float edge = clamp((vR - r) / vEdge + 0.5, 0.0, 1.0) * (vR > 2.0 ? 0.82 + 0.3 * smoothstep(0.55 * vR, vR, r) : 1.0);
+      float mote = edge + vHalo * exp(-r * r / (2.0 * vBloom * vBloom));
+      float alpha = mix(disc, mote, vSoft) * vAlpha;
+      if (alpha < 0.004) discard;
+      gl_FragColor = vec4(vColor * alpha, min(alpha, 1.0));
     }
   `;
 
@@ -388,8 +472,12 @@
     const cache = decodeBMW(window.HeroBMWPoints);
     const initialCount = Math.min(cache.count, low ? 2000 : mobile ? 3500 : 6000);
     const ambientCount = low ? 60 : mobile ? 76 : 108;
-    const dprCap = low ? 1 : mobile ? 1.25 : 1.5;
+    // Every pixel the screen has (a 3x phone gets 3x), as the opening draws its stream: the dust
+    // is the same dust on both sides of the handoff, and never softer than the page's type.
+    const dprCap = low ? 2 : 3;
     let dpr = Math.min(devicePixelRatio || 1, dprCap), count = initialCount;
+    // where the light on the dust comes from: new on every visit
+    const visit = Math.random();
     let width = 1, height = 1, frames = 0, drawCalls = 0, drawnCount = 0;
     let disposed = false, lost = false, error = null, ready = false;
     const parallel = gl.getExtension('KHR_parallel_shader_compile');
@@ -421,7 +509,7 @@
         throw new Error(`Hero flow link: ${gl.getProgramInfoLog(program) || detail || 'unknown shader error'}`);
       }
       for (const name of ['uViewport', 'uPointer', 'uInputActive', 'uTitleRect', 'uCopyRect', 'uBMWRect', 'uTime', 'uProgress',
-        'uTransition', 'uHandoff', 'uBMWProgress', 'uFlow', 'uNativeLight', 'uMobile', 'uAmbientCount', 'uDpr', 'uPointBase', 'uOpening', 'uOpenDur'])
+        'uTransition', 'uHandoff', 'uBMWProgress', 'uFlow', 'uNativeLight', 'uMobile', 'uAmbientCount', 'uDpr', 'uPointBase', 'uOpening', 'uOpenDur', 'uVisit'])
         uniforms[name] = gl.getUniformLocation(program, name);
       buffer = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.useProgram(program);
       const layout = [['aSeed', 4, 0], ['aId', 1, 16], ['aText', 2, 20], ['aBMW', 2, 28], ['aBMWColor', 3, 36]];
@@ -430,7 +518,7 @@
         if (location >= 0) { gl.enableVertexAttribArray(location); gl.vertexAttribPointer(location, size, gl.FLOAT, false, 48, offset); }
       }
       gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND);
-      gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.clearColor(0, 0, 0, 0); ready = true; uploadField();
       compileMs = performance.now() - compileStarted; return true;
     }
@@ -519,7 +607,12 @@
       gl.uniform1f(uniforms.uOpening, window.HeroFromOpening ? 1 : 0);
       gl.uniform1f(uniforms.uOpenDur, window.HeroIntroState?.duration || 3);
       gl.uniform1f(uniforms.uPointBase, mobile ? 2.10 : 1.95);
+      gl.uniform1f(uniforms.uVisit, visit);
       drawnCount = lastProgress >= .999 && lastTransition <= .00001 ? Math.min(count, ambientCount) : count;
+      // the opening's dust is light, as the opening drew it: where motes cross, their light adds
+      const light = window.HeroFromOpening && lastProgress < .999 && lastTransition <= .00001;
+      if (light) gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      else gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.drawArrays(gl.POINTS, 0, drawnCount); drawCalls = 1; frames++;
       const now = performance.now(), gap = previousTick ? now - previousTick : 0;
       const activelyMoving = lastProgress < .99 || (lastTransition > .001 && lastTransition < .90);

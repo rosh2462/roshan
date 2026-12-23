@@ -90,7 +90,7 @@
     }
   }
   const bundle = () => (window.loadScene3D ? window.loadScene3D()
-    : script(new URL('lab/lab.bundle.js?v=101', base).href).then(() => window.HiWiLabBundle));
+    : script(new URL('lab/lab.bundle.js?v=106', base).href).then(() => window.HiWiLabBundle));
 
   const late = setTimeout(() => end(true), Math.max(0, READY_BY - performance.now()));
   (async () => {
@@ -145,9 +145,15 @@
   const PACE = 1.5;     // the formation's clock runs this much faster than real time (about 3 s in all)
   let frame = 0, last = 0, clock = 0, shownAt = 0, time = 0, speed = PACE, p = 0, w = 0, run = 0;
   const FORMED = 5.0;
-  const PUT_ON = 4.6;   // s: the whole move, from the headset at rest, by its lenses, to the page
-  // eased in and out with no sudden start or stop (smootherstep)
-  const glide = (x) => x * x * x * (x * (x * 6 - 15) + 10);
+  const PUT_ON = 4.6;   // s: the move's pace, from the headset at rest, by its lenses, to the page
+  // while the strap goes to dust and the dust runs along it into the lenses, the move goes at
+  // half its pace, so you can follow it; it eases into that and back out of it (never a step,
+  // never a slowing once it picks up again), and the push through the lens keeps its pace
+  // (about 6.7 s in all)
+  const pace = (q) => 1 - 0.5 * smooth(seg(q, 0, 0.14)) * (1 - smooth(seg(q, 0.46, 0.64)));
+  // eased in and out with no sudden start or stop, and visibly under way from the moment it
+  // is asked for (a quintic ease barely moved for its first half second: it read as a pause)
+  const glide = (x) => x * x * (3 - 2 * x);
   const put = (() => { const memo = new Map(); return (el, prop, v) => {
     const k = prop; if (memo.get(el)?.[k] === v) return;
     memo.set(el, { ...(memo.get(el) || {}), [k]: v });
@@ -190,7 +196,7 @@
       waiting = wait; host.classList.toggle('is-waiting', wait);   // (Enter or Space also begins)
     }
     if (going && reveal > 0.8) {
-      p = Math.min(1, p + dt / PUT_ON);
+      p = Math.min(1, p + dt * pace(p) / PUT_ON);
     }
     const d = glide(p);
     if (window.OpeningState) window.OpeningState.d = d;

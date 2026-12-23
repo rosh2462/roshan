@@ -334,7 +334,8 @@
     }
     if (state.ready && !state.completed && state.lateIntro && state.elapsed === 0
       && (performance.now() - (window.HeroReleasedAt || 0) > 6500 || rawScrollY > 2)) settle();
-    if (state.ready && !state.completed) {
+    // (its clock starts when the opening lets it go: the warm-up frames under the opening don't count)
+    if (state.ready && !state.completed && !window.HeroHold) {
       state.elapsed = Math.min(state.duration, state.elapsed + dt);
       state.progress = state.elapsed / state.duration;
       if (state.progress >= 1) settle();

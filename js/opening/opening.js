@@ -69,7 +69,7 @@ export async function startOpening({ canvas, quest, pause = () => Promise.resolv
   // is, along sweepU.uAx in the room): behind it, the lit surface; on it, a soft warm glow;
   // ahead of it, nothing yet (the points are still there). The seam is a little uneven, like
   // light finding a surface, and wide enough never to read as a hard line.
-  const sweepU = { uF: { value: 10 }, uAx: { value: V(0.86, -0.36, 0.36).normalize() }, uW: { value: 0.05 }, uCut: { value: 10 } };
+  const sweepU = { uF: { value: 10 }, uAx: { value: V(0.86, -0.36, 0.36).normalize() }, uW: { value: 0.05 }, uCut: { value: 10 }, uCutL: { value: -10 }, uHsInv: { value: new THREE.Matrix4() } };
   const SWEEP_FN = `
     float sweepN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
       float h000 = fract(sin(dot(i, vec3(12.99, 78.23, 37.72))) * 43758.55), h100 = fract(sin(dot(i + vec3(1,0,0), vec3(12.99, 78.23, 37.72))) * 43758.55);
@@ -86,10 +86,10 @@ export async function startOpening({ canvas, quest, pause = () => Promise.resolv
     if (!shown.has(o.material)) {
       shown.add(o.material);
       o.material.onBeforeCompile = (sh) => {
-        sh.uniforms.uSwF = sweepU.uF; sh.uniforms.uSwAx = sweepU.uAx; sh.uniforms.uSwW = sweepU.uW; sh.uniforms.uCut = sweepU.uCut;
+        sh.uniforms.uSwF = sweepU.uF; sh.uniforms.uSwAx = sweepU.uAx; sh.uniforms.uSwW = sweepU.uW; sh.uniforms.uCut = sweepU.uCut; sh.uniforms.uCutL = sweepU.uCutL; sh.uniforms.uHsInv = sweepU.uHsInv;
         sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec3 vSwW;\nvoid main() {')
           .replace('#include <project_vertex>', '#include <project_vertex>\n  vSwW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-        sh.fragmentShader = sh.fragmentShader.replace('void main() {', `uniform float uSwF, uSwW, uCut; uniform vec3 uSwAx; varying vec3 vSwW;
+        sh.fragmentShader = sh.fragmentShader.replace('void main() {', `uniform float uSwF, uSwW, uCut, uCutL; uniform vec3 uSwAx; uniform mat4 uHsInv; varying vec3 vSwW;
           ${SWEEP_FN}
           void main() {
             float swS = sweepAt(vSwW);
@@ -97,12 +97,16 @@ export async function startOpening({ canvas, quest, pause = () => Promise.resolv
             // a soft band, not a line: across it the surface comes in as a fine grain of light
             if (grain > clamp(swS * 0.5 + 0.5, 0.0, 1.0)) discard;
             // and as you come in to put it on, the back of the strap (towards you) goes back to light
-            float cutS = (uCut - vSwW.z + (sweepN(vSwW * 50.0) - 0.5) * 0.012) / 0.022;
+            // (and before that, from the moment you ask, the strap goes to light from its back
+            // forward, along both sides at once, in the headset's own frame, where you see it go)
+            float cutN = (sweepN(vSwW * 50.0) - 0.5) * 0.012;
+            float cutW = (uCut - vSwW.z + cutN) / 0.022, cutL = ((uHsInv * vec4(vSwW, 1.0)).z - uCutL + cutN) / 0.022;
+            float cutS = min(cutW, cutL);
             if (grain > clamp(cutS * 0.5 + 0.5, 0.0, 1.0)) discard;`)
           // the seam's light, added on top of the lit surface where the seam is
           .replace('#include <dithering_fragment>', `#include <dithering_fragment>
             gl_FragColor.rgb += vec3(1.0, 0.84, 0.62) * 0.22 * exp(-max(swS + 1.0, 0.0) * 1.2) * step(-9.0, -uSwF);
-            gl_FragColor.rgb += vec3(1.0, 0.8, 0.52) * 0.5 * exp(-max(cutS + 1.0, 0.0) * 1.1) * step(-9.0, -uCut);`);
+            gl_FragColor.rgb += vec3(1.0, 0.8, 0.52) * 0.7 * max(exp(-max(cutW + 1.0, 0.0) * 1.1) * step(-9.0, -uCut), exp(-max(cutL + 1.0, 0.0) * 1.1) * step(-9.0, uCutL));`);
       };
       o.material.customProgramCacheKey = () => 'opening-sweep';
     }
@@ -313,7 +317,7 @@ export async function startOpening({ canvas, quest, pause = () => Promise.resolv
     g.setAttribute('aF', new THREE.BufferAttribute(a, 4));
     const m = new THREE.Points(g, new THREE.ShaderMaterial({
       uniforms: flowU, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
-      vertexShader: `attribute vec4 aF; uniform float uA, uRun, uT, uH, uAsp, uOpen, uRush; uniform vec3 uLA, uLB; uniform vec2 uHalf; varying float vA; varying vec3 vC;
+      vertexShader: `attribute vec4 aF; uniform float uA, uRun, uT, uH, uAsp, uOpen, uRush; uniform vec3 uLA, uLB; uniform vec2 uHalf; varying float vA; varying vec3 vC; varying float vR; varying float vE;
         ${POINT_VS}
         void main() {
           // each point travels down a long tunnel towards you, wrapping round to the far end
@@ -328,7 +332,9 @@ export async function startOpening({ canvas, quest, pause = () => Promise.resolv
           float A = step(aF.w, 0.7);
           vec3 Ln = mix(uLB, uLA, A);
           vec2 px = gl_Position.xy / gl_Position.w * uHalf;
-          float sc = Ln.z / (uHalf.y * 0.9);
+          // (never magnified past its own scale, even with the lens wider than the screen: the
+          // stream keeps one size all the way through, so it flows on into the name unchanged)
+          float sc = min(Ln.z / (uHalf.y * 0.9), 1.0);
           float open = uOpen * A;
           vec2 at = mix(Ln.xy + px * sc, px, open);
           float inside = 1.0 - smoothstep(Ln.z * 0.86, Ln.z * 0.98, length(at - Ln.xy));
@@ -337,16 +343,194 @@ export async function startOpening({ canvas, quest, pause = () => Promise.resolv
           float life = smoothstep(-L, -L * 0.55, z) * (1.0 - smoothstep(-0.35, -0.08, z));
           float size = (0.0028 + 0.0028 * aF.w) * projectionMatrix[1][1] * uH / -z * mix(clamp(sc, 0.4, 1.0), 1.0, open);
           size *= 1.0 + 0.6 * uRush;
-          vA = 1.3 * (1.0 + 0.5 * uRush) * uA * life * mix(inside, 1.0, uOpen) * (1.0 - uOpen * (1.0 - A)) * (0.45 + 0.55 * fract(aF.w * 7.3)) * softPoint(min(size, 9.0), 0.42);
+          // Each is a flake of dust: a tiny flat mirror tumbling as it flies, lit a little whichever
+          // way it faces and flashing only as its face turns between the light and you, as dust in
+          // a beam of light does (the name's dust, js/hero-flow.js, is lit the same way)
+          float azL = 0.6 + uT * 0.06;
+          vec3 lightL = normalize(vec3(cos(azL) * 0.8, sin(azL) * 0.5 + 0.55, 0.75));
+          float tumbleL = uT * 1.4 * (0.6 + 0.8 * fract(aF.y * 9.1));
+          float thL = aF.x * 6.2832 + tumbleL;
+          float phL = aF.w * 6.2832 + tumbleL * 0.73 * (fract(aF.z * 3.3) > 0.5 ? 1.0 : -1.0);
+          vec3 normalL = vec3(sin(thL) * cos(phL), sin(thL) * sin(phL), cos(thL));
+          float glintL = pow(abs(dot(normalL, normalize(lightL + vec3(0.0, 0.0, 1.0)))), 40.0);
+          float diffuseL = abs(dot(normalL, lightL));
+          float shineL = 0.2 + 0.8 * diffuseL * diffuseL + 3.6 * glintL;
+          // crisp: its own edge, antialiased to the pixel (one finer than a pixel is a pixel, dimmer);
+          // a speck is never more than a pixel or two across: a larger one is a near one, out of
+          // focus, its light spread wider and fainter, never a big hard disc
+          float coreR = min(0.3 * min(size, 9.0), 1.2);
+          float spreadR = sqrt(max(0.09 * min(size, 9.0) * min(size, 9.0) - coreR * coreR, 0.0));
+          vR = max(sqrt(coreR * coreR + spreadR * spreadR), 0.5);
+          vE = 1.0 + 0.6 * spreadR;
+          gl_PointSize = 2.0 * vR + 2.0 + spreadR;
+          vA = 1.3 * (1.0 + 0.5 * uRush) * uA * life * mix(inside, 1.0, uOpen) * (1.0 - uOpen * (1.0 - A)) * shineL
+            * min(1.0, coreR * coreR * 4.0) * pow(coreR / vR, 1.6);
           vC = mix(vec3(1.0, 0.76, 0.48), vec3(1.0, 0.9, 0.75), step(0.85, aF.w));   // the same warm gold as the name's dust
+          vC = mix(vC, vec3(1.0, 0.96, 0.9), clamp(glintL * 0.7, 0.0, 1.0));
         }`,
       fragmentShader: `varying float vA; varying vec3 vC; ${POINT_FS}
-        void main() { float a = vA * softPointA(); if (a < 0.003) discard; gl_FragColor = vec4(vC * a, 1.0); }`,
+        varying float vR, vE;
+        void main() { float a = vA * clamp((vR - length(gl_PointCoord - 0.5) * (2.0 * vR + 2.0 + 1.667 * (vE - 1.0))) / vE + 0.5, 0.0, 1.0); if (a < 0.003) discard; gl_FragColor = vec4(vC * a, 1.0); }`,
     }));
     m.frustumCulled = false; m.renderOrder = 21; m.visible = false; return m;
   })();
   // drawn from the camera's own point of view (its vertex shader skips the model and view)
   scene.add(flow);
+
+  /* ---------------- the strap's dust ----------------
+     As you put it on, the back of the strap goes to light ahead of the camera; here that
+     light is dust. Each flake comes off the strap where the cut passes it, and runs forward
+     along the side straps (or the one over the top), just off their surface, to where they meet the headset; there it
+     turns in round the facial interface and comes to rest in the glass of the lens on its
+     side, as the stream starts there. Loose dust, each flake at its own pace: never a line.
+     The strap's loop, seen from above, is near enough an ellipse round the head (centre
+     STRAP.z, half-width STRAP.a, depth STRAP.b, in the headset's own frame); a flake keeps its
+     own place across the strap's width as it goes. It leaves the strap (at STRAP.end round the
+     loop) a little before the facial interface, and comes in over the front of it: the foam's
+     rim stands out towards you at its sides, and a path behind it would hide the dust there. */
+  // the headset's turn at rest (pose() turns it from here to face you)
+  const REST_YAW = 0.42;
+  // the strap goes to light from its back forward from the moment you ask (on the move's clock,
+  // d): where the front of that is, in the headset's own frame (just off the back at once, then
+  // easing as it nears the facial interface, which it reaches as the other cut does)
+  const CUT_L0 = 0;
+  const cutLAt = (d) => { const x = seg(d, CUT_L0, 0.38); return lerp(-0.226, -0.095, 1 - (1 - x) * (1 - x)); };
+  const STRAP = { z: -0.1, a: full.max.x, b: -0.1 - full.min.z, end: 1.66 };
+  const ND = coarse ? 5000 : 6500;
+  const dustU = { uD: { value: 0 }, uT: { value: 0 }, uH: ptsMat.uniforms.uH, uA: { value: 0 } };
+  const dust = await (async () => {
+    const pos = new Float32Array(ND * 3), aJ = new Float32Array(ND * 4), aT = new Float32Array(ND * 3), aK = new Float32Array(ND * 2);
+    const s = new MeshSurfaceSampler(qMeshes[0]).build();
+    await pause();
+    const v = V(0, 0, 0);
+    // when the cut (as pose() moves it) first passes a point of the strap, the turn included
+    const cutAt = (d) => lerp(0.25, 0.095, smooth(seg(d, 0.06, 0.38)));
+    const yawAt = (d) => lerpAngle(REST_YAW, Math.PI, smooth(seg(d, 0.0, 0.36)));
+    const born = (x, z) => {
+      for (let d = CUT_L0 + 0.002; d <= 0.4; d += 0.002) {
+        const y = yawAt(d);
+        if (z < cutLAt(d) || -Math.sin(y) * x + Math.cos(y) * z > cutAt(d)) return d;
+      }
+      return -1;
+    };
+    let i = 0, tries = 0, t0 = performance.now();
+    while (i < ND && tries < ND * 40) {
+      tries++;
+      s.sample(v); v.applyMatrix4(qMeshes[0].matrixWorld);
+      const ex = v.x / STRAP.a, ez = (v.z - STRAP.z) / STRAP.b, rho = Math.hypot(ex, ez);
+      // on the loop of the strap or the strap over the top, and where the cut goes
+      const top = rho < 0.86;
+      if ((top && v.y < 0.03) || v.z > -0.098) continue;
+      const b = born(v.x, v.z);
+      if (b < 0) continue;
+      const r1 = rand(i + 901), r2 = rand(i + 977), r3 = rand(i + 1031), r4 = rand(i + 1103);
+      const psi = Math.atan2(ex, ez);
+      // it comes to rest in the glass of the lens on its own side, anywhere across it
+      const pin = lensPins[v.x < 0 ? 0 : 1], ang = r2 * Math.PI * 2, rr = LENS_R * 0.78 * Math.sqrt(r3);
+      // arriving as the stream starts in the glass: the first in a little ahead of it
+      const arrive = Math.max(b + 0.13, 0.47 + 0.16 * r1);
+      pos.set([v.x, v.y, v.z], i * 3);
+      // it drifts off the strap inwards, to the side you see it from (inside the loop, where the
+      // head goes): on the outside the strap itself would hide it
+      aJ.set([psi, rho - 0.06, b, arrive], i * 4);
+      aT.set([pin.x + Math.cos(ang) * rr, pin.y + Math.sin(ang) * rr, pin.z - 0.005], i * 3);
+      aK.set([r4, top ? 1 : 0], i * 2);
+      i++;
+      if (performance.now() - t0 > 8) { await pause(); t0 = performance.now(); }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos.subarray(0, i * 3), 3));
+    g.setAttribute('aJ', new THREE.BufferAttribute(aJ.subarray(0, i * 4), 4));
+    g.setAttribute('aT', new THREE.BufferAttribute(aT.subarray(0, i * 3), 3));
+    g.setAttribute('aK', new THREE.BufferAttribute(aK.subarray(0, i * 2), 2));
+    const m = new THREE.Points(g, new THREE.ShaderMaterial({
+      uniforms: dustU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      vertexShader: `attribute vec4 aJ; attribute vec3 aT; attribute vec2 aK;
+        uniform float uD, uT, uH, uA; varying float vA; varying vec3 vC; varying float vR; varying float vE;
+        const float ZH = ${STRAP.z.toFixed(4)}, EA = ${STRAP.a.toFixed(4)}, EB = ${STRAP.b.toFixed(4)}, PE = ${STRAP.end.toFixed(3)};
+        // the band runs a little lower as it nears the headset
+        float band(float a) { return 0.016 * smoothstep(1.31, 2.36, abs(a)); }
+        vec3 rail(float a, float r, float y) { return vec3(EA * r * sin(a), y, ZH + EB * r * cos(a)); }
+        float top(float z) { return 0.098 - 5.5 * (z + 0.125) * (z + 0.125); }
+        void main() {
+          float tau = clamp((uD - aJ.z) / (aJ.w - aJ.z), 0.0, 1.0);
+          // under way from the moment it comes off (never from a standstill), easing into the glass
+          float u = mix(tau, tau * tau * (3.0 - 2.0 * tau), 0.75);
+          vec3 p, A, tA; float u1;
+          if (aK.y < 0.5) {
+          // (dust from the strap's front, past where the others leave it, sets off from where it is)
+          float side = sign(aJ.x), psiS = aJ.x, psiE = side * min(PE, abs(psiS));
+          float rhoS = length(vec2(position.x / EA, (position.z - ZH) / EB));
+          float L1 = abs(psiS - psiE) * 0.105, L2 = 0.1; u1 = L1 / (L1 + L2);
+          float rhoA = mix(rhoS, aJ.y, clamp(L1 / 0.03, 0.0, 1.0));
+          float yA = position.y + band(psiE) - band(psiS);
+          A = rail(psiE, rhoA, yA);
+          // along the strap, then in over the facial interface to the lens: one path, one even pace
+          // (leaving the strap the way it was going: forward along it, a little inward)
+          tA = normalize(vec3(-side * EA * cos(psiE), 0.0, EB * sin(abs(psiE))));
+          if (u < u1) {
+            float w = u / u1;
+            float a = mix(psiS, psiE, w);
+            p = rail(a, mix(rhoS, rhoA, smoothstep(0.0, 0.3, w)), position.y + band(a) - band(psiS));
+          }
+          } else {
+          // the strap over the top: an arch (highest a little behind the middle of the head),
+          // narrowing as it comes forward; the dust runs forward along its underside, then down
+          // over the facial interface, as the dust from the sides comes in round it
+          float zJ = -0.075, yS = top(position.z), drop = -0.006;
+          float L1 = max(zJ - position.z, 0.0) * 1.1, L2 = 0.13; u1 = L1 / (L1 + L2);
+          A = vec3(position.x * 0.3, top(zJ) + position.y - yS + drop, zJ);
+          tA = normalize(vec3(0.0, -11.0 * (zJ + 0.125), 1.0));
+          if (u < u1) {
+            float w = u / u1, z = mix(position.z, zJ, w);
+            p = vec3(position.x * mix(1.0, 0.3, w), top(z) + position.y - yS + drop * smoothstep(0.0, 0.3, w), z);
+          }
+          }
+          if (u >= u1) {
+            float w = (u - u1) / (1.0 - u1), iw = 1.0 - w;
+            vec3 c1 = A + tA * 0.03, c2 = aT + vec3(0.0, 0.0, -0.055);
+            p = iw * iw * iw * A + 3.0 * iw * iw * w * c1 + 3.0 * iw * w * w * c2 + w * w * w * aT;
+          }
+          // air in it: it drifts as it goes, settled at both ends; flakes near each other drift
+          // together (a slow swirl through the cloud, as smoke turns), each with a little of its own
+          float k = aK.x * 40.0, env = sin(3.14159 * u);
+          vec3 q = p * 70.0 + vec3(uT * 0.5, uT * 0.37, -uT * 0.43);
+          vec3 swirl = vec3(sin(q.y + 1.7 * sin(q.z)), sin(q.z + 1.3 * sin(q.x)), sin(q.x + 1.9 * sin(q.y)));
+          p += (swirl * 0.0045 + vec3(sin(k + u * 9.0), 0.6 * sin(k * 1.7 + u * 7.0), cos(k * 2.3 + u * 8.0)) * 0.0018) * env;
+          vec4 mv = modelViewMatrix * vec4(p, 1.0);
+          gl_Position = projectionMatrix * mv;
+          float size = min((0.00018 + 0.00014 * fract(aK.x * 7.31)) * projectionMatrix[1][1] * uH / -mv.z, 9.0);
+          // lit as the stream's dust is: a flake tumbling in the light, flashing as it turns
+          float azL = 0.6 + uT * 0.06;
+          vec3 lightL = normalize(vec3(cos(azL) * 0.8, sin(azL) * 0.5 + 0.55, 0.75));
+          float tumbleL = (uT * 1.4 + 6.0 * u) * (0.6 + 0.8 * fract(aK.x * 9.1));
+          float thL = aK.x * 37.7 + tumbleL;
+          float phL = fract(aK.x * 5.3) * 6.2832 + tumbleL * 0.73 * (fract(aK.x * 3.3) > 0.5 ? 1.0 : -1.0);
+          vec3 normalL = vec3(sin(thL) * cos(phL), sin(thL) * sin(phL), cos(thL));
+          float glintL = pow(abs(dot(normalL, normalize(lightL + vec3(0.0, 0.0, 1.0)))), 40.0);
+          float diffuseL = abs(dot(normalL, lightL));
+          float shineL = 0.2 + 0.8 * diffuseL * diffuseL + 3.6 * glintL;
+          float coreR = min(0.3 * size, 1.2);
+          float spreadR = sqrt(max(0.09 * size * size - coreR * coreR, 0.0));
+          vR = max(sqrt(coreR * coreR + spreadR * spreadR), 0.5);
+          vE = 1.0 + 0.6 * spreadR;
+          gl_PointSize = 2.0 * vR + 2.0 + spreadR;
+          // there from the moment the cut reaches it, brightest as it comes off (it is the cut's
+          // light); as it settles in the glass it catches the light once more, then is gone into it
+          float land = exp(-pow((tau - 0.93) / 0.035, 2.0));
+          float life = step(aJ.z, uD) * smoothstep(0.0, 0.04, tau) * (1.0 - smoothstep(0.95, 1.0, tau)) * (1.0 + 1.4 * exp(-tau * 14.0) + 2.4 * land);
+          vA = 1.5 * uA * life * shineL * min(1.0, coreR * coreR * 4.0) * pow(coreR / vR, 1.6);
+          vC = mix(vec3(1.0, 0.8, 0.52), vec3(1.0, 0.76, 0.48), smoothstep(0.0, 0.2, tau));
+          vC = mix(vC, vec3(1.0, 0.9, 0.75), step(0.85, fract(aK.x * 13.7)));
+          vC = mix(vC, vec3(1.0, 0.96, 0.9), clamp(glintL * 0.7, 0.0, 1.0));
+        }`,
+      fragmentShader: `varying float vA; varying vec3 vC; varying float vR, vE;
+        void main() { float a = vA * clamp((vR - length(gl_PointCoord - 0.5) * (2.0 * vR + 2.0 + 1.667 * (vE - 1.0))) / vE + 0.5, 0.0, 1.0); if (a < 0.003) discard; gl_FragColor = vec4(vC * a, 1.0); }`,
+    }));
+    m.frustumCulled = false; m.renderOrder = 4; m.visible = false; return m;
+  })();
+  hs.add(dust);
+  mark('dust');
 
   const post = createNowPost(renderer);
   post.setSamples(SAMPLES);
@@ -357,7 +541,6 @@ export async function startOpening({ canvas, quest, pause = () => Promise.resolv
      line of sight to between the lenses. The turn and the approach share one clock (d), the
      turn leading and the approach following, so they never disagree. */
   let VW = 1, VH = 1, FOV = 40;
-  const REST_YAW = 0.42;
   const CAM = { p0: V(0, 0, 0.35), p1: V(0, 0, 0.1), p1b: V(0, 0, 0.1), p2: V(0, 0, 0), l0: V(0, 0, 0), l1: V(0, 0, 0), l2: V(0, 0, 0) };
   function buildPaths() {
     const narrow = VW / VH < 1;
@@ -402,8 +585,10 @@ export async function startOpening({ canvas, quest, pause = () => Promise.resolv
     // interface, always a little ahead of the camera
     const cut = smooth(seg(d, 0.06, 0.38));
     sweepU.uCut.value = cut <= 0 ? 10 : lerp(0.25, 0.095, cut);
+    sweepU.uCutL.value = d <= CUT_L0 ? -10 : cutLAt(d);
     hs.rotation.y = lerpAngle(rest, Math.PI, turn);
     hs.updateMatrixWorld(true);
+    sweepU.uHsInv.value.copy(hs.matrixWorld).invert();
     // The seam of light sweeps across it (reveal 0.05 .. 0.9, at an even pace): behind it, solid and lit.
     const sw = smooth(seg(reveal, 0.05, 0.9));
     const R = 0.17, mid = sweepU.uAx.value.dot(full.getCenter(tmpC));
@@ -447,6 +632,9 @@ export async function startOpening({ canvas, quest, pause = () => Promise.resolv
     // faster, brighter and a little larger as it rushes past the lens
     flowU.uRush.value = w;
     flow.visible = flowU.uA.value > 0;
+    // the strap's dust: off the strap as the cut passes, in the glass as the stream starts there
+    dustU.uD.value = d; dustU.uT.value = t; dustU.uA.value = 1;
+    dust.visible = d > CUT_L0 && d < 0.72;
     backdropU.uA.value = 0.45 * room * dark;
     floorMat.opacity = 0.7 * room * dark; contact.material.opacity = lit * dark;
     // a softer, wider glow while it is made of light; chapter 06's tight one once it is solid

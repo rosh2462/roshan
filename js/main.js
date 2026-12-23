@@ -22,6 +22,42 @@
     });
   }
 
+  /* ---------- The closing chapter's Copy button ----------
+   * One click puts the address on the clipboard. The button's own small light
+   * comes on and the chapter's horizon brightens with it, then both settle. */
+  document.querySelectorAll('.reach-copy').forEach((button) => {
+    const label = button.querySelector('span');
+    const chapter = button.closest('.story--contact');
+    button.addEventListener('click', async () => {
+      const text = button.dataset.copy || '';
+      let done = false;
+      try {
+        await navigator.clipboard.writeText(text);
+        done = true;
+      } catch (error) {
+        // (no clipboard access, e.g. an older browser or a page opened from disk: the old way)
+        const field = document.createElement('textarea');
+        field.value = text;
+        field.setAttribute('readonly', '');
+        field.style.cssText = 'position:fixed;top:0;left:0;opacity:0;';
+        document.body.appendChild(field);
+        field.select();
+        try { done = document.execCommand('copy'); } catch (e) { done = false; }
+        field.remove();
+      }
+      if (!done) return;
+      label.textContent = 'Copied';
+      button.classList.add('is-done');
+      chapter?.classList.add('is-reached');
+      clearTimeout(button._reset);
+      button._reset = setTimeout(() => {
+        label.textContent = 'Copy';
+        button.classList.remove('is-done');
+        chapter?.classList.remove('is-reached');
+      }, 2200);
+    });
+  });
+
   /* ---------- In-page links ----------
    * Chapter links travel through the chapter dial (js/dial.js), which knows
    * each chapter's landing pose and glides or cuts there. Anything else falls

@@ -100,10 +100,24 @@
   // Browsers only start audio inside a tap, click or key press. Any of them,
   // anywhere on the page, readies the dial's sound (silently), and wakes it
   // again after iOS has interrupted it.
+  // Making the sound takes a moment (up to half a second on some machines), so it is never made
+  // on a tap that starts something moving (the opening's, or one while the name forms): it is
+  // made once the page is still, and a tap then only wakes it, which is instant.
+  const busy = () => window.OpeningActive
+    || (window.HeroIntroState && !window.HeroIntroState.completed && !window.HeroIntroState.fallback);
   function unlock() {
-    if (!muted && (!ctx || ctx.state !== 'running')) audio();
+    if (muted || (ctx && ctx.state === 'running')) return;
+    if (!ctx && busy()) return;
+    audio();
   }
   ['pointerup', 'touchend', 'click', 'keydown'].forEach((type) => document.addEventListener(type, unlock, { capture: true, passive: true }));
+  addEventListener('DOMContentLoaded', () => {
+    const warm = () => { if (!muted && !ctx) audio(); };
+    // under the opening's dark while its 3D loads (nothing on screen moves yet); otherwise once
+    // the page has settled and everything else is ready
+    if (document.documentElement.classList.contains('has-opening') && document.querySelector('.opening:not(.is-live)')) warm();
+    else if (window.SceneIdle) window.SceneIdle.prepare(10, warm, 600, 8000); else setTimeout(warm, 6000);
+  });
 
   function play(buffer, gain, rate) {
     if (muted || !ctx || ctx.state !== 'running' || !buffer) return;

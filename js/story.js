@@ -465,7 +465,7 @@
    * The site opens with gold dust gathering into the name; it closes the same
    * way. The city's light rises as gold dust and gathers into the closing line
    * (js/contact-light.js, on this timeline), the type comes up out of it, and
-   * the way to get in touch follows, set like end credits, over a low gold
+   * one clear way to get in touch follows (the address to copy), over a low gold
    * glow. It ends on the page's last frame, everything in place.
    */
   const CONTACT = {
@@ -478,7 +478,7 @@
       const index = $('.finale-index');
       const title = $('.finale-title');
       const lede = $('.finale-lede');
-      const rows = $$('.credits li');
+      const rows = $$('.reach > *');
       const footer = $('.finale-footer');
 
       gsap.set(horizon, { scaleX: 0.3 });
@@ -494,7 +494,7 @@
         .to(index, { opacity: 1, y: 0, duration: 0.06, ease: 'power2.out' }, 0.06)
         .to(title, { opacity: 1, filter: 'blur(0px)', duration: 0.1, ease: 'power1.inOut' }, 0.32)
         .to(lede, { opacity: 1, y: 0, duration: 0.07, ease: 'power2.out' }, 0.44)
-        .to(rows, { opacity: 1, y: 0, duration: 0.06, stagger: 0.03, ease: 'power2.out' }, 0.5)
+        .to(rows, { opacity: 1, y: 0, duration: 0.07, stagger: 0.05, ease: 'power2.out' }, 0.5)
         .to(footer, { opacity: 1, y: 0, duration: 0.06, ease: 'power2.out' }, 0.64);
       // and while the way to get in touch is read, the dawn keeps coming up
       tl.to(sun, { yPercent: -10, scale: 1.12, duration: 0.35, ease: 'none' }, 0.65)
@@ -595,7 +595,7 @@
       '#chapter-work .slate', '#chapter-work .shelf',
       '#chapter-education .slate',
       '#chapter-education .degree-block', '#chapter-education .credential-strip',
-      '#chapter-contact .finale-index', '#chapter-contact .credits',
+      '#chapter-contact .finale-index', '#chapter-contact .reach',
     ];
     const smoothstep = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
     const triggers = [];
