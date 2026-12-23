@@ -3120,8 +3120,8 @@ a:focus-visible, button:focus-visible {
   #bmw-chapter .slate-lede { max-width: none; font-size: .82rem; line-height: 1.4; margin-top: 6px; }
 }
 /* ================= 06 · Now =================
-   The current role: a Meta Quest 3 you can turn and pinch your way into,
-   then a photolithography room (js/now/). Its accent is that room's yellow
+   The current role: the headset the site opened with, X-rayed; the chip inside
+   it, which is a city of light (js/now/). Its accent is a chip lab's yellow
    light, as BMW's is blue and Bosch's red. Without .has-story the words read
    as an ordinary page and the 3D stays hidden. */
 .story--now { --accent: #ffcc4d; --accent-rgb: 255, 204, 77; }
@@ -3133,10 +3133,14 @@ a:focus-visible, button:focus-visible {
 .now-live { display: inline-flex; align-items: center; gap: 8px; color: var(--accent); }
 .now-live::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px rgba(var(--accent-rgb), .9); }
 
-.has-story .story--now { height: calc(14 * var(--stage-h)); }
+.has-story .story--now { height: calc(11.5 * var(--stage-h)); }
 .has-story .story--now .story-stage { background: #030304; }
 /* the slate reads over the light coming down behind it */
 .story--now .slate { text-shadow: 0 0 14px rgba(3, 3, 4, .95), 0 0 32px rgba(3, 3, 4, .8); }
+.story--now .slate-lede { text-wrap: balance; color: #c9cedb; }
+/* a soft dark pool under the title, so the dust streaming past never crosses the job's one sentence */
+.has-story .story--now .slate-index::before { content: ''; position: absolute; z-index: -1; left: 50%; top: -56px; width: min(150vw, 860px); height: 300px;
+  transform: translateX(-50%); background: radial-gradient(50% 50% at 50% 50%, rgba(3,3,4,.92) 0%, rgba(3,3,4,.8) 55%, rgba(3,3,4,0) 100%); }
 .has-story .now-scene { display: block; position: absolute; inset: 0; }
 .has-story .now-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block;
   touch-action: pan-y; cursor: grab; -webkit-user-select: none; user-select: none; }
@@ -3162,7 +3166,7 @@ a:focus-visible, button:focus-visible {
 
 /* one short line at a time, in the same place */
 .has-story .now-cards { position: absolute; left: 0; right: 0; bottom: clamp(36px, 10vh, 110px); padding: 0 20px; pointer-events: none; }
-.has-story .now-card { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; opacity: 0;
+.has-story .now-card { position: absolute; left: 20px; right: 20px; bottom: 0; margin: 0; opacity: 0; text-wrap: balance;
   font-size: clamp(1.7rem, 3.2vw, 2.7rem); line-height: 1.15; letter-spacing: -.015em; text-shadow: 0 2px 22px rgba(5,5,7,.95); }
 .now-scene.is-failed ~ .now-cards .now-card,
 .now-scene.is-failed ~ .now-hint { display: none; }
@@ -3194,8 +3198,8 @@ a:focus-visible, button:focus-visible {
 
 @media (max-width: 720px), (max-height: 600px) {
   /* Phones keep this chapter pinned (it is handled by touch); it follows Education's ordinary flow. */
-  .has-story .story--now { height: calc(13 * var(--stage-h)); margin-top: 0; }
-  .has-story .now-card { font-size: 1.75rem; }
+  .has-story .story--now { height: calc(10.5 * var(--stage-h)); margin-top: 0; }
+  .has-story .now-card { font-size: 1.6rem; }
   .has-story .now-cards { bottom: max(40px, 7vh); }
 }
 

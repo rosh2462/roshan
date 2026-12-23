@@ -2,7 +2,7 @@
  *
  *   points of light settle into a city at night; a low flyover     "Imagine a city…"
  *   the camera pulls up: the whole city sits on a fingernail       "…smaller than your fingernail."
- *   from above: a square with gold contacts                        "It's a microchip."  "Your phone runs on one."
+ *   from above: a square with gold contacts                        "It's a microchip." (Your phone runs on one.)
  *   back over the city                                             "Building them takes years of training."
  *   one block lands crooked; the lights go out from it             "One mistake, and the lights go out."
  *   a rewind; it lands straight; the lights come back              "In VR, you can undo it."
@@ -58,19 +58,18 @@ export const POINT_FS = `
 
 /* the words, each on its own stretch of q (now.js shows them) */
 export const LINES = [
-  [0.135, 0.165, 0.23, 0.275],    // Imagine a city… (once the chapter's title has gone)
-  [0.33, 0.37, 0.44, 0.475],      // …smaller than your fingernail.
-  [0.485, 0.51, 0.555, 0.575],    // It's a microchip.
-  [0.585, 0.605, 0.645, 0.665],   // Your phone runs on one.
-  [0.672, 0.692, 0.73, 0.748],    // Building them takes years of training.
-  [0.755, 0.775, 0.83, 0.848],    // One mistake, and the lights go out.
-  [0.895, 0.915, 0.985, 1.0],     // In VR, you can undo it.
+  [0.12, 0.15, 0.225, 0.265],     // Imagine a city…
+  [0.33, 0.37, 0.445, 0.475],     // …smaller than your fingernail.
+  [0.49, 0.515, 0.61, 0.63],      // It's a microchip. (Your phone runs on one.)
+  [0.655, 0.68, 0.735, 0.752],    // Building them takes years of training.
+  [0.757, 0.775, 0.845, 0.856],   // One mistake, and the lights go out. (held through the dark)
+  [0.86, 0.878, 0.965, 0.985],    // In VR, you can undo it. (as the rewind begins, not after it)
 ];
 // how bright the picture is behind the words (now.js darkens under them only when it needs to)
-const brightAt = (q) => clamp(0.35 + 0.55 * win(q, 0.1, 0.18, 0.28, 0.34) + 0.35 * win(q, 0.66, 0.72, 0.77, 0.8) + 0.4 * smooth(seg(q, 0.92, 0.98)));
+const brightAt = (q) => clamp(0.35 + 0.55 * win(q, 0.1, 0.18, 0.28, 0.34) + 0.35 * win(q, 0.66, 0.72, 0.77, 0.8) + 0.5 * win(q, 0.48, 0.52, 0.61, 0.64) + 0.4 * smooth(seg(q, 0.92, 0.98)));
 
 /* where everything shares its light from: the wave that turns the city on, the blackout and the relight */
-const LIGHT_UNI = 'uniform float uOn, uBlack, uRe, uFl; uniform vec2 uBad;';
+const LIGHT_UNI = 'uniform float uOn, uBlack, uRe, uFl, uIn; uniform vec2 uBad;';
 const LIGHT_FN = `
   float cityLight(vec2 p) {
     float r = length(p), d = length(p - uBad);
@@ -79,6 +78,8 @@ const LIGHT_FN = `
     float re = smoothstep(d - 0.03, d + 0.03, uRe);
     return max(on * (1.0 - off), re * 1.1) * uFl;
   }
+  // the haze is lit by the city: warm while it is on, a cold trace of night when it goes dark
+  vec3 haze() { return mix(vec3(0.09, 0.07, 0.06) * (0.3 + 0.7 * uOn), vec3(0.012, 0.016, 0.026), uBlack); }
   float hash3(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }`;
 // value noise, for skin and the like
 const NOISE_FN = `
@@ -91,7 +92,7 @@ const NOISE_FN = `
 
 export async function buildCity({ pause, coarse }) {
   const group = new THREE.Group(); group.visible = false;
-  const lightU = { uOn: { value: 0 }, uBlack: { value: 0 }, uRe: { value: 0 }, uFl: { value: 1 }, uBad: { value: new THREE.Vector2() } };
+  const lightU = { uOn: { value: 0 }, uBlack: { value: 0 }, uRe: { value: 0 }, uFl: { value: 1 }, uIn: { value: 1 }, uBad: { value: new THREE.Vector2() } };
   const common = { uT: { value: 0 }, uH: { value: 400 }, uFog: { value: 0 } };
 
   /* ---------------- the plan: blocks, parks, buildings, their upper tiers and rooftop plant ---------------- */
@@ -202,8 +203,8 @@ export async function buildCity({ pause, coarse }) {
           c += vec3(1.0, 0.08, 0.04) * smoothstep(0.92, 1.0, vLoc.y) * L * (0.6 + 1.6 * step(0.5, fract(uT * 0.45 + vB.z)));
         }
         float f = 1.0 - exp(-length(vWP - cameraPosition) * uFog);
-        c = mix(c, vec3(0.09, 0.07, 0.06) * (0.3 + 0.7 * uOn), f);
-        gl_FragColor = vec4(c, 1.0);
+        c = mix(c, haze(), f);
+        gl_FragColor = vec4(c * uIn, 1.0);
       }`,
   });
   const M = new THREE.Matrix4(), Qn = new THREE.Quaternion(), E = new THREE.Euler();
@@ -234,8 +235,8 @@ export async function buildCity({ pause, coarse }) {
         void main() { vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0); wp.y *= smoothstep(0.3, 0.9, uForm); vWP = wp.xyz; vN = normalize(mat3(modelMatrix * instanceMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * wp; }`,
       fragmentShader: `${LIGHT_UNI} ${LIGHT_FN} varying vec3 vWP; varying vec3 vN;
         void main() { vec3 n = normalize(vN); float L = cityLight(vWP.xz);
-          vec3 c = vec3(0.016, 0.03, 0.02) * (0.6 + 0.4 * n.y) + vec3(0.9, 0.6, 0.3) * L * 0.05 * max(-n.y + 0.4, 0.0) + vec3(0.02, 0.05, 0.03) * hash3(floor(vWP * 3000.0)) * 0.5;
-          gl_FragColor = vec4(c, 1.0); }`,
+          vec3 c = vec3(0.016, 0.03, 0.02) * (0.6 + 0.4 * n.y) + vec3(0.9, 0.6, 0.3) * L * 0.05 * max(-n.y + 0.4, 0.0) + vec3(0.02, 0.05, 0.03) * hash3(floor(vWP * 3000.0)) * (0.06 + 0.44 * min(L, 1.0));
+          gl_FragColor = vec4(c * uIn, 1.0); }`,
     }), trees.length);
     trees.forEach(([x, z, s], i) => tm.setMatrixAt(i, M.compose(V(x, s * 1.1, z), Qn.identity(), V(s, s * 0.9, s))));
     tm.frustumCulled = false; group.add(tm);
@@ -245,12 +246,12 @@ export async function buildCity({ pause, coarse }) {
      and the chip's edge (a seal ring and a row of gold contacts) */
   const parkList = [...parks].map((v) => new THREE.Vector2(Math.floor(v / NB), v % NB));
   while (parkList.length < 6) parkList.push(new THREE.Vector2(-9, -9));
-  const gU = { ...lightU, ...common, uChip: { value: 0 }, uParks: { value: parkList } };
+  const gU = { ...lightU, ...common, uChip: { value: 0 }, uPads: { value: 0 }, uParks: { value: parkList } };
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(1.34, 1.34), new THREE.ShaderMaterial({
     uniforms: gU,
     vertexShader: 'varying vec3 vWP; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vWP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: `${LIGHT_UNI} ${LIGHT_FN}
-      uniform float uT, uFog, uChip; uniform vec2 uParks[6]; varying vec3 vWP;
+      uniform float uT, uFog, uChip, uPads; uniform vec2 uParks[6]; varying vec3 vWP;
       void main() {
         vec2 p = vWP.xz; float L = cityLight(p);
         vec2 q = (p + 0.5) * ${NB}.0, g = fract(q), gw = fwidth(q), id = floor(q);
@@ -291,15 +292,38 @@ export async function buildCity({ pause, coarse }) {
         float sx = (p.x + p.y) * 0.7 - (uChip * 2.6 - 1.3);
         float sweep = exp(-sx * sx * 30.0) * step(0.001, uChip);
         c += vec3(0.6, 0.64, 0.7) * ring * (0.05 + 0.25 * uChip + 0.6 * sweep);
-        c += vec3(1.0, 0.74, 0.32) * pad * (0.08 + 0.12 * L + 0.55 * uChip + 1.2 * sweep);
+        c += vec3(1.0, 0.74, 0.32) * pad * (0.08 + 0.12 * L + 0.55 * uChip + 1.2 * sweep + 0.75 * uPads);
         float f = 1.0 - exp(-length(vWP - cameraPosition) * uFog);
-        c = mix(c, vec3(0.09, 0.07, 0.06) * (0.3 + 0.7 * uOn), f);
-        gl_FragColor = vec4(c, 1.0);
+        c = mix(c, haze(), f);
+        gl_FragColor = vec4(c * uIn, 1.0);
       }`,
   }));
   ground.rotation.x = -Math.PI / 2; group.add(ground);
   const slab = new THREE.Mesh(new THREE.BoxGeometry(1.34, 0.04, 1.34), new THREE.MeshBasicMaterial({ color: 0x07080b }));
   slab.position.y = -0.0202; group.add(slab);
+
+  /* the headset's die, laid exactly over the city it is about to become (js/now/xray.js draws the
+     same pattern): the X-ray hands over to this, framed the same, and it fades as the city rises
+     out of it. So the join between the two is a dissolve, with no dark moment and no jump. */
+  const DIE = 0.6369;                                      // the city's half-size on the die's own scale
+  const dieU = { uA: { value: 0 } };
+  const dieMesh = new THREE.Mesh(new THREE.PlaneGeometry(DIE * 2 * 0.92, DIE * 2 * 0.92), new THREE.ShaderMaterial({
+    uniforms: dieU, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: 'varying vec2 vD; void main(){ vD = position.xy / ' + DIE.toFixed(4) + '; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform float uA; varying vec2 vD;
+      void main() {
+        vec2 d = vD, a = abs(d); float m = max(a.x, a.y);
+        float pads = step(0.82, m) * step(m, 0.97) * step(0.45, fract((a.x > a.y ? d.y : d.x) * 9.0));
+        vec2 g = fract(d * 5.5);
+        float blocks = step(m, 0.74) * step(0.12, g.x) * step(g.x, 0.88) * step(0.12, g.y) * step(g.y, 0.88);
+        float lit = fract(sin(dot(floor(d * 22.0), vec2(41.3, 17.7))) * 9137.0);
+        vec3 c = vec3(1.0, 0.72, 0.36) * (0.045 + pads * 0.9 + blocks * step(0.86, lit) * 0.9) + vec3(0.32, 0.66, 1.0) * blocks * 0.06;
+        gl_FragColor = vec4(c * uA, 1.0);
+      }`,
+  }));
+  dieMesh.rotation.x = -Math.PI / 2; dieMesh.position.y = 0.002; dieMesh.renderOrder = 9; group.add(dieMesh);
+  let fromDie = false;
+  const setFromDie = (v) => { fromDie = v; };
 
   /* traffic: headlights one way, tail lights the other */
   const NC = coarse ? 500 : 1000;
@@ -315,7 +339,7 @@ export async function buildCity({ pause, coarse }) {
           vec3 p = aC.y < 0.5 ? vec3(along, 0.002, lane) : vec3(lane, 0.002, along);
           vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv;
           // cars fade in and out at the city's edge, rather than jumping from one side to the other
-          vA = cityLight(p.xz) * (1.0 - smoothstep(0.46, 0.5, abs(along))); vC = aC.w > 0.0 ? vec3(1.0, 0.88, 0.66) : vec3(1.0, 0.2, 0.12);
+          vA = uIn * cityLight(p.xz) * (1.0 - smoothstep(0.46, 0.5, abs(along))); vC = aC.w > 0.0 ? vec3(1.0, 0.88, 0.66) : vec3(1.0, 0.2, 0.12);
           vA *= softPoint(min(0.0035 * projectionMatrix[1][1] * uH / -mv.z, 6.0), 0.42);
         }`,
       fragmentShader: `varying float vA; varying vec3 vC; ${POINT_FS} void main(){ float a = vA * softPointA(); if (a < 0.004) discard; gl_FragColor = vec4(vC * a * 1.4, 1.0); }`,
@@ -366,8 +390,8 @@ export async function buildCity({ pause, coarse }) {
   const cut = (x) => NCUT + 0.24 * (x / NW) ** 2;          // the cuticle, curved
   const nailAt = (x, z, y) => {                            // 0..1 inside the nail, and the fold just outside it
     if (y < CY + RY * 0.2) return [0, 0];
-    const inside = Math.min(nailHalf(z) - Math.abs(x), z - cut(x));
-    const m = smooth(clamp(inside / 0.04 + 0.5));
+    const inside = z > NEND ? -1 : Math.min(nailHalf(z) - Math.abs(x), z - cut(x));
+    const m = smooth(clamp(inside / 0.1 + 0.5));           // (its height; its edge is drawn per pixel, below)
     const fz = (inside + 0.03) / 0.028, fold = Math.exp(-fz * fz) * (z < NEND - 0.1 ? 1 : 0);
     return [m, fold];
   };
@@ -379,7 +403,7 @@ export async function buildCity({ pause, coarse }) {
     const pad = Math.sin(th) < 0 ? 1 + 0.12 * Math.exp(-((z - 0.6) ** 2) * 1.2) : 1;
     return [RX * taper * sx * Math.cos(th), CY + RY * taper * sx * Math.sin(th) * pad, z, sx];
   };
-  const fingerU = { uK: { value: 0 }, uGlow: { value: 0 }, uT: common.uT };
+  const fingerU = { uK: { value: 0 }, uGlow: { value: 0 }, uDim: { value: 0 }, uT: common.uT };
   const finger = new THREE.Group(); finger.scale.setScalar(FS); group.add(finger);
   // the nail's crown (-0.11 + 0.075 before scaling), at its middle, just under the chip
   const NMID = (NCUT + NEND) / 2 - 0.12;
@@ -387,7 +411,7 @@ export async function buildCity({ pause, coarse }) {
   {
     const NZ = coarse ? 140 : 220, NT = coarse ? 96 : 150, pos = [], nl = [], idx = [];
     for (let i = 0; i <= NZ; i++) {
-      const u = i / NZ, z = lerp(-5.4, TIP + CAP * 0.9995, 1 - Math.pow(1 - u, 1.7));
+      const u = i / NZ, z = lerp(-5.4, TIP + CAP * 0.99999, 1 - Math.pow(1 - u, 1.7));
       for (let j = 0; j <= NT; j++) {
         const th = (j / NT) * Math.PI * 2;
         const [x, y, zz, sx] = surf(z, th);
@@ -397,19 +421,29 @@ export async function buildCity({ pause, coarse }) {
         const lift = (0.022 + 0.055 * Math.max(0, 1 - (x / hw) ** 2)) * m * Math.min(1, sx * 2.5) + 0.014 * fold;
         const nx = x / (RX * RX), ny = (y - CY) / (RY * RY), nn = Math.hypot(nx, ny) || 1;
         pos.push(x + (nx / nn) * lift, y + (ny / nn) * lift, zz);
-        nl.push(m, fold);
+        nl.push(x, y, zz);
       }
     }
     // wound so the outside faces out (z runs along the finger, the angle round it)
     for (let i = 0; i < NZ; i++) for (let j = 0; j < NT; j++) { const a = i * (NT + 1) + j, b = a + NT + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aNail', new THREE.Float32BufferAttribute(nl, 2));
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aNail', new THREE.Float32BufferAttribute(nl, 3));
     g.setIndex(idx); g.computeVertexNormals();
     const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
       uniforms: fingerU,
-      vertexShader: `attribute vec2 aNail; varying vec3 vWP; varying vec3 vN; varying vec3 vL; varying vec2 vNail;
+      vertexShader: `attribute vec3 aNail; varying vec3 vWP; varying vec3 vN; varying vec3 vL; varying vec3 vNail;
         void main(){ vL = position; vNail = aNail; vec4 w = modelMatrix * vec4(position, 1.0); vWP = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`,
-      fragmentShader: `uniform float uK, uGlow, uT; varying vec3 vWP; varying vec3 vN; varying vec3 vL; varying vec2 vNail;
+      fragmentShader: `uniform float uK, uGlow, uDim, uT; varying vec3 vWP; varying vec3 vN; varying vec3 vL; varying vec3 vNail;
+        // the nail's outline, worked out per pixel (the mesh alone left it saw-toothed): x inside it, y the fold round it
+        vec2 nailAt(vec3 p) {
+          float t = max(0.0, (p.z - ${(TIP - 0.15).toFixed(3)}) / ${(NEND - TIP + 0.15).toFixed(4)});
+          float hw = ${NW.toFixed(2)} * sqrt(max(0.0, 1.0 - t * t)), cx = p.x / ${NW.toFixed(2)};
+          float inside = min(hw - abs(p.x), p.z - (${NCUT.toFixed(2)} + 0.24 * cx * cx));
+          inside = mix(inside, -1.0, step(${NEND.toFixed(4)}, p.z));
+          float up = smoothstep(${(CY + RY * 0.16).toFixed(4)}, ${(CY + RY * 0.24).toFixed(4)}, p.y);
+          float w = max(0.02, fwidth(p.x) + fwidth(p.z)), fz = (inside + 0.03) / 0.028;
+          return vec2(smoothstep(-w, w, inside), exp(-fz * fz) * (1.0 - smoothstep(${(NEND - 0.2).toFixed(3)}, ${(NEND - 0.05).toFixed(3)}, p.z))) * up;
+        }
         ${NOISE_FN}
         vec3 bump(vec3 n, float h) {
           vec3 dpx = dFdx(vWP), dpy = dFdy(vWP); float dhx = dFdx(h), dhy = dFdy(h);
@@ -421,7 +455,7 @@ export async function buildCity({ pause, coarse }) {
           // comes out of the dark: light runs along it from the tip back
           float front = mix(3.2, -5.6, uK), reveal = smoothstep(front - 1.4, front, vL.z);
           float edge = 0.0;
-          float nail = vNail.x, fold = vNail.y;
+          vec2 nf = nailAt(vNail); float nail = nf.x, fold = nf.y;
           vec3 n = normalize(vN), V = normalize(cameraPosition - vWP);
           float top = smoothstep(-0.6, -0.2, vL.y);
           // skin relief: fine criss-cross lines and pores; the knuckle's folds
@@ -464,7 +498,7 @@ export async function buildCity({ pause, coarse }) {
           // the thin shadow where the skin tucks over the nail's edge
           c *= 1.0 - 0.45 * smoothstep(0.2, 0.7, fold) * (1.0 - smoothstep(0.1, 0.6, nail)) * (1.0 - smoothstep(0.75, 1.0, fold));
           c *= smoothstep(-4.9, -2.7, vL.z);                                      // into the dark, below the knuckle
-          c *= reveal;
+          c *= reveal * (1.0 - 0.62 * uDim * smoothstep(0.62, 1.7, length(vWP.xz)));
           gl_FragColor = vec4(c, 1.0);
         }`,
     }));
@@ -491,14 +525,20 @@ export async function buildCity({ pause, coarse }) {
 
   /* ---------------- the clock ---------------- */
   const badM = new THREE.Matrix4(), b0 = bld[BAD];
-  let lastBad = '';
+  let lastBad = '', fog = 0, up = 0.35;
   function update(q, T) {
     common.uT.value = T;
     // the city forms: light comes down, buildings rise from the middle out, lights follow
     // (the light no longer comes down as a floating cloud: the city now rises out of the headset's chip, js/now/xray.js)
     rain.visible = false;
     bU.uForm.value = seg(q, 0.0, 0.2);
-    lightU.uOn.value = seg(q, 0.04, 0.26);
+    // (out of the headset's die it is already lit in the middle: the light only has to spread)
+    lightU.uOn.value = fromDie ? 0.3 + 0.7 * seg(q, 0.0, 0.2) : seg(q, 0.04, 0.26);
+    // at the handover only the die shows, exactly as the X-ray left it; the city then comes up
+    // under it, and the die goes: a dissolve, with no frame that differs from the one before
+    lightU.uIn.value = fromDie ? smooth(seg(q, 0.0, 0.075)) : 1;
+    dieU.uA.value = fromDie ? 1 - smooth(seg(q, 0.03, 0.115)) : 0; dieMesh.visible = dieU.uA.value > 0.002;
+    gU.uPads.value = fromDie ? 1 - smooth(seg(q, 0.03, 0.16)) : 0;
     // the mistake: the block arrives crooked, sparks, a flicker, and the dark spreads from it
     const drop = ease(seg(q, 0.72, 0.75)), back = ease(seg(q, 0.855, 0.885)), drop2 = ease(seg(q, 0.885, 0.905));
     lightU.uBlack.value = ease(seg(q, 0.77, 0.84)) * (1 - ease(seg(q, 0.855, 0.885)));
@@ -507,10 +547,10 @@ export async function buildCity({ pause, coarse }) {
     const flk = Math.sin(Math.PI * seg(q, 0.75, 0.78));
     lightU.uFl.value = 1 - flk * (0.28 + 0.12 * Math.sin(T * 7.0) * Math.sin(T * 2.3));
     const crook = q < 0.885 ? 1 : 0, lift = q < 0.855 ? 1 - drop : q < 0.885 ? back : 1 - drop2;
-    const key = `${lift.toFixed(5)}|${crook}`;
+    const key = `${lift.toFixed(5)}|${crook}|${up}`;
     if (key !== lastBad) {   // only when it moves
       lastBad = key;
-      badM.compose(V(b0.x + 0.012 * crook, lift * 0.35, b0.z), Qn.setFromEuler(E.set(0, 0.45 * crook, 0)), V(b0.w, b0.h, b0.d));
+      badM.compose(V(b0.x + 0.012 * crook, lift * up, b0.z), Qn.setFromEuler(E.set(0, 0.45 * crook, 0)), V(b0.w, b0.h, b0.d));
       city.setMatrixAt(BAD, badM); city.instanceMatrix.clearUpdateRanges(); city.instanceMatrix.addUpdateRange(BAD * 16, 16); city.instanceMatrix.needsUpdate = true;
     }
     bU.uBadH.value = q < 0.715 ? 0 : 1;
@@ -521,9 +561,11 @@ export async function buildCity({ pause, coarse }) {
     // the finger forms out of the dark as we pull up, and goes as we come back down
     fingerU.uK.value = smooth(seg(q, 0.335, 0.43)) * (1 - smooth(seg(q, 0.62, 0.68)));
     fingerU.uGlow.value = lightU.uOn.value;
+    // as we come in to the chip the skin round it goes quiet, so the chip is the picture
+    fingerU.uDim.value = win(q, 0.46, 0.55, 0.62, 0.68);
     finger.visible = fingerU.uK.value > 0.001;
     // haze only when we are low among the buildings
-    common.uFog.value = 1.6 * win(q, 0.08, 0.16, 0.27, 0.33) + 0.5 * win(q, 0.66, 0.72, 0.86, 0.95);
+    fog = 1.6 * win(q, 0.08, 0.16, 0.27, 0.33) + 0.5 * win(q, 0.66, 0.72, 0.86, 0.95);
   }
 
   /* ---------------- the camera: one smooth path ----------------
@@ -546,11 +588,20 @@ export async function buildCity({ pause, coarse }) {
   const ch = [1, 2, 3, 4, 5, 6].map((c) => pchip(KEYS.map((k) => k[0]), KEYS.map((k) => k[c])));
   const tgt = V(0, 0, 0);
   function cameraAt(q, cam, fov, aspect) {
-    const az = ch[0](q), el = ch[1](q);
     // narrow screens stand further back, so the whole city (and the finger) fits across
     const fit = Math.max(1, (1.25 / Math.max(0.3, aspect)) * Math.tan(THREE.MathUtils.degToRad(17)) / Math.tan(THREE.MathUtils.degToRad(fov) / 2));
-    const dist = Math.exp(ch[2](q)) * lerp(1, fit, 0.85);
+    common.uFog.value = fog / lerp(1, fit, 0.85);   // (as clear on a phone, which stands further back, as on a wide screen)
+    up = aspect < 1 ? 0.2 : 0.35;                          // (on a phone the lifted block stays clear of the corner label)
+    let logD = ch[2](q) + Math.log(lerp(1, fit, 0.85));
     tgt.set(ch[3](q), ch[4](q), ch[5](q));
+    let az = ch[0](q), el = ch[1](q);
+    if (fromDie && q < 0.14) {
+      // it starts exactly where the dive into the die ended: square on, the same size on the
+      // screen; then tips over into the flight above the city
+      const k = 1 - smooth(seg(q, 0, 0.14)), d0 = 0.84 * DIE / Math.tan(THREE.MathUtils.degToRad(fov) / 2) + 0.002;
+      logD = lerp(logD, Math.log(d0), k); az = lerp(az, 0, k); el = lerp(el, 1.5607, k); tgt.multiplyScalar(1 - k);
+    }
+    const dist = Math.exp(logD);
     cam.position.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)).multiplyScalar(dist).add(tgt);
     cam.up.set(0, 1, 0); cam.lookAt(tgt);
     cam.near = Math.max(0.002, dist * 0.01); cam.far = dist * 40 + 10;
@@ -558,5 +609,5 @@ export async function buildCity({ pause, coarse }) {
   function setSize(halfHeightPx) { common.uH.value = halfHeightPx; }
   const rewindAt = (q) => win(q, 0.845, 0.855, 0.885, 0.895);
   function showAll() { group.traverse((o) => { o.visible = true; }); fingerU.uK.value = 1; }
-  return { group, update, cameraAt, setSize, rewindAt, brightAt, showAll };
+  return { group, update, cameraAt, setSize, setFromDie, rewindAt, brightAt, showAll };
 }

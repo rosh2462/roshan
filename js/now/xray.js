@@ -103,7 +103,7 @@ export async function buildXray({ quest, renderer, pause, coarse }) {
 
   // the shell, as glass: only its edges show, faintly, so the inside reads through it
   const A = (v = 0) => ({ value: v });
-  const shellU = { ...U, uA: A() }, partU = { ...U, uA: A() };
+  const shellU = { ...U, uA: A() }, partU = { ...U, uA: A() }, boardU = { ...U, uA: A() };
   const shellMat = xrayMaterial({ color: COLD, fill: 0.0, rim: 0.22, power: 3.2, uniforms: shellU });
   const shell = new THREE.Group();
   for (const m of meshes) {
@@ -198,7 +198,7 @@ export async function buildXray({ quest, renderer, pause, coarse }) {
   // the main board: its traces drawn in the shader, a fine circuit in the cold light, carrying gold signals
   const boardW = W * 0.5, boardH = H * 0.46;
   const boardMat = xrayMaterial({
-    color: COLD, fill: 0.025, rim: 0.2, power: 1.5, uniforms: U,
+    color: COLD, fill: 0.025, rim: 0.2, power: 1.5, uniforms: boardU,
     extra: `
         // traces: in each cell of a fine grid, a run along x or along y (or nothing), with vias at the ends
         vec2 uv = vW.xy / 0.0016;
@@ -317,11 +317,13 @@ export async function buildXray({ quest, renderer, pause, coarse }) {
     const scan = seg(s, 0.38, 0.56);
     U.uScan.value = scan <= 0 ? -1 : lerp(scanFrom, scanTo, ease(scan));
     q3.visible = lenses.visible = lights.visible = scan < 1;
-    const a = smooth(seg(s, 0.38, 0.44)) * (1 - smooth(seg(s, 0.95, 1.0)));
+    // (the die stays lit to the very end: the city, framed the same, takes over from it: js/now/city.js)
+    const a = smooth(seg(s, 0.38, 0.44));
     U.uA.value = a;
     // diving in, the glass and then the parts round the chip fall away, so it never whites out
     shellU.uA.value = a * (1 - smooth(seg(s, 0.62, 0.78)));
     partU.uA.value = a * (1 - smooth(seg(s, 0.74, 0.9)));
+    boardU.uA.value = a * (1 - smooth(seg(s, 0.86, 0.99)));
     shell.visible = inside.visible = U.uA.value > 0.002;
     fan.rotation.z = T * 3.0;
   }
@@ -371,7 +373,7 @@ export async function buildXray({ quest, renderer, pause, coarse }) {
     dive = seg(s, 0.6, 1.0);
     const d0 = lerp(dR, fitD * 0.64 * near, k);
     // the dive: an even fall in log distance, so it speeds up as it nears, and ends inside the die
-    const dEnd = socS * 0.42 / halfV;
+    const dEnd = socS * 0.42 / halfV + 0.0009;   // (from the die's own face)
     const dist = Math.exp(lerp(Math.log(d0), Math.log(dEnd), ease(dive)));
     const az = lerp(azR, -0.28, k) * (1 - ease(dive));
     const el = lerp(elR, 0.12, k) * (1 - ease(dive));

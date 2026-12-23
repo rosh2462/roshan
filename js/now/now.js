@@ -93,7 +93,7 @@ export async function startNow({ canvas, stage, state, ui, quest, pause = nextFr
      chapter is the X-ray's, the rest the city's (whose clock then starts inside that chip). */
   let xr = null;
   if (quest) { try { xr = await buildXray({ quest, renderer, pause, coarse }); scene.add(xr.group); } catch (err) { console.warn('Now chapter: no X-ray —', err); xr = null; } }
-  const XS = xr ? 0.34 : 0;
+  cw.setFromDie(!!xr);
   mark('xray'); await pause();
 
   /* post: a light glow, the grade, tone mapping, FXAA (js/now/post.js) */
@@ -104,11 +104,30 @@ export async function startNow({ canvas, stage, state, ui, quest, pause = nextFr
   let VW = 1, VH = 1;
 
   /* ---------------- the words: one short line at a time ---------------- */
-  const R = (q) => XS + (1 - XS) * q / Q_END;
-  // the X-ray's lines, on its own clock s (0..1 over the first XS of the chapter)
-  const XL = [[0.35, 0.39, 0.5, 0.54], [0.6, 0.64, 0.74, 0.78], [0.81, 0.84, 0.93, 0.97]];
+  /* One clock for the whole chapter: c = s through the X-ray (0..1), then 1 + q through the
+     city. PACE says where it is after so many screens of scrolling (of PACE_LEN), so the
+     story can linger on what matters (the job, the reveal, the mistake and its undoing) and
+     pass quickly over the travel between. The picture and the words both run on c: they
+     slow down and speed up together, and can't drift apart. */
+  const PACE_LEN = 9.5;
+  const PACE = [
+    [0.45, 0], [1.75, 0.34],                  // out of the lens; round to the front as the title goes
+    [2.3, 0.6], [3.1, 0.935], [3.23, 1.03],   // the scan; the dive into its chip, and straight on through (both sides ease to a stop there)
+    [3.65, 1.135], [4.25, 1.27],              // the city wakes; low between the towers
+    [5.05, 1.4], [5.45, 1.47],                // up to a fingertip, and a moment there
+    [5.9, 1.55], [6.3, 1.64], [6.7, 1.71],    // the chip; back down over the city
+    [7.05, 1.75], [7.55, 1.84], [7.75, 1.855],// the mistake, the dark, held
+    [8.15, 1.905], [8.6, 2], [9.5, 1 + Q_END],// the rewind; rising over the lit city
+  ];
+  const pace = xr ? pchip(PACE.map((k) => k[0] / PACE_LEN), PACE.map((k) => k[1]), 0.4, 0)
+    : (() => {   // without the headset the city has the chapter to itself
+      const keys = [[3.23, 1], ...PACE.filter((k) => k[1] > 1.1)], a = keys[0][0], b = PACE_LEN - a;
+      return pchip(keys.map((k) => 0.1 + 0.9 * (k[0] - a) / b), keys.map((k) => k[1]), 0.4, 0);
+    })();
+  // the X-ray's lines, on s
+  const XL = [[0.33, 0.37, 0.48, 0.52], [0.58, 0.62, 0.73, 0.76], [0.77, 0.8, 0.91, 0.95]];
   // the last line comes up as the camera rises, and stays to the end of the chapter
-  const CARDS = [...(xr ? XL.map((w) => w.map((s) => s * XS)) : []), ...LINES.map((w) => w.map(R)), [R(1.0), R(1.035), 1.2, 1.3]];
+  const CARDS = [...(xr ? XL : []), ...LINES.map((w) => w.map((q) => 1 + q)), [2, 2.03, 9, 10]];
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const split = (el) => {
     for (const n of [...el.childNodes]) {
@@ -131,8 +150,7 @@ export async function startNow({ canvas, stage, state, ui, quest, pause = nextFr
   const view = { t: 0 };
   function render() {
     const p = clamp(state.progress || 0), T = view.t;
-    const inX = xr && p < XS, s = XS ? clamp(p / XS) : 1;
-    const q = Math.max(0, (p - XS) / (1 - XS)) * Q_END;
+    const c = pace(p), inX = !!xr && c < 1, s = clamp(c), q = clamp(c - 1, 0, Q_END);
     const fov = VW / VH < 1 ? 50 : 34;
     CWG.visible = !inX;
     if (xr) xr.group.visible = !!inX;
@@ -143,7 +161,9 @@ export async function startNow({ canvas, stage, state, ui, quest, pause = nextFr
     } else {
       cw.update(Math.min(q, 1), T);
       cw.cameraAt(q, camera, fov, VW / VH);
-      post.setGlow(0.55, 0.5, 0.5);
+      // (the glow settles from the X-ray's to the city's while the die becomes the city)
+      const g = xr ? 1 - smooth(seg(q, 0, 0.1)) : 0;
+      post.setGlow(lerp(0.55, 0.7, g), lerp(0.5, 0.55, g), lerp(0.5, 0.42, g));
     }
     camera.fov = fov; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
     post.uniforms.uRew.value = inX ? 0 : cw.rewindAt(q); post.uniforms.uT.value = T;
@@ -158,18 +178,18 @@ export async function startNow({ canvas, stage, state, ui, quest, pause = nextFr
       let any = 0;
       lines.forEach((ln, i) => {
         const w = CARDS[i]; if (!w) return;
-        const tIn = seg(p, w[0], w[1]), tOut = seg(p, w[2], w[3]);
+        const tIn = seg(c, w[0], w[1]), tOut = seg(c, w[2], w[3]);
         ln.sIn += (tIn - ln.sIn) * k; ln.sOut += (tOut - ln.sOut) * k;
         if (Math.abs(tIn - ln.sIn) < 1e-3) ln.sIn = tIn;
         if (Math.abs(tOut - ln.sOut) < 1e-3) ln.sOut = tOut;
         const v = smooth(ln.sIn) * (1 - smooth(ln.sOut));
         if (v > any) any = v;
-        const key = `${ln.sIn.toFixed(3)}|${ln.sOut.toFixed(3)}|${(v > 0 ? seg(p, w[1], w[2]) : 0).toFixed(3)}`;
+        const key = `${ln.sIn.toFixed(3)}|${ln.sOut.toFixed(3)}|${(v > 0 ? seg(c, w[1], Math.min(1 + Q_END, w[2])) : 0).toFixed(3)}`;
         if (key === ln.last) return;
         ln.last = key;
         ln.card.style.opacity = v > 0.001 ? '1' : '0';
         if (v <= 0.001) return;
-        ln.card.style.transform = reduce ? '' : `translate3d(0, ${((0.5 - seg(p, w[1], Math.min(1, w[2]))) * 10).toFixed(1)}px, 0)`;
+        ln.card.style.transform = reduce ? '' : `translate3d(0, ${((0.5 - seg(c, w[1], Math.min(1 + Q_END, w[2]))) * 10).toFixed(1)}px, 0)`;
         const n = ln.words.length;
         ln.words.forEach((el, j) => {
           const st = (j / Math.max(1, n)) * 0.45;

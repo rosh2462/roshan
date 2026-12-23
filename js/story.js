@@ -101,7 +101,7 @@
       // The display now covers the viewport. The stage beneath it has the
       // same black surface, so release the bridge without another fade.
       tl.set(portraitHandoff.layer, { autoAlpha: 0 }, 0.016);
-    } else {
+    } else if (!(compact && scene.id === 'chapter-now')) {   // (on phones chapter 06 arrives already lit: its build)
       gsap.set(stage, { autoAlpha: 0 });
       // (Creative works takes a little longer, so the lab dims under its
       // spotlight coming up: a crossfade, never a cut)
@@ -427,27 +427,34 @@
    * that turns out to be a microchip, a mistake that puts its lights out, a
    * rewind), and the camera rises over the whole lit city: a flight simulator,
    * for chips. Real-time 3D (js/now/), driven by one number written here.
-   * NOW_FROM..NOW_TO is the stretch of the chapter the scene's clock spans.
+   * The scene's own pacing (js/now/now.js, PACE) says where the story lingers.
    */
-  const NOW_FROM = 0.06;
-  const NOW_TO = 0.94;
   const NOW = {
     id: 'chapter-now',
-    transitions: [[0, 0.051], [0.94, 1]],
-    build(tl, { $ }) {
+    transitions: [[0, 0.062], [0.955, 1]],
+    build(tl, { $, compact }) {
       const state = (window.NowState = window.NowState || { progress: 0, reveal: 0, visible: false });
-      state.from = NOW_FROM;
-      state.to = NOW_TO;
       state.progress = 0;
       const scene = $('.now-scene');
       const section = document.getElementById('chapter-now');
       // The slate comes up over the dark as the light begins to come down behind it.
       // (each line is fully up before any of them starts to go)
-      slateBeats(tl, $, { at: 0.004, dockAt: 0.14 });
-      tl.fromTo(state, { progress: 0 }, { progress: 1, duration: NOW_TO - NOW_FROM, ease: 'none', immediateRender: false }, NOW_FROM);
-      tl.to([scene, $('.now-cards'), $('.slate-dock')], { opacity: 0, duration: 0.045, ease: 'power1.in' }, 0.955);
-      // ... flying on into the city as it goes dark, rather than just fading
-      tl.fromTo(scene, { scale: 1 }, { scale: 1.45, duration: 0.06, ease: 'power2.in', immediateRender: false }, 0.94);
+      slateBeats(tl, $, { at: 0.004, dockAt: 0.125, duration: 0.03, stagger: 0.01 });
+      tl.fromTo(state, { progress: 0 }, { progress: 1, duration: 1, ease: 'none', immediateRender: false }, 0);
+      if (compact) {
+        // Phones: Contact follows in the page's ordinary flow. The lit city goes up with the page,
+        // its light sinking as Contact's dust rises under it, so no empty black screen comes between.
+        const out = { trigger: section, start: 'bottom bottom', end: () => `bottom ${innerHeight * 0.3}px`, scrub: true, invalidateOnRefresh: true };
+        // ... and it arrives the same way: the dust is already streaming as Education leaves.
+        gsap.fromTo($('.now-canvas'), { opacity: 0 }, { opacity: 1, ease: 'none', scrollTrigger: {
+          trigger: section, start: 'top 85%', end: 'top 25%', scrub: true, invalidateOnRefresh: true } });
+        gsap.fromTo($('.now-scene'), { opacity: 1 }, { opacity: 0, ease: 'none', immediateRender: false, scrollTrigger: out });
+        tl.to($('.slate-dock'), { opacity: 0, duration: 0.03 }, 0.97);
+      } else {
+        tl.to([scene, $('.now-cards'), $('.slate-dock')], { opacity: 0, duration: 0.032, ease: 'power1.in' }, 0.968);
+        // ... flying on into the city as it goes dark, rather than just fading
+        tl.fromTo(scene, { scale: 1 }, { scale: 1.45, duration: 0.045, ease: 'power2.in', immediateRender: false }, 0.955);
+      }
       // Draw only while the chapter is on screen.
       ScrollTrigger.create({
         trigger: section, start: 'top bottom', end: 'bottom top',

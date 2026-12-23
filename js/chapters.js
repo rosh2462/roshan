@@ -528,12 +528,12 @@
   // The slate: the chapter's title card, which then docks into the corner
   // so the company and role stay on screen for the rest of the chapter.
   // Shared by every chapter, so each is introduced the same way.
-  function slateBeats(tl, $, { at, dockAt }) {
+  function slateBeats(tl, $, { at, dockAt, duration = 0.05, stagger = 0.018 }) {
     const lines = [$('.slate-index'), $('.slate-org'), $('.slate-role'), $('.slate-lede')];
     const dock = $('.slate-dock');
     gsap.set(lines, { opacity: 0, y: 16 });
     gsap.set(dock, { opacity: 0, x: -8 });
-    tl.to(lines, { opacity: 1, y: 0, duration: 0.05, stagger: 0.018, ease: 'power2.out' }, at)
+    tl.to(lines, { opacity: 1, y: 0, duration, stagger, ease: 'power2.out' }, at)
       .to(lines, { opacity: 0, y: -10, duration: 0.03, ease: 'power1.in' }, dockAt - 0.02)
       .to(dock, { opacity: 1, x: 0, duration: 0.03, ease: 'power2.out' }, dockAt);
     return dock;

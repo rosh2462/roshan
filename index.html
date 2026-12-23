@@ -33,7 +33,7 @@
       window.OpeningActive = true; window.HeroHold = true; window.HeroFromOpening = true;
       // what it needs, fetched from the start
       const pre = (href, as) => { const l = document.createElement('link'); l.rel = 'preload'; l.as = as; l.href = href; if (as === 'fetch') l.crossOrigin = 'anonymous'; document.head.appendChild(l); };
-      pre('js/lab/lab.bundle.js?v=108', 'script');
+      pre('js/lab/lab.bundle.js?v=109', 'script');
       if (location.protocol !== 'file:') pre('assets/now/quest3.glb?v=2', 'fetch');
     } catch (e) { /* storage refused: no opening */ }
   })();
@@ -78,7 +78,7 @@
   }
 </script>
 <link id="portfolioFonts" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="css/style.css?v=186" />
+<link rel="stylesheet" href="css/style.css?v=187" />
 <link rel="stylesheet" href="css/portrait-mask.css?v=8" />
 <link rel="stylesheet" href="css/bmw-bridge.css?v=5" />
 <link rel="stylesheet" href="css/hero-particles.css?v=17" />
@@ -800,7 +800,7 @@
          (js/now/), driven by js/story.js (NOW). Without it, the words below
          still read as a page. -->
     <section class="story story--now" id="chapter-now">
-      <span class="scene-anchor" id="now" style="--at: calc(var(--stage-h) * 0.4)"></span>
+      <span class="scene-anchor" id="now" style="--at: calc(var(--stage-h) * 0.8)"></span>
       <div class="story-stage">
         <div class="now-scene">
           <canvas class="now-canvas" aria-label="A VR headset seen as an X-ray, its boards, wiring and chips; the camera dives into its main chip, which is a city of light at night on a fingertip."></canvas>
@@ -822,8 +822,7 @@
           <p class="now-card now-card--x">Let’s go inside one.</p>
           <p class="now-card">Imagine a city…</p>
           <p class="now-card">…smaller than your fingernail.</p>
-          <p class="now-card">It’s a microchip.</p>
-          <p class="now-card">Your phone runs on one.</p>
+          <p class="now-card">It’s a microchip.<small>Your phone runs on one.</small></p>
           <p class="now-card">Building them takes years of training.</p>
           <p class="now-card">One mistake, and the lights go out.</p>
           <p class="now-card">In VR, you can undo it.</p>
@@ -993,16 +992,16 @@
   <script src="js/hero-intro.js?v=52" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js" defer></script>
-  <script src="js/chapters.js?v=86" defer></script>
-  <script src="js/story.js?v=82" defer></script>
+  <script src="js/chapters.js?v=87" defer></script>
+  <script src="js/story.js?v=83" defer></script>
   <script src="js/contact-light.js?v=6" defer></script>
   <script src="js/works.js?v=9" defer></script>
   <script src="js/dial-feel.js?v=5" defer></script>
   <script src="js/court.js?v=1" defer></script>
   <script src="js/quick.js?v=2" defer></script>
-  <script src="js/dial.js?v=12" defer></script>
-  <script src="js/face/boot.js?v=94" defer></script>
-  <script src="js/opening.js?v=47" defer></script>
+  <script src="js/dial.js?v=13" defer></script>
+  <script src="js/face/boot.js?v=95" defer></script>
+  <script src="js/opening.js?v=48" defer></script>
   <script src="js/bmw/boot.js?v=10" defer></script>
   <script src="js/bmw/goggles.js?v=21" defer></script>
   <script src="js/bmw-smoke.js?v=53" defer></script>
@@ -1011,7 +1010,7 @@
   <!-- The HiWi lab (chapter 03, scene B) is real-time 3D. boot.js is tiny; it
        loads js/lab/lab.bundle.js (the lab + three.js, one classic script)
        only once the visitor nears that chapter. -->
-  <script src="js/lab/boot.js?v=94" defer></script>
-  <script src="js/now/boot.js?v=52" defer></script>
+  <script src="js/lab/boot.js?v=95" defer></script>
+  <script src="js/now/boot.js?v=53" defer></script>
 </body>
 </html>
