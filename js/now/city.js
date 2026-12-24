@@ -4,8 +4,10 @@
  *   the camera pulls up: the whole city sits on a fingernail       "…smaller than your fingernail."
  *   from above: a square with gold contacts                        "It's a microchip." (Your phone runs on one.)
  *   back over the city                                             "Building them takes years of training."
- *   one block lands crooked; the lights go out from it             "One mistake, and the lights go out."
- *   a rewind; it lands straight; the lights come back              "In VR, you can undo it."
+ *   one block falters and dies; the blackout runs out from it      "One mistake, and the lights go out."
+ *     block by block, as a power cut does
+ *   a rewind; the lights come back                                 "In VR, you can undo it."
+ *     (touch the dark city and it is you who undoes it: the light runs out from your finger)
  *   the camera rises over the whole lit city                       "A flight simulator, for chips."
  *
  * Built the way the HiWi lab is: nothing to download (every building, window,
@@ -69,17 +71,37 @@ export const LINES = [
 const brightAt = (q) => clamp(0.35 + 0.55 * win(q, 0.1, 0.18, 0.28, 0.34) + 0.35 * win(q, 0.66, 0.72, 0.77, 0.8) + 0.5 * win(q, 0.48, 0.52, 0.61, 0.64) + 0.4 * smooth(seg(q, 0.92, 0.98)));
 
 /* where everything shares its light from: the wave that turns the city on, the blackout and the relight */
-const LIGHT_UNI = 'uniform float uOn, uBlack, uRe, uFl, uIn; uniform vec2 uBad;';
+const LIGHT_UNI = 'uniform float uOn, uBlack, uRe, uFl, uIn, uWakeR, uReach, uEdge, uJit, uNB, uSick; uniform vec2 uBad, uFrom; uniform vec3 uWake[6];';
 const LIGHT_FN = `
+  // the blackout, 0 lit to 1 dark: a power cut, so whole blocks drop out together, outwards
+  // from the block that failed, some holding on a moment longer than their neighbours
+  float darkAt(vec2 p) {
+    vec2 id = floor((p + 0.5) * uNB);
+    float d = length(mix(p, (id + 0.5) / uNB - 0.5, 0.85) - uBad) + 0.13 * fract(sin(dot(id, vec2(27.7, 113.9))) * 2751.3);
+    return smoothstep(d - 0.012, d + 0.012, uBlack * 1.08 - 0.04);
+  }
   float cityLight(vec2 p) {
-    float r = length(p), d = length(p - uBad);
+    float r = length(p);
     float on = smoothstep(r - 0.05, r + 0.03, uOn * 0.95);
-    float off = smoothstep(d - 0.03, d + 0.03, uBlack);
-    float re = smoothstep(d - 0.03, d + 0.03, uRe);
-    return max(on * (1.0 - off), re * 1.1) * uFl;
+    // (uSick: how well the block that fails first is holding, 1 to 0)
+    float off = max(darkAt(p), (1.0 - uSick) * (1.0 - step(0.5, length(floor((p + 0.5) * uNB) - floor((uBad + 0.5) * uNB)))));
+    // the light coming back: out from uFrom (the block, or where the visitor touched), each
+    // block of the city a moment sooner or later than the next, brightest where it has just arrived
+    vec2 id = floor((p + 0.5) * uNB);
+    float f = length(p - uFrom) + uJit * 0.09 * fract(sin(dot(id, vec2(41.3, 289.1))) * 4375.5);
+    float rad = uRe * (uReach + 0.03) - 0.03;
+    float re = smoothstep(f - 0.03, f + 0.03, rad) * (1.1 + 1.3 * uEdge * exp(-max(0.0, rad - f) * 8.0));
+    return max(on * (1.0 - off), re) * uFl;
+  }
+  // in the blackout, the visitor's own light: how awake the city is round where they touch it (0..1)
+  float wakeAt(vec2 p) {
+    if (uBlack < 0.01 || uWakeR <= 0.0) return 0.0;
+    float w = 0.0;
+    for (int i = 0; i < 6; i++) { float d = length(p - uWake[i].xy) / uWakeR; w = max(w, uWake[i].z * (1.0 - smoothstep(0.1, 1.0, d))); }
+    return w * darkAt(p);
   }
   // the haze is lit by the city: warm while it is on, a cold trace of night when it goes dark
-  vec3 haze() { return mix(vec3(0.09, 0.07, 0.06) * (0.3 + 0.7 * uOn), vec3(0.012, 0.016, 0.026), uBlack); }
+  vec3 haze() { return mix(vec3(0.09, 0.07, 0.06) * (0.3 + 0.7 * uOn), vec3(0.012, 0.016, 0.026), uBlack * (1.0 - uRe)); }
   float hash3(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }`;
 // value noise, for skin and the like
 const NOISE_FN = `
@@ -92,7 +114,9 @@ const NOISE_FN = `
 
 export async function buildCity({ pause, coarse }) {
   const group = new THREE.Group(); group.visible = false;
-  const lightU = { uOn: { value: 0 }, uBlack: { value: 0 }, uRe: { value: 0 }, uFl: { value: 1 }, uIn: { value: 1 }, uBad: { value: new THREE.Vector2() } };
+  const lightU = { uOn: { value: 0 }, uBlack: { value: 0 }, uRe: { value: 0 }, uFl: { value: 1 }, uIn: { value: 1 }, uBad: { value: new THREE.Vector2() },
+    uFrom: { value: new THREE.Vector2() }, uSick: { value: 1 }, uReach: { value: 0.97 }, uEdge: { value: 0 }, uJit: { value: 0 }, uNB: { value: coarse ? 9 : 11 },
+    uWakeR: { value: 0 }, uWake: { value: Array.from({ length: 6 }, () => V(0, 0, 0)) } };
   const common = { uT: { value: 0 }, uH: { value: 400 }, uFog: { value: 0 } };
 
   /* ---------------- the plan: blocks, parks, buildings, their upper tiers and rooftop plant ---------------- */
@@ -120,9 +144,8 @@ export async function buildCity({ pause, coarse }) {
     }
   }
   const BAD = bld.reduce((b, c, i) => (Math.hypot(c.x - 0.06, c.z + 0.04) < Math.hypot(bld[b].x - 0.06, bld[b].z + 0.04) ? i : b), 0);
-  bld[BAD].h = 0.075; lightU.uBad.value.set(bld[BAD].x, bld[BAD].z);
-  bld.forEach((b, i) => {
-    if (i === BAD) return;
+  bld[BAD].h = 0.085; lightU.uBad.value.set(bld[BAD].x, bld[BAD].z); lightU.uFrom.value.copy(lightU.uBad.value);
+  bld.forEach((b) => {
     const k = b.k;
     // towers step back as they rise, and the tallest carry a spire
     if (b.h > 0.04 && rand(k * 11.3) > 0.35) {
@@ -142,27 +165,26 @@ export async function buildCity({ pause, coarse }) {
   /* ---------------- the buildings: one shader for blocks, tiers and plant ----------------
    * per instance: aB = (x, z, r, style), aY = (base height, kind: 0 building, 1 plant, 2 spire, lit share) */
   const box = new THREE.BoxGeometry(1, 1, 1); box.translate(0, 0.5, 0); box.deleteAttribute('uv');
-  const bU = { ...lightU, ...common, uForm: { value: 0 }, uBadL: { value: 0 }, uBadH: { value: 0 } };
+  const bU = { ...lightU, ...common, uForm: { value: 0 } };
   const bMat = new THREE.ShaderMaterial({
     uniforms: bU,
-    vertexShader: `attribute vec4 aB; attribute vec4 aY; uniform float uForm, uBadH;
-      varying vec3 vWP; varying vec3 vN; varying vec4 vB; varying vec4 vY; varying float vBad; varying vec3 vLoc;
+    vertexShader: `attribute vec4 aB; attribute vec4 aY; uniform float uForm;
+      varying vec3 vWP; varying vec3 vN; varying vec4 vB; varying vec4 vY; varying vec3 vLoc;
       void main() {
         float r = length(aB.xy);
         float rise = clamp((uForm * 1.8 - (r / 0.72) * 0.8 - fract(abs(aB.z) * 7.31) * 0.15) / 0.35, 0.0, 1.0);
         rise = rise * rise * (3.0 - 2.0 * rise);
-        vBad = step(aB.z, -0.5);
-        rise = max(1e-4, mix(rise, uBadH, vBad));
+        rise = max(1e-4, rise);
         vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
         wp.y *= rise;                                   // the whole stack grows from the street
         vWP = wp.xyz; vN = normalize(mat3(modelMatrix * instanceMatrix) * normal); vB = aB; vY = aY; vLoc = position;
         gl_Position = projectionMatrix * viewMatrix * wp;
       }`,
     fragmentShader: `${LIGHT_UNI} ${LIGHT_FN}
-      uniform float uT, uFog, uBadL; varying vec3 vWP; varying vec3 vN; varying vec4 vB; varying vec4 vY; varying float vBad; varying vec3 vLoc;
+      uniform float uT, uFog; varying vec3 vWP; varying vec3 vN; varying vec4 vB; varying vec4 vY; varying vec3 vLoc;
       void main() {
         vec3 n = normalize(vN);
-        float L = mix(cityLight(vWP.xz), uBadL, vBad);
+        float L = cityLight(vWP.xz);
         float side = 1.0 - step(0.5, abs(n.y)), roof = (1.0 - side) * step(0.0, n.y);
         vec3 V = normalize(cameraPosition - vWP);
         float style = vB.w, kind = vY.y;
@@ -187,6 +209,9 @@ export async function buildCity({ pause, coarse }) {
           vec3 warm = mix(vec3(1.0, 0.72, 0.42), vec3(0.74, 0.86, 1.0), step(0.9, hash3(vec3(cellU, floor(v), 3.0 + vB.z))));
           warm = mix(warm, vec3(1.0, 0.86, 0.66), step(1.5, style) * 0.5);
           c += warm * w * lit * side * L * (0.34 + 0.38 * fract(hw * 13.0));
+          // someone is up: windows come on one by one, each at its own moment, nearest first
+          float wk = wakeAt(vWP.xz) * (1.0 - min(L, 1.0)), at = fract(hw * 57.0) * 0.7;
+          c += mix(warm, vec3(1.0, 0.7, 0.38), 0.75) * w * max(lit, step(0.45, hw)) * side * smoothstep(at, at + 0.12, wk) * (0.6 + 0.6 * fract(hw * 13.0));
           // mullions and a parapet line at the top
           c *= 1.0 - 0.25 * side * step(0.9, fract(u * 0.125)) * step(1.5, style);
           c += vec3(0.05, 0.05, 0.06) * side * smoothstep(0.985, 1.0, vLoc.y);
@@ -218,8 +243,8 @@ export async function buildCity({ pause, coarse }) {
     group.add(m); return m;
   }
   const style = (r) => (r < 0.45 ? 0 : r < 0.75 ? 1 : 2);
-  const city = instanced(bld,
-    (b, i) => [b.x, b.z, i === BAD ? -1 : b.r, style(rand(b.k * 21.7))],
+  instanced(bld,
+    (b, i) => [b.x, b.z, b.r, style(rand(b.k * 21.7))],
     (b) => [0, 0, 0, 0.28 + rand(b.k * 22.3) * 0.3],
     (b) => M.compose(V(b.x, 0, b.z), Qn.identity(), V(b.w, b.h, b.d)));
   instanced(tiers, (t) => [t.x, t.z, t.r, style(rand(t.r * 99))], (t) => [t.y, 0, 0, 0.3 + t.r * 0.3], (t) => M.compose(V(t.x, t.y, t.z), Qn.identity(), V(t.w, t.h, t.d)));
@@ -253,7 +278,7 @@ export async function buildCity({ pause, coarse }) {
     fragmentShader: `${LIGHT_UNI} ${LIGHT_FN}
       uniform float uT, uFog, uChip, uPads; uniform vec2 uParks[6]; varying vec3 vWP;
       void main() {
-        vec2 p = vWP.xz; float L = cityLight(p);
+        vec2 p = vWP.xz; float L = max(cityLight(p), 0.8 * wakeAt(p));   // (and the street lamps under them)
         vec2 q = (p + 0.5) * ${NB}.0, g = fract(q), gw = fwidth(q), id = floor(q);
         float sw = ${(ST / 2).toFixed(3)};
         float m = max(abs(p.x), abs(p.y)), fm = fwidth(m);
@@ -506,27 +531,24 @@ export async function buildCity({ pause, coarse }) {
   }
   await pause();
 
-  /* sparks where the crooked block lands */
-  const NS = 260;
-  const sparkU = { uT: { value: 0 }, uP: { value: V(bld[BAD].x, 0, bld[BAD].z) }, uH: common.uH };
-  const sparks = (() => {
-    const v = new Float32Array(NS * 3); for (let i = 0; i < NS; i++) { const a = rand(i) * 6.283, s = 0.2 + rand(i + 3) * 0.6; v.set([Math.cos(a) * s, 0.4 + rand(i + 7) * 0.8, Math.sin(a) * s], i * 3); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NS * 3), 3)); g.setAttribute('aV', new THREE.BufferAttribute(v, 3));
-    const m = new THREE.Points(g, new THREE.ShaderMaterial({
-      uniforms: sparkU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-      vertexShader: `attribute vec3 aV; uniform float uT, uH; uniform vec3 uP; varying float vA; ${POINT_VS}
-        void main(){ float t = uT * (0.6 + 0.4 * fract(aV.x * 13.7)); vec3 p = uP + vec3(0.0, 0.03, 0.0) + aV * t * 0.12 - vec3(0.0, 1.0, 0.0) * t * t * 0.1;
-          vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv; vA = (1.0 - t) * step(0.001, uT) * step(uT, 0.999);
-          vA *= softPoint(min(0.004 * projectionMatrix[1][1] * uH / -mv.z, 6.0), 0.42); }`,
-      fragmentShader: `varying float vA; ${POINT_FS} void main(){ float a = vA * softPointA(); if (a < 0.003) discard; gl_FragColor = vec4(vec3(1.0, 0.5, 0.2) * a * 2.0, 1.0); }`,
-    }));
-    m.frustumCulled = false; group.add(m); return m;
-  })();
-
   /* ---------------- the clock ---------------- */
-  const badM = new THREE.Matrix4(), b0 = bld[BAD];
-  let lastBad = '', fog = 0, up = 0.35;
-  function update(q, T) {
+  let fog = 0;
+  /* The visitor's undo. Touching the dark city starts it, and from there it runs on its own
+     clock (t, seconds) while the scroll goes on moving the camera; whichever of the two is
+     further along is what shows, so neither ever holds the other back. Going back up past the
+     mistake lets it go (k falls to 0), ready to happen again. */
+  const undo = { on: false, t: 0, k: 0, q0: 0, black: 1 };
+  const storyT = pchip([0, 0.3, 1.3, 1.9, 2.5], [0.845, 0.855, 0.885, 0.905, 0.93]);     // the story: the rewind, and on
+  const wordsT = pchip([0, 0.55, 1.6, 2.3], [0.845, 0.857, 0.859, 0.88]);                 // the words: after it, not before
+  const ahead = (q, f) => q + Math.max(0, f(undo.t) - q) * undo.k;
+  function tickUndo(q, dt) {
+    if (undo.on && q < 0.765) undo.on = false;
+    if (undo.on) { undo.t += dt; undo.k = 1; } else undo.k = Math.max(0, undo.k - dt / 0.6);
+  }
+  const spread = (q) => Math.max(smooth(clamp(undo.t / 3.4)), smooth(seg(q, undo.q0, 0.965)));
+  const sick = pchip([0.728, 0.735, 0.741, 0.747, 0.753, 0.758, 0.764], [1, 0.3, 0.95, 0.12, 0.75, 0.6, 0]);
+  function update(q0, T) {
+    const q = ahead(q0, storyT);
     common.uT.value = T;
     // the city forms: light comes down, buildings rise from the middle out, lights follow
     // (the light no longer comes down as a floating cloud: the city now rises out of the headset's chip, js/now/xray.js)
@@ -539,23 +561,17 @@ export async function buildCity({ pause, coarse }) {
     lightU.uIn.value = fromDie ? smooth(seg(q, 0.0, 0.075)) : 1;
     dieU.uA.value = fromDie ? 1 - smooth(seg(q, 0.03, 0.115)) : 0; dieMesh.visible = dieU.uA.value > 0.002;
     gU.uPads.value = fromDie ? 1 - smooth(seg(q, 0.03, 0.16)) : 0;
-    // the mistake: the block arrives crooked, sparks, a flicker, and the dark spreads from it
-    const drop = ease(seg(q, 0.72, 0.75)), back = ease(seg(q, 0.855, 0.885)), drop2 = ease(seg(q, 0.885, 0.905));
-    lightU.uBlack.value = ease(seg(q, 0.77, 0.84)) * (1 - ease(seg(q, 0.855, 0.885)));
+    // the mistake: one block's lights falter, catch, and die; then the dark runs out from it
+    lightU.uSick.value = q < 0.8 ? sick(q) : smooth(seg(q, 0.88, 0.892));
+    lightU.uBlack.value = seg(q, 0.768, 0.83) ** 1.35 * (1 - ease(seg(q, 0.855, 0.885)));
     lightU.uRe.value = ease(seg(q, 0.905, 0.98));
-    // (a soft brown-out as it lands, the lights sagging and catching, not a strobe)
-    const flk = Math.sin(Math.PI * seg(q, 0.75, 0.78));
-    lightU.uFl.value = 1 - flk * (0.28 + 0.12 * Math.sin(T * 7.0) * Math.sin(T * 2.3));
-    const crook = q < 0.885 ? 1 : 0, lift = q < 0.855 ? 1 - drop : q < 0.885 ? back : 1 - drop2;
-    const key = `${lift.toFixed(5)}|${crook}|${up}`;
-    if (key !== lastBad) {   // only when it moves
-      lastBad = key;
-      badM.compose(V(b0.x + 0.012 * crook, lift * up, b0.z), Qn.setFromEuler(E.set(0, 0.45 * crook, 0)), V(b0.w, b0.h, b0.d));
-      city.setMatrixAt(BAD, badM); city.instanceMatrix.clearUpdateRanges(); city.instanceMatrix.addUpdateRange(BAD * 16, 16); city.instanceMatrix.needsUpdate = true;
-    }
-    bU.uBadH.value = q < 0.715 ? 0 : 1;
-    bU.uBadL.value = q < 0.72 ? 0 : q < 0.75 ? 0.4 : q < 0.905 ? 0 : smooth(seg(q, 0.905, 0.93)) * 1.1;
-    sparkU.uT.value = seg(q, 0.745, 0.79); sparks.visible = q > 0.745 && q < 0.79;
+    if (undo.k > 0) {   // the dark stays where it was, and the light runs out over it from the finger
+      const s = spread(q0);
+      lightU.uRe.value = s * smooth(undo.k); lightU.uEdge.value = undo.k * (1 - smooth(seg(s, 0.75, 1)));
+      lightU.uBlack.value = undo.on ? undo.black * (s < 1 ? 1 : 0) : seg(q0, 0.768, 0.83) ** 1.35;
+    } else if (lightU.uJit.value) { lightU.uJit.value = 0; lightU.uEdge.value = 0; lightU.uReach.value = 0.97; lightU.uFrom.value.copy(lightU.uBad.value); }
+    // (the whole city sags once as it goes, and catches: a brown-out, not a strobe)
+    lightU.uFl.value = 1 - 0.3 * win(q, 0.76, 0.766, 0.768, 0.782);
     // the chip: its contacts catch a sweep of light while it is named
     gU.uChip.value = win(q, 0.44, 0.52, 0.6, 0.66);
     // the finger forms out of the dark as we pull up, and goes as we come back down
@@ -588,10 +604,11 @@ export async function buildCity({ pause, coarse }) {
   const ch = [1, 2, 3, 4, 5, 6].map((c) => pchip(KEYS.map((k) => k[0]), KEYS.map((k) => k[c])));
   const tgt = V(0, 0, 0);
   function cameraAt(q, cam, fov, aspect) {
+    // as the visitor's light spreads the camera draws back to take it in (and the scroll meets it further on)
+    if (undo.k > 0) q += 0.1 * smooth(clamp(undo.t / 3.9)) * smooth(undo.k) * (1 - seg(q, 0.85, 1));
     // narrow screens stand further back, so the whole city (and the finger) fits across
     const fit = Math.max(1, (1.25 / Math.max(0.3, aspect)) * Math.tan(THREE.MathUtils.degToRad(17)) / Math.tan(THREE.MathUtils.degToRad(fov) / 2));
     common.uFog.value = fog / lerp(1, fit, 0.85);   // (as clear on a phone, which stands further back, as on a wide screen)
-    up = aspect < 1 ? 0.2 : 0.35;                          // (on a phone the lifted block stays clear of the corner label)
     let logD = ch[2](q) + Math.log(lerp(1, fit, 0.85));
     tgt.set(ch[3](q), ch[4](q), ch[5](q));
     let az = ch[0](q), el = ch[1](q);
@@ -606,8 +623,40 @@ export async function buildCity({ pause, coarse }) {
     cam.up.set(0, 1, 0); cam.lookAt(tgt);
     cam.near = Math.max(0.002, dist * 0.01); cam.far = dist * 40 + 10;
   }
+  /* The visitor's light in the blackout. `at` is where they are on the screen (clip space) or
+     null; `r` how far it reaches, in screen heights. It leaves a few places awake behind it,
+     which drift back to sleep. */
+  const wk = lightU.uWake.value, ray = new THREE.Raycaster(), floor = new THREE.Plane(V(0, 1, 0), -0.045), hit = V(0, 0, 0);
+  let cur = 0;
+  const canUndo = (q) => q > 0.829 && q < 0.872;
+  function wake(q, cam, at, r, go, dt) {
+    let live = -1;
+    tickUndo(q, dt);
+    if (go && at && !undo.on && undo.k === 0 && canUndo(q)) {
+      ray.setFromCamera(at, cam);
+      const o = lightU.uFrom.value; o.copy(lightU.uBad.value);
+      if (ray.ray.intersectPlane(floor, hit)) o.set(clamp(hit.x, -0.46, 0.46), clamp(hit.z, -0.46, 0.46));
+      lightU.uReach.value = Math.hypot(0.5 + Math.abs(o.x), 0.5 + Math.abs(o.y)) + 0.13; lightU.uJit.value = 1;
+      Object.assign(undo, { on: true, t: 0, k: 1, q0: q, black: lightU.uBlack.value });
+    }
+    if (at && !undo.on && lightU.uBlack.value > 0.98) {
+      ray.setFromCamera(at, cam);
+      if (ray.ray.intersectPlane(floor, hit)) {
+        const R = r * 2 * hit.distanceTo(cam.position) * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2);
+        lightU.uWakeR.value = R;
+        if (Math.hypot(wk[cur].x - hit.x, wk[cur].y - hit.z) > R * 0.45) {
+          cur = wk.reduce((b, p, i) => (p.z < wk[b].z ? i : b), 0);   // the sleepiest place gives way
+          wk[cur].set(hit.x, hit.z, 0);
+        }
+        live = cur;
+      }
+    }
+    wk.forEach((p, i) => { p.z = i === live ? Math.min(1, p.z + dt / 0.45) : Math.max(0, p.z - dt / 3.6); });
+  }
   function setSize(halfHeightPx) { common.uH.value = halfHeightPx; }
   const rewindAt = (q) => win(q, 0.845, 0.855, 0.885, 0.895);
+  const tintAt = (q) => rewindAt(q) * (1 - undo.k);        // the visitor's light keeps its colour
+  const iconAt = (q) => rewindAt(ahead(q, storyT)), wordsAt = (q) => ahead(q, wordsT);
   function showAll() { group.traverse((o) => { o.visible = true; }); fingerU.uK.value = 1; }
-  return { group, update, cameraAt, setSize, setFromDie, rewindAt, brightAt, showAll };
+  return { group, update, cameraAt, wake, setSize, setFromDie, canUndo, tintAt, iconAt, wordsAt, brightAt, showAll };
 }

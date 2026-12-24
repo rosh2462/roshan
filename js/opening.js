@@ -90,7 +90,7 @@
     }
   }
   const bundle = () => (window.loadScene3D ? window.loadScene3D()
-    : script(new URL('lab/lab.bundle.js?v=109', base).href).then(() => window.HiWiLabBundle));
+    : script(new URL('lab/lab.bundle.js?v=110', base).href).then(() => window.HiWiLabBundle));
 
   const late = setTimeout(() => end(true), Math.max(0, READY_BY - performance.now()));
   (async () => {

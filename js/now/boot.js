@@ -51,7 +51,7 @@
         const gl = probe.getContext('webgl2');
         if (!gl) throw new Error('WebGL 2 unavailable');
         gl.getExtension('WEBGL_lose_context')?.loseContext();
-        const bundle = await (window.loadScene3D ? window.loadScene3D() : script(new URL('../lab/lab.bundle.js?v=109', base).href).then(() => window.HiWiLabBundle));
+        const bundle = await (window.loadScene3D ? window.loadScene3D() : script(new URL('../lab/lab.bundle.js?v=110', base).href).then(() => window.HiWiLabBundle));
         const ui = {
           scrim: section.querySelector('.now-scrim'),
           cards: [...section.querySelectorAll('.now-card')],

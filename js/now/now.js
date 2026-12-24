@@ -115,9 +115,9 @@ export async function startNow({ canvas, stage, state, ui, quest, pause = nextFr
     [2.3, 0.6], [3.1, 0.935], [3.23, 1.03],   // the scan; the dive into its chip, and straight on through (both sides ease to a stop there)
     [3.65, 1.135], [4.25, 1.27],              // the city wakes; low between the towers
     [5.05, 1.4], [5.45, 1.47],                // up to a fingertip, and a moment there
-    [5.9, 1.55], [6.3, 1.64], [6.7, 1.71],    // the chip; back down over the city
-    [7.05, 1.75], [7.55, 1.84], [7.75, 1.855],// the mistake, the dark, held
-    [8.15, 1.905], [8.6, 2], [9.5, 1 + Q_END],// the rewind; rising over the lit city
+    [5.9, 1.55], [6.3, 1.64], [6.65, 1.71],   // the chip; back down over the city
+    [7.07, 1.765], [7.5, 1.843], [8.0, 1.857],// the mistake, the dark, held
+    [8.32, 1.905], [8.7, 2], [9.5, 1 + Q_END],// the rewind; rising over the lit city
   ];
   const pace = xr ? pchip(PACE.map((k) => k[0] / PACE_LEN), PACE.map((k) => k[1]), 0.4, 0)
     : (() => {   // without the headset the city has the chapter to itself
@@ -146,11 +146,23 @@ export async function startNow({ canvas, stage, state, ui, quest, pause = nextFr
   const lines = (ui?.cards || []).filter((c) => xr || !c.classList.contains('now-card--x')).map((card) => { split(card); return { card, words: [...card.querySelectorAll('.w')], sIn: 0, sOut: 0, last: '' }; });
   let lastT = -1;
 
+  /* Where the visitor is on the picture: a finger while it is down (it is, to scroll), or the
+     mouse. In the blackout the city answers it, and a touch (or a finger held, or the mouse
+     moved a little way) brings the lights back from there (js/now/city.js, wake). Listened to on the
+     window and never captured, so scrolling is untouched. */
+  const hand = { on: false, x: 0, y: 0, touch: false, go: 0 }, handAt = new THREE.Vector2();
+  const point = (x, y, touch) => { if (!touch && hand.on) hand.go += Math.hypot(x - hand.x, y - hand.y) / 220; hand.on = true; hand.x = x; hand.y = y; hand.touch = touch; };
+  const onTouch = (e) => { const f = e.touches[0]; if (e.type === 'touchstart') hand.go = 1; if (f) point(f.clientX, f.clientY, true); else hand.on = false; };
+  for (const n of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) window.addEventListener(n, onTouch, { passive: true });
+  window.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') point(e.clientX, e.clientY, false); }, { passive: true });
+  document.documentElement.addEventListener('mouseleave', () => { if (!hand.touch) hand.on = false; });
+  let wokeT = 0;
+
   /* ---------------- render ---------------- */
   const view = { t: 0 };
   function render() {
     const p = clamp(state.progress || 0), T = view.t;
-    const c = pace(p), inX = !!xr && c < 1, s = clamp(c), q = clamp(c - 1, 0, Q_END);
+    const c0 = pace(p), inX = !!xr && c0 < 1, s = clamp(c0), q = clamp(c0 - 1, 0, Q_END);
     const fov = VW / VH < 1 ? 50 : 34;
     CWG.visible = !inX;
     if (xr) xr.group.visible = !!inX;
@@ -166,7 +178,17 @@ export async function startNow({ canvas, stage, state, ui, quest, pause = nextFr
       post.setGlow(lerp(0.55, 0.7, g), lerp(0.5, 0.55, g), lerp(0.5, 0.42, g));
     }
     camera.fov = fov; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
-    post.uniforms.uRew.value = inX ? 0 : cw.rewindAt(q); post.uniforms.uT.value = T;
+    if (!inX) {
+      // (a finger hides what is under it: its light sits a little above, and reaches past it)
+      const go = hand.go >= 1, b = hand.on || go ? canvas.getBoundingClientRect() : null;
+      if (b) handAt.set(((hand.x - b.left) / b.width) * 2 - 1, 1 - ((hand.y - (hand.touch ? 34 : 0) - b.top) / b.height) * 2);
+      const dt = Math.min(0.1, Math.max(0, T - wokeT));
+      if (!cw.canUndo(q)) hand.go = 0; else if (hand.on && hand.touch) hand.go += dt / 0.4;
+      // (a quick tap can be over before this frame: where it was still counts)
+      cw.wake(q, camera, b ? handAt : null, (hand.touch ? 185 : 200) / VH, go, dt);
+    }
+    wokeT = T;
+    post.uniforms.uRew.value = inX ? 0 : cw.tintAt(q); post.uniforms.uT.value = T;
 
     if (ui) {
       // The words follow the scroll a moment behind it (about 80 ms), so a jerky
@@ -176,6 +198,7 @@ export async function startNow({ canvas, stage, state, ui, quest, pause = nextFr
       const dt = lastT < 0 ? 1 : Math.min(0.1, Math.max(0, T - lastT)); lastT = T;
       const k = 1 - Math.exp(-dt * 12);
       let any = 0;
+      const c = inX ? c0 : 1 + cw.wordsAt(q);
       lines.forEach((ln, i) => {
         const w = CARDS[i]; if (!w) return;
         const tIn = seg(c, w[0], w[1]), tOut = seg(c, w[2], w[3]);
@@ -202,8 +225,8 @@ export async function startNow({ canvas, stage, state, ui, quest, pause = nextFr
         });
       });
       // darker under the words only when the picture behind them is bright
-      if (ui.scrim) ui.scrim.style.opacity = (any * lerp(0.45, 0.95, inX ? xr.brightAt(s) : cw.brightAt(Math.min(q, 1)))).toFixed(3);
-      if (ui.rew) ui.rew.style.opacity = (inX ? 0 : cw.rewindAt(q)).toFixed(3);
+      if (ui.scrim) ui.scrim.style.opacity = (any * lerp(0.45, 0.95, inX ? xr.brightAt(s) : cw.brightAt(Math.min(c - 1, 1)))).toFixed(3);
+      if (ui.rew) ui.rew.style.opacity = (inX ? 0 : cw.iconAt(q)).toFixed(3);
     }
     post.render(scene, camera);
   }
