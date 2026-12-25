@@ -34,7 +34,6 @@
 <meta name="theme-color" content="#000000" />
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="preconnect" href="https://cdnjs.cloudflare.com">
 <script>
   // How long this page has actually been looked at, in ms. A tab opened in the background, or
   // one Safari loads ahead of a tap, draws nothing until it is shown; every limit on the first
@@ -518,7 +517,7 @@
              camera walks in and picks out an object (XR interaction). Scrolling
              back takes it apart again. The canvas is drawn by three.js; the
              captions and the step rail are ordinary DOM over it, so the story
-             still reads with the 3D unavailable (no WebGL, or the CDN down). -->
+             still reads with the 3D unavailable (no WebGL, or its files missing). -->
         <div class="lab-scene">
           <div class="console">
             <div class="labspace" aria-hidden="true">
@@ -1041,16 +1040,16 @@
     </div>
   </section>
 
-  <!-- First, so the opening never waits for the rest: deferred scripts run in order, and one
-       of them comes from a CDN. -->
+  <!-- First, so the opening never waits for the rest: deferred scripts run in order. -->
   <script src="js/scene-idle.js?v=1" defer fetchpriority="high"></script>
   <script src="js/opening.js?v=50" defer fetchpriority="high"></script>
-  <!-- Local particles initialize independently of the chapter animation CDN. -->
+  <!-- Local particles initialize independently of the chapter animation library. -->
   <script src="assets/hero-bmw-points.js?v=1" defer></script>
   <script src="js/hero-flow.js?v=36" defer></script>
   <script src="js/hero-intro.js?v=53" defer></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js" defer></script>
+  <!-- GSAP 3.12.5, unmodified, served from here so the chapters depend on no other site. -->
+  <script src="js/vendor/gsap-3.12.5.min.js" defer></script>
+  <script src="js/vendor/ScrollTrigger-3.12.5.min.js" defer></script>
   <script src="js/chapters.js?v=88" defer></script>
   <script src="js/story.js?v=84" defer></script>
   <script src="js/contact-light.js?v=7" defer></script>
