@@ -15,8 +15,7 @@ function chooseQuality() {
   return {
     low,
     count: memory <= 2 ? 3500 : low ? 5500 : 12000,
-    // (a phone short of memory draws fewer points, never coarser ones)
-    maxDpr: low ? 1.25 : 1.5,
+    maxDpr: memory <= 2 ? 1 : low ? 1.25 : 1.5,
     pointSize: low ? 1.80 : 1.70,
   };
 }
@@ -434,8 +433,7 @@ export function startPortrait({
   camera.position.z = 1000;
   // compileAsync where the browser compiles in parallel; elsewhere a plain
   // compile (and `settle`) does the same without three's console warning.
-  const parallel = renderer.extensions.has('KHR_parallel_shader_compile');
-  const compileScene = (target) => (parallel
+  const compileScene = (target) => (renderer.extensions.has('KHR_parallel_shader_compile')
     ? renderer.compileAsync(target, camera) : Promise.resolve(renderer.compile(target, camera)));
   let dpr = Math.min(window.devicePixelRatio || 1, quality.maxDpr);
   let pointCount = quality.count;
@@ -627,7 +625,9 @@ export function startPortrait({
     if (qualityReductions >= 2) return;
     pointCount = Math.max(2400, Math.floor(pointCount * 0.72));
     points.geometry.setDrawRange(0, pointCount);
+    dpr = Math.max(0.8, dpr - 0.2);
     qualityReductions++;
+    resize();
     slowFrames = 0;
   }
 
@@ -877,7 +877,7 @@ export function startPortrait({
     // No portrait texture is ever requested or uploaded by this renderer.
     await compileScene(scene);
     // Without parallel compilation, linking finishes while the page idles.
-    if (!parallel) await settle?.();
+    await settle?.();
     if (disposed) throw new Error('Portrait was disposed before shader preparation finished');
     clearCanvas();
     renderer.render(scene, camera);
@@ -943,7 +943,7 @@ export function startPortrait({
       next.visible = true;
       await compileScene(preparation);
       next.visible = false;
-      if (!parallel) await settle?.();
+      await settle?.();
       if (disposed) throw new Error('Portrait disposed while preparing text');
     } catch (error) {
       preparation.remove(next);

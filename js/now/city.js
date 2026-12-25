@@ -58,6 +58,15 @@ export const POINT_FS = `
   varying float vPx, vS;
   float softPointA() { vec2 d = (gl_PointCoord - 0.5) * vPx; return exp(-dot(d, d) * vS); }`;
 
+/* the words, each on its own stretch of q (now.js shows them) */
+export const LINES = [
+  [0.12, 0.15, 0.225, 0.265],     // Imagine a city…
+  [0.33, 0.37, 0.445, 0.475],     // …smaller than your fingernail.
+  [0.49, 0.515, 0.61, 0.63],      // It's a microchip. (Your phone runs on one.)
+  [0.655, 0.68, 0.735, 0.752],    // Building them takes years of training.
+  [0.757, 0.775, 0.845, 0.856],   // One mistake, and the lights go out. (held through the dark)
+  [0.86, 0.878, 0.965, 0.985],    // In VR, you can undo it. (as the rewind begins, not after it)
+];
 // how bright the picture is behind the words (now.js darkens under them only when it needs to)
 const brightAt = (q) => clamp(0.35 + 0.55 * win(q, 0.1, 0.18, 0.28, 0.34) + 0.35 * win(q, 0.66, 0.72, 0.77, 0.8) + 0.5 * win(q, 0.48, 0.52, 0.61, 0.64) + 0.4 * smooth(seg(q, 0.92, 0.98)));
 
@@ -160,7 +169,7 @@ export async function buildCity({ pause, coarse }) {
   const bMat = new THREE.ShaderMaterial({
     uniforms: bU,
     vertexShader: `attribute vec4 aB; attribute vec4 aY; uniform float uForm;
-      varying vec3 vWP; varying vec3 vN; flat varying vec4 vB; varying vec4 vY; varying vec3 vLoc;
+      varying vec3 vWP; varying vec3 vN; varying vec4 vB; varying vec4 vY; varying vec3 vLoc;
       void main() {
         float r = length(aB.xy);
         float rise = clamp((uForm * 1.8 - (r / 0.72) * 0.8 - fract(abs(aB.z) * 7.31) * 0.15) / 0.35, 0.0, 1.0);
@@ -172,7 +181,7 @@ export async function buildCity({ pause, coarse }) {
         gl_Position = projectionMatrix * viewMatrix * wp;
       }`,
     fragmentShader: `${LIGHT_UNI} ${LIGHT_FN}
-      uniform float uT, uFog; varying vec3 vWP; varying vec3 vN; flat varying vec4 vB; varying vec4 vY; varying vec3 vLoc;
+      uniform float uT, uFog; varying vec3 vWP; varying vec3 vN; varying vec4 vB; varying vec4 vY; varying vec3 vLoc;
       void main() {
         vec3 n = normalize(vN);
         float L = cityLight(vWP.xz);
@@ -419,18 +428,14 @@ export async function buildCity({ pause, coarse }) {
     const pad = Math.sin(th) < 0 ? 1 + 0.12 * Math.exp(-((z - 0.6) ** 2) * 1.2) : 1;
     return [RX * taper * sx * Math.cos(th), CY + RY * taper * sx * Math.sin(th) * pad, z, sx];
   };
-  const fingerU = { uLite: { value: 0 }, uK: { value: 0 }, uGlow: { value: 0 }, uDim: { value: 0 }, uT: common.uT };
+  const fingerU = { uK: { value: 0 }, uGlow: { value: 0 }, uDim: { value: 0 }, uT: common.uT };
   const finger = new THREE.Group(); finger.scale.setScalar(FS); group.add(finger);
   // the nail's crown (-0.11 + 0.075 before scaling), at its middle, just under the chip
   const NMID = (NCUT + NEND) / 2 - 0.12;
   finger.position.set(0, -0.0402 + 0.035 * FS, -NMID * FS);
   {
     const NZ = coarse ? 140 : 220, NT = coarse ? 96 : 150, pos = [], nl = [], idx = [];
-    // (a slow phone needs half a second for this: it stops for a frame every 10 ms)
-    let since = performance.now();
-    const breathe = () => new Promise((r) => requestAnimationFrame(() => setTimeout(() => { since = performance.now(); r(); }, 0)));
     for (let i = 0; i <= NZ; i++) {
-      if (performance.now() - since > 10) await breathe();
       const u = i / NZ, z = lerp(-5.4, TIP + CAP * 0.99999, 1 - Math.pow(1 - u, 1.7));
       for (let j = 0; j <= NT; j++) {
         const th = (j / NT) * Math.PI * 2;
@@ -446,15 +451,14 @@ export async function buildCity({ pause, coarse }) {
     }
     // wound so the outside faces out (z runs along the finger, the angle round it)
     for (let i = 0; i < NZ; i++) for (let j = 0; j < NT; j++) { const a = i * (NT + 1) + j, b = a + NT + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
-    await breathe();
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aNail', new THREE.Float32BufferAttribute(nl, 3));
-    g.setIndex(idx); g.computeVertexNormals(); await breathe();
+    g.setIndex(idx); g.computeVertexNormals();
     const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
       uniforms: fingerU,
       vertexShader: `attribute vec3 aNail; varying vec3 vWP; varying vec3 vN; varying vec3 vL; varying vec3 vNail;
         void main(){ vL = position; vNail = aNail; vec4 w = modelMatrix * vec4(position, 1.0); vWP = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`,
-      fragmentShader: `uniform float uK, uGlow, uDim, uT, uLite; varying vec3 vWP; varying vec3 vN; varying vec3 vL; varying vec3 vNail;
+      fragmentShader: `uniform float uK, uGlow, uDim, uT; varying vec3 vWP; varying vec3 vN; varying vec3 vL; varying vec3 vNail;
         // the nail's outline, worked out per pixel (the mesh alone left it saw-toothed): x inside it, y the fold round it
         vec2 nailAt(vec3 p) {
           float t = max(0.0, (p.z - ${(TIP - 0.15).toFixed(3)}) / ${(NEND - TIP + 0.15).toFixed(4)});
@@ -475,42 +479,29 @@ export async function buildCity({ pause, coarse }) {
         void main() {
           // comes out of the dark: light runs along it from the tip back
           float front = mix(3.2, -5.6, uK), reveal = smoothstep(front - 1.4, front, vL.z);
-          // black is black: nothing to work out (unless a neighbour needs this pixel for its slopes)
-          float live = reveal * smoothstep(-4.9, -2.7, vL.z);
-          if (live <= 0.0 && fwidth(live) <= 0.0) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
+          float edge = 0.0;
           vec2 nf = nailAt(vNail); float nail = nf.x, fold = nf.y;
           vec3 n = normalize(vN), V = normalize(cameraPosition - vWP);
           float top = smoothstep(-0.6, -0.2, vL.y);
           // skin relief: fine criss-cross lines and pores; the knuckle's folds
           float aa = 1.0 - smoothstep(0.4, 1.2, fwidth(vL.z * 60.0));         // lines fade out before they would shimmer
+          float cross1 = vnoise(vec3((vL.x + vL.z) * 130.0, (vL.x - vL.z) * 12.0, vL.y * 20.0));
+          float cross2 = vnoise(vec3((vL.x - vL.z) * 130.0, (vL.x + vL.z) * 12.0, vL.y * 20.0 + 7.0));
           float kz = (vL.z + 2.0) / 0.34, kx = vL.x / 0.7;
           float knk = exp(-kz * kz - kx * kx) * top;
-          // each noise only where it shows (they are most of this picture's cost): four on the skin, two on
-          // the nail. On a slow phone the pores go where they are finer than a pixel, then one set of lines.
-          float poreAA = 1.0 - smoothstep(0.4, 1.2, fwidth(vL.z * 300.0));
-          float lines = 0.0, pores = 0.0, tone = 0.5, streak = 0.0, slow = 0.5;
-          if (nail < 0.99) {
-            lines = vnoise(vec3((vL.x + vL.z) * 130.0, (vL.x - vL.z) * 12.0, vL.y * 20.0));
-            lines = uLite < 1.5 ? (lines + vnoise(vec3((vL.x - vL.z) * 130.0, (vL.x + vL.z) * 12.0, vL.y * 20.0 + 7.0))) * 0.35 : lines * 0.7;
-            float show = uLite > 0.5 ? poreAA : 1.0;
-            if (show > 0.01) pores = vnoise(vL * 300.0) * 0.25 * show;
-            tone = vnoise(vL * 3.0);
-          }
-          if (nail > 0.01) streak = vnoise(vec3(vL.x * 80.0, vL.z * 3.0, 0.0));
-          if (nail > 0.01 || knk > 0.004) slow = vnoise(vL * 6.0);
-          float folds = sin(vL.z * 55.0 + sin(vL.x * 6.0) * 1.6 + slow * 2.5) * 0.5 + 0.5;
-          float h = (lines * aa + pores) * (1.0 - nail)
+          float folds = sin(vL.z * 55.0 + sin(vL.x * 6.0) * 1.6 + vnoise(vL * 6.0) * 2.5) * 0.5 + 0.5;
+          float h = ((cross1 + cross2) * 0.35 * aa + vnoise(vL * 300.0) * 0.25) * (1.0 - nail)
                   - knk * (0.5 + 0.9 * folds * aa)
-                  + streak * 0.1 * nail;
+                  + vnoise(vec3(vL.x * 80.0, vL.z * 3.0, 0.0)) * 0.1 * nail;
           n = bump(n, h * 0.0045);
           // colours: peach skin, pinker at the tip and round the nail; a pink nail bed,
           // its pale half-moon at the base and the white free edge at the tip
-          vec3 skin = vec3(0.74, 0.43, 0.31) * (0.92 + 0.16 * tone);
+          vec3 skin = vec3(0.74, 0.43, 0.31) * (0.92 + 0.16 * vnoise(vL * 3.0));
           skin = mix(skin, vec3(0.74, 0.37, 0.3), fold * 0.7 + smoothstep(0.6, 1.6, vL.z) * 0.35);
           skin *= 1.0 - 0.12 * knk;
           float free = smoothstep(${(NEND - 0.24).toFixed(3)}, ${(NEND - 0.14).toFixed(3)}, vL.z);
           float moon = (1.0 - smoothstep(0.26, 0.32, length(vec2(vL.x / ${NW.toFixed(2)}, (vL.z - ${NCUT.toFixed(2)}) * 2.6)))) * (1.0 - free);
-          vec3 plate = vec3(0.8, 0.47, 0.45) * (0.95 + 0.08 * slow);
+          vec3 plate = vec3(0.8, 0.47, 0.45) * (0.95 + 0.08 * vnoise(vL * 6.0));
           plate = mix(plate, vec3(0.86, 0.66, 0.63), moon * 0.7);
           plate = mix(plate, vec3(0.92, 0.85, 0.8), free);
           vec3 alb = mix(skin, plate, nail);
@@ -667,6 +658,5 @@ export async function buildCity({ pause, coarse }) {
   const tintAt = (q) => rewindAt(q) * (1 - undo.k);        // the visitor's light keeps its colour
   const iconAt = (q) => rewindAt(ahead(q, storyT)), wordsAt = (q) => ahead(q, wordsT);
   function showAll() { group.traverse((o) => { o.visible = true; }); fingerU.uK.value = 1; }
-  const setLite = (n) => { fingerU.uLite.value = n; };
-  return { group, update, cameraAt, setLite, wake, setSize, setFromDie, canUndo, tintAt, iconAt, wordsAt, brightAt, showAll };
+  return { group, update, cameraAt, wake, setSize, setFromDie, canUndo, tintAt, iconAt, wordsAt, brightAt, showAll };
 }

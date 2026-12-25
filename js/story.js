@@ -118,7 +118,7 @@
         HiWiLabState.visible = p > 0.435 && (compact || p < 1);
         // In the chapter, the lab is next: finish preparing it without
         // waiting for the visitor to pause (js/lab/boot.js).
-        HiWiLabState.soon = p > 0.12 && p < 1;
+        HiWiLabState.soon = p > 0.12;
       }
       section.dispatchEvent(new Event('sceneprogress'));
     };
@@ -135,12 +135,6 @@
       ScrollTrigger.removeEventListener('refreshInit', measure);
       ScrollTrigger.removeEventListener('refresh', render);
       trackTransitions(scene, { isActive: false, progress: 0 });
-      // (a trigger that is taken away never says it has ended: without this the 3D went on drawing
-      // behind other chapters after a turn of the tablet or a change of split view)
-      if (scene.id === 'chapter-now' && window.NowState) {
-        NowState.visible = NowState.soon = false;
-        NowState.changed?.();
-      }
     };
   }
 
@@ -441,7 +435,6 @@
     build(tl, { $, compact }) {
       const state = (window.NowState = window.NowState || { progress: 0, reveal: 0, visible: false });
       state.progress = 0;
-      state.visible = state.soon = false;   // (the triggers below say so again if it is on screen)
       const scene = $('.now-scene');
       const section = document.getElementById('chapter-now');
       // The slate comes up over the dark as the light begins to come down behind it.
@@ -462,16 +455,15 @@
         // ... flying on into the city as it goes dark, rather than just fading
         tl.fromTo(scene, { scale: 1 }, { scale: 1.45, duration: 0.045, ease: 'power2.in', immediateRender: false }, 0.955);
       }
-      // Draw only while the chapter is on screen. (`changed` tells js/now/boot.js.)
+      // Draw only while the chapter is on screen.
       ScrollTrigger.create({
         trigger: section, start: 'top bottom', end: 'bottom top',
-        onToggle: (self) => { state.visible = self.isActive; state.changed?.(); },
+        onToggle: (self) => { state.visible = self.isActive; if (self.isActive) state.wake?.(); },
       });
-      // Within a few screens: finish preparing it without waiting for pauses, and hold its full-size
-      // buffers (still, a screen past its end, for someone turning back from Contact).
+      // Within a few screens: finish preparing it without waiting for pauses (js/now/boot.js).
       ScrollTrigger.create({
-        trigger: section, start: () => `top ${innerHeight * 3}px`, end: () => `bottom ${-innerHeight}px`, invalidateOnRefresh: true,
-        onToggle: (self) => { state.soon = self.isActive; state.changed?.(); },
+        trigger: section, start: () => `top ${innerHeight * 3}px`, end: 'bottom top',
+        onToggle: (self) => { state.soon = self.isActive; },
       });
     },
   };
@@ -540,9 +532,8 @@
     gsap.set(layer, { autoAlpha: 0 });
     tl.to(layer, { autoAlpha: 0.6, duration: 0.22, ease: 'sine.out' }, 0)
       .to(layer, { autoAlpha: 0, duration: 0.3, ease: 'sine.inOut' }, 0.7)
-      // (wider than it is tall by as much as its light is drawn narrower: css/style.css)
-      .fromTo(layer, { yPercent: 12, scaleX: 1.125, scaleY: 0.8 },
-        { yPercent: 0, scaleX: 1.758, scaleY: 1.25, duration: 1, ease: 'sine.inOut' }, 0);
+      .fromTo(layer, { yPercent: 12, scale: 0.8 },
+        { yPercent: 0, scale: 1.25, duration: 1, ease: 'sine.inOut' }, 0);
 
     // Education → Now: the hall's dawn glow does not go out. It lifts off the
     // floor as a band of gold light and rises up and out of the frame, and
@@ -565,8 +556,8 @@
       gsap.set(rise, { autoAlpha: 0 });
       tl2.to(rise, { autoAlpha: 1, duration: 0.25, ease: 'sine.out' }, 0)
         .to(rise, { autoAlpha: 0, duration: 0.3, ease: 'sine.inOut' }, 0.45)
-        .fromTo(rise, { yPercent: 30, scaleX: 1.495 },
-          { yPercent: -62, scaleX: 0.91, duration: 1, ease: 'power1.in' }, 0);
+        .fromTo(rise, { yPercent: 30, scaleX: 1.15 },
+          { yPercent: -62, scaleX: 0.7, duration: 1, ease: 'power1.in' }, 0);
     }
     return () => { layer.remove(); rise?.remove(); };
   }
@@ -617,57 +608,35 @@
     const triggers = [];
     const els = sel.flatMap((q) => [...document.querySelectorAll(q)]);
     // measure the blocks where they really are, not where the camera has them
-    // On an Android phone the page scrolls by itself while scripts are busy, so a block moved from
-    // here arrived a frame late and shook. Where the browser can tie a movement to the scrolling
-    // itself, the same movement is handed over whole, and the two cannot drift apart. (Not on an
-    // iPhone, which moves such things from the page's own frame either way.)
-    const tied = 'ScrollTimeline' in window && !CSS.supports('-webkit-touch-callout', 'none');
-    let runs = [];
-    const unset = () => { runs.forEach((a) => a.cancel()); runs = []; if (!tied) gsap.set(els, { clearProps: 'transform' }); };
+    const unset = () => gsap.set(els, { clearProps: 'transform' });
     ScrollTrigger.addEventListener('refreshInit', unset);
     els.forEach((el) => {
-      // how far it travels while it settles: half a screen, or what the page's end leaves it
-      let settle = Infinity;
-      // (the screen's height is taken once per refresh: a sliding toolbar must not move the blocks)
-      let vh = innerHeight || 1;
-      const measure = (self) => {
-        vh = innerHeight || 1;
-        settle = Math.max(1, ScrollTrigger.maxScroll(window) - self.start);
-        if (tied) tie(self); else apply(self);
-      };
-      const tie = (self) => {
-        const steps = 40, frames = Array.from({ length: steps + 1 }, (_, i) => {
-          const p = pose(self, (self.end - self.start) * i / steps);
-          return { opacity: p.opacity, transform: `perspective(900px) translateY(${p.y.toFixed(2)}px) rotateX(${p.rotationX.toFixed(3)}deg) scale(${p.scale.toFixed(4)})` };
-        });
-        el.style.transformOrigin = '50% 100%';
-        runs.push(el.animate(frames, { timeline: new ScrollTimeline({ source: document.scrollingElement, axis: 'block' }),
-          rangeStart: `${self.start}px`, rangeEnd: `${self.end}px`, fill: 'both', easing: 'linear' }));
-      };
-      const pose = (self, travelled) => {                // travelled: px since the block's top met the screen's bottom
+      const apply = (self) => {
+        const vh = innerHeight || 1;
+        const travelled = self.scroll() - self.start;    // px since the block's top met the screen's bottom
         const height = Math.max(0, self.end - self.start - vh);
         const top = vh - travelled;                      // the block's top, on screen
         const bottom = top + height;
-        const enter = smoothstep((vh - top) / Math.min(vh * 0.5, settle));
+        const enter = smoothstep((vh - top) / (vh * 0.5));
         const exit = smoothstep((vh * 0.26 - bottom) / (vh * 0.32));
-        return {
+        gsap.set(el, {
+          transformPerspective: 900,
+          transformOrigin: '50% 100%',
           rotationX: 24 * (1 - enter) - 10 * exit,
           scale: (0.8 + 0.2 * enter) * (1 + 0.16 * exit),
           y: 70 * (1 - enter) - 40 * exit,
           opacity: enter * (1 - exit),
-        };
+        });
       };
-      const apply = (self) => gsap.set(el, { transformPerspective: 900, transformOrigin: '50% 100%', ...pose(self, self.scroll() - self.start) });
       triggers.push(ScrollTrigger.create({
         trigger: el, start: 'top bottom', end: 'bottom top', invalidateOnRefresh: true,
-        onRefresh: measure, ...(tied ? {} : { onUpdate: apply, onToggle: apply }),
+        onUpdate: apply, onRefresh: apply, onToggle: apply,
       }));
     });
     return () => {
       ScrollTrigger.removeEventListener('refreshInit', unset);
       triggers.forEach((t) => t.kill());
-      unset();
-      gsap.set(els, { clearProps: 'transform,opacity,transformOrigin' });
+      gsap.set(els, { clearProps: 'transform,opacity' });
     };
   }
 
@@ -693,46 +662,7 @@
     };
   }
 
-  /* Chapter 03: his words stay inside the screen whatever its shape and however large the visitor
-   * has set the text. They keep their place where they fit; where they don't they move up first (the
-   * photograph follows them), then the line of tools gives way, and only then are they made smaller. */
-  function fitWords() {
-    const box = document.querySelector('.story--beyond .reveal'), copy = box?.querySelector('.reveal-copy');
-    const chapter = box?.closest('.story--beyond'), tools = chapter?.querySelector('.toolkit-marquee');
-    if (!copy || !tools) return;
-    box.style.removeProperty('--copy-top');
-    copy.style.zoom = copy.style.top = '';
-    chapter.classList.remove('is-tight');
-    const stage = box.offsetHeight, height = copy.offsetHeight, beside = getComputedStyle(copy).textAlign === 'left';
-    if (!stage || !height) return;
-    const floor = () => stage - (chapter.classList.contains('is-tight') ? 12 : tools.offsetHeight + 8);
-    if (beside) {
-      // (they stand in the middle, a little low: at 55% of the height)
-      const room = () => 2 * Math.min(stage * 0.55 - 14, floor() - stage * 0.55);
-      if (height <= room()) return;
-      if (stage < 440) chapter.classList.add('is-tight');
-      if (height > room()) copy.style.zoom = Math.max(0.6, room() / height).toFixed(3);
-      return;
-    }
-    const top = copy.offsetTop, least = Math.min(214, stage * 0.36);
-    if (top + height <= floor()) return;
-    if (floor() - height < least) chapter.classList.add('is-tight');
-    const at = Math.min(top, Math.max(least, floor() - height));
-    box.style.setProperty('--copy-top', `${Math.round(at)}px`);
-    if (at + height > floor()) {
-      const z = Math.max(0.6, (floor() - at) / height);
-      copy.style.zoom = z.toFixed(3);
-      if (CSS.supports('zoom', '1')) copy.style.top = `${(at / z).toFixed(1)}px`; // (zoom shrinks its own offset too)
-    }
-  }
-
   function init() {
-    // (phones only: large screens place the words by their own rules)
-    if (matchMedia('(pointer: coarse), (max-width: 860px), (max-height: 600px)').matches) {
-      ScrollTrigger.addEventListener('refreshInit', fitWords);
-      document.fonts?.ready?.then(fitWords);
-      fitWords();
-    }
     const media = gsap.matchMedia();
     media.add({ compact: '(max-width: 720px), (max-height: 600px)', full: '(min-width: 721px) and (min-height: 601px)' }, (context) => {
       const compact = context.conditions.compact;

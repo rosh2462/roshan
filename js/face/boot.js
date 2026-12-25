@@ -1,6 +1,90 @@
 (() => {
-  // (the 3D bundle and the queue of quiet moments are shared: js/scene-idle.js)
-  const SceneIdle = window.SceneIdle;
+  const bundleUrl = new URL('../lab/lab.bundle.js?v=110', document.currentScript.src).href;
+  let bundlePromise;
+
+  // Background preparation (downloads, GPU programs, texture uploads) waits
+  // for the visitor to pause. Scroll, wheel and touch reset the quiet clock,
+  // and one task runs at a time, so the work never lands mid-gesture.
+  const SceneIdle = window.SceneIdle = window.SceneIdle || (() => {
+    let lastInput = performance.now();
+    const note = () => { lastInput = performance.now(); };
+    for (const type of ['scroll', 'wheel', 'touchmove', 'keydown']) {
+      window.addEventListener(type, note, { passive: true, capture: true });
+    }
+    const idle = (callback) => (window.requestIdleCallback
+      ? requestIdleCallback(callback, { timeout: 600 }) : setTimeout(callback, 32));
+    // Resolves after `ms` without input (inside an idle callback), or once
+    // `limit` has passed so a visitor scrolling straight on is not starved.
+    function quiet(ms = 400, limit = Infinity) {
+      const deadline = performance.now() + limit;
+      return new Promise((resolve) => {
+        const check = () => {
+          const wait = ms - (performance.now() - lastInput);
+          if (performance.now() >= deadline) { resolve(); return; }
+          if (document.hidden || wait > 0) { setTimeout(check, Math.max(40, Math.min(250, wait + 16))); return; }
+          idle(() => (performance.now() - lastInput >= ms && !document.hidden ? resolve() : check()));
+        };
+        check();
+      });
+    }
+    let chain = Promise.resolve();
+    function run(task, ms = 400, limit = Infinity) {
+      const result = chain.then(() => quiet(ms, limit)).then(task);
+      chain = result.catch(() => {});
+      return result;
+    }
+    // Scenes register their preparation in story order; it starts once the
+    // opening has settled. Each scene's own approach trigger still applies.
+    const pending = [];
+    let started = false;
+    // A visitor who scrolls straight on never pauses; then each task waits at
+    // most a couple of seconds, so the scenes are ready before the reveals
+    // that need them rather than built in the middle of one.
+    function drain() {
+      pending.sort((a, b) => a.order - b.order);
+      while (pending.length) {
+        const { task, ms, limit } = pending.shift();
+        run(task, ms, limit);
+      }
+    }
+    function prepare(order, task, ms = 300, limit = 2500) {
+      pending.push({ order, task, ms, limit });
+      if (started) drain();
+    }
+    function start() {
+      if (started) return;
+      started = true;
+      drain();
+    }
+    return { quiet, run, prepare, start, note, idleFor: () => performance.now() - lastInput };
+  })();
+  const beginPreparation = () => {
+    // The timed opening owns the first seconds; preparation follows it.
+    const intro = window.HeroIntroState;
+    let t0 = performance.now();
+    const wait = () => {
+      // the opening (js/opening.js) owns the first moments too: nothing heavy is prepared under it
+      if (window.OpeningActive) { t0 = performance.now(); setTimeout(wait, 150); return; }
+      if (!intro || intro.completed || intro.fallback || performance.now() - t0 > 4000) SceneIdle.start();
+      else setTimeout(wait, 150);
+    };
+    wait();
+  };
+  if (document.readyState === 'complete') beginPreparation();
+  else window.addEventListener('load', beginPreparation, { once: true });
+  window.loadScene3D = () => {
+    if (window.HiWiLabBundle?.startPortrait) return Promise.resolve(window.HiWiLabBundle);
+    if (bundlePromise) return bundlePromise;
+    bundlePromise = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = bundleUrl;
+      script.onload = () => resolve(window.HiWiLabBundle);
+      script.onerror = () => { bundlePromise = null; reject(new Error('3D scenes could not load')); };
+      document.head.appendChild(script);
+    });
+    return bundlePromise;
+  };
+
   const state = window.PortraitState = {
     progress: 0, photoOpacity: 0, visible: false, ready: false,
     noAdapt: true,
@@ -22,8 +106,12 @@
   let black;
   let canvas;
   let photo;
+  let glow;
+  let flash;
   let hint;
-  let failed = false;   // given up for this visit: the page's own photograph is the portrait
+  let presentation;
+  let bounds;
+  let failed = false;
   let screenVisible = !document.hidden;
   let sampleTextTargets;
   let textReady = false;
@@ -88,43 +176,46 @@
     }).join(', ')})`;
   }
 
-  /* The one box his photograph stands in, in every shape of window. css/style.css places it
-     (.reveal-frame) together with the words, and everything here follows it: the stars'
-     targets and the live picture. (There used to be a second rule here for when he stands
-     above the words and when beside them. The two disagreed on an iPad held upright, and he
-     stood on top of his own headline.) Read from the layout, so the box's own scale and fade
-     on the way out (js/story.js) don't count. */
-  const box = section.querySelector('.reveal-frame');
-  function photoBox() {
-    const css = getComputedStyle(box);
-    const px = (value, otherwise) => { const n = parseFloat(value); return Number.isFinite(n) ? n : otherwise; };
-    // (the used values, with their fractions; offsetLeft and offsetTop are whole pixels)
-    const inset = (side, margin, otherwise) => px(css[side], otherwise - px(css[margin], 0)) + px(css[margin], 0);
-    return {
-      x: inset('left', 'marginLeft', box.offsetLeft),
-      y: inset('top', 'marginTop', box.offsetTop),
-      size: Math.max(1, px(css.width, box.offsetWidth)),
-    };
-  }
-
   function layout() {
     const width = document.documentElement.clientWidth;
     const height = section.querySelector('.story-stage').clientHeight || window.innerHeight;
-    // The stars' canvas goes down to the bottom of the window with the browser's bars away.
-    const full = layer?.clientHeight || height;
-    const { x, y, size } = photoBox();
-    const key = [width, height, full, x, y, size, compact.matches].join(':');
+    const key = `${width}:${height}:${compact.matches}`;
     if (key === layoutKey) { sync(); return; }
     layoutKey = key;
     sampleGeneration += 1;
     state.textEnabled = false;
-    state.viewport = { width, height: full };
-    // (the star renderer fits him into a frame with a twentieth of his size to spare on each side)
-    state.frame = { x: x - size * 0.05, y: y - size * 0.05, width: size * 1.1, height: size * 1.1 };
-    if (photo) {
-      photo.style.left = `${x}px`;
-      photo.style.top = `${y}px`;
-      photo.style.width = photo.style.height = `${size}px`;
+    state.viewport = { width, height };
+    const portrait = width <= 720 && height > width;
+    const introTop = parseFloat(getComputedStyle(section.querySelector('.reveal-copy')).top);
+    state.frame = portrait
+      ? { x: 0, y: 84, width, height: Math.max(130, Math.min(height * 0.5, (introTop || height * 0.52) - 104)) }
+      : { x: width * 0.025, y: 80, width: width * 0.48, height: Math.max(150, height - 108) };
+
+    if (photo && presentation && bounds) {
+      // This is the same frontal fit used by the point shader. Use the native
+      // image at full resolution, never a canvas screenshot or a 3D texture.
+      const frame = state.frame;
+      const sizeX = bounds.max[0] - bounds.min[0];
+      const sizeY = bounds.max[1] - bounds.min[1];
+      const halfHeight = Math.max(sizeY, sizeX / (frame.width / frame.height)) * 0.55;
+      const scale = frame.height / (2 * halfHeight) * sizeY / presentation.sourceRect.height;
+      const photoWidth = presentation.sourceRect.width * scale;
+      const photoHeight = presentation.sourceRect.height * scale;
+      photo.style.left = `${frame.x + (frame.width - photoWidth) / 2}px`;
+      photo.style.top = `${frame.y + (frame.height - photoHeight) / 2}px`;
+      photo.style.width = `${photoWidth}px`;
+      photo.style.height = `${photoHeight}px`;
+    }
+    if (glow && state.frame) {
+      const frame = state.frame;
+      const size = Math.max(frame.width, frame.height) * 1.1;
+      glow.style.left = `${frame.x + frame.width / 2 - size / 2}px`;
+      glow.style.top = `${frame.y + frame.height * 0.42 - size / 2}px`;
+      glow.style.width = glow.style.height = `${size}px`;
+      if (flash) {
+        flash.style.setProperty('--fx', `${frame.x + frame.width / 2}px`);
+        flash.style.setProperty('--fy', `${frame.y + frame.height * 0.4}px`);
+      }
     }
     clearTimeout(sampleTimer);
     if (experience) sampleTimer = setTimeout(sampleCopy, 120);
@@ -132,9 +223,6 @@
   }
 
   let photoShown = 0, photoClock = 0, photoFrame = 0;
-  // The page's own photograph had already begun to stand in for a star scene that came late:
-  // the live picture takes over from it, and the stars never cover a face already on screen.
-  let photoHeld = false;
   function sync() {
     const bosch = source._sceneProgress || 0;
     // Both sides use the rendered camera clock. During a fast reverse flick,
@@ -168,26 +256,19 @@
     // The photograph comes up through the gathering stars (they go out as they arrive:
     // js/face/renderer.js), so a dotted copy of his face is never held on screen. It
     // follows the scroll with about a third of a second's ease, so no flick makes it pop.
-    let photoGoal = smooth((state.progress - 0.68) / 0.2);
-    if (photoHeld && (photoGoal >= 1 || intro < 0.012)) photoHeld = false;
-    if (photoHeld) photoGoal = 1;
-    // With no stars, the page's own photograph comes up instead, as soon as the chapter opens
-    // (not two dark screens later, where the star scene ends). While they are still being
-    // prepared it waits a little longer, so being half a second late doesn't cost the scene.
-    if (!state.ready) photoGoal = smooth((intro - (failed ? 0.012 : 0.05)) / 0.03);
+    const photoGoal = smooth((state.progress - 0.68) / 0.2);
     const photoNow = performance.now();
     const photoDt = photoClock ? Math.min(0.1, (photoNow - photoClock) / 1000) : 0;
     photoClock = photoNow;
     photoShown += (photoGoal - photoShown) * (1 - Math.exp(-photoDt / 0.32));
     if (Math.abs(photoGoal - photoShown) < 0.004) photoShown = photoGoal;
     state.photoOpacity = photoShown;
-    if (!state.ready) cssVar(section, '--portrait-fallback', photoShown.toFixed(4));
     if (photoShown !== photoGoal && !photoFrame) photoFrame = requestAnimationFrame(() => { photoFrame = 0; sync(); });
     if (photoShown === photoGoal) photoClock = 0;
     const inIntro = intro < 0.50;
     state.textProgress = [0.12, 0.14, 0.16].map((start) => textReady ? clamp((intro - start) / 0.115) : 0);
     state.textOpacity = state.textProgress.map((progress) => smooth((progress - 0.86) / 0.14));
-    const introParticles = inIntro && !photoHeld && (state.photoOpacity < 1 || state.textProgress.some((p, i) => p > 0 && state.textOpacity[i] < 1));
+    const introParticles = inIntro && (state.photoOpacity < 1 || state.textProgress.some((p, i) => p > 0 && state.textOpacity[i] < 1));
     state.visible = state.ready && entered && state.progress > 0 &&
       introParticles && screenVisible && !failed;
     state.interactive = state.visible && (state.progress < 0.9 ||
@@ -252,74 +333,38 @@
       photo.style.opacity = inIntro ? String(state.photoOpacity) : '0';
       style(photo, 'transform', lightsDown > 0 && inIntro ? `scale(${(1 - 0.035 * lightsDown).toFixed(4)})` : '');
     }
-    if (hint) hint.style.opacity = photoHeld ? '0' : String(
+    if (hint) hint.style.opacity = String(
       smooth((state.progress - 0.25) / 0.08) * (1 - smooth((state.progress - 0.58) / 0.1)),
     );
     experience?.update();
   }
 
-  /* Preparing it. Far from the chapter every heavy step waits for a pause in the scrolling;
-     once the visitor is within a couple of screens it takes the next gap between frames
-     instead (someone swiping straight on never pauses, and used to arrive before the stars).
-     `turn` marks each attempt: whatever an earlier one still had under way comes to nothing. */
-  let near = false, loading = false, waiting = false, turn = 0, retries = 0, readyAt = 0, retryTimer = 0;
-  let portraitData = null;
-  const calm = (ms, limit) => SceneIdle.pauseUntil(() => near, ms, limit);
-  const fetchData = () => (portraitData ||= window.loadScene3D().then((bundle) => bundle.loadPortraitAsset())
-    .catch((error) => { portraitData = null; throw error; }));
-
-  function clear() {
-    turn += 1;
-    sampleGeneration += 1;
-    clearTimeout(sampleTimer);
-    loading = state.ready = state.visible = state.textEnabled = textReady = photoHeld = false;
-    root.classList.remove('has-face-portrait', 'has-particle-copy');
-    experience?.dispose();
-    layer?.remove();
-    experience = layer = black = canvas = photo = hint = window.PortraitExperience = null;
-    layoutKey = '';
-    lastExit = -1;
-  }
-
-  /* A download that failed, or a graphics context the system took back (tablets do, when they
-     want the memory or while another app is in front): the page's own photograph stands in at
-     once, in the same place, and the stars are made again, twice at most. */
   function fallback(error) {
     if (failed) return;
-    if (readyAt && performance.now() - readyAt > 60000) retries = 0;   // (it had been working)
-    readyAt = 0;
-    clear();
-    if (retries >= 2) {
-      failed = true;
-      console.warn('Portrait: keeping the original photograph.', error);
-    } else {
-      retries += 1;
-      waiting = true;
-      clearTimeout(retryTimer);
-      retryTimer = setTimeout(again, /context was lost/i.test(error?.message) ? 400 : 3000);
-    }
-    layout();
-  }
-  function again() {
-    if (!waiting || document.hidden) return;   // (it goes on when the page is looked at again)
-    waiting = false;
-    if (near) load();
-    else SceneIdle.run(load, 300, 1500);
+    failed = true;
+    sampleGeneration += 1;
+    state.ready = false;
+    state.visible = false;
+    document.documentElement.classList.remove('has-face-portrait');
+    root.classList.remove('has-particle-copy');
+    clearTimeout(sampleTimer);
+    experience?.dispose();
+    layer?.remove();
+    console.warn('Portrait: keeping the original photograph.', error);
   }
 
+  let loadStarted = false;
   async function load() {
-    if (loading || waiting || failed || state.ready) return;
-    loading = true;
-    const mine = ++turn;
-    const over = () => mine !== turn;
+    if (loadStarted || failed) return;
+    loadStarted = true;
     try {
       const probe = document.createElement('canvas');
       const gl = probe.getContext('webgl2');
-      if (!gl) throw new Error('WebGL 2 unavailable');
+      if (!gl) return;
       gl.getExtension('WEBGL_lose_context')?.loseContext();
-      const [bundle, data] = await Promise.all([window.loadScene3D(), fetchData()]);
-      await calm(300, 1000);
-      if (over()) return;
+      const bundle = await window.loadScene3D();
+      // Each heavy step waits for a pause (at most a second) of its own.
+      await SceneIdle.quiet(300, 1000);
       layer = document.createElement('div');
       layer.className = 'face-portrait';
       layer.setAttribute('aria-hidden', 'true');
@@ -329,6 +374,10 @@
       canvas.className = 'face-portrait__canvas';
       photo = document.createElement('div');
       photo.className = 'face-portrait__photo';
+      glow = document.createElement('div');
+      glow.className = 'face-portrait__glow';
+      flash = document.createElement('div');
+      flash.className = 'face-portrait__flash';
       const crop = document.createElement('div');
       crop.className = 'face-portrait__crop';
       hint = document.createElement('p');
@@ -348,70 +397,48 @@
       photo.appendChild(crop);
       layer.append(black, canvas, photo, hint);
       document.body.appendChild(layer);
-      const presentation = data.presentation || bundle.portraitPresentation;
+      const portraitData = await bundle.loadPortraitAsset();
+      presentation = portraitData.presentation || bundle.portraitPresentation;
+      bounds = portraitData.bounds;
       // The detailed alpha mask follows individual edges. Applying a second
       // polygon clip would cut those antialiased curves into hard corners.
       photo.style.clipPath = presentation.maskImage ? 'none' : presentation.clipPath;
       Object.assign(image.style, presentation.imageCss);
-      layoutKey = '';   // (the window hasn't changed, but there is a picture to place now)
+      layoutKey = '';
+      lastExit = -1;
       layout();
-      await calm(300, 1000);
-      if (over()) return;
-      experience = bundle.startPortrait({ canvas, container: layer, state, portraitData: data,
-        onError: (error) => { if (!over()) fallback(error); },
-        settle: () => (near ? SceneIdle.quiet(60, 250) : SceneIdle.quiet(400, 1500)) });
+      await SceneIdle.quiet(300, 1000);
+      if (failed) return;
+      experience = bundle.startPortrait({ canvas, container: layer, state, portraitData, onError: fallback,
+        settle: () => SceneIdle.quiet(400, 1500) });
       window.PortraitExperience = experience;
-      // (Safari can refuse to decode ahead a picture it then shows perfectly well)
-      await Promise.all([experience.ready, image.decode().catch((error) => { if (!image.naturalWidth) throw error; })]);
-      if (over()) return;
-      loading = false;
-      readyAt = performance.now();
-      photoHeld = photoShown > 0.02;
-      if (!photoHeld) {
-        // Ready in the middle of the scene: they come up, rather than all being there at once.
-        const shown = layer;
-        shown.style.transition = 'opacity .6s ease';
-        setTimeout(() => { shown.style.transition = ''; }, 700);
-      }
+      await Promise.all([experience.ready, image.decode()]);
+      if (failed) return;
       state.ready = true;
       document.documentElement.classList.add('has-face-portrait');
       sync();   // (its layer may only show from now on)
-      if (!STAR_COPY) return;
       sampleTextTargets = bundle.sampleTextTargets;
       await document.fonts.ready;
-      await calm(300, 1000);
-      if (over()) return;
+      await SceneIdle.quiet(300, 1000);
+      if (failed) return;
       await sampleCopy();
       sync();
-    } catch (error) { if (!over()) fallback(error); }
+    } catch (error) { fallback(error); }
   }
-  // From here on the page's own photograph is timed by sync(), not by js/story.js.
-  root.classList.add('portrait-own-photo');
   // After the BMW bridge (order 1): prepared during an early pause.
-  if (window.SceneIdle) SceneIdle.prepare(2, load);
-  else setTimeout(() => fallback(new Error('scene-idle.js is missing')), 0); // (the plain photograph)
-  // Its points can come ahead of that, if the 3D bundle they are read with is already here.
-  window.SceneIdle?.fetchAhead(() => (window.HiWiLabBundle?.loadPortraitAsset ? fetchData() : null));
+  SceneIdle.prepare(2, load);
 
   source.addEventListener('sceneprogress', sync);
   section.addEventListener('sceneprogress', sync);
   window.addEventListener('resize', layout, { passive: true });
   window.visualViewport?.addEventListener('resize', layout, { passive: true });
-  // (a tablet that is turned can announce it before the page has its new shape)
-  if ('ResizeObserver' in window) new ResizeObserver(layout).observe(section.querySelector('.reveal'));
-  document.addEventListener('visibilitychange', () => {
-    screenVisible = !document.hidden;
-    if (screenVisible) again();
-    sync();
-  });
+  document.addEventListener('visibilitychange', () => { screenVisible = !document.hidden; sync(); });
   layout();
-  if (!('IntersectionObserver' in window)) { near = true; load(); return; }
+  if (!('IntersectionObserver' in window)) { load(); return; }
   const observer = new IntersectionObserver((entries) => {
     if (!entries.some((entry) => entry.isIntersecting)) return;
     observer.disconnect();
-    near = true;
     load();
-  }, { rootMargin: '200% 0px' });
+  }, { rootMargin: '100% 0px' });
   observer.observe(source);
-  observer.observe(section);
 })();

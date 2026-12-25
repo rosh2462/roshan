@@ -15,8 +15,6 @@
     source: null, target: null, viewport: { width: innerWidth, height: innerHeight },
   };
   let experience, layer, source, target, canvas, loading = false, failed = false;
-  // (the load under way; how often its download failed, and its graphics were taken away)
-  let loads = 0, misses = 0, losses = 0;
   let sourceFrame, targetFrame, sourceVeil, targetVeil;
   let targetScreen, targetSpill;
   let lastProgress = -1, layoutKey = '', deferEntry = false, fadeUntil = 0;
@@ -24,14 +22,13 @@
   // A late entry crossfades over the native scenes instead of being skipped,
   // as long as the points have not yet scattered far from the car.
   const LATE_ENTRY_LIMIT = .45, LATE_FADE_MS = 350;
-  // A little way into the BMW chapter, preparation stops waiting for scroll
-  // pauses and takes the gaps between frames instead: a visitor scrolling
-  // straight through would arrive first. (Not from the very first pixel: the
-  // name is on its way to the headlamps then, and the smoke is starting.)
+  // A quarter of the way into the BMW chapter, preparation stops waiting for
+  // scroll pauses: a visitor scrolling straight through would arrive first.
+  // (BMW's range begins at the opening, which owns the first seconds.)
   const near = () => {
     const a = bmw._sceneRange;
     return Boolean(a && state.end > 0 && window.SceneKit
-      && window.SceneKit.scrollPosition() > a.start + (state.start - a.start) * .15);
+      && window.SceneKit.scrollPosition() > a.start + (state.start - a.start) * .25);
   };
   const originalScreen = bosch.querySelector('.screen-on');
   const originalSpill = bosch.querySelector('.screen-spill');
@@ -69,32 +66,8 @@
     console.warn('BMW particle handoff: retaining the original photo transition.', error);
   }
 
-  // The browser takes graphics back when memory is short, often while the visitor is away in
-  // another app. That is no failure: the plain photo move plays meanwhile, and the bridge is
-  // made again in a quiet moment once the page is looked at. Twice at most, so that a phone
-  // which really is short of memory is not asked for it over and over.
-  function contextLost(event) {
-    event.preventDefault();
-    if (failed) return;
-    if (++losses > 2) { fallback('WebGL context lost'); return; }
-    loads++;   // (a load still under way was for the canvas that is gone)
-    state.ready = false;
-    clear();
-    experience?.dispose();
-    layer?.remove();
-    experience = layer = null;
-    loading = deferEntry = false;
-    layoutKey = '';
-    again();
-  }
-  function again() {
-    if (!losses || loading || failed || document.hidden) return;
-    if (window.SceneIdle) window.SceneIdle.run(load, 300, 1500); else load();
-  }
-
   function decode(cache) {
-    const text = atob(cache.packed), bytes = new Uint8Array(text.length);
-    for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i);
+    const bytes = Uint8Array.from(atob(cache.packed), (char) => char.charCodeAt(0));
     if (bytes.length !== cache.count * 14) throw new Error('Invalid BMW particle sample cache');
     const view = new DataView(bytes.buffer), n = cache.count;
     const data = { count: n, source: new Float32Array(n * 2), target: new Float32Array(n * 2),
@@ -110,15 +83,15 @@
     return data;
   }
 
-  let points = null;   // the download, once; let go when it has been unpacked
   function loadPoints() {
-    return (points ||= new Promise((resolve, reject) => {
+    if (window.BMWBridgePoints) return Promise.resolve(window.BMWBridgePoints);
+    return new Promise((resolve, reject) => {
       const script = document.createElement('script');
       script.src = pointsURL;
-      script.onload = () => { resolve(window.BMWBridgePoints); delete window.BMWBridgePoints; script.remove(); };
-      script.onerror = () => { points = null; reject(new Error('BMW particle samples could not load')); script.remove(); };
+      script.onload = () => { resolve(window.BMWBridgePoints); script.remove(); };
+      script.onerror = () => { reject(new Error('BMW particle samples could not load')); script.remove(); };
       document.head.append(script);
-    }));
+    });
   }
 
   function makeFrame(section, holder) {
@@ -167,16 +140,14 @@
     experience?.resize();
   }
 
-  const MASK = CSS.supports('mask-image', 'none') ? 'maskImage' : 'webkitMaskImage';
   function sourceMask(p) {
     if (p <= .10) return 'none';
     const rect = state.source;
     // This is the same distance/release function as the point shader. Two
     // overlapping lamp-fronts progressively remove real image pixels.
     return [[.1514, .5138], [.8185, .5151]].map(([u, v]) => {
-      // (seven stops follow the curve to within 2%; each one costs a slow phone, for every pixel)
-      const stops = Array.from({ length: 7 }, (_, i) => {
-        const distance = Math.max(0, (p - .155 + i / 6 * .055) / .30);
+      const stops = Array.from({ length: 12 }, (_, i) => {
+        const distance = Math.max(0, (p - .155 + i / 11 * .055) / .30);
         const alpha = 1 - smooth(.10 + distance * .30, .155 + distance * .30, p);
         return `rgba(0,0,0,${alpha.toFixed(4)}) ${(distance * rect.width).toFixed(2)}px`;
       });
@@ -204,7 +175,7 @@
     state.progress = p;
     state.phase = p <= .1 ? 'headlights' : p < .4 ? 'fragmentation' : p < .55 ? 'spatial-flow'
       : p < .7 ? 'convergence' : p < .85 ? 'reconstruction' : p < .95 ? 'sharp-dashboard' : 'dashboard';
-    if (!loading && !failed && !motion.matches && !document.hidden && near() && y < state.end + state.viewport.height) load();
+    if (!loading && !failed && !motion.matches && near() && y < state.end + state.viewport.height) load();
     if (deferEntry && (p === 0 || p === 1)) deferEntry = false;
     // Plays in both directions: scrolling back, the cockpit dissolves into
     // light that streams back into the car.
@@ -225,7 +196,8 @@
         const mask = sourceMask(p);
         if (mask !== lastSourceMask) {
           lastSourceMask = mask;
-          source.style[MASK] = mask;
+          source.style.maskImage = mask;
+          source.style.webkitMaskImage = mask;
         }
       }
       // Follow the parent gate on both exits. Explicit `visible` can paint
@@ -242,7 +214,8 @@
       style(target, 'opacity', mask ? '1' : '0');
       if (mask && mask !== lastTargetMask) {
         lastTargetMask = mask;
-        target.style[MASK] = mask;
+        target.style.maskImage = mask;
+        target.style.webkitMaskImage = mask;
       }
       // Preserve Bosch's existing boot exactly; only its presentation is
       // carried by the temporary frame until the original scene takes over.
@@ -257,27 +230,16 @@
   async function load() {
     if (loading || failed || motion.matches || !window.loadScene3D) return;
     loading = true;
-    const mine = ++loads;
     try {
       const probe = document.createElement('canvas').getContext('webgl2');
       if (!probe) throw new Error('WebGL 2 unavailable');
       probe.getExtension('WEBGL_lose_context')?.loseContext();
       const idle = window.SceneIdle;
-      // Between the steps: a quiet moment while the visitor is far off; once they are near,
-      // just the next gap between two frames, so no two steps ever share one.
-      const pause = () => idle?.pauseUntil(near, 300, 1000);
-      let bundle, cache;
-      try { [bundle, cache] = await Promise.all([window.loadScene3D(), loadPoints()]); } catch (error) {
-        // (a phone going through a tunnel: ask again in a moment)
-        if (++misses > 2) throw error;
-        setTimeout(() => { loading = false; load(); }, 3000);
-        return;
-      }
-      points = null;
+      const pause = () => (near() ? null : idle?.quiet(300, 1000));
+      const [bundle, cache] = await Promise.all([window.loadScene3D(), loadPoints()]);
       await pause();
       const data = decode(cache);
-      await pause();
-      const geometry = bundle.startBMWBridge.prepare?.(data);
+      delete window.BMWBridgePoints;
       await pause();
       layer = document.createElement('div'); layer.className = 'bmw-bridge';
       layer.setAttribute('aria-hidden', 'true');
@@ -286,14 +248,13 @@
       canvas = document.createElement('canvas'); canvas.className = 'bmw-bridge__canvas';
       layer.append(source, target, canvas); document.body.append(layer);
       layout(true);
-      await pause();
-      experience = bundle.startBMWBridge({ canvas, state, data, geometry, onError: (error) => { if (mine === loads) fallback(error); },
-        // Without parallel compilation the driver links in its own time: give it a moment of it.
-        settle: (compiled) => (compiled || !near() ? pause() : idle?.quiet(60, 250)) });
+      experience = bundle.startBMWBridge({ canvas, state, data, onError: fallback,
+        // Without parallel compilation the driver links while the page idles.
+        settle: () => (near() ? idle?.quiet(60, 250) : idle?.quiet(400, 1500)) });
       window.BMWBridgeExperience = experience;
-      canvas.addEventListener('webglcontextlost', (event) => { if (mine === loads) contextLost(event); });
+      canvas.addEventListener('webglcontextlost', (event) => { event.preventDefault(); fallback('WebGL context lost'); }, { once: true });
       await experience.ready;
-      if (failed || mine !== loads) return;
+      if (failed) return;
       // Early in the pass, fade in over the native scenes. Past that, do not
       // replace a partially played fallback; the next entry gets the effect.
       const p = state.progress;
@@ -305,28 +266,17 @@
       deferEntry = p >= LATE_ENTRY_LIMIT && p < .98;
       state.ready = true;
       sync();
-    } catch (error) { if (mine === loads) fallback(error); }
+    } catch (error) { fallback(error); }
   }
 
-  // Its points come as soon as nothing more urgent is loading: downloading costs no frames, and
-  // someone who swipes straight on is here within a few seconds. (The 3D bundle is only fetched,
-  // not run: running it takes long enough to be seen in the name's formation.)
-  window.SceneIdle?.fetchAhead(() => {
-    if (motion.matches) return null;
-    if (window.loadScene3D?.url && !window.HiWiLabBundle) {
-      const link = document.createElement('link');
-      link.rel = 'preload'; link.as = 'script'; link.href = window.loadScene3D.url;
-      document.head.append(link);
-    }
-    return loadPoints();
-  });
   // First in story order: prepared during the first pause after the opening.
   window.SceneIdle?.prepare(1, () => { if (!motion.matches) return load(); });
   window.addEventListener('sceneclock', sync);
-  // (the photos are only copied again if a refresh really moved them)
-  window.ScrollTrigger?.addEventListener('refresh', () => { layout(); sync(); });
-  state.viewport.height = bmw.querySelector('.chapter-zoom-bg').clientHeight || innerHeight;
-  sync();
-  document.addEventListener('visibilitychange', () => { sync(); again(); });
+  window.addEventListener('load', () => {
+    state.viewport.height = bmw.querySelector('.chapter-zoom-bg').clientHeight || innerHeight;
+    window.ScrollTrigger?.addEventListener('refresh', () => { layout(true); sync(); });
+    sync();
+  }, { once: true });
+  document.addEventListener('visibilitychange', sync);
   motion.addEventListener('change', sync);
 })();

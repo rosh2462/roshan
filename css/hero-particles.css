@@ -19,8 +19,6 @@
   height: 100%;
   pointer-events: none;
 }
-.hero-particles.is-late { animation: hero-dust-in .4s ease both; }
-@keyframes hero-dust-in { from { opacity: 0; } }
 /* The single fixed field travels from the opening into the native BMW scene.
    It has no hit surface, scroll pin, or influence on the chapter's lighting. */
 .hero-particle-journey { position: fixed; inset: 0; z-index: 6; pointer-events: none; overflow: hidden; }
@@ -34,12 +32,12 @@
   background: linear-gradient(to bottom, #000 0px,
     #000 var(--energy-dark-solid, 25vh), transparent var(--energy-dark-end, 40vh));
 }
-.hero-pins #hero .hero-inner { transform: translateY(var(--hero-scroll-lift, 0px)); }
+.hero-vortex-active #hero .hero-inner { transform: translateY(var(--hero-scroll-lift, 0px)); }
 /* While the curtain lifts the copy holds its in-flow place by position, so
    the compositor keeps it still during async scrolling (js/hero-intro.js
    measures that place); the hero keeps its measured height. */
-.hero-pins #hero.is-text-pinned { min-height: var(--hero-pin-height, var(--stage-h)); }
-.hero-pins #hero.is-text-pinned .hero-inner {
+.hero-vortex-active #hero.is-text-pinned { min-height: var(--hero-pin-height, var(--stage-h)); }
+.hero-vortex-active #hero.is-text-pinned .hero-inner {
   position: fixed; top: var(--hero-pin-top, 0px); left: var(--hero-pin-left, 0px);
   width: var(--hero-pin-width, min(100%, 480px)); transform: none;
 }
@@ -47,8 +45,11 @@
    layers keep that from repainting the whole hero. */
 .hero-vortex-active #hero :is(.hero-inner, .hero-title, .hero-role, .hero-sub, .scroll-hint, .hero-stage) { will-change: transform, opacity; }
 .hero-vortex-active #hero .hero-stage { opacity: var(--hero-cover, 1); }
-.hero-pins #hero .hero-title { -webkit-mask-image: var(--hero-name-mask, none); mask-image: var(--hero-name-mask, none); }
-.hero-pins #hero :is(.hero-role, .hero-sub, .scroll-hint) { opacity: var(--hero-copy-alpha, 1); }
+.hero-vortex-active #hero .hero-title {
+  -webkit-mask-image: var(--hero-name-mask, linear-gradient(transparent, transparent));
+  mask-image: var(--hero-name-mask, linear-gradient(transparent, transparent));
+}
+.hero-vortex-active #hero :is(.hero-role, .hero-sub, .scroll-hint) { opacity: var(--hero-copy-alpha, 0); }
 .hero-vortex-active #hero :is(.hero-role, .hero-sub) { transform: translateY(var(--hero-copy-offset, 8px)); }
 .hero-vortex-pending #hero .stage-text { opacity: 0; }
 /* Static HTML remains complete when scripts, motion or WebGL are unavailable. */
@@ -64,14 +65,6 @@ html:not(.identity-fonts-ready) .dial { font-family: system-ui, -apple-system, s
   #hero .hero-role { font-size: clamp(.96rem, 4.15vw, 1.16rem); margin-bottom: 18px; }
   #hero .hero-sub { font-size: .96rem; max-width: 310px; min-height: 5.1em; line-height: 1.7; }
 }
-/* (short windows of any width: the first screen, with its hint, stays within them) */
-@media (max-height: 520px) and (max-width: 479px) {
-  #hero { padding: 84px 24px 56px; }
-  #hero .hero-title { font-size: clamp(2.2rem, 11vw, 2.8rem); }
-  #hero .hero-role { margin-bottom: 10px; }
-  #hero .hero-sub { font-size: .88rem; line-height: 1.55; min-height: 0; }
-  #hero .scroll-hint { bottom: 16px; }
-}
 @media (max-height: 520px) and (min-width: 480px) {
   #hero { padding: 106px 24px 64px; }
   #hero .hero-title { font-size: clamp(2.6rem, 6vw, 3.2rem); line-height: 1.35; }
@@ -79,15 +72,10 @@ html:not(.identity-fonts-ready) .dial { font-family: system-ui, -apple-system, s
   #hero .hero-sub { font-size: .92rem; }
   #hero .scroll-hint { bottom: 20px; }
 }
-@media (max-height: 360px) {
-  #hero { padding: 64px 24px 44px; }
-  #hero .hero-sub { min-height: 0; }
-  #hero .scroll-hint { bottom: 12px; }
-}
 @media (prefers-reduced-motion: reduce) {
   .hero-particle-journey, .hero-particles, .hero-energy-darkness { display: none; }
   #hero .stage-text { animation: none; opacity: 1; }
-  .hero-pins #hero .hero-title { -webkit-mask-image: none; mask-image: none; }
-  .hero-pins #hero .hero-inner { transform: none; }
-  .hero-pins #hero.is-text-pinned .hero-inner { position: relative; top: auto; left: auto; width: min(100%, 480px); }
+  .hero-vortex-active #hero .hero-title { -webkit-mask-image: none; mask-image: none; }
+  .hero-vortex-active #hero .hero-inner { transform: none; }
+  .hero-vortex-active #hero.is-text-pinned .hero-inner { position: relative; top: auto; left: auto; width: min(100%, 480px); }
 }

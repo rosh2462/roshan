@@ -22,23 +22,11 @@ export function logo(g, name, x, y, size, alpha = 1) {
   g.restore();
 }
 
-// A box with round corners. (Safari 15 and Samsung Internet 17 have no roundRect: there the
-// monitors, the keyboards and the whiteboard stayed blank.)
-const round = (g, x, y, w, h, r) => {
-  if (g.roundRect) { g.roundRect(x, y, w, h, r); return; }
-  r = Math.min(r, w / 2, h / 2);
-  g.moveTo(x + r, y);
-  g.arcTo(x + w, y, x + w, y + h, r);
-  g.arcTo(x + w, y + h, x, y + h, r);
-  g.arcTo(x, y + h, x, y, r);
-  g.arcTo(x, y, x + w, y, r);
-  g.closePath();
-};
 const rect = (g, x, y, w, h, fill, r = 0) => {
   g.fillStyle = fill;
   if (r) {
     g.beginPath();
-    round(g, x, y, w, h, r);
+    g.roundRect(x, y, w, h, r);
     g.fill();
   } else g.fillRect(x, y, w, h);
 };
@@ -321,7 +309,7 @@ export function whiteboard() {
         g.strokeStyle = col;
         g.lineWidth = 5;
         g.beginPath();
-        round(g, x, 130, 220, 110, 14);
+        g.roundRect(x, 130, 220, 110, 14);
         g.stroke();
         g.font = `600 44px "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive`;
         g.fillStyle = col;

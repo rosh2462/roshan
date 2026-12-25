@@ -67,7 +67,6 @@
   let targetRect = { x: 0, y: 0, width: 1, height: 1 };
   let copyRect = { x: 0, y: 0, width: 1, height: 1 };
   const styleValues = new WeakMap();
-  const seen = window.SeenMs || (() => performance.now());   // ms this page has been looked at
   const coarsePointer = matchMedia('(pointer: coarse)');
   const pointer = [0, 0], targetPointer = [0, 0];
 
@@ -117,7 +116,6 @@
     state.lateIntro = true;
     state.phase = 'preparing-native';
     root.classList.remove('hero-vortex-pending');
-    if (root.classList.contains('hero-pins')) updateCopy(1);
     wake();
   }
   function fallback(reason, error) {
@@ -125,7 +123,7 @@
     failed = true; settle(); stop();
     state.fallback = reason; state.phase = 'static';
     if (error) state.error = String(error.message || error);
-    root.classList.remove('hero-vortex-active', 'hero-vortex-pending', 'hero-pins');
+    root.classList.remove('hero-vortex-active', 'hero-vortex-pending');
     hero.style.removeProperty('--hero-scroll-lift'); hero.classList.remove('is-text-pinned');
     observer?.disconnect(); clearTimeout(resizeTimer);
     renderer?.dispose(); renderer = null; layer?.remove(); darkness?.remove();
@@ -137,18 +135,6 @@
   // particles up for the rest of the visit. (The renderer prevents the
   // loss's default, which is what asks the browser to restore it.)
   let suspended = false;
-  function again() {
-    if (!suspended || failed) return;
-    suspended = false;
-    try {
-      renderer = window.createHeroFlow({ canvas, hero, title, onError: rendererError });
-      if (!renderer) throw new Error('No particle renderer');
-      Object.assign(state, renderer.stats());
-      state.contextRestores = (state.contextRestores || 0) + 1;
-      layoutDirty = true; geometryDirty = true; snapFlow(); onScroll();
-    } catch (problem) { fallback('webgl-unavailable', problem); }
-  }
-  function freshCanvas() { const fresh = canvas.cloneNode(false); canvas.replaceWith(fresh); canvas = fresh; }
   function rendererError(error) {
     if (error?.contextLost) suspend(error); else fallback('rendering-unavailable', error);
   }
@@ -159,19 +145,17 @@
     try { renderer?.dispose(); } catch (_) { /* already lost */ }
     renderer = null;
     root.classList.remove('hero-vortex-active');
-    if (root.classList.contains('hero-pins')) updateCopy(1); // the name in plain letters, wiped only as far as the scroll says
     if (layer) writeStyle(layer, 'visibility', 'hidden');
-    canvas.addEventListener('webglcontextrestored', again, { once: true });
-    // iOS may never give a lost context back: after two seconds in view, a new canvas takes over
-    // (twice at most).
-    const from = seen();
-    const waitForIt = setInterval(() => {
-      if (!suspended || failed) { clearInterval(waitForIt); return; }
-      if (seen() - from < 2000) return;
-      clearInterval(waitForIt);
-      if ((state.contextRestores || 0) > 1) { fallback('context-lost'); return; }
-      freshCanvas(); again();
-    }, 250);
+    canvas.addEventListener('webglcontextrestored', () => {
+      suspended = false;
+      if (failed) return;
+      try {
+        renderer = window.createHeroFlow({ canvas, hero, title, onError: rendererError });
+        Object.assign(state, renderer.stats());
+        state.contextRestores = (state.contextRestores || 0) + 1;
+        layoutDirty = true; geometryDirty = true; snapFlow(); onScroll();
+      } catch (problem) { fallback('webgl-unavailable', problem); }
+    }, { once: true });
   }
   let surfaceRect = { x: 0, y: 0, width: 0, height: 0 };
   function measure() {
@@ -229,7 +213,7 @@
   }
   // The native copy follows the opening, except in a late opening, where
   // it is already readable and stays so while the particles play.
-  function copyPose(intro = state.progress) {
+  function copyPose(intro = Math.max(state.progress, smooth(0, .15, state.transition))) {
     return state.lateIntro ? 1 : intro;
   }
   function updateCopy(intro) {
@@ -247,9 +231,7 @@
     writeStyle(hero, '--hero-copy-offset', `${((1 - smooth(.78, .99, intro)) * 8).toFixed(2)}px`);
     writeStyle(hero, '--hero-cover', (1 - smooth(.10, .78, state.transition)).toFixed(4));
   }
-  let pinnedWidth = 0;
   function measurePin() {
-    pinnedWidth = innerWidth;
     // The pinned copy keeps its in-flow box: read that box unpinned (and
     // untransformed), then hold the hero's height so nothing below moves.
     const pinned = hero.classList.contains('is-text-pinned');
@@ -280,8 +262,8 @@
     state.bmwProgress = clamp(Number.isFinite(scene) ? scene : estimated);
     state.transition = clamp(state.bmwProgress / .20);
     state.handoff = smooth(.30, .405, state.bmwProgress);
-    // (Scrolling on while the name is still forming hurries it, below; it used to end it, so an
-    // early swipe squeezed three seconds of dust into a few frames and none was ever seen.)
+    // Once the user leaves the opening, return to its settled composition.
+    if (state.transition >= .22) settle();
     const farBeyondEntry = range && scrollY > range.start + (range.end - range.start) * (range._unmap ? range._unmap(.42) : .42);
     inView = state.bmwProgress < .405 && !farBeyondEntry;
     // Leaving, the glide clocks and the DOM wipe take the scroll's own value,
@@ -307,7 +289,6 @@
     }
     if (!inView) settle();
     if (!inView && layer) writeStyle(layer, 'visibility', 'hidden');
-    if (!inView) renderer?.rest?.();
     if (darkness) {
       const energy = inView ? smooth(.05, .30, state.transition) * (1 - smooth(.245, .38, state.bmwProgress)) : 0;
       writeStyle(darkness, 'opacity', energy.toFixed(4));
@@ -350,19 +331,16 @@
     if (window.HeroHold && state.ready && (heldWarm > 12 || !window.HeroWarmOK)) {
       lastPaint = 0; timer = setTimeout(() => { timer = 0; frame = requestAnimationFrame(paint); }, 150); return;
     }
-    // (someone already scrolling still gets it: its dust comes out of the dark and goes on to the
-    // lamps with the rest. Only once the name has long been standing there does it stay as it is.)
     if (state.ready && !state.completed && state.lateIntro && state.elapsed === 0
-      && (seen() - (window.HeroReleasedAt || 0) > 9000 || state.transition > .8)) settle();
+      && (performance.now() - (window.HeroReleasedAt || 0) > 6500 || rawScrollY > 2)) settle();
     // (its clock starts when the opening lets it go: the warm-up frames under the opening don't count)
     if (state.ready && !state.completed && !window.HeroHold) {
-      // (hurried as the visitor scrolls on: what is left of it plays in under a second)
-      state.elapsed = Math.min(state.duration, state.elapsed + dt * (1 + 2.6 * smooth(0, .25, state.transition)));
+      state.elapsed = Math.min(state.duration, state.elapsed + dt);
       state.progress = state.elapsed / state.duration;
       if (state.progress >= 1) settle();
     }
     const intro = window.HeroHold && state.ready ? [.1, .3, .5, .7, .8, .85, .9, .95, .98, 1, 1, 1, 0][Math.min(12, heldWarm++)]
-      : state.progress;
+      : Math.max(state.progress, smooth(0, .15, state.transition));
     const follow = 1 - Math.exp(-dt * 7);
     pointer[0] += (targetPointer[0] - pointer[0]) * follow;
     pointer[1] += (targetPointer[1] - pointer[1]) * follow;
@@ -380,11 +358,6 @@
     state.frames++; state.running = true;
     Object.assign(state, renderer.stats());
     if (state.ready) {
-      if (!root.classList.contains('hero-vortex-active')) geometryDirty = true;
-      if (!root.classList.contains('hero-vortex-active') && state.transition > 0) {
-        // arriving mid-scroll, the dust comes up rather than switching on
-        canvas.classList.remove('is-late'); void canvas.offsetWidth; canvas.classList.add('is-late');
-      }
       root.classList.add('hero-vortex-active'); root.classList.remove('hero-vortex-pending');
       updateCopy(copyPose(intro));
     }
@@ -413,34 +386,25 @@
       return;
     }
     readScroll();
-    // (before the dust is ready the name is read, held and wiped by the scroll all the same)
     if (state.ready) updateCopy(copyPose());
-    else if (root.classList.contains('hero-pins') && !root.classList.contains('hero-vortex-pending')) { snapFlow(); updateCopy(1); }
     wake();
   }
-  function resize(event) {
+  function resize() {
     rawScrollY = window.scrollY;
-    // A phone's toolbar sliding away on the first swipe changes only the height of the view, many
-    // times over, and nothing of the name: measured once, when it has stopped.
-    const slides = coarsePointer.matches && heroHeight && innerWidth === pinnedWidth
-      && (event?.type === 'resize' || (Array.isArray(event) && event.every((e) => e.target === layer)));
-    if (!slides) {
-      layoutDirty = true; geometryDirty = true;
-      // The pinned copy takes its new place at once (a turned phone would
-      // otherwise show it at the old width and position until the debounce).
-      if (!failed) measurePin();
-    }
+    layoutDirty = true; geometryDirty = true;
+    // The pinned copy takes its new place at once (a turned phone would
+    // otherwise show it at the old width and position until the debounce).
+    if (!failed) measurePin();
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => {
       if (failed) return;
-      layoutDirty = true; geometryDirty = true;
       readScroll();
       if (renderer) {
         try { renderer.resize(); Object.assign(state, renderer.stats()); }
         catch (error) { fallback('resize-unavailable', error); return; }
       }
       wake();
-    }, slides ? 160 : 80);
+    }, 80);
   }
 
   if (motion.matches || !window.createHeroFlow || !window.HeroBMWPoints) {
@@ -472,10 +436,7 @@
   });
   motion.addEventListener('change', () => { if (motion.matches) fallback('reduced-motion'); });
   window.addEventListener('herointrotimeout', revealNativeStartup, { once: true });
-  window.addEventListener('openingreveal', () => {
-    // (whatever moved the page behind the opening, the name forms from the start if it is in view)
-    if (state.completed && window.scrollY <= 2) { state.completed = false; state.elapsed = state.progress = 0; }
-    lastPaint = 0; cancelAnimationFrame(frame); clearTimeout(timer); frame = timer = 0; wake(); });
+  window.addEventListener('openingreveal', () => { lastPaint = 0; cancelAnimationFrame(frame); clearTimeout(timer); frame = timer = 0; wake(); });
   // A slow script download can finish after the head's one-time event. The
   // visible DOM is already the settled composition in that case as well.
   if (window.HeroStartupExpired || !root.classList.contains('hero-vortex-pending')) revealNativeStartup();
@@ -493,22 +454,9 @@
       darkness = document.createElement('div'); darkness.className = 'hero-energy-darkness';
       darkness.setAttribute('aria-hidden', 'true'); document.body.append(darkness);
       layoutDirty = true; geometryDirty = true;
-      // The name is held in place while the curtain lifts from here on, dust or no dust: held only
-      // from the dust's first frame, it jumped back down the screen when that came mid-scroll.
-      root.classList.add('hero-pins');
-      if (!root.classList.contains('hero-vortex-pending')) updateCopy(1);
-      let starting = true;
-      try {
-        renderer = window.createHeroFlow({ canvas, hero, title, onError: (problem) => { if (!starting) rendererError(problem); } });
-      } catch (problem) { renderer = null; state.error = String(problem?.message || problem); }
-      starting = false;
-      if (renderer) { Object.assign(state, renderer.stats()); if (!inView) renderer.rest?.(); }
-      else {
-        // (graphics refused for a moment, as a phone does while it frees another page's: once
-        // more, on a new canvas, with the name in plain letters meanwhile)
-        revealNativeStartup();
-        setTimeout(() => { if (!failed && !suspended) { suspended = true; freshCanvas(); again(); } }, 2500);
-      }
+      renderer = window.createHeroFlow({ canvas, hero, title, onError: rendererError });
+      if (!renderer) throw new Error('No particle renderer');
+      Object.assign(state, renderer.stats());
       if (window.ResizeObserver) {
         observer = new ResizeObserver(resize); observer.observe(hero); observer.observe(inner);
         observer.observe(layer);

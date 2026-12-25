@@ -12,7 +12,6 @@
  * function of one number (0..1 through the moment), so scrolling back runs it in
  * reverse: the headset comes off, turns round and goes back down.
  */
-import { unpackModel } from '../opening/unpack.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -58,7 +57,7 @@ export async function startWear({ canvas, quest, pause = () => Promise.resolve()
   const fill = new THREE.HemisphereLight(0x9fb0c8, 0x040506, 0.12);
   scene.add(rim, rim2, key, fill);
 
-  const gltf = await new Promise((res, rej) => new GLTFLoader().parse(unpackModel(quest), '', res, rej));
+  const gltf = await new Promise((res, rej) => new GLTFLoader().parse(quest, '', res, rej));
   await pause();
   const q3 = gltf.scene;
   const box = new THREE.Box3().setFromObject(q3);

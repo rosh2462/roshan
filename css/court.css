@@ -145,23 +145,6 @@ html.is-court-open.is-player-open .dial { opacity: 1 !important; visibility: vis
   .court__keys { padding: 0 96px 0 32px; bottom: max(76px, calc(env(safe-area-inset-bottom) + 68px)); }
 }
 
-/* On a short screen the words would hang in front of the hoop: they stand
-   beside it, or, where there is no beside, close to the top. */
-@media (min-width: 480px) and (max-height: 700px), (min-width: 480px) and (max-height: 760px) and (pointer: coarse) {
-  .court__head {
-    top: 20px;
-    right: auto;
-    align-items: flex-start;
-    max-width: 40vw;
-    padding: 0 0 0 clamp(20px, 4vw, 64px);
-    text-align: left;
-  }
-}
-@media (max-width: 479px) and (max-height: 600px) {
-  .court__head { top: 16px; }
-  .court__kicker { margin-bottom: 4px; }
-}
-
 /* The ball is a button over the canvas, larger than the ball it covers. */
 .court__ball {
   position: absolute;
