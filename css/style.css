@@ -2193,6 +2193,31 @@ p { margin: 0; }
   user-select: none;
   -webkit-user-select: none;
 }
+/* Until the stars are ready the page's photograph is the portrait, exactly where theirs will be
+   (js/face/boot.js: placePlain). */
+.has-plain-portrait.has-story .reveal-photo--after {
+  inset: auto;
+  left: var(--plain-x, 0);
+  top: var(--plain-y, 0);
+  width: var(--plain-w, 100%);
+  max-width: none;
+  height: var(--plain-h, 100%);
+  object-fit: fill;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-position: 0 0;
+  mask-position: 0 0;
+  opacity: var(--plain-photo, 0) !important;
+}
+.has-plain-portrait.has-story .reveal-frame {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  border-radius: 0;
+  -webkit-mask-image: linear-gradient(to bottom, #000 var(--plain-fade, 100%), transparent var(--plain-end, 100%));
+  mask-image: linear-gradient(to bottom, #000 var(--plain-fade, 100%), transparent var(--plain-end, 100%));
+}
 .has-face-portrait.has-story .reveal-photo--after { opacity: 0 !important; }
 /* Enhanced particles hand back to the real text; fallback timelines remain
    untouched when WebGL, font sampling, or reduced-motion prevents enhancement. */

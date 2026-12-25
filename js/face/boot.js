@@ -121,6 +121,7 @@
       photo.style.width = `${photoWidth}px`;
       photo.style.height = `${photoHeight}px`;
     }
+    placePlain();
     if (glow && state.frame) {
       const frame = state.frame;
       const size = Math.max(frame.width, frame.height) * 1.1;
@@ -136,6 +137,32 @@
     if (experience) sampleTimer = setTimeout(sampleCopy, 120);
     sync();
   }
+
+  /* The page's own photograph is the portrait until the stars are ready (and wherever they can't
+     be). It stands exactly where the stars' copy of it will, at the same size and in the same
+     light, so the one taking over from the other can't be seen. (It used to fill the stage by the
+     style sheet's own measure: he jumped when the stars were ready after the visitor.)
+     The numbers are js/face/asset.js's sourceRect, and the bounds in portrait-depth.bin. */
+  const plain = section.querySelector('.reveal-photo--after');
+  const CROP = { left: 150, top: 37, width: 662.9574468085107, height: 663 };
+  const BOX = { x: 1.9998716115951538, y: 2 };
+  function placePlain() {
+    const holder = plain?.parentElement;
+    if (!holder || !state.frame) return;
+    const frame = state.frame;
+    const scale = frame.height / (1.1 * Math.max(BOX.y, BOX.x / (frame.width / frame.height))) * BOX.y / CROP.height;
+    let x = 0, y = 0;   // (where the holder stands on the stage, whatever the scroll is doing to it)
+    for (let node = holder; node && !node.classList.contains('story-stage'); node = node.offsetParent) { x += node.offsetLeft; y += node.offsetTop; }
+    const left = frame.x + (frame.width - CROP.width * scale) / 2 - x;
+    const top = frame.y + (frame.height - CROP.height * scale) / 2 - y;
+    const px = (key, value) => plain.style.setProperty(key, `${value.toFixed(3)}px`);
+    px('--plain-x', left - CROP.left * scale); px('--plain-y', top - CROP.top * scale);
+    px('--plain-w', 1672 * scale); px('--plain-h', 941 * scale);
+    // (and the same soft edge along the bottom)
+    holder.style.setProperty('--plain-fade', `${(top + CROP.height * scale * 0.915).toFixed(3)}px`);
+    holder.style.setProperty('--plain-end', `${(top + CROP.height * scale).toFixed(3)}px`);
+  }
+  if (plain) root.classList.add('has-plain-portrait');
 
   let photoShown = 0, photoClock = 0, photoFrame = 0;
   function sync() {
@@ -243,6 +270,8 @@
     if (black) {
       black.style.opacity = inIntro ? String(1 - state.photoOpacity) : '0';
     }
+    // (the photograph's own fade, until the stars' copy has it: see placePlain)
+    if (plain) cssVar(plain, '--plain-photo', inIntro ? state.photoOpacity.toFixed(4) : '0');
     if (canvas) canvas.style.opacity = state.visible ? '1' : '0';
     if (photo) {
       photo.style.opacity = inIntro ? String(state.photoOpacity) : '0';
@@ -268,6 +297,25 @@
     console.warn('Portrait: keeping the original photograph.', error);
   }
 
+  /* When its steps may run. While the headset waits to be put on, in quiet moments: nothing else
+     is going on then, and most visitors have the stars ready before they have even tapped. Not
+     while the headset goes on or the name forms. After that in quiet moments again, and from the
+     moment the visitor has set off down the page, one step between each two frames: waiting for
+     them to stop only made the stars arrive after them. */
+  const opening = document.querySelector('.opening');
+  const busy = () => {
+    if (window.OpeningActive) return !opening?.classList.contains('is-waiting');
+    const intro = window.HeroIntroState;
+    return !!intro && !intro.completed && !intro.fallback && scrollY < 40;
+  };
+  const near = () => !window.OpeningActive && scrollY > 40;
+  async function pause(ms = 200, limit = 800) {
+    const since = performance.now();
+    // (the name takes three seconds; never held for good if something goes wrong with it)
+    while (busy() && (window.OpeningActive || performance.now() - since < 12000)) await new Promise((resolve) => setTimeout(resolve, 100));
+    await SceneIdle.pauseUntil(near, ms, limit);
+  }
+
   let loadStarted = false;
   async function load() {
     if (loadStarted || failed) return;
@@ -278,8 +326,10 @@
       if (!gl) return;
       gl.getExtension('WEBGL_lose_context')?.loseContext();
       const bundle = await window.loadScene3D();
-      // Each heavy step waits for a pause (at most a second) of its own.
-      await SceneIdle.quiet(300, 1000);
+      const asset = bundle.loadPortraitAsset();
+      asset.catch(() => {});
+      // Each heavy step waits for a pause of its own.
+      await pause();
       layer = document.createElement('div');
       layer.className = 'face-portrait';
       layer.setAttribute('aria-hidden', 'true');
@@ -312,7 +362,7 @@
       photo.appendChild(crop);
       layer.append(black, canvas, photo, hint);
       document.body.appendChild(layer);
-      const portraitData = await bundle.loadPortraitAsset();
+      const portraitData = await asset;
       presentation = portraitData.presentation || bundle.portraitPresentation;
       bounds = portraitData.bounds;
       // The detailed alpha mask follows individual edges. Applying a second
@@ -322,19 +372,25 @@
       layoutKey = '';
       lastExit = -1;
       layout();
-      await SceneIdle.quiet(300, 1000);
+      await pause();
       if (failed) return;
       experience = bundle.startPortrait({ canvas, container: layer, state, portraitData, onError: fallback,
-        settle: () => SceneIdle.quiet(400, 1500) });
+        settle: () => pause() });
       window.PortraitExperience = experience;
       await Promise.all([experience.ready, image.decode()]);
       if (failed) return;
+      // Someone already among the stars' first seconds sees them come up, not appear.
+      if (source._sceneProgress >= 0.885 && state.photoOpacity < 0.02) {
+        layer.style.transition = 'opacity .6s ease-out';
+        setTimeout(() => { layer.style.transition = ''; }, 700);
+      }
       state.ready = true;
       document.documentElement.classList.add('has-face-portrait');
       sync();   // (its layer may only show from now on)
       sampleTextTargets = bundle.sampleTextTargets;
+      if (!STAR_COPY) return;
       await document.fonts.ready;
-      await SceneIdle.quiet(300, 1000);
+      await pause();
       if (failed) return;
       await sampleCopy();
       sync();
@@ -342,6 +398,15 @@
   }
   // After the BMW bridge (order 1): prepared during an early pause.
   SceneIdle.prepare(2, load);
+  if (window.OpeningActive && opening) {
+    let waited = 0;
+    const watch = setInterval(() => {
+      if (loadStarted || !window.OpeningActive) { clearInterval(watch); return; }
+      waited = opening.classList.contains('is-waiting') && !document.hidden ? waited + 200 : 0;
+      // (after the smoke's programs, which js/bmw-smoke.js makes in the same wait)
+      if (waited >= 1600) { clearInterval(watch); load(); }
+    }, 200);
+  }
 
   source.addEventListener('sceneprogress', sync);
   section.addEventListener('sceneprogress', sync);
