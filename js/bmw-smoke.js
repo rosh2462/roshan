@@ -556,7 +556,7 @@
     if (building) return building;
     if (!createContext()) return (building = Promise.resolve(null));
     const vs = shader(gl.VERTEX_SHADER, VERT);
-    const pending = Object.entries(PROGRAMS).map(([name, [src, names]]) => {
+    const make = ([name, [src, names]]) => {
       const fs = shader(gl.FRAGMENT_SHADER, src);
       const prog = gl.createProgram();
       gl.attachShader(prog, vs);
@@ -564,15 +564,22 @@
       gl.bindAttribLocation(prog, 0, 'a_pos');
       gl.linkProgram(prog);
       return { name, names, prog, fs };
-    });
+    };
+    // Where they can't be made in the background (Firefox), asking for the first one waited for all
+    // of them, half a second: there each is made, waited for, and followed by a pause.
+    const pending = parallelCompile ? Object.entries(PROGRAMS).map(make) : [];
     const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     building = (async () => {
       if (parallelCompile) {
         await wait(120);
         while (!pending.every(({ prog }) => gl.getProgramParameter(prog, parallelCompile.COMPLETION_STATUS_KHR))) await wait(100);
       } else {
-        // The driver links in its own time; check once it has had a pause.
-        await (window.SceneIdle ? window.SceneIdle.quiet(300, 2500) : wait(400));
+        for (const entry of Object.entries(PROGRAMS)) {
+          const made = make(entry);
+          gl.getProgramParameter(made.prog, gl.LINK_STATUS);
+          pending.push(made);
+          await (window.SceneIdle ? window.SceneIdle.quiet(60, 120) : wait(30));
+        }
       }
       const built = {};
       for (const { name, names, prog, fs } of pending) {
@@ -1394,6 +1401,22 @@
   });
   window.SceneIdle?.prepare(0, begin, 150, 1200);
   if (!window.SceneIdle) begin();
+  // With the opening on, its programs and canvas are made sooner, while the headset waits to be put
+  // on. Left until the first scroll, making them held that scroll for a sixth of a second.
+  const opening = window.OpeningActive ? document.querySelector('.opening') : null;
+  if (opening) {
+    let waited = 0;
+    const watch = setInterval(() => {
+      if (ready || building || !window.OpeningActive) { clearInterval(watch); return; }
+      waited = opening.classList.contains('is-waiting') && !document.hidden ? waited + 200 : 0;
+      if (waited < 1200) return;
+      clearInterval(watch);
+      buildPrograms().then((built) => {
+        if (!built || sim) return;
+        progs = built; resize(); sizeDirty = false;
+      });
+    }, 200);
+  }
   section.addEventListener('sceneprogress', () => { geometryDirty = true; if (!ready && progress > 0) begin(); wake(); });
   new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;

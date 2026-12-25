@@ -42,6 +42,10 @@
   }
 
   gsap.registerPlugin(ScrollTrigger);
+  // By itself ScrollTrigger measures the page again when the window's `load` arrives, at once,
+  // even in the middle of a swipe, which stops dead. That is done at the end of this file
+  // instead, at rest, and only when the page's size has really changed.
+  ScrollTrigger.config({ autoRefreshEvents: 'visibilitychange,DOMContentLoaded,resize' });
 
   // Chapter 01's goggles (js/bmw/goggles.js) would get their own stretch of scroll
   // with the class has-goggles. They are off: the site opens with the headset instead
@@ -1141,8 +1145,8 @@
   // pins). It no longer waits for window `load`, which also waits for every
   // image and web font: anyone who scrolled in during a slow load saw the
   // chapters' raw markup (titles and callouts over a dark car) until it fired.
-  // Layout is remeasured on every refresh, and ScrollTrigger refreshes itself
-  // once fonts and images have arrived (`load`).
+  // Layout is remeasured on every refresh; remeasure(), below, asks for one if
+  // the fonts and images that arrive later have changed the page's length.
   function init() {
     setupHeroExit();
     setupPhotoScene(BMW_SCENE);
@@ -1171,7 +1175,26 @@
 
   start();
 
+  /* Measuring again takes the page to its top and back, which ends a swipe in progress. So it
+     happens only if the page's width or length is no longer what was last measured (every
+     chapter's length follows the screen's, and a phone's toolbars change neither), and never
+     while the page is moving. */
+  const pageSize = () => `${document.documentElement.clientWidth} ${document.documentElement.scrollHeight}`;
+  let measured = '', waiting = false;
+  ScrollTrigger.addEventListener('refresh', () => { measured = pageSize(); });
+  function remeasure() {
+    // (not measured at all yet: the scenes are still to be built, and are measured then)
+    if (waiting || !measured || !window.innerHeight || pageSize() === measured) return;
+    if (!ScrollTrigger.isScrolling()) { ScrollTrigger.refresh(); return; }
+    waiting = true;
+    const rested = () => { waiting = false; ScrollTrigger.removeEventListener('scrollEnd', rested); remeasure(); };
+    ScrollTrigger.addEventListener('scrollEnd', rested);
+  }
+  window.addEventListener('load', remeasure, { once: true });
+  document.fonts?.addEventListener('loadingdone', remeasure);
+  document.fonts?.ready.then(remeasure);
+  // (a tab first laid out while hidden can have been measured at another size)
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') ScrollTrigger.refresh();
+    if (document.visibilityState === 'visible') remeasure();
   });
 })();

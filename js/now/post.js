@@ -147,7 +147,7 @@ export function createNowPost(renderer) {
   if (THREE.ColorManagement.getTransfer(renderer.outputColorSpace) === THREE.SRGBTransfer) composite.defines.SRGB_TRANSFER = '';
   const fxaa = mat(FXAA, { tDiffuse: { value: ldr.texture }, uTexel: { value: new THREE.Vector2() } });
   const quad = new FullScreenQuad(bright);
-  let useFxaa = true, glow = true, samples = 0, dprNow = 1;
+  let useFxaa = true, glow = true, samples = 0;
 
   // the FXAA input only takes memory while FXAA is in use (at 3x it never is)
   const fitLdr = () => { const [w, h] = useFxaa ? size : [4, 4]; if (ldr.width !== w || ldr.height !== h) ldr.setSize(w, h); };
@@ -186,9 +186,7 @@ export function createNowPost(renderer) {
       targets.forEach((t) => t.setSize(W, H));
       near.forEach((t) => t.setSize(Math.max(2, Math.round(W / 4)), Math.max(2, Math.round(H / 4))));
       far.forEach((t) => t.setSize(Math.max(2, Math.round(W / 16)), Math.max(2, Math.round(H / 16))));
-      // FXAA stands in for resolution; above ~1.75 device pixels per CSS pixel the eye does it already
-      dprNow = dpr;
-      useFxaa = samples === 0 && dpr < 1.75;
+      useFxaa = samples === 0;      // (edges are always smoothed one way or the other)
       fitLdr();
       fxaa.uniforms.uTexel.value.set(1 / W, 1 / H);
     },
@@ -201,7 +199,7 @@ export function createNowPost(renderer) {
       const prev = samples, old = targets.get(prev);
       samples = n; sceneRT = targetFor(n);
       bright.uniforms.tDiffuse.value = composite.uniforms.tDiffuse.value = sceneRT.texture;
-      useFxaa = samples === 0 && dprNow < 1.75;
+      useFxaa = samples === 0;
       fitLdr();
       if (old) { targets.delete(prev); old.dispose(); }
     },

@@ -22,19 +22,47 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <script>
+  // How long this page has actually been looked at, in ms. A tab opened in the background, or
+  // one Safari loads ahead of a tap, draws nothing until it is shown; every limit on the first
+  // seconds counts this time, so none of them runs out before anyone has seen a thing.
+  window.SeenMs = (() => {
+    let sum = 0, since = document.hidden ? 0 : performance.now();
+    document.addEventListener('visibilitychange', () => {
+      const now = performance.now();
+      if (document.hidden) { if (since) sum += now - since; since = 0; } else if (!since) since = now;
+    });
+    return () => sum + (since ? performance.now() - since : 0);
+  })();
+</script>
+<script>
   // The opening (js/opening.js): chapter 06's headset forms from light and the
   // camera goes through its lens to the name. Once per visit (a reload doesn't
   // replay it), never with reduced motion, only from the top of the page.
   (() => {
     try {
       if (matchMedia('(prefers-reduced-motion: reduce)').matches || !window.WebGLRenderingContext) return;
-      if (sessionStorage.getItem('rm-opening-seen') || (location.hash && location.hash !== '#top')) return;
-      document.documentElement.classList.add('has-opening');
+      const key = 'rm-opening-seen', seen = Number(sessionStorage.getItem(key)) || 0;
+      const leave = () => { try { if (document.visibilityState === 'hidden' && sessionStorage.getItem(key)) sessionStorage.setItem(key, String(Date.now())); } catch (e) { /* full or refused */ } };
+      document.addEventListener('visibilitychange', leave);
+      if (Date.now() - seen < 18e5 || (location.hash && location.hash !== '#top')) return;
+      const [tries, at] = (sessionStorage.getItem('rm-opening-try') || '0:0').split(':').map(Number);
+      if (tries >= 2 && Date.now() - at < 18e5) return;   // (js/opening.js: it didn't end well, twice)
+      const root = document.documentElement;
+      root.classList.add('has-opening');
       window.OpeningActive = true; window.HeroHold = true; window.HeroFromOpening = true;
-      // what it needs, fetched from the start
-      const pre = (href, as) => { const l = document.createElement('link'); l.rel = 'preload'; l.as = as; l.href = href; if (as === 'fetch') l.crossOrigin = 'anonymous'; document.head.appendChild(l); };
-      pre('js/lab/lab.bundle.js?v=110', 'script');
-      if (location.protocol !== 'file:') pre('assets/now/quest3.glb?v=2', 'fetch');
+      // what it needs, fetched from the start; the headset is handed to js/scene-idle.js
+      // (as a preload link Safari downloaded it twice, and it then came too late to play)
+      const pre = document.createElement('link'); pre.rel = 'preload'; pre.as = 'script'; pre.href = 'js/lab/lab.bundle.js?v=122';
+      document.head.appendChild(pre);
+      if (location.protocol !== 'file:') window.QuestFetch = fetch('assets/now/quest3-packed.glb?v=1').catch(() => null);
+      // If its script never comes, the page must not stay dark behind it.
+      const guard = setInterval(() => {
+        if (window.OpeningState || !window.OpeningActive) { clearInterval(guard); return; }
+        if (window.SeenMs() < 7000) return;
+        clearInterval(guard); root.classList.remove('has-opening');
+        window.OpeningActive = window.HeroHold = false; window.HeroReleasedAt = window.SeenMs();
+        window.dispatchEvent(new Event('openingreveal')); window.dispatchEvent(new Event('openingdone'));
+      }, 250);
     } catch (e) { /* storage refused: no opening */ }
   })();
 </script>
@@ -43,13 +71,17 @@
     window.HeroStartupExpired = false;
     document.documentElement.classList.add('hero-vortex-pending');
     // (with the opening on, the name's own clock starts when it reaches the lens)
-    const arm = () => setTimeout(() => {
-      if (!document.documentElement.classList.contains('hero-vortex-active')) {
+    const arm = () => {
+      const from = window.SeenMs();
+      const clock = setInterval(() => {
+        if (window.SeenMs() - from < 1800) return;
+        clearInterval(clock);
+        if (document.documentElement.classList.contains('hero-vortex-active')) return;
         window.HeroStartupExpired = true;
         document.documentElement.classList.remove('hero-vortex-pending');
         window.dispatchEvent(new Event('herointrotimeout'));
-      }
-    }, 1800);
+      }, 100);
+    };
     if (window.OpeningActive) addEventListener('openingreveal', arm, { once: true }); else arm();
   }
 </script>
@@ -78,7 +110,7 @@
   }
 </script>
 <link id="portfolioFonts" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="css/style.css?v=187" />
+<link rel="stylesheet" href="css/style.css?v=190" />
 <link rel="stylesheet" href="css/portrait-mask.css?v=8" />
 <link rel="stylesheet" href="css/bmw-bridge.css?v=5" />
 <link rel="stylesheet" href="css/hero-particles.css?v=17" />
@@ -432,8 +464,9 @@
         <div class="reveal">
           <div class="reveal-frame">
             <!-- The source remains My_picture_after_reveal.png; the WebP is
-                 re-encoded without resizing so the portrait stays sharp. -->
-            <img class="reveal-photo reveal-photo--after" src="assets/roshan-portrait.webp" width="1672" height="941" alt="Portrait of Roshan M" />
+                 re-encoded without resizing so the portrait stays sharp.
+                 (Low priority: the opening's files come first; it is far down.) -->
+            <img class="reveal-photo reveal-photo--after" src="assets/roshan-portrait.webp" width="1672" height="941" alt="Portrait of Roshan M" decoding="async" fetchpriority="low" />
           </div>
           <div class="reveal-copy">
             <h2 class="intro-pull">I turn real-time 3D pipelines into experiences people can step into.</h2>
@@ -986,31 +1019,34 @@
     </div>
   </section>
 
-  <!-- Local particles initialize independently of the chapter animation CDN. -->
+  <!-- First, so the opening never waits for the rest: deferred scripts run in order. -->
+  <script src="js/scene-idle.js?v=7" defer fetchpriority="high"></script>
+  <script src="js/opening.js?v=52" defer fetchpriority="high"></script>
+  <!-- Local particles initialize independently of the chapter animation library. -->
   <script src="assets/hero-bmw-points.js?v=1" defer></script>
-  <script src="js/hero-flow.js?v=35" defer></script>
-  <script src="js/hero-intro.js?v=52" defer></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js" defer></script>
-  <script src="js/chapters.js?v=87" defer></script>
-  <script src="js/story.js?v=83" defer></script>
+  <script src="js/hero-flow.js?v=40" defer></script>
+  <script src="js/hero-intro.js?v=56" defer></script>
+  <!-- GSAP 3.12.5, unmodified, served from here so the chapters depend on no other site. -->
+  <script src="js/vendor/gsap-3.12.5.min.js" defer></script>
+  <script src="js/vendor/ScrollTrigger-3.12.5.min.js" defer></script>
+  <script src="js/chapters.js?v=91" defer></script>
+  <script src="js/story.js?v=87" defer></script>
   <script src="js/contact-light.js?v=6" defer></script>
   <script src="js/works.js?v=9" defer></script>
   <script src="js/dial-feel.js?v=5" defer></script>
   <script src="js/court.js?v=1" defer></script>
   <script src="js/quick.js?v=2" defer></script>
   <script src="js/dial.js?v=13" defer></script>
-  <script src="js/face/boot.js?v=96" defer></script>
-  <script src="js/opening.js?v=49" defer></script>
-  <script src="js/bmw/boot.js?v=10" defer></script>
-  <script src="js/bmw/goggles.js?v=21" defer></script>
-  <script src="js/bmw-smoke.js?v=53" defer></script>
+  <script src="js/face/boot.js?v=100" defer></script>
+  <script src="js/bmw/boot.js?v=14" defer></script>
+  <script src="js/bmw/goggles.js?v=25" defer></script>
+  <script src="js/bmw-smoke.js?v=58" defer></script>
   <script src="js/main.js?v=14" defer></script>
 
   <!-- The HiWi lab (chapter 03, scene B) is real-time 3D. boot.js is tiny; it
        loads js/lab/lab.bundle.js (the lab + three.js, one classic script)
        only once the visitor nears that chapter. -->
-  <script src="js/lab/boot.js?v=96" defer></script>
-  <script src="js/now/boot.js?v=54" defer></script>
+  <script src="js/lab/boot.js?v=100" defer></script>
+  <script src="js/now/boot.js?v=58" defer></script>
 </body>
 </html>

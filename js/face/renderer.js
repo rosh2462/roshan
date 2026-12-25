@@ -420,6 +420,7 @@ export function startPortrait({
     stencil: false,
     powerPreference: 'low-power',
   });
+  renderer.debug.checkShaderErrors = false; // (reading each program's log holds the page)
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.NoToneMapping;
   renderer.setClearColor(0x000000, 0);

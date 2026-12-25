@@ -3149,6 +3149,10 @@ a:focus-visible, button:focus-visible {
 .now-scene.is-loading::after { content: 'Loading…'; position: absolute; left: 0; right: 0; top: 54%; text-align: center;
   font-size: .8rem; letter-spacing: .18em; text-transform: uppercase; color: var(--text-faint); animation: nowPulse 1.6s ease-in-out infinite; }
 @keyframes nowPulse { 50% { opacity: .35; } }
+/* ... and the picture, when it comes, fades up behind the words instead of cutting in
+   (to whatever opacity the scroll has it at, so there is no end key) */
+.now-scene.is-ready .now-canvas { animation: nowIn .9s ease-out; }
+@keyframes nowIn { from { opacity: 0; } }
 .now-scene.is-failed .now-canvas { display: none; }
 .has-story .now-scrim { position: absolute; inset: auto 0 0 0; height: 46%; pointer-events: none; opacity: 0;
   background: linear-gradient(0deg, rgba(5,5,7,.88) 0%, rgba(5,5,7,.55) 45%, rgba(5,5,7,0) 100%); }
@@ -3168,7 +3172,6 @@ a:focus-visible, button:focus-visible {
 .has-story .now-cards { position: absolute; left: 0; right: 0; bottom: clamp(36px, 10vh, 110px); padding: 0 20px; pointer-events: none; }
 .has-story .now-card { position: absolute; left: 20px; right: 20px; bottom: 0; margin: 0; opacity: 0; text-wrap: balance;
   font-size: clamp(1.7rem, 3.2vw, 2.7rem); line-height: 1.15; letter-spacing: -.015em; text-shadow: 0 2px 22px rgba(5,5,7,.95); }
-.now-scene.is-failed ~ .now-cards .now-card,
 .now-scene.is-failed ~ .now-hint { display: none; }
 
 /* a glowing dot on what each line is about */
@@ -3203,6 +3206,39 @@ a:focus-visible, button:focus-visible {
   .has-story .now-cards { bottom: max(40px, 7vh); }
 }
 
+/* on a short screen the note goes under the words: at mid-height it printed over the slate */
+@media (max-height: 600px) { .now-scene.is-loading::after { top: auto; bottom: 12px; } }
+
+/* If the 3D can't start (js/now/boot.js) the words are the chapter: a short ordinary page of
+   them all, in the page's own flow, over the same dark, which comes up out of Education's and goes
+   back into Contact's. (The timeline still runs; what it hides is held up here.) */
+.has-story .story--now.is-plain { height: auto; margin-top: 0; background: none; }
+.has-story .story--now.is-plain .story-stage {
+  position: relative; height: auto; min-height: var(--stage-h); box-sizing: border-box;
+  padding: max(104px, 13vh) 24px max(80px, 12vh); opacity: 1 !important; visibility: visible !important;
+  background: linear-gradient(to bottom, var(--bg) 0, #030304 30vh, #030304 calc(100% - 30vh), var(--bg) 100%);
+}
+.has-story .story--now.is-plain::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 30vh; pointer-events: none;
+  background: linear-gradient(to bottom, transparent, var(--bg)); }
+.story--now.is-plain .scene-anchor { top: 0; }
+.story--now.is-plain .now-scene,
+.has-story .story--now.is-plain .slate-dock { display: none; }
+.has-story .story--now.is-plain .slate { position: relative; inset: auto; width: auto; margin: 0 auto clamp(36px, 7vh, 64px); }
+.has-story .story--now.is-plain .slate > * { opacity: 1 !important; transform: none !important; }
+.has-story .story--now.is-plain .now-cards { position: static; padding: 0; opacity: 1 !important; }
+.has-story .story--now.is-plain .now-card { position: static; margin: 0 0 18px; font-size: 1.4rem; line-height: 1.2; opacity: 1 !important; transform: none !important; }
+.has-story .story--now.is-plain .now-card:last-child { margin-bottom: 0; }
+.has-story .story--now.is-plain .now-card .w { opacity: 1 !important; transform: none !important; filter: none !important; will-change: auto; }
+/* (the lights that carry one full-screen picture into the next would only cross the words) */
+.now-is-plain :is(.scene-bridge--rise, .scene-bridge--dawn) { display: none; }
+/* (and Contact follows it, rather than coming up over its last screen) */
+.has-story .story--now.is-plain + .story--contact { margin-top: 0; }
+.has-story .story--now.is-plain + .story--contact .story-stage { opacity: 1 !important; visibility: visible !important; }
+@media (max-width: 720px), (max-height: 600px) {   /* (phones: the chapters on either side end and start in its own black) */
+  .has-story .story--now.is-plain .story-stage { background: #030304; }
+  .has-story .story--now.is-plain::before { display: none; }
+}
+
 /* ---------- The opening (js/opening.js): the headset forms from light, the camera goes
    through its lens to the name. Over everything, dark from the first paint. ---------- */
 .opening { display: none; }
@@ -3216,6 +3252,19 @@ a:focus-visible, button:focus-visible {
 .opening-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity .5s ease; }
 .opening.is-live .opening-canvas { opacity: 1; }
 .opening.is-leaving { opacity: 0; pointer-events: none; }
+/* while its files arrive: a fine ring where the headset's own ring of light will be, filling as
+   they come (--load, js/opening.js); it goes as the light comes up */
+.opening-load {
+  position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px;
+  border-radius: 50%; opacity: 0; transition: opacity .6s ease; pointer-events: none;
+  background: conic-gradient(rgba(240, 196, 128, .85) calc(var(--load, 0) * 1turn), rgba(226, 162, 78, .16) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 1.5px), #000 calc(100% - 1px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 1.5px), #000 calc(100% - 1px));
+}
+.opening-load.is-on { opacity: 1; }
+.opening:is(.is-live, .is-leaving) .opening-load { opacity: 0; }
+/* until then, the pictures of the chapters below don't share the line with it */
+.has-opening:not(.opening-loaded) :is(.photo-plane, .zoom-bg-layer, .twin, .game-card__art, .poster-capture, .eq-feed, .quick__media) { background-image: none !important; }
 /* "Tap to put it on": comes up once the headset has formed, goes as it is put on. A hairline
    gold ring with one slow ripple, and a quiet line under it (nothing blinks). */
 .opening-begin {

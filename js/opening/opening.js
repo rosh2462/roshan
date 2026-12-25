@@ -21,6 +21,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { MeshSurfaceSampler } from 'three/addons/math/MeshSurfaceSampler.js';
 import { POINT_VS, POINT_FS } from '../now/city.js';
 import { createNowPost } from '../now/post.js';
+import { unpackModel } from './unpack.js';
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const seg = (p, a, b) => clamp((p - a) / (b - a));
@@ -34,9 +35,23 @@ function lerpAngle(a, b, t) {
   return a + d * t;
 }
 
-export async function startOpening({ canvas, quest, pause = () => Promise.resolve(), mark = () => {} }) {
+/* `quest` may still be on its way (a promise): everything that doesn't need it is made meanwhile.
+ * `pause` waits for the next frame, and throws once the opening is no longer wanted; whatever has
+ * been made by then is let go at once, graphics memory included. */
+export async function startOpening(options) {
+  const made = {};
+  try { return await build(options, made); } catch (err) {
+    const r = made.renderer;
+    if (r) { made.post?.dispose?.(); r.dispose(); r.forceContextLoss(); }
+    throw err;
+  }
+}
+
+async function build({ canvas, quest, pause = () => Promise.resolve(), mark = () => {} }, made) {
   const coarse = matchMedia('(pointer: coarse)').matches;
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: false, powerPreference: 'high-performance' });
+  // (no depth buffer of the canvas's own: the scene is drawn into the post's target, which has one)
+  const renderer = made.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
+  renderer.debug.checkShaderErrors = false; // (reading each program's log holds the page)
   // every pixel the screen has (a 3x phone gets 3x): never a lower resolution
   const baseDpr = Math.min(devicePixelRatio || 1, 3);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -47,13 +62,17 @@ export async function startOpening({ canvas, quest, pause = () => Promise.resolv
     } catch (err) { return ''; }
   })();
   const integrated = /intel|iris|uhd|hd graphics|swiftshader|llvmpipe|basic render/i.test(gpu) && !/nvidia|geforce|quadro|radeon (rx|pro)/i.test(gpu);
-  // full resolution always; the edges are multisampled (4x where there is room, else 2x)
-  const SAMPLES = coarse || integrated ? 2 : 4;
+  // full resolution always; the edges are multisampled (4x where there is room, else 2x; one step
+  // fewer on a device found too slow, see lighten())
+  const SAMPLES = coarse || integrated ? 2 : 4, FEWER = SAMPLES > 2 ? 2 : 0;
+  let light = !!window.SceneWeak;
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   pmrem.dispose();
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
   mark('env');
+  // how long a piece of the building may take between frames: nothing moves on the screen yet
+  const SLICE = 24;
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x030304);
@@ -61,8 +80,11 @@ export async function startOpening({ canvas, quest, pause = () => Promise.resolv
   const hs = new THREE.Group(); scene.add(hs);
 
   /* ---------------- the headset (chapter 06's), centred on its visor ---------------- */
-  const q3 = await new Promise((res, rej) => new GLTFLoader().parse(quest, '', (g) => res(g.scene), rej));
+  const model = await quest;
+  await pause();
+  const q3 = await new Promise((res, rej) => new GLTFLoader().parse(unpackModel(model), '', (g) => res(g.scene), rej));
   mark('parsed');
+  await pause();
   q3.updateMatrixWorld(true);
   const qMeshes = [];
   // The solid arrives behind a seam of light that sweeps across it (sweepU.uF: where the seam
@@ -78,7 +100,13 @@ export async function startOpening({ canvas, quest, pause = () => Promise.resolv
       float h011 = fract(sin(dot(i + vec3(0,1,1), vec3(12.99, 78.23, 37.72))) * 43758.55), h111 = fract(sin(dot(i + vec3(1,1,1), vec3(12.99, 78.23, 37.72))) * 43758.55);
       return mix(mix(mix(h000, h100, f.x), mix(h010, h110, f.x), f.y), mix(mix(h001, h101, f.x), mix(h011, h111, f.x), f.y), f.z); }
     // > 0 behind the seam (revealed), < 0 ahead of it, in units of the seam's width
-    float sweepAt(vec3 w) { return (uSwF - dot(w, uSwAx) + (sweepN(w * 40.0) - 0.5) * uSwW * 0.3) / uSwW; }`;
+    // (its unevenness is worked out only where the seam is: anywhere else it changes nothing, and
+    // at every point of the headset it was most of what a budget phone had to do)
+    float sweepAt(vec3 w) {
+      float s = (uSwF - dot(w, uSwAx)) / uSwW;
+      if (abs(s) < 6.0) s += (sweepN(w * 40.0) - 0.5) * 0.3;
+      return s;
+    }`;
   const shown = new Set();
   q3.traverse((o) => {
     if (!o.isMesh) return;
@@ -99,8 +127,8 @@ export async function startOpening({ canvas, quest, pause = () => Promise.resolv
             // and as you come in to put it on, the back of the strap (towards you) goes back to light
             // (and before that, from the moment you ask, the strap goes to light from its back
             // forward, along both sides at once, in the headset's own frame, where you see it go)
-            float cutN = (sweepN(vSwW * 50.0) - 0.5) * 0.012;
-            float cutW = (uCut - vSwW.z + cutN) / 0.022, cutL = ((uHsInv * vec4(vSwW, 1.0)).z - uCutL + cutN) / 0.022;
+            float cutW = (uCut - vSwW.z) / 0.022, cutL = ((uHsInv * vec4(vSwW, 1.0)).z - uCutL) / 0.022;
+            if (abs(min(cutW, cutL)) < 6.0) { float cutN = (sweepN(vSwW * 50.0) - 0.5) * 0.012 / 0.022; cutW += cutN; cutL += cutN; }
             float cutS = min(cutW, cutL);
             if (grain > clamp(cutS * 0.5 + 0.5, 0.0, 1.0)) discard;`)
           // the seam's light, added on top of the lit surface where the seam is
@@ -112,7 +140,7 @@ export async function startOpening({ canvas, quest, pause = () => Promise.resolv
     }
     o.material.envMap = envTex; o.material.envMapIntensity = 0.12;
     if (o.material.roughness !== undefined) o.material.roughness = Math.max(o.material.roughness, 0.42);
-    for (const k of ['map', 'normalMap', 'roughnessMap', 'aoMap']) if (o.material[k]) o.material[k].anisotropy = maxAniso;
+    for (const k of ['map', 'normalMap', 'roughnessMap', 'aoMap']) if (o.material[k]) o.material[k].anisotropy = light ? Math.min(2, maxAniso) : maxAniso;
   });
   const vbox = new THREE.Box3();
   {
@@ -276,7 +304,7 @@ export async function startOpening({ canvas, quest, pause = () => Promise.resolv
         const ring = 0.1 + 0.04 * Math.sqrt(rand(i + 7));
         st.set([rand(i + 3) * Math.PI * 2, ring, mid.y - 0.02 + (rand(i + 13) - 0.5) * 0.02], i * 3);
         dd[i] = clamp(0.65 * (ring - 0.1) / 0.04 + 0.35 * rand(i + 17));
-        if (performance.now() - t0 > 8) { await pause(); t0 = performance.now(); }
+        if (performance.now() - t0 > SLICE) { await pause(); t0 = performance.now(); }
       }
     }
     const g = new THREE.BufferGeometry();
@@ -436,7 +464,7 @@ export async function startOpening({ canvas, quest, pause = () => Promise.resolv
       aT.set([pin.x + Math.cos(ang) * rr, pin.y + Math.sin(ang) * rr, pin.z - 0.005], i * 3);
       aK.set([r4, top ? 1 : 0], i * 2);
       i++;
-      if (performance.now() - t0 > 8) { await pause(); t0 = performance.now(); }
+      if (performance.now() - t0 > SLICE) { await pause(); t0 = performance.now(); }
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos.subarray(0, i * 3), 3));
@@ -517,7 +545,9 @@ export async function startOpening({ canvas, quest, pause = () => Promise.resolv
           gl_PointSize = 2.0 * vR + 2.0 + spreadR;
           // there from the moment the cut reaches it, brightest as it comes off (it is the cut's
           // light); as it settles in the glass it catches the light once more, then is gone into it
-          float land = exp(-pow((tau - 0.93) / 0.035, 2.0));
+          // (times itself, not pow(): the power of a negative number is undefined, and some phones'
+          // graphics drew holes for it)
+          float lz = (tau - 0.93) / 0.035, land = exp(-lz * lz);
           float life = step(aJ.z, uD) * smoothstep(0.0, 0.04, tau) * (1.0 - smoothstep(0.95, 1.0, tau)) * (1.0 + 1.4 * exp(-tau * 14.0) + 2.4 * land);
           vA = 1.5 * uA * life * shineL * min(1.0, coreR * coreR * 4.0) * pow(coreR / vR, 1.6);
           vC = mix(vec3(1.0, 0.8, 0.52), vec3(1.0, 0.76, 0.48), smoothstep(0.0, 0.2, tau));
@@ -532,8 +562,29 @@ export async function startOpening({ canvas, quest, pause = () => Promise.resolv
   hs.add(dust);
   mark('dust');
 
-  const post = createNowPost(renderer);
-  post.setSamples(SAMPLES);
+  const post = made.post = createNowPost(renderer);
+  post.setSamples(light ? FEWER : SAMPLES);
+
+  /* The lighter picture, for a device that js/opening.js has measured to be too slow, once and for
+     good, while there is only dust to see: the edges one step less smoothed and the headset's own
+     pictures sampled fewer times. Nothing is compiled or uploaded again for it, and the resolution
+     stays. (The dust and the glow stay as they are: thousands of tiny points and a few passes at a
+     quarter of the size cost next to nothing beside a headset that fills the screen.) */
+  function lighten() {
+    if (light) return;
+    light = true;
+    post.setSamples(FEWER);
+    const gl = renderer.getContext(), ext = gl.getExtension('EXT_texture_filter_anisotropic');
+    if (!ext) return;
+    const eased = new Set();
+    for (const m of qMeshes) for (const k of ['map', 'normalMap', 'roughnessMap', 'aoMap']) {
+      const t = m.material[k], at = t && renderer.properties.get(t).__webglTexture;
+      if (!at || eased.has(at)) continue;
+      eased.add(at); t.anisotropy = Math.min(2, maxAniso);
+      renderer.state.bindTexture(gl.TEXTURE_2D, at);
+      gl.texParameterf(gl.TEXTURE_2D, ext.TEXTURE_MAX_ANISOTROPY_EXT, t.anisotropy);
+    }
+  }
 
   /* ---------------- the camera: straight in, as the headset turns in place ----------------
      One line, one curve: the headset stays where it is, at the middle of the picture, and
@@ -678,14 +729,31 @@ export async function startOpening({ canvas, quest, pause = () => Promise.resolv
   /* everything compiled and drawn once before it is shown */
   resize(canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight);
   render.pose({ t: 0, intro: 1, form: 0.5, reveal: 0.5, d: 0 });
-  await renderer.compileAsync(scene, camera);
+  // For the target they are drawn into: a program for the screen is a different one (its tone mapping
+  // and encoding), and every one of them was then compiled again, in one block, at the first draw.
+  {
+    const key = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
+    const quadGeo = new THREE.PlaneGeometry(2, 2);
+    const passes = (toScreen) => {
+      const g = new THREE.Group();
+      for (const [mt, scr] of post.programs()) if (scr === toScreen) g.add(new THREE.Mesh(quadGeo, mt));
+      return g;
+    };
+    const all = [[scene, camera, key], [passes(false), camera, key], [passes(true), camera, null]].map(([what, cam, target]) => {
+      renderer.setRenderTarget(target);
+      try { return renderer.compileAsync(what, cam); } finally { renderer.setRenderTarget(null); }
+    });
+    await Promise.all(all);
+    key.dispose(); quadGeo.dispose();
+    await pause();
+  }
   mark('compiled');
   for (const s of [{ form: 0.5, reveal: 0.5 }, { reveal: 1, d: 0.3 }, { reveal: 1, d: 0.65 }, { reveal: 1, d: 0.9 }, { intro: 1, form: 0, reveal: 0 }]) {
     render(s); await pause();
   }
   mark('warm');
   return {
-    render, resize, lens, renderer,
+    render, resize, lens, lighten, renderer,
     dispose() {
       scene.traverse((o) => {
         o.geometry?.dispose?.();

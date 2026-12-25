@@ -118,7 +118,7 @@
         HiWiLabState.visible = p > 0.435 && (compact || p < 1);
         // In the chapter, the lab is next: finish preparing it without
         // waiting for the visitor to pause (js/lab/boot.js).
-        HiWiLabState.soon = p > 0.12;
+        HiWiLabState.soon = p > 0.12 && p < 1;
       }
       section.dispatchEvent(new Event('sceneprogress'));
     };
@@ -135,6 +135,12 @@
       ScrollTrigger.removeEventListener('refreshInit', measure);
       ScrollTrigger.removeEventListener('refresh', render);
       trackTransitions(scene, { isActive: false, progress: 0 });
+      // (a trigger that is taken away never says it has ended: without this the 3D went on drawing
+      // behind other chapters after a turn of the tablet or a change of split view)
+      if (scene.id === 'chapter-now' && window.NowState) {
+        NowState.visible = NowState.soon = false;
+        NowState.changed?.();
+      }
     };
   }
 
@@ -435,6 +441,7 @@
     build(tl, { $, compact }) {
       const state = (window.NowState = window.NowState || { progress: 0, reveal: 0, visible: false });
       state.progress = 0;
+      state.visible = state.soon = false;   // (the triggers below say so again if it is on screen)
       const scene = $('.now-scene');
       const section = document.getElementById('chapter-now');
       // The slate comes up over the dark as the light begins to come down behind it.
@@ -455,15 +462,16 @@
         // ... flying on into the city as it goes dark, rather than just fading
         tl.fromTo(scene, { scale: 1 }, { scale: 1.45, duration: 0.045, ease: 'power2.in', immediateRender: false }, 0.955);
       }
-      // Draw only while the chapter is on screen.
+      // Draw only while the chapter is on screen. (`changed` tells js/now/boot.js.)
       ScrollTrigger.create({
         trigger: section, start: 'top bottom', end: 'bottom top',
-        onToggle: (self) => { state.visible = self.isActive; if (self.isActive) state.wake?.(); },
+        onToggle: (self) => { state.visible = self.isActive; state.changed?.(); },
       });
-      // Within a few screens: finish preparing it without waiting for pauses (js/now/boot.js).
+      // Within a few screens: finish preparing it without waiting for pauses, and hold its full-size
+      // buffers (still, a screen past its end, for someone turning back from Contact).
       ScrollTrigger.create({
-        trigger: section, start: () => `top ${innerHeight * 3}px`, end: 'bottom top',
-        onToggle: (self) => { state.soon = self.isActive; },
+        trigger: section, start: () => `top ${innerHeight * 3}px`, end: () => `bottom ${-innerHeight}px`, invalidateOnRefresh: true,
+        onToggle: (self) => { state.soon = self.isActive; state.changed?.(); },
       });
     },
   };

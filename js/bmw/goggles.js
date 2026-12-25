@@ -27,8 +27,6 @@
   const host = section.querySelector('.goggles');
   const view = section.querySelector('.zoom-bg-image');      // the photo's frame (its transforms are GSAP's)
   if (!host || !view) return;
-  const base = document.currentScript.src;
-  const asset = (name) => new URL(`../../assets/now/${name}?v=2`, base).href;
   const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
   const seg = (p, a, b) => clamp((p - a) / (b - a));
   const smooth = (t) => t * t * (3 - 2 * t);
@@ -40,30 +38,13 @@
   const seal = el('wear-seal');
 
   /* ---- loading the 3D headset (chapter 06's model): early, it is needed soon after the opening ---- */
-  const script = (src) => new Promise((resolve, reject) => {
-    const s = document.createElement('script'); s.src = src; s.async = true; s.onload = resolve;
-    s.onerror = () => reject(new Error(`could not load ${src}`)); document.head.appendChild(s);
-  });
   const nextGap = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
-  async function model(name) {
-    if (location.protocol !== 'file:') {
-      try { const r = await fetch(asset(`${name}.glb`)); if (r.ok) return await r.arrayBuffer(); } catch (e) { /* the script copy */ }
-    }
-    if (!(window.NowAssets && window.NowAssets[name])) await script(asset(`${name}.js`));
-    await nextGap();
-    const b64 = window.NowAssets[name];
-    try { return await (await fetch(`data:application/octet-stream;base64,${b64}`)).arrayBuffer(); } catch (e) {
-      const bin = atob(b64), out = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-      return out.buffer;
-    }
-  }
   let api = null, loading = null;
   function load() {
     if (loading) return loading;
     loading = (async () => {
       try {
-        const [bundle, quest] = await Promise.all([window.loadScene3D(), model('quest3')]);
+        const [bundle, quest] = await Promise.all([window.loadScene3D(), window.loadQuestModel()]);
         api = await bundle.startWear({ canvas: headset, quest, pause: nextGap });
         // drawn once at each side of its turn while still hidden, so nothing is first drawn mid-scroll
         sized = ''; size(host.clientWidth || innerWidth, host.clientHeight || innerHeight);

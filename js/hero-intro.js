@@ -67,6 +67,7 @@
   let targetRect = { x: 0, y: 0, width: 1, height: 1 };
   let copyRect = { x: 0, y: 0, width: 1, height: 1 };
   const styleValues = new WeakMap();
+  const seen = window.SeenMs || (() => performance.now());   // ms this page has been looked at
   const coarsePointer = matchMedia('(pointer: coarse)');
   const pointer = [0, 0], targetPointer = [0, 0];
 
@@ -135,6 +136,18 @@
   // particles up for the rest of the visit. (The renderer prevents the
   // loss's default, which is what asks the browser to restore it.)
   let suspended = false;
+  function again() {
+    if (!suspended || failed) return;
+    suspended = false;
+    try {
+      renderer = window.createHeroFlow({ canvas, hero, title, onError: rendererError });
+      if (!renderer) throw new Error('No particle renderer');
+      Object.assign(state, renderer.stats());
+      state.contextRestores = (state.contextRestores || 0) + 1;
+      layoutDirty = true; geometryDirty = true; snapFlow(); onScroll();
+    } catch (problem) { fallback('webgl-unavailable', problem); }
+  }
+  function freshCanvas() { const fresh = canvas.cloneNode(false); canvas.replaceWith(fresh); canvas = fresh; }
   function rendererError(error) {
     if (error?.contextLost) suspend(error); else fallback('rendering-unavailable', error);
   }
@@ -146,16 +159,17 @@
     renderer = null;
     root.classList.remove('hero-vortex-active');
     if (layer) writeStyle(layer, 'visibility', 'hidden');
-    canvas.addEventListener('webglcontextrestored', () => {
-      suspended = false;
-      if (failed) return;
-      try {
-        renderer = window.createHeroFlow({ canvas, hero, title, onError: rendererError });
-        Object.assign(state, renderer.stats());
-        state.contextRestores = (state.contextRestores || 0) + 1;
-        layoutDirty = true; geometryDirty = true; snapFlow(); onScroll();
-      } catch (problem) { fallback('webgl-unavailable', problem); }
-    }, { once: true });
+    canvas.addEventListener('webglcontextrestored', again, { once: true });
+    // iOS may never give a lost context back: after two seconds in view, a new canvas takes over
+    // (twice at most).
+    const from = seen();
+    const waitForIt = setInterval(() => {
+      if (!suspended || failed) { clearInterval(waitForIt); return; }
+      if (seen() - from < 2000) return;
+      clearInterval(waitForIt);
+      if ((state.contextRestores || 0) > 1) { fallback('context-lost'); return; }
+      freshCanvas(); again();
+    }, 250);
   }
   let surfaceRect = { x: 0, y: 0, width: 0, height: 0 };
   function measure() {
@@ -231,7 +245,9 @@
     writeStyle(hero, '--hero-copy-offset', `${((1 - smooth(.78, .99, intro)) * 8).toFixed(2)}px`);
     writeStyle(hero, '--hero-cover', (1 - smooth(.10, .78, state.transition)).toFixed(4));
   }
+  let pinnedWidth = 0;
   function measurePin() {
+    pinnedWidth = innerWidth;
     // The pinned copy keeps its in-flow box: read that box unpinned (and
     // untransformed), then hold the hero's height so nothing below moves.
     const pinned = hero.classList.contains('is-text-pinned');
@@ -289,6 +305,7 @@
     }
     if (!inView) settle();
     if (!inView && layer) writeStyle(layer, 'visibility', 'hidden');
+    if (!inView) renderer?.rest?.();
     if (darkness) {
       const energy = inView ? smooth(.05, .30, state.transition) * (1 - smooth(.245, .38, state.bmwProgress)) : 0;
       writeStyle(darkness, 'opacity', energy.toFixed(4));
@@ -332,7 +349,7 @@
       lastPaint = 0; timer = setTimeout(() => { timer = 0; frame = requestAnimationFrame(paint); }, 150); return;
     }
     if (state.ready && !state.completed && state.lateIntro && state.elapsed === 0
-      && (performance.now() - (window.HeroReleasedAt || 0) > 6500 || rawScrollY > 2)) settle();
+      && (seen() - (window.HeroReleasedAt || 0) > 6500 || rawScrollY > 2)) settle();
     // (its clock starts when the opening lets it go: the warm-up frames under the opening don't count)
     if (state.ready && !state.completed && !window.HeroHold) {
       state.elapsed = Math.min(state.duration, state.elapsed + dt);
@@ -389,12 +406,18 @@
     if (state.ready) updateCopy(copyPose());
     wake();
   }
-  function resize() {
+  function resize(event) {
     rawScrollY = window.scrollY;
-    layoutDirty = true; geometryDirty = true;
-    // The pinned copy takes its new place at once (a turned phone would
-    // otherwise show it at the old width and position until the debounce).
-    if (!failed) measurePin();
+    // A phone's toolbar sliding away on the first swipe changes only the height of the view, many
+    // times over, and nothing of the name: measured once, when it has stopped.
+    const slides = coarsePointer.matches && heroHeight && innerWidth === pinnedWidth
+      && (event?.type === 'resize' || (Array.isArray(event) && event.every((e) => e.target === layer)));
+    if (!slides) {
+      layoutDirty = true; geometryDirty = true;
+      // The pinned copy takes its new place at once (a turned phone would
+      // otherwise show it at the old width and position until the debounce).
+      if (!failed) measurePin();
+    }
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => {
       if (failed) return;
@@ -436,7 +459,10 @@
   });
   motion.addEventListener('change', () => { if (motion.matches) fallback('reduced-motion'); });
   window.addEventListener('herointrotimeout', revealNativeStartup, { once: true });
-  window.addEventListener('openingreveal', () => { lastPaint = 0; cancelAnimationFrame(frame); clearTimeout(timer); frame = timer = 0; wake(); });
+  window.addEventListener('openingreveal', () => {
+    // (whatever moved the page behind the opening, the name forms from the start if it is in view)
+    if (state.completed && window.scrollY <= 2) { state.completed = false; state.elapsed = state.progress = 0; }
+    lastPaint = 0; cancelAnimationFrame(frame); clearTimeout(timer); frame = timer = 0; wake(); });
   // A slow script download can finish after the head's one-time event. The
   // visible DOM is already the settled composition in that case as well.
   if (window.HeroStartupExpired || !root.classList.contains('hero-vortex-pending')) revealNativeStartup();
