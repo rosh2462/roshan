@@ -393,8 +393,13 @@ export function startBMWBridge({ canvas, state, data, geometry: made, onError, s
   }
   // Between visits to this passage its canvas holds next to no graphics memory.
   let parked = false, parking = 0;
+  window.SceneIdle?.holds('bmw', () => {
+    if (disposed || enabled || parked) return;
+    clearTimeout(parking); parked = true; renderer.setDrawingBufferSize(2, 2, 1);
+  });
   function park(away) {
     clearTimeout(parking);
+    if (!away) window.SceneIdle?.claim('bmw');
     if (away) {
       if (!parked) parking = setTimeout(() => {
         // (in a pause: it can hold the page for a moment)

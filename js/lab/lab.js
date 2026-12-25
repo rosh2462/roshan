@@ -228,9 +228,18 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
      straight into the room never finds it empty. */
   let parking = 0;
   let prepared = false;
+  const letGo = () => {
+    if (disposed || parked || nearby || running) return;
+    clearTimeout(parking);
+    parking = 0;
+    parked = true;
+    resize();
+  };
+  window.SceneIdle?.holds('lab', letGo);
   function unpark() {
     clearTimeout(parking);
     parking = 0;
+    if (!disposed) window.SceneIdle?.claim('lab');
     if (!parked || disposed) return;
     parked = false;
     if (driven) L = target();
@@ -242,10 +251,13 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
   }
   function fit() {
     if (nearby) {
+      window.SceneIdle?.claim('lab');
       clearTimeout(parking);
       parking = 0;
       // (in a pause of the scrolling if there is one soon: the first picture at a new size is a slow one)
       if (prepared && parked) (idle ? idle.quiet(120, 400) : Promise.resolve()).then(() => { if (nearby) unpark(); });
+    } else if (!running && window.SceneIdle?.leaving('lab')) {
+      letGo();
     } else if (!parked && !parking) {
       parking = setTimeout(() => {
         parking = 0;

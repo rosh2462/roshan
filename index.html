@@ -67,7 +67,7 @@
       window.OpeningActive = true; window.HeroHold = true; window.HeroFromOpening = true;
       // what it needs, fetched from the start; the headset is handed to js/scene-idle.js
       // (as a preload link Safari downloaded it twice, and it then came too late to play)
-      const pre = document.createElement('link'); pre.rel = 'preload'; pre.as = 'script'; pre.href = 'js/lab/lab.bundle.js?v=111';
+      const pre = document.createElement('link'); pre.rel = 'preload'; pre.as = 'script'; pre.href = 'js/lab/lab.bundle.js?v=112';
       document.head.appendChild(pre);
       if (location.protocol !== 'file:') window.QuestFetch = fetch('assets/now/quest3-packed.glb?v=1').catch(() => null);
       // If its script never comes, the page must not stay dark behind it.
@@ -1041,11 +1041,11 @@
   </section>
 
   <!-- First, so the opening never waits for the rest: deferred scripts run in order. -->
-  <script src="js/scene-idle.js?v=1" defer fetchpriority="high"></script>
+  <script src="js/scene-idle.js?v=2" defer fetchpriority="high"></script>
   <script src="js/opening.js?v=50" defer fetchpriority="high"></script>
   <!-- Local particles initialize independently of the chapter animation library. -->
   <script src="assets/hero-bmw-points.js?v=1" defer></script>
-  <script src="js/hero-flow.js?v=36" defer></script>
+  <script src="js/hero-flow.js?v=37" defer></script>
   <script src="js/hero-intro.js?v=53" defer></script>
   <!-- GSAP 3.12.5, unmodified, served from here so the chapters depend on no other site. -->
   <script src="js/vendor/gsap-3.12.5.min.js" defer></script>

@@ -15,7 +15,7 @@
   window.SceneWeak = window.SceneWeak || 0;
 
   /* ---- the 3D bundle (three.js and every scene), once ---- */
-  const bundleUrl = new URL('lab/lab.bundle.js?v=111', base).href;
+  const bundleUrl = new URL('lab/lab.bundle.js?v=112', base).href;
   let bundle;
   window.loadScene3D = () => {
     if (window.HiWiLabBundle?.startPortrait) return Promise.resolve(window.HiWiLabBundle);
@@ -134,7 +134,19 @@
         quiet(ms, limit).then(done);
       });
     }
-    return { quiet, run, prepare, start, note, nextGap, pauseUntil, fetchAhead, openLine: () => open(), idleFor: () => performance.now() - lastInput };
+    /* Phones and tablets: the scene the visitor is coming to makes the ones they have left give
+       their screen-size buffers back at once. Left to the next pause, a quick turn of the dial to
+       the end and back held every scene's together (335 MB on an iPad), and iOS closes the page. */
+    const holders = new Map();
+    const touch = matchMedia('(pointer: coarse)').matches;
+    const holds = (name, letGo) => holders.set(name, letGo);
+    let current = '';
+    const leaving = (name) => touch && current !== '' && current !== name; // (someone else needs the room)
+    function claim(name) {
+      current = name;
+      if (touch) for (const [other, letGo] of holders) if (other !== name) letGo();
+    }
+    return { holds, claim, leaving, quiet, run, prepare, start, note, nextGap, pauseUntil, fetchAhead, openLine: () => open(), idleFor: () => performance.now() - lastInput };
   })();
 
   /* The opening, then the name's own three seconds, come first; preparation follows them.

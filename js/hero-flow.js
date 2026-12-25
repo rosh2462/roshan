@@ -544,6 +544,10 @@
         });
       }, 3000);
     }
+    window.SceneIdle?.holds('hero', () => {
+      if (disposed || lost || parked || lastHandoff < .999) return;
+      clearTimeout(parking); parking = 0; parked = true; canvas.width = canvas.height = 1;
+    });
     // (the page has gone past the field without its last frame being drawn)
     function rest() { lastHandoff = 1; previousTick = 0; slowFrames = 0; park(); }
     function resizeViewport() {
@@ -608,7 +612,7 @@
         catch (problem) { reportError(problem); dispose(); throw problem; }
       }
       // No stretched old framebuffer while mobile browser chrome resizes.
-      if (clamp(handoff) < .999) { parked = false; if (parking) { clearTimeout(parking); parking = 0; } }
+      if (clamp(handoff) < .999) { if (parked) window.SceneIdle?.claim('hero'); parked = false; if (parking) { clearTimeout(parking); parking = 0; } }
       resizeViewport();
       lastProgress = clamp(progress); lastTransition = clamp(transition); lastHandoff = clamp(handoff);
       lastBMWProgress = clamp(bmwProgress);

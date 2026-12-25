@@ -156,13 +156,19 @@ export async function startNow({ canvas, stage, state, ui, words, quest, pause =
     sized = sizeKey;
     renderer.setDrawingBufferSize(w, h, d); post.setSize(w, h, d);
   }
+  function letGo() {
+    if (state.visible || state.soon || parked) return;
+    clearTimeout(parking); parked = true; resize();
+  }
   function fit() {   // (js/now/boot.js calls it as the visitor comes near, and as they go)
     clearTimeout(parking);
     if (state.visible || state.soon) {
+      window.SceneIdle?.claim('now');
       if (!parked) return;
       parked = false; resize();
       if (live) render();      // drawn at once, so the first frame that is seen has nothing to set up
-    } else if (!parked) parking = setTimeout(() => {
+    } else if (window.SceneIdle?.leaving('now')) letGo();
+    else if (!parked) parking = setTimeout(() => {
       // (letting go of that much memory can hold the page for a moment: not in the middle of a scroll)
       (window.SceneIdle ? window.SceneIdle.quiet(250, 8000) : Promise.resolve()).then(() => {
         if (state.visible || state.soon || parked) return;
@@ -170,6 +176,7 @@ export async function startNow({ canvas, stage, state, ui, words, quest, pause =
       });
     }, 3000);
   }
+  window.SceneIdle?.holds('now', letGo);
   /* A new size clears the canvas, and this is told of one after the frame has been drawn: following
      every step of a dragged window edge (or of an iPad's split view) painted the chapter black for the
      whole drag, and made every buffer again each time. So the page stretches the old picture until
