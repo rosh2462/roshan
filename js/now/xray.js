@@ -21,6 +21,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { unpackModel } from '../opening/unpack.js';
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const seg = (p, a, b) => clamp((p - a) / (b - a));
@@ -77,7 +78,9 @@ export async function buildXray({ quest, renderer, pause, coarse }) {
   const U = { uA: { value: 0 }, uScan: { value: -1 }, uT: { value: 0 }, uScanAx: { value: V(1, 0.18, 0.1).normalize() } };
 
   /* ---------------- the headset: the same model the site opens with, centred on its visor ---------------- */
-  const q3 = await new Promise((res, rej) => new GLTFLoader().parse(quest, '', (g) => res(g.scene), rej));
+  const glb = unpackModel(quest); await pause();
+  const q3 = await new Promise((res, rej) => new GLTFLoader().parse(glb, '', (g) => res(g.scene), rej));
+  await pause();
   q3.updateMatrixWorld(true);
   const meshes = [];
   q3.traverse((o) => { if (o.isMesh) meshes.push(o); });
@@ -117,6 +120,7 @@ export async function buildXray({ quest, renderer, pause, coarse }) {
   /* ---------------- the headset as it was first seen: solid, in its studio light ----------------
    * Its own materials, lit as the site's opening lit it. The scan takes it away (a fine grain of
    * it at a time, a cold seam of light where the scan is), leaving its X-ray. */
+  await pause(true);
   const pm = new THREE.PMREMGenerator(renderer);
   const envTex = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose();
   const seenMat = new Set();
@@ -152,6 +156,7 @@ export async function buildXray({ quest, renderer, pause, coarse }) {
 
   /* the lenses, from the face side: dark glass, and in it the opening's stream of gold dust,
      still rushing out of the middle, as you take it off */
+  await pause(true);
   const LY = VC.y - 0.022;
   const ray = new THREE.Raycaster();
   const lensPins = [-0.032, 0.032].map((x) => {
@@ -335,8 +340,8 @@ export async function buildXray({ quest, renderer, pause, coarse }) {
   const tgt = V(0, 0, 0), dir = V(0, 0, 0), SOCW = SOC.clone().add(V(OX, OY, 0)), look = V(0, 0, 0);
   const eye = lensPins[1], RT = V(0, -0.006, 0);
   let path = null, pathKey = '';
-  function makePath(narrow) {
-    const VIEW = narrow ? 0.17 : 0.12, restR = narrow ? 0.62 : 0.44;
+  function makePath(narrow, restR) {
+    const VIEW = narrow ? 0.17 : 0.12;
     const zb = -(eye.z - VIEW);
     const pts = [V(eye.x, LY, eye.z - 0.016), V(VC.x * 0.5, LY, eye.z - VIEW)];
     for (let k = 1; k <= 6; k++) {
@@ -346,12 +351,16 @@ export async function buildXray({ quest, renderer, pause, coarse }) {
     }
     const c = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
     c.arcLengthDivisions = 600; c.updateArcLengths();
-    return { c, restR };
+    return { c };
   }
   function cameraAt(s, cam, fov, aspect) {
     const narrow = aspect < 1;
-    if (`${narrow}` !== pathKey) { pathKey = `${narrow}`; path = makePath(narrow); }
     const halfV = Math.tan(THREE.MathUtils.degToRad(fov) / 2), halfH = halfV * aspect;
+    // (its resting place in front of the headset: further back where the window is narrower than a
+    // phone, an iPad's slide-over say, so the headset still fits across it)
+    const rest = narrow ? Math.max(0.62, 0.1212 / (halfH * 0.96) + 0.0334) : 0.44;
+    const key = `${narrow}|${rest.toFixed(2)}`;
+    if (key !== pathKey) { pathKey = key; path = makePath(narrow, rest); }
     let dive = 0;
     if (s < 0.34) {
       // taking it off: slowly out of the lens, faster round the side, settling on the front

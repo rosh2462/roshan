@@ -68,6 +68,7 @@
     let W = 1, H = 1, dpr = 1, P = [];
     const MAXN = coarse ? 1700 : 3000;
     function sample() {
+      resized = 0;
       W = Math.max(1, stage.clientWidth); H = Math.max(1, stage.clientHeight);
       dpr = Math.min(devicePixelRatio || 1, 2);
       canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
@@ -89,8 +90,12 @@
         g.fillText(w.textContent, r.left - sb.left, base);
       }
       const step = Math.max(2, Math.round(fs / 26));
-      const data = g.getImageData(0, 0, W, H).data, hits = [];
-      for (let y = 0; y < H; y += step) for (let x = 0; x < W; x += step) if (data[(y * W + x) * 4 + 3] > 120) hits.push(x, y);
+      // only the rows the title covers are read back: on an old phone the whole screen is a long wait
+      const rows = [...words].map((w) => w.getBoundingClientRect());
+      const y0 = Math.max(0, Math.floor((Math.min(...rows.map((r) => r.top)) - sb.top - lift - fs * 0.3) / step) * step);
+      const y1 = Math.min(H, Math.ceil(Math.max(...rows.map((r) => r.bottom)) - sb.top - lift + fs * 0.3));
+      const hits = [], data = y1 > y0 ? g.getImageData(0, y0, W, y1 - y0).data : null;
+      if (data) for (let y = y0; y < y1; y += step) for (let x = 0; x < W; x += step) if (data[((y - y0) * W + x) * 4 + 3] > 120) hits.push(x, y);
       const n = hits.length / 2, keep = Math.min(MAXN, n);
       P = [];
       let minY = H, maxY = 0, minX = W, maxX = 0;
@@ -106,7 +111,12 @@
         });
       }
       titleBox = { top: minY, bottom: maxY, cx: W / 2, left: minX, right: maxX };
+      made = keyNow();
     }
+    // (made once for each size of the page and place of the title, not each time it scrolls into view)
+    let made = '';
+    const keyNow = () => [stage.clientWidth, stage.clientHeight, devicePixelRatio, title.offsetTop, title.offsetHeight,
+      Math.round(words.reduce((n, w) => n + w.offsetWidth, 0))].join();
     let titleBox = { top: 0, bottom: 0, cx: 0, left: 0, right: 0 };
 
     /* ---- the motes that stay, drifting up in the glow ---- */
@@ -117,11 +127,14 @@
     }));
 
     /* ---- the frame ---- */
-    let raf = 0, last = 0, t = 0, visible = false, vS = null;
+    let raf = 0, last = 0, t = 0, visible = false, vS = null, resized = 0;
     function frame(now) {
       raf = 0;
       if (!visible || document.hidden) return;
       raf = requestAnimationFrame(frame);
+      // (a new size is taken once it has settled, right before a drawing: sizing the canvas clears it,
+      // so following every step of a dragged window edge blacked the light out for the whole drag)
+      if (resized && now - resized > 120) sample();
       const dt = Math.min(0.05, last ? (now - last) / 1000 : 0); last = now; t += dt;
 
       const pinned = section._contactTl && !compactMQ.matches;
@@ -215,11 +228,15 @@
     }
     function wake() { if (!raf && visible) { last = 0; raf = requestAnimationFrame(frame); } }
 
-    const resample = () => { sample(); wake(); };
-    sample();
-    (document.fonts?.ready || Promise.resolve()).then(resample);
-    new ResizeObserver(resample).observe(stage);
-    new IntersectionObserver((es) => { visible = es.some((e) => e.isIntersecting); if (visible) { resample(); } }, { rootMargin: '20% 0px' }).observe(stage);
+    const go = () => { if (made !== keyNow()) sample(); wake(); };
+    const later = () => { made = ''; if (window.SceneIdle) window.SceneIdle.run(go, 300, 2500); else go(); };
+    (document.fonts?.ready || Promise.resolve()).then(later);
+    // (on a slow line the letters can arrive long after that)
+    document.fonts?.addEventListener?.('loadingdone', later);
+    new ResizeObserver(() => {
+      if (stage.clientWidth !== W || stage.clientHeight !== H || resized) resized = performance.now();
+    }).observe(stage);
+    new IntersectionObserver((es) => { visible = es.some((e) => e.isIntersecting); if (visible) go(); }, { rootMargin: '20% 0px' }).observe(stage);
     document.addEventListener('visibilitychange', wake);
     section.classList.add('has-finale-light');
   }

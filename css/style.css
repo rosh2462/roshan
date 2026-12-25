@@ -38,6 +38,9 @@ html {
      reappearing over a chapter while scrolling up quickly). Nav-link clicks
      get their own scoped smooth scroll in js/main.js instead. */
   color-scheme: dark;
+  /* An iPhone on its side makes some paragraphs larger of its own accord; the layout has its own sizes. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 body {
@@ -902,6 +905,27 @@ p { margin: 0; }
   line-height: 1.55;
   color: var(--text-dim);
 }
+/* Chapters 01 and 02 set their slate over a photo that is fitted by width,
+   so on a short phone the headlamps and the Bosch display come up to meet
+   it: the slate rises with them. (From about 375 × 620 the first value is
+   the smaller, and nothing moves.) */
+@media (max-width: 480px) and (orientation: portrait) {
+  .scene-story .slate { top: min(clamp(92px, 13vh, 160px), calc(var(--stage-h) * 0.42 + 3.5vw - 184px)); }
+}
+/* (an iPhone SE with its browser bars showing, and smaller) */
+@media (max-width: 480px) and (max-height: 600px) and (orientation: portrait) {
+  .scene-story .slate { top: max(16px, calc(var(--stage-h) * 0.42 + 3.5vw - 194px)); }
+  .scene-story .slate-role { margin-top: 8px; }
+  .scene-story .slate-lede { margin-top: 10px; line-height: 1.4; }
+}
+@media (max-width: 340px) and (orientation: portrait) {
+  .scene-story .slate-org { font-size: 2.5rem; }
+  .scene-story .slate-lede { line-height: 1.4; }
+}
+/* (and in a laptop window shorter than any whole screen) */
+@media (min-aspect-ratio: 5/6) and (min-height: 601px) and (max-height: 719px) {
+  .scene-story .slate { top: 64px; }
+}
 
 /* The slate, docked: company and role, held in the corner while the
    contributions play out. */
@@ -938,6 +962,17 @@ p { margin: 0; }
   --hud-top: max(150px, 19vh);
   --hud-side: 6vw;
   --hud-bottom: 9vh;
+}
+/* In a shorter window the Assets label rises towards the viewport's caption,
+   which therefore moves up out of its way: first to just beneath the docked
+   slate, then, shorter still, with it. (A tablet's car is fitted by width,
+   larger, and gets there sooner.) */
+@media (max-height: 719px) and (min-aspect-ratio: 5/6), (max-height: 789px) and (min-width: 721px) and (pointer: coarse) {
+  .scene-story--bmw { --hud-top: 112px; }
+}
+@media (max-height: 600px) and (min-aspect-ratio: 5/6), (max-height: 719px) and (max-width: 720px) and (min-aspect-ratio: 5/6) {
+  .scene-story--bmw { --hud-top: 52px; }
+  .scene-story .slate-dock { top: 24px; }
 }
 .hud {
   position: absolute;
@@ -1075,7 +1110,8 @@ p { margin: 0; }
   stroke-linejoin: round;
 }
 
-@media (max-width: 720px) {
+/* (the same query as `narrow` in js/chapters.js) */
+@media (max-width: 720px) and (max-aspect-ratio: 5/6) {
   .scene-story--bmw {
     --hud-top: 24vh;
     --hud-side: 16px;
@@ -1116,6 +1152,34 @@ p { margin: 0; }
     max-width: none;
   }
   .callout-text { font-size: 0.92rem; margin-top: 2px; }
+  .perf-trace { display: none; }
+}
+/* A short window that is not wide either: the last label keeps to the left of the bumper. */
+@media (max-width: 1100px) and (max-height: 719px) and (min-aspect-ratio: 5/6) {
+  .callouts .callout--perf { max-width: 180px; padding-right: 0; }
+}
+/* (where the screen is short as well, the list closes up to stay below the bumper) */
+@media (max-width: 720px) and (max-height: 600px) and (max-aspect-ratio: 5/6) {
+  .callouts { bottom: 12px; gap: 5px; }
+  .callout-text { font-size: 0.84rem; line-height: 1.3; margin-top: 0; }
+  .callouts .callout--perf { padding-right: 60px; }
+}
+/* A phone held sideways: the viewport is the whole screen, the docked slate
+   sits inside its corner, and everything written on it is a little smaller.
+   Its right edge stands just clear of the dial. (Two classes each, to come
+   before css/dial.css, which makes the same room for taller screens.) */
+@media (max-height: 500px) and (orientation: landscape) {
+  .scene-story.scene-story--bmw { --hud-top: 0px; --hud-bottom: 4vh; }
+  .scene-story .slate-dock { top: 16px; left: calc(6vw + 14px); }
+  .hud { right: max(6vw, 52px); }
+  .hud-caption { right: calc(max(6vw, 52px) + 14px); font-size: 0.8rem; }
+  .callout-text { font-size: 0.82rem; }
+  .callouts .callout--perf {
+    left: calc(var(--hud-side) + 12px);
+    bottom: calc(var(--hud-bottom) + 10px);
+    max-width: 180px;
+    padding-right: 0;
+  }
   .perf-trace { display: none; }
 }
 
@@ -1499,8 +1563,9 @@ p { margin: 0; }
    interface's design size — so its type is set larger to land readable. What
    the glass can hold at that size is less than on a desktop: the request
    logs and the secondary controls give way, and what remains is set larger
-   and anchored to the foot of the glass, so each page still fills it. */
-@media (max-width: 720px) {
+   and anchored to the foot of the glass, so each page still fills it.
+   (Held sideways, the phone's height makes the display just as small.) */
+@media (max-width: 720px), (max-height: 500px) and (orientation: landscape) {
   .sui-bar { height: 44px; font-size: 16px; }
   .sui-page {
     inset: 44px 0 0;
@@ -1613,10 +1678,20 @@ p { margin: 0; }
   z-index: 0;
   padding: 96px 0 40px;
 }
-.has-story .reveal { position: absolute; inset: 0; padding: 0; }
+/* Where his photograph stands, decided here once for every shape of window: --photo is
+   the side of its square box, --photo-x and --photo-y the middle of it. The page's own
+   picture fills that box, and js/face/boot.js reads it for the stars and the live picture,
+   so the three can never disagree with each other or with the words. Beside the words
+   here; above them where the window is narrow or tall (see Responsive below). */
+.has-story .reveal {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  --photo: calc(min(48vw, max(150px, var(--stage-h) - 108px)) / 1.1);
+  --photo-x: 26.5vw;
+  --photo-y: calc(var(--stage-h) / 2 + 26px);
+}
 
-/* The wrapper is kept as geometry for the scroll bridge. It paints no
-   border or mask; in the pinned scene the image reaches every stage edge. */
 .reveal-frame {
   position: relative;
   width: 100%;
@@ -1624,10 +1699,18 @@ p { margin: 0; }
 }
 .has-story .reveal-frame {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  aspect-ratio: auto;
+  inset: auto;
+  left: var(--photo-x);
+  top: var(--photo-y);
+  width: var(--photo);
+  height: auto;
+  aspect-ratio: 1;
+  margin: calc(var(--photo) / -2) 0 0 calc(var(--photo) / -2);
+  overflow: hidden;
+  transform-origin: 50% 46%;
+  /* his shirt ends softly, not on a line */
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 91.5%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 91.5%, transparent 100%);
 }
 
 /* The source is shown without blur, glow or a second low-resolution layer. */
@@ -1640,7 +1723,17 @@ p { margin: 0; }
   object-position: center;
 }
 .reveal-photo--after { opacity: 1; }
-.has-story .reveal-photo--after { opacity: 1; }
+/* The part of the picture he is in, exactly filling the box: the same crop as the live
+   picture's (sourceRect in js/face/asset.js), so neither moves when one takes over. */
+.has-story .reveal-photo {
+  inset: auto;
+  left: -22.6259%;
+  top: -5.5807%;
+  width: 252.2034%;
+  height: 141.9306%;
+  max-width: none;
+  object-fit: fill;
+}
 
 /* ---- The introduction: waits in the negative space the photo's own
    composition leaves beside him, never over his face or shoulders ---- */
@@ -1726,9 +1819,14 @@ p { margin: 0; }
   white-space: nowrap;
   animation: toolkit-scroll 26s linear infinite;
 }
+.toolkit-more {
+  display: contents;
+}
+/* One of its four runs, and the space after it. (Of two, only one was left on screen as it
+   came round: on anything wider than that the right of the line emptied, then refilled.) */
 @keyframes toolkit-scroll {
   from { transform: translateX(0); }
-  to { transform: translateX(-50%); }
+  to { transform: translateX(calc((-100% - 48px) / 4)); }
 }
 
 /* ---- Scene B: the lab, built in real-time 3D ----
@@ -2122,6 +2220,13 @@ p { margin: 0; }
   overflow: hidden;
   pointer-events: none;
 }
+/* When a phone's browser bars slide away the window is taller than the stage: the stars
+   go on to its real bottom edge (they ended on a line above it), and below the stage the
+   chapter is the same black. (Its first screen lies over chapter 02, so it stays clear.) */
+@supports (height: 100lvh) {
+  .face-portrait { height: max(var(--stage-h), 100lvh); }
+}
+.has-story .story--beyond { background: linear-gradient(transparent var(--stage-h), #000 0); }
 .face-portrait__black {
   position: absolute;
   inset: 0;
@@ -2139,32 +2244,13 @@ p { margin: 0; }
     radial-gradient(ellipse 40% 30% at 62% 40%, rgba(255, 196, 130, 0.06), transparent 70%);
   transform: translate3d(0, calc((1 - var(--haze, 0)) * 6%), 0);
 }
-/* A warm light behind him that comes up while the introduction is read
-   (js/face/boot.js places it on the portrait and sets its strength). */
-.face-portrait__glow {
-  position: absolute;
-  opacity: 0;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(255, 196, 120, 0.2), rgba(214, 140, 64, 0.08) 48%, rgba(120, 70, 30, 0) 100%);
-  will-change: opacity, transform;
-}
-.face-portrait__flash {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  transform-origin: var(--fx, 50%) var(--fy, 45%);
-  pointer-events: none;
-  mix-blend-mode: screen;
-  background:
-    radial-gradient(circle max(70vw, 70vh) at var(--fx, 50%) var(--fy, 45%), rgba(255, 236, 200, 0.62), rgba(255, 190, 110, 0.3) 16%, rgba(214, 130, 60, 0.1) 40%, rgba(120, 60, 20, 0) 100%);
-  will-change: opacity, transform;
-}
 .face-portrait__canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 .face-portrait__hint {
   position: absolute;
   left: 20px;
   right: 20px;
-  bottom: max(36px, env(safe-area-inset-bottom, 0px));
+  /* (measured from the stage's bottom, not the layer's, or the bars would cover it) */
+  bottom: calc(100% - var(--stage-h) + max(36px, env(safe-area-inset-bottom, 0px)));
   margin: 0;
   opacity: 0;
   color: rgba(220, 226, 237, 0.58);
@@ -2194,6 +2280,9 @@ p { margin: 0; }
   -webkit-user-select: none;
 }
 .has-face-portrait.has-story .reveal-photo--after { opacity: 0 !important; }
+/* Until the stars are ready (or if they never are), the page's own photograph stands in,
+   in the same place, timed by js/face/boot.js instead of the star scene's timeline. */
+.has-story.portrait-own-photo:not(.has-face-portrait) .reveal-photo--after { opacity: var(--portrait-fallback, 0) !important; }
 /* Enhanced particles hand back to the real text; fallback timelines remain
    untouched when WebGL, font sampling, or reduced-motion prevents enhancement. */
 .has-particle-copy.has-story #chapter-beyond .reveal {
@@ -2239,8 +2328,10 @@ p { margin: 0; }
   background: none;
   pointer-events: none;
 }
+/* (its light, and the next one's, end inside the layer, which js/story.js draws wider than the
+   window: reaching past the sides, they were cut off there in two straight edges) */
 .scene-bridge--dawn {
-  background: radial-gradient(ellipse 90% 44% at 50% 78%, rgba(255, 214, 150, 0.4), rgba(226, 162, 78, 0.14) 42%, transparent 76%);
+  background: radial-gradient(ellipse 64% 44% at 50% 78%, rgba(255, 214, 150, 0.4), rgba(226, 162, 78, 0.14) 42%, transparent 76%);
   mix-blend-mode: screen;
 }
 /* Education → Now: a band of the hall's gold light rising out of the frame. */
@@ -2248,8 +2339,8 @@ p { margin: 0; }
   height: var(--stage-h);
   bottom: auto;
   background:
-    radial-gradient(ellipse 70% 7% at 50% 74%, rgba(255, 232, 196, 0.5), transparent 70%),
-    radial-gradient(ellipse 85% 22% at 50% 74%, rgba(240, 180, 100, 0.22), transparent 72%);
+    radial-gradient(ellipse 54% 7% at 50% 74%, rgba(255, 232, 196, 0.5), transparent 70%),
+    radial-gradient(ellipse 65.4% 22% at 50% 74%, rgba(240, 180, 100, 0.22), transparent 72%);
   mix-blend-mode: screen;
 }
 a:focus-visible, button:focus-visible {
@@ -2820,38 +2911,75 @@ a:focus-visible, button:focus-visible {
     -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 6%, #000 60%, transparent 85%);
     mask-image: linear-gradient(to bottom, transparent 0%, #000 6%, #000 60%, transparent 85%);
   }
-  .has-story .reveal-frame {
-    inset: 72px auto auto 0;
-    width: 100%;
-    height: min(52svh, 460px);
-    aspect-ratio: auto;
-  }
   .reveal-photo { object-position: 20% 0; }
-  .scene-bridge--portrait .scene-bridge__cover {
-    inset: 72px auto auto 0;
-    width: 100%;
-    height: min(52svh, 460px);
-    background-position: 20% 0;
-    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 6%, #000 60%, transparent 85%);
-    mask-image: linear-gradient(to bottom, transparent 0%, #000 6%, #000 60%, transparent 85%);
+  .intro-now { justify-content: center; }
+}
+/* Chapter 03 on anything narrow or taller than wide (phones held upright, tablets, split
+   views): he stands above the words. --copy-top is where the words begin; the photograph
+   takes the room over them. Nothing else may decide this: js/face/boot.js only reads it. */
+@media (max-width: 860px) and (min-height: 601px), (max-aspect-ratio: 1/1) {
+  .has-story .reveal {
+    --copy-top: calc(var(--stage-h) * 0.52);
+    --photo-h: max(130px, min(var(--stage-h) * 0.5, var(--copy-top) - 104px));
+    --photo: calc(min(100%, var(--photo-h)) / 1.1);
+    --photo-x: 50%;
+    --photo-y: calc(84px + var(--photo-h) / 2);
   }
   .has-story .reveal-copy {
     left: 24px;
     right: 24px;
-    top: min(52svh, 445px);
+    top: var(--copy-top);
     bottom: auto;
     transform: none;
     max-width: none;
     text-align: center;
   }
-  .intro-now { justify-content: center; }
+}
+/* ...a very tall phone keeps the words within easy reach of him */
+@media (max-width: 480px) {
+  .has-story .reveal { --copy-top: min(var(--stage-h) * 0.52, 445px); }
+}
+/* ...and a tablet has room for a larger picture and larger words. */
+@media (min-width: 721px) and (max-width: 860px) and (min-height: 601px), (min-width: 721px) and (max-aspect-ratio: 1/1) {
+  .has-story .reveal { --copy-top: calc(var(--stage-h) * 0.55); }
+  .has-story .reveal-copy { max-width: 760px; margin: 0 auto; }
+  .has-story .intro-pull { font-size: clamp(1.5rem, min(5.2vw, var(--stage-h) * 0.044), 3.2rem); line-height: 1.14; text-wrap: balance; }
+  .has-story .intro-support { font-size: clamp(1rem, 2vw, 1.15rem); }
+  /* everything else is centred, so the chapter's label and the last line's dot are too */
+  .story--beyond .slate-dock { top: 70px; left: 0; right: 0; justify-content: center; }
+  .story--beyond .intro-now { display: block; text-align: center; font-size: clamp(0.85rem, 1.75vw, 0.95rem); }
+  .story--beyond .intro-now .now-dot { display: inline-block; margin-right: 8px; vertical-align: 0.1em; transform: none; }
+}
+/* On an ultrawide screen the pair, laid out from the left, left a third of the picture empty
+   at the right: both move over by the same amount, to stand in the middle of it. */
+@media (min-width: 2200px) and (min-aspect-ratio: 23/10) {
+  .has-story .reveal { --over: calc((100vw - 1920px) * 0.22); --photo-x: calc(26.5vw + var(--over)); }
+  .has-story .reveal-copy { left: calc(54% + var(--over)); }
+}
+/* Between the two (a tablet's split view): the headline grows with the width, and no line of
+   it or of the last sentence is left with a single word. */
+@media (min-width: 481px) and (max-width: 720px) and (min-height: 741px) {
+  .has-story .intro-pull { font-size: clamp(1.7rem, 5vw, 2.25rem); text-wrap: balance; }
+  .has-story .intro-now { text-wrap: balance; }
+}
+/* On an upright tablet the top of the lab's back wall ran through the small title: it and
+   the role stand on the wall instead, over the whiteboard. */
+@media (min-width: 721px) and (max-aspect-ratio: 17/20) {
+  .has-story .console-kicker { top: 13.5%; }
+  .has-story .console-role { top: calc(13.5% + 28px); }
+}
+/* (in a very tall window the wall starts lower, and both fit above it) */
+@media (min-width: 721px) and (max-aspect-ratio: 17/25) {
+  .has-story .console-kicker { top: 8%; }
+  .has-story .console-role { top: calc(8% + 28px); }
 }
 @media (max-width: 720px) {
   .intro-pull { font-size: 1.7rem; line-height: 1.2; }
 
   .has-story .console-kicker { top: 10.5%; }
   .has-story .console-role { top: calc(10.5% + 26px); font-size: 1.5rem; }
-  .has-story .console-beats { bottom: 8.5%; height: 4.7rem; padding: 0 20px; }
+  .has-story .console-beats { bottom: 8.5%; height: 4.7rem; }
+  .has-story .console-beat { inset: 0 20px; }
   .has-story .lab-steps { bottom: 4.5%; }
   .lab-steps li { width: 34px; }
   .console-beat { font-size: 1.05rem; }
@@ -2942,7 +3070,7 @@ a:focus-visible, button:focus-visible {
   .has-story .story--contact .story-stage {
     display: flex;
     flex-direction: column;
-    min-height: 100svh;
+    min-height: var(--stage-h);
     --horizon: calc(100% - 150px);
   }
   .has-story .story--contact .finale { margin: auto 0; }
@@ -2952,9 +3080,39 @@ a:focus-visible, button:focus-visible {
   #beyond { top: calc((1.2 + var(--portrait-stretch, 0)) * var(--stage-h)); }
 }
 
-@media (max-width: 720px) and (orientation: portrait) {
-  .has-story .reveal-photo { object-position: left top; }
-  .scene-bridge--portrait .scene-bridge__cover { background-position: left top; }
+/* The address and its Copy button are about 340px together and neither can break, so on the
+   narrowest phones they ran off the right edge. */
+@media (max-width: 389px) {
+  .reach-address { padding: 13px 10px 13px 16px; font-size: 1rem; }
+  .reach-copy { padding: 0 14px 0 11px; }
+  .reach-copy span { min-width: 5.2em; }
+}
+@media (max-width: 340px) {
+  .reach-address { padding: 12px 8px 12px 13px; font-size: 0.92rem; }
+  .reach-copy { gap: 6px; padding: 0 10px 0 8px; }
+  .finale-lede { text-wrap: balance; }
+}
+/* There the last line of the page takes two lines, and the horizon ran through the first:
+   it stands a line higher. */
+@media (max-width: 371px) {
+  .has-story .story--contact .story-stage { --horizon: calc(100% - 171px); }
+  .finale-footer p { text-wrap: balance; }
+}
+/* A phone on its side: the whole ending on one screen, sized by its height. (It was over a screen
+   and a half tall, so the page came to rest with its own closing line cut off at the top.) */
+@media (max-height: 600px) and (min-width: 560px) {
+  .has-story #chapter-contact .story-stage {
+    padding: clamp(40px, 12vh, 72px) 24px 36px;
+    --horizon: calc(100% - 71px);
+  }
+  .finale-title { margin-top: clamp(6px, 1.8vh, 12px); font-size: clamp(2rem, 10.2vh, 4rem); }
+  .finale-lede { margin-top: clamp(8px, 2.4vh, 18px); }
+  .reach { margin-top: clamp(14px, 4.2vh, 28px); }
+  .reach-more { margin-top: clamp(9px, 2.8vh, 20px); }
+  .has-story .finale-footer { margin-top: clamp(28px, 7vh, 48px); }
+}
+
+@media (max-width: 720px) and (min-height: 601px), (max-width: 720px) and (max-aspect-ratio: 1/1) {
   /* on a phone everything else in the chapter is centred, so its label is too */
   .story--beyond .slate-dock { top: 70px; left: 0; right: 0; justify-content: center; }
   /* the dot rides on the first line of its text (as a separate flex item it sat at the
@@ -2970,38 +3128,25 @@ a:focus-visible, button:focus-visible {
 }
 
 @media (max-width: 720px) and (max-height: 740px) {
-  .has-story .reveal-frame { height: 50svh; }
-  .scene-bridge--portrait .scene-bridge__cover { height: 50svh; }
-  .has-story .reveal-copy { top: calc(72px + 42svh); }
+  .has-story .reveal { --copy-top: calc(72px + var(--stage-h) * 0.42); }
   .intro-pull { font-size: clamp(1.25rem, 5.3vw, 1.65rem); }
   .intro-support { margin-top: 12px; font-size: 0.9rem; }
   .intro-now { margin-top: 12px; font-size: 0.78rem; }
 }
 @media (max-width: 720px) and (max-height: 620px) and (orientation: portrait) {
-  .has-story .reveal-copy { top: calc(68px + 39svh); left: 20px; right: 20px; }
+  .has-story .reveal { --copy-top: calc(68px + var(--stage-h) * 0.39); }
+  .has-story .reveal-copy { left: 20px; right: 20px; }
   .story--beyond .intro-pull { font-size: 1.15rem; line-height: 1.18; }
   .story--beyond .intro-support { margin-top: 8px; font-size: 0.82rem; line-height: 1.4; }
   .story--beyond .intro-now { margin-top: 8px; font-size: 0.72rem; line-height: 1.4; }
   .story--beyond .toolkit-marquee { padding: 8px 0; }
   .story--beyond .toolkit-track { font-size: 0.68rem; }
+  .has-story .console-beat { inset: 0 12px; }
 }
-@media (min-width: 600px) and (max-height: 600px) {
-  .has-story .reveal-frame {
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    -webkit-mask-image: none;
-    mask-image: none;
-  }
-  .has-story .reveal-photo { object-position: center; }
-  .scene-bridge--portrait .scene-bridge__cover {
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    background-position: center;
-    -webkit-mask-image: none;
-    mask-image: none;
-  }
+/* Short and wider than tall (phones on their side): he stands beside the words again. */
+@media (max-height: 600px) and (min-aspect-ratio: 1001/1000) {
+  /* (clear of the headline, which starts higher here: level with the site's mark) */
+  .story--beyond .slate-dock { top: 26px; }
   .has-story .reveal-copy {
     left: 49%;
     right: 28px;
@@ -3013,9 +3158,27 @@ a:focus-visible, button:focus-visible {
   }
   .intro-pull { font-size: clamp(1.1rem, 2.8vw, 1.55rem); line-height: 1.15; }
   .intro-support { font-size: 0.8rem; line-height: 1.4; margin-top: 10px; }
+  .has-story .intro-pull { text-wrap: balance; }
+  .has-story .intro-support { margin-left: 0; text-wrap: pretty; }
   .intro-now { font-size: 0.72rem; line-height: 1.4; margin-top: 10px; justify-content: flex-start; }
   .toolkit-marquee { padding: 8px 0; }
   .toolkit-track { font-size: 0.68rem; }
+  /* the lab's caption stands on its step rail and grows upwards, clear of the dial (hanging
+     from above, as it does with more height, its last line ran through the rail) */
+  .has-story .console-beats { bottom: calc(5% + 3px); height: 0; }
+  .has-story .lab-steps { bottom: 5%; }
+  .has-story .console-beat { inset: auto var(--dial-lane, 96px) 6px; }
+}
+/* (a small laptop's window, not a phone: room for larger words) */
+@media (min-width: 900px) and (min-height: 481px) and (max-height: 600px) {
+  .intro-pull { font-size: clamp(1.55rem, 3.2vw, 2.3rem); }
+  .intro-support { font-size: 0.95rem; }
+  .intro-now { font-size: 0.8rem; }
+}
+@media (max-height: 480px) and (min-aspect-ratio: 1001/1000) {
+  .has-story .console-beat { font-size: 1rem; }
+  .has-story .console-kicker { top: 8%; }
+  .has-story .console-role { top: calc(8% + 22px); font-size: 1.3rem; }
 }
 @media (min-width: 721px) and (max-height: 760px) and (min-height: 601px) {
   .has-story .poster-content { max-width: 750px; bottom: 34px; }
@@ -3111,13 +3274,28 @@ a:focus-visible, button:focus-visible {
     background-size: min(100%, calc(var(--stage-h) * 1.2705882353)) auto;
   }
 }
-/* Short landscape screens retain the car's framing while the BMW slate
-   makes room above the headlights. Portrait phone typography is unchanged. */
+/* Short landscape screens retain the photo's framing while the BMW and
+   Bosch slates make room above the headlights and the display. Portrait
+   phone typography is unchanged. */
 @media (max-height: 600px) and (min-width: 480px) {
-  #bmw-chapter .slate { top: 76px; }
-  #bmw-chapter .slate-org { font-size: 2rem; margin-top: 6px; }
-  #bmw-chapter .slate-role { font-size: 1rem; line-height: 1.2; margin-top: 6px; }
-  #bmw-chapter .slate-lede { max-width: none; font-size: .82rem; line-height: 1.4; margin-top: 6px; }
+  :is(#bmw-chapter, #chapter-bosch) .slate { top: clamp(28px, 14vh, 76px); }
+  :is(#bmw-chapter, #chapter-bosch) .slate-org { font-size: 2rem; margin-top: 6px; }
+  :is(#bmw-chapter, #chapter-bosch) .slate-role { font-size: 1rem; line-height: 1.2; margin-top: 6px; }
+  :is(#bmw-chapter, #chapter-bosch) .slate-lede { max-width: none; font-size: .82rem; line-height: 1.4; margin-top: 6px; }
+}
+/* (a phone held sideways has no more than this above the dashboard) */
+@media (max-height: 500px) and (orientation: landscape) {
+  :is(#bmw-chapter, #chapter-bosch) .slate { top: clamp(20px, 7vh, 28px); width: min(96%, 680px); }
+}
+@media (max-height: 500px) and (max-width: 600px) and (orientation: landscape) {
+  :is(#bmw-chapter, #chapter-bosch) .slate-lede { font-size: .76rem; }
+}
+/* A very wide window: the Bosch display is as large as the window is wide,
+   and leaves the slate less height than any other shape does. */
+@media (min-aspect-ratio: 5/2) and (min-height: 601px) and (max-height: 900px) {
+  #chapter-bosch .slate { top: clamp(28px, 8vh, 76px); }
+  #chapter-bosch .slate-org { font-size: 3.5rem; }
+  #chapter-bosch .slate-lede { max-width: none; }
 }
 /* ================= 06 · Now =================
    The current role: the headset the site opened with, X-rayed; the chip inside
@@ -3149,6 +3327,10 @@ a:focus-visible, button:focus-visible {
 .now-scene.is-loading::after { content: 'Loading…'; position: absolute; left: 0; right: 0; top: 54%; text-align: center;
   font-size: .8rem; letter-spacing: .18em; text-transform: uppercase; color: var(--text-faint); animation: nowPulse 1.6s ease-in-out infinite; }
 @keyframes nowPulse { 50% { opacity: .35; } }
+/* ... and the picture, when it comes, fades up behind the words instead of cutting in
+   (to whatever opacity the scroll has it at, so there is no end key) */
+.now-scene.is-ready .now-canvas { animation: nowIn .9s ease-out; }
+@keyframes nowIn { from { opacity: 0; } }
 .now-scene.is-failed .now-canvas { display: none; }
 .has-story .now-scrim { position: absolute; inset: auto 0 0 0; height: 46%; pointer-events: none; opacity: 0;
   background: linear-gradient(0deg, rgba(5,5,7,.88) 0%, rgba(5,5,7,.55) 45%, rgba(5,5,7,0) 100%); }
@@ -3160,7 +3342,7 @@ a:focus-visible, button:focus-visible {
   background: rgba(10,14,20,.5); border: 1.5px solid rgba(200,225,255,.75); }
 .now-scene.is-failed .now-rew { display: none; }
 
-/* each word moves on its own (js/now/now.js) */
+/* each word moves on its own (js/now/boot.js) */
 .has-story .now-card .w { display: inline-block; opacity: 0; will-change: transform, opacity, filter; }
 .now-card small { display: block; margin-top: .45em; font-size: .55em; font-weight: 500; letter-spacing: .01em; color: var(--accent); }
 
@@ -3168,7 +3350,6 @@ a:focus-visible, button:focus-visible {
 .has-story .now-cards { position: absolute; left: 0; right: 0; bottom: clamp(36px, 10vh, 110px); padding: 0 20px; pointer-events: none; }
 .has-story .now-card { position: absolute; left: 20px; right: 20px; bottom: 0; margin: 0; opacity: 0; text-wrap: balance;
   font-size: clamp(1.7rem, 3.2vw, 2.7rem); line-height: 1.15; letter-spacing: -.015em; text-shadow: 0 2px 22px rgba(5,5,7,.95); }
-.now-scene.is-failed ~ .now-cards .now-card,
 .now-scene.is-failed ~ .now-hint { display: none; }
 
 /* a glowing dot on what each line is about */
@@ -3202,6 +3383,38 @@ a:focus-visible, button:focus-visible {
   .has-story .now-card { font-size: 1.6rem; }
   .has-story .now-cards { bottom: max(40px, 7vh); }
 }
+/* on a short screen the note goes under the words: at mid-height it printed over the slate */
+@media (max-height: 600px) { .now-scene.is-loading::after { top: auto; bottom: 12px; } }
+
+/* If the 3D can't start (js/now/boot.js) the words are the chapter: a short ordinary page of
+   them all, in the page's own flow, over the same dark, which comes up out of Education's and goes
+   back into Contact's. (The timeline still runs; what it hides is held up here.) */
+.has-story .story--now.is-plain { height: auto; margin-top: 0; background: none; }
+.has-story .story--now.is-plain .story-stage {
+  position: relative; height: auto; min-height: var(--stage-h); box-sizing: border-box;
+  padding: max(104px, 13vh) 24px max(80px, 12vh); opacity: 1 !important; visibility: visible !important;
+  background: linear-gradient(to bottom, var(--bg) 0, #030304 30vh, #030304 calc(100% - 30vh), var(--bg) 100%);
+}
+.has-story .story--now.is-plain::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 30vh; pointer-events: none;
+  background: linear-gradient(to bottom, transparent, var(--bg)); }
+.story--now.is-plain .scene-anchor { top: 0; }
+.story--now.is-plain .now-scene,
+.has-story .story--now.is-plain .slate-dock { display: none; }
+.has-story .story--now.is-plain .slate { position: relative; inset: auto; width: auto; margin: 0 auto clamp(36px, 7vh, 64px); }
+.has-story .story--now.is-plain .slate > * { opacity: 1 !important; transform: none !important; }
+.has-story .story--now.is-plain .now-cards { position: static; padding: 0; opacity: 1 !important; }
+.has-story .story--now.is-plain .now-card { position: static; margin: 0 0 18px; font-size: 1.4rem; line-height: 1.2; opacity: 1 !important; transform: none !important; }
+.has-story .story--now.is-plain .now-card:last-child { margin-bottom: 0; }
+.has-story .story--now.is-plain .now-card .w { opacity: 1 !important; transform: none !important; filter: none !important; will-change: auto; }
+/* (the lights that carry one full-screen picture into the next would only cross the words) */
+.now-is-plain :is(.scene-bridge--rise, .scene-bridge--dawn) { display: none; }
+/* (and Contact follows it, rather than coming up over its last screen) */
+.has-story .story--now.is-plain + .story--contact { margin-top: 0; }
+.has-story .story--now.is-plain + .story--contact .story-stage { opacity: 1 !important; visibility: visible !important; }
+@media (max-width: 720px), (max-height: 600px) {   /* (phones: the chapters on either side end and start in its own black) */
+  .has-story .story--now.is-plain .story-stage { background: #030304; }
+  .has-story .story--now.is-plain::before { display: none; }
+}
 
 /* ---------- The opening (js/opening.js): the headset forms from light, the camera goes
    through its lens to the name. Over everything, dark from the first paint. ---------- */
@@ -3216,6 +3429,19 @@ a:focus-visible, button:focus-visible {
 .opening-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity .5s ease; }
 .opening.is-live .opening-canvas { opacity: 1; }
 .opening.is-leaving { opacity: 0; pointer-events: none; }
+/* while its files arrive: a fine ring where the headset's own ring of light will be, filling as
+   they come (--load, js/opening.js); it goes as the light comes up */
+.opening-load {
+  position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px;
+  border-radius: 50%; opacity: 0; transition: opacity .6s ease; pointer-events: none;
+  background: conic-gradient(rgba(240, 196, 128, .85) calc(var(--load, 0) * 1turn), rgba(226, 162, 78, .16) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 1.5px), #000 calc(100% - 1px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 1.5px), #000 calc(100% - 1px));
+}
+.opening-load.is-on { opacity: 1; }
+.opening:is(.is-live, .is-leaving) .opening-load { opacity: 0; }
+/* until then, the pictures of the chapters below don't share the line with it */
+.has-opening:not(.opening-loaded) :is(.photo-plane, .zoom-bg-layer, .twin, .game-card__art, .poster-capture, .eq-feed, .quick__media) { background-image: none !important; }
 /* "Tap to put it on": comes up once the headset has formed, goes as it is put on. A hairline
    gold ring with one slow ripple, and a quiet line under it (nothing blinks). */
 .opening-begin {
@@ -3246,6 +3472,11 @@ a:focus-visible, button:focus-visible {
 .opening-begin__label {
   font-size: .82rem; font-weight: 400; letter-spacing: .02em; color: rgba(236, 238, 244, .58);
   transition: color .4s ease;
+}
+/* (a phone held sideways: the ring beside the words, not on the headset) */
+@media (max-height: 640px) and (min-aspect-ratio: 1/1) {
+  .opening-begin { flex-direction: row; gap: 12px; bottom: clamp(4px, 2vh, 14px); padding: 10px 20px; }
+  .opening-begin__ring { width: 24px; height: 24px; }
 }
 .opening-begin:hover .opening-begin__label { color: rgba(236, 238, 244, .9); }
 .opening-begin:hover .opening-begin__ring { border-color: rgba(240, 196, 128, .9); transform: scale(1.06); }
@@ -3316,10 +3547,50 @@ a:focus-visible, button:focus-visible {
   .poster + .poster { border-top: 0; }
   /* chapter 06's black is there before its stage fades up, so Education ends into it */
   .has-story .story--now { background: #030304; }
-  /* the lab's picture ends softly as the chapter leaves, never on a line */
-  .has-story .story--beyond .lab-scene {
+  /* the lab's picture ends softly as the chapter leaves, never on a line (the picture alone:
+     over the captions too, this left them half faded all the time they were being read) */
+  .has-story .story--beyond .labspace {
     -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 72%, transparent 100%);
     mask-image: linear-gradient(to bottom, #000 0, #000 72%, transparent 100%);
   }
 
+}
+
+/* ================= Small and old windows =================
+   A phone's split screen, a flip phone's outer screen: the title cards take the short screens' type
+   there too, whichever way the window stands. */
+@media (max-height: 500px) and (max-width: 479px) {
+  :is(#bmw-chapter, #chapter-bosch) .slate-org { font-size: 2rem; line-height: 1.05; }
+  :is(#bmw-chapter, #chapter-bosch) .slate-role { font-size: .95rem; line-height: 1.2; margin-top: 4px; }
+  :is(#bmw-chapter, #chapter-bosch) .slate-lede { max-width: none; font-size: .76rem; line-height: 1.35; margin-top: 4px; }
+}
+@media (max-height: 340px) and (max-width: 479px) {
+  :is(#bmw-chapter, #chapter-bosch) .slate { top: 14px; }
+}
+/* There is no room there for labels that follow the car: they stand two above it and two below. */
+@media (max-width: 560px) and (max-height: 520px) and (min-aspect-ratio: 5/6) {
+  .hud-caption, .callout-leaders, .perf-trace { display: none; }
+  .callouts .callout, .callouts .callout--perf {
+    position: absolute; translate: none !important;
+    left: 20px !important; top: 48px !important; bottom: auto;
+    width: calc(50% - 30px); max-width: none; padding-right: 0;
+  }
+  .callouts .callout:nth-child(2) { left: 52% !important; }
+  .callouts .callout:nth-child(3), .callouts .callout:nth-child(4) { top: auto !important; bottom: 10px; }
+  .callouts .callout:nth-child(3) { width: calc(44% - 28px); }
+  .callouts .callout:nth-child(4) { left: 44% !important; width: calc(56% - 60px); }
+  .callouts .callout-text { font-size: .74rem; line-height: 1.25; margin-top: 0; }
+}
+/* ...and chapter 03's photograph is only as tall as the space above the words. */
+@media (max-height: 440px) and (max-aspect-ratio: 1/1) {
+  .has-story .reveal { --photo-h: max(84px, calc(var(--copy-top) - 48px)); --photo-y: calc(46px + var(--photo-h) / 2); }
+  .story--beyond .slate-dock { top: 20px; }
+}
+/* Enlarged text or a zoomed page: the address and its button go under each other rather than off the edge. */
+.reach-mail { max-width: 100%; flex-wrap: wrap; justify-content: center; }
+/* (set by js/story.js when chapter 03's words need the whole height: see fitWords) */
+.story--beyond.is-tight .toolkit-marquee { visibility: hidden; }
+/* Browsers before sin(): the same swell, near enough (without it the pulses sat there fully lit). */
+@supports not (opacity: sin(90deg)) {
+  .pulse, .sui-wire b { opacity: calc(4 * var(--t, 0) * (1 - var(--t, 0))); }
 }

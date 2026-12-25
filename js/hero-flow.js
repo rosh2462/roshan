@@ -211,7 +211,10 @@
       float side = mix(-1.0, 1.0, rightLamp);
       // aBMW contains the native corona/brow centerline UV.
       vec2 lampPoint = screen(uBMWRect.xy + aBMW * uBMWRect.zw);
-      vec2 sourcePoint = mix(titlePoint, idle, ambient);
+      // (where it is now: its place in the name once formed; if the visitor scrolls on before that,
+      // wherever it has got to, so dust still in the air lifts off from there)
+      float formed = ease(0.9, 0.999, p);
+      vec2 sourcePoint = mix(intro, mix(titlePoint, idle, ambient), step(0.999, p));
       // aSeed.x is also the measured distance along each LED contour.
       float traceAt = mix(0.125, 0.150, rightLamp) + aSeed.x * 0.065;
       float travelStart = releaseAt + 0.030 + aSeed.y * 0.018;
@@ -277,7 +280,8 @@
       // Transfer energy only as this lamp's original photographed light
       // strengthens, rather than dimming both patterns on a separate clock.
       bridgeAlpha *= (1.0 - lampHandoff) * (1.0 - ease(0.92, 1.0, uHandoff));
-      float bridgeMix = ease(0.0, 0.04, t);
+      // (dust still forming keeps its own flight and look until its turn to leave comes)
+      float bridgeMix = ease(0.0, 0.04, t) * max(formed, release);
       vec2 point = mix(intro, journey, bridgeMix);
       float alpha = mix(introAlpha, bridgeAlpha, bridgeMix);
 
@@ -522,18 +526,43 @@
       gl.clearColor(0, 0, 0, 0); ready = true; uploadField();
       compileMs = performance.now() - compileStarted; return true;
     }
+    // A phone's toolbar sliding away changes the height a little, frame after frame, on the very
+    // first swipe. Making the drawing buffer again each time dropped frames and could blink, so
+    // the canvas keeps its size (never stretched) until the height has settled.
+    let slidAt = 0, slidTo = 0;
+    // Once the headlamps have taken over there is nothing on it: after a few seconds its buffer (up to
+    // 60 MB on a large tablet) is given back, and made again when the visitor comes back up.
+    let parked = false, parking = 0;
+    function park() {
+      if (parked || parking) return;
+      parking = setTimeout(() => {
+        parking = 0;
+        // (in a pause: it can hold the page for a moment)
+        (window.SceneIdle ? window.SceneIdle.quiet(250, 8000) : Promise.resolve()).then(() => {
+          if (disposed || lost || parked || lastHandoff < .999) return;
+          parked = true; canvas.width = canvas.height = 1;
+        });
+      }, 3000);
+    }
+    // (the page has gone past the field without its last frame being drawn)
+    function rest() { lastHandoff = 1; previousTick = 0; slowFrames = 0; park(); }
     function resizeViewport() {
-      if (disposed || lost) return;
+      if (disposed || lost || parked || gl.isContextLost()) return;
       const nextWidth = Math.max(1, Math.round(canvas.parentElement?.clientWidth || document.documentElement.clientWidth || innerWidth));
       const nextHeight = Math.max(1, Math.round(canvas.parentElement?.clientHeight || innerHeight));
+      if (mobile && frames && nextWidth === width && nextHeight !== height && Math.abs(nextHeight - height) < height * .25) {
+        const now = performance.now();
+        if (slidTo !== nextHeight) { slidTo = nextHeight; slidAt = now; }
+        if (now - slidAt < 130) { canvas.style.height = `${height}px`; return; }
+      }
       const pixelWidth = Math.round(nextWidth * dpr), pixelHeight = Math.round(nextHeight * dpr);
       if (width === nextWidth && height === nextHeight && canvas.width === pixelWidth && canvas.height === pixelHeight) return;
-      width = nextWidth; height = nextHeight;
+      width = nextWidth; height = nextHeight; canvas.style.height = '';
       canvas.width = pixelWidth; canvas.height = pixelHeight;
       gl.viewport(0, 0, pixelWidth, pixelHeight);
     }
     function resize() {
-      if (disposed || lost) return;
+      if (disposed || lost || gl.isContextLost()) return;
       try {
         resizeViewport();
         const box = title.getBoundingClientRect(), style = getComputedStyle(title);
@@ -579,6 +608,7 @@
         catch (problem) { reportError(problem); dispose(); throw problem; }
       }
       // No stretched old framebuffer while mobile browser chrome resizes.
+      if (clamp(handoff) < .999) { parked = false; if (parking) { clearTimeout(parking); parking = 0; } }
       resizeViewport();
       lastProgress = clamp(progress); lastTransition = clamp(transition); lastHandoff = clamp(handoff);
       lastBMWProgress = clamp(bmwProgress);
@@ -588,7 +618,7 @@
       lastTime = Math.max(0, Number(time) || 0); lastScrollOffset = Math.max(0, Number(scrollOffset) || 0);
       titleRect = rectValues(nextTitle, titleRect); copyRect = rectValues(nextCopy, copyRect); bmwRect = rectValues(nextBMW, bmwRect);
       gl.clear(gl.COLOR_BUFFER_BIT); drawCalls = 0; drawnCount = 0;
-      if (lastHandoff >= .999) { previousTick = 0; slowFrames = 0; return; }
+      if (lastHandoff >= .999) { previousTick = 0; slowFrames = 0; park(); return; }
       const start = performance.now();
       const dt = previousTick ? Math.min(.05, Math.max(0, (start - previousTick) / 1000)) : .016;
       const targetX = clamp(pointer[0], -1, 1), targetY = clamp(pointer[1], -1, 1);
@@ -610,7 +640,7 @@
       gl.uniform1f(uniforms.uVisit, visit);
       drawnCount = lastProgress >= .999 && lastTransition <= .00001 ? Math.min(count, ambientCount) : count;
       // the opening's dust is light, as the opening drew it: where motes cross, their light adds
-      const light = window.HeroFromOpening && lastProgress < .999 && lastTransition <= .00001;
+      const light = window.HeroFromOpening && lastProgress < .999;
       if (light) gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       else gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.drawArrays(gl.POINTS, 0, drawnCount); drawCalls = 1; frames++;
@@ -619,9 +649,11 @@
       if (gap >= 180 || !activelyMoving) slowFrames = 0;
       else slowFrames = gap > 55 || now - start > 12 ? slowFrames + 1 : Math.max(0, slowFrames - 2);
       previousTick = now;
+      // (what is learnt here, the scenes further down start with: see js/scene-idle.js)
+      if (mobile && slowFrames >= 20) window.SceneWeak = 1;
       if (!window.HeroIntroState?.noAdapt && activelyMoving && slowFrames >= 20 && reductions < 2) {
         count = Math.max(Math.min(initialCount, low ? 1500 : mobile ? 2000 : 3500), Math.floor(count * .75));
-        dpr = Math.max(.85, dpr - .15); reductions++; slowFrames = 0; resize();
+        reductions++; slowFrames = 0;   // (fewer motes, never a coarser picture)
       }
     }
     function contextLost(event) {
@@ -638,7 +670,7 @@
       if (buffer) gl.deleteBuffer(buffer); if (program) gl.deleteProgram(program);
       shaders.forEach(shader => gl.deleteShader(shader)); gl.getExtension('WEBGL_lose_context')?.loseContext();
     }
-    return { render, resize, dispose, stats: () => ({ width, height, dpr, particles: count, count, initialCount,
+    return { render, resize, rest, dispose, stats: () => ({ width, height, dpr, particles: count, count, initialCount,
       ambient: ambientCount, drawnCount, drawCalls, gpuFrames: frames, textures: 0, buffers: ready && !disposed ? 1 : 0,
       pointer: [pointerX, pointerY], renderProgress: lastProgress, renderTransition: lastTransition, renderHandoff: lastHandoff,
       inputActive: lastInputActive, ambientLayout: 'sparse-depth-field', copyRect: [...copyRect],

@@ -85,12 +85,19 @@
   const SEAT_ZETA = 0.7, SEAT_WN = 14, SEAT_OVERSHOOT = 2.5;
   const FOLLOW_WN = 16, GLIDE_WN = 6.5, VMAX_STAGE = 4.5, GLIDE_MAX_DETENTS = 1.5;
   const FLY_ON = 18.75, FLY_OFF = 11.25, DWELL_MS = 350, DWELL_SPEED = 20;
-  const VEIL_IN = 200, VEIL_OUT = 420, VEIL_CAP = 900, CALM_FRAME = 34, VEIL_HOLD = 380, VEIL_HOLD_LIVE = 110;
+  const VEIL_IN = 200, VEIL_OUT = 420, VEIL_CAP = 900, CALM_FRAME = 37, VEIL_HOLD = 380, VEIL_HOLD_LIVE = 110;
   // the chapter card shows only on full black; it leaves before the black lifts
   const CARD_OUT = 140;
   const DWELL_DIRECT_MS = 240, SETTLE_MS = 420;
   const HOVER_INTENT = 120, LEAVE_COLLAPSE = 600, TOUCH_IDLE = 2200, SCROLL_COLLAPSE = 600, ARRIVE_COLLAPSE = 700;
 
+  // Can it be seen at all? (older browsers have to be asked step by step)
+  const showing = (el) => {
+    if (el.checkVisibility) return el.checkVisibility({ opacityProperty: true, visibilityProperty: true, checkOpacity: true, checkVisibilityCSS: true });
+    if (getComputedStyle(el).visibility !== 'visible') return false;
+    for (let n = el; n; n = n.parentElement) if (parseFloat(getComputedStyle(n).opacity) === 0) return false;
+    return true;
+  };
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const rad = (d) => d * Math.PI / 180;
   const store = {
@@ -174,6 +181,9 @@
     if (innerWidth <= 720) return clamp(innerWidth / 390, 0.9, 1.08);
     return innerWidth >= 1440 ? 1.2 : 1.12;
   }
+  // Which hand opened the wheel, a mouse or a finger (null: the keyboard). A
+  // laptop with a touch screen, or a tablet with a trackpad, has both.
+  let hand = null;
   function measure() {
     s = scale();
     // The wheel shrinks on small screens, the chips around it don't: their
@@ -185,7 +195,8 @@
     K.y = knob.offsetTop + knob.offsetHeight / 2;
     // Under a thumb the hub sits past the corner, so the thumb is on the grip
     // band; with a mouse it comes on screen, and the wheel shows more of itself.
-    const reach = finePointer.matches && innerWidth > 720 ? MOUSE_PIVOT : R.grip;
+    const mouse = hand ? hand === 'mouse' : finePointer.matches;
+    const reach = mouse && innerWidth > 720 ? MOUSE_PIVOT : R.grip;
     P.x = K.x + reach * s * Math.cos(rad(K_ALPHA));
     P.y = K.y + reach * s * Math.sin(rad(K_ALPHA));
     dial.style.setProperty('--s', s.toFixed(3));
@@ -411,7 +422,7 @@
         if (!meets(r, z)) continue;
         // A full-bleed picture is a backdrop, not something to read.
         if (item.media && r.width * r.height > big) continue;
-        if (item.el.checkVisibility && !item.el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+        if (!showing(item.el)) continue;
         if (!item.texts) return true;
         for (const node of item.texts) {
           range.selectNodeContents(node);
@@ -485,6 +496,7 @@
     if (k === current) return;
     current = k;
     dial.style.setProperty('--dial-accent', ACCENT[k]);
+    dial.style.setProperty('--dial-accent-rgb', ACCENT[k].match(/\w\w/g).map((h) => parseInt(h, 16)).join(', '));   // (for browsers before color-mix)
     mark?.style.setProperty('--mark-accent', ACCENT[k]);
     odo.style.setProperty('--k', k);
     bezelTicks.forEach((tick, i) => tick.classList.toggle('is-on', i === k));
@@ -583,6 +595,7 @@
   function syncFromPage(y) {
     const before = thetaPage;
     thetaPage = Theta(y);
+    place?.seen();
     noteSeen(before, thetaPage);
     if (owner !== 'page') return;
     if (motion === 'idle') theta = thetaPage;
@@ -621,6 +634,7 @@
   // Without the scene clock (reduced motion, or GSAP unavailable) the dial
   // reads the scroll position sampled before any scene writes.
   let rawY = window.scrollY, rawFrame = 0;
+  let place = null;   // the visitor's place, kept when the window changes size (below)
   window.addEventListener('scroll', () => {
     rawY = window.scrollY;
     if (travelling() && page === 'glide' && Math.abs(rawY - lastWritten) > 2) takeOver();
@@ -638,7 +652,7 @@
   }, { passive: true, capture: true }));
 
   /* ---- the frame loop: runs only while something moves ---- */
-  let running = false, lastT = 0, rafId = 0;
+  let running = false, lastT = 0, rafId = 0, avgDt = 1 / 60;
   const useTicker = () => typeof gsap !== 'undefined' && gsap.ticker;
   function wake() {
     if (running) return;
@@ -656,8 +670,12 @@
   function rafFrame() { frame(); if (running && !useTicker()) rafId = requestAnimationFrame(rafFrame); }
   function frame() {
     const now = performance.now();
-    const dt = clamp((now - lastT) / 1000, 0, 0.032);
+    // (one long frame slows the wheel for a moment instead of throwing it on; a phone that is always
+    // slow gets its real frame time, or everything here would run in slow motion)
+    const raw = Math.max(0, (now - lastT) / 1000);
     lastT = now;
+    avgDt += (Math.min(raw, 0.1) - avgDt) * 0.12;
+    const dt = Math.min(raw, clamp(avgDt * 1.2, 0.034, 0.1));
     stepWheel(dt);
     stepPage(dt, now);
     render();
@@ -674,8 +692,9 @@
       if (Math.abs(gap) < 1.5 || Math.abs(omega) < 40 || Math.sign(gap) !== Math.sign(omega)) { motion = 'seat'; }
       else {
         const lambda = clamp(Math.abs(omega) / Math.abs(gap), COAST_MIN, COAST_MAX);
-        omega *= Math.exp(-lambda * dt);
-        theta += omega * dt;
+        const decay = Math.exp(-lambda * dt);
+        theta += omega * (1 - decay) / lambda;
+        omega *= decay;
       }
     }
     if (motion === 'seat') {
@@ -772,6 +791,7 @@
   function commit(k, { source = 'pointer', cut = false } = {}) {
     k = clamp(k, 0, LAST);
     landings();
+    place?.drop();
     owner = 'dial';
     goalK = k;
     goalSource = source;
@@ -840,9 +860,14 @@
       const t0 = performance.now();
       const hold = reduce.matches ? 0 : (live ? VEIL_HOLD_LIVE : VEIL_HOLD);
       let calm = 0, last = t0;
+      const gaps = [];
       const watch = (t) => {
         if (token !== cutToken) return;
-        calm = t - last < CALM_FRAME ? calm + 1 : 0;
+        // (calm is what is normal for this screen: an old phone's steady 40 ms is as calm as it gets)
+        const gap = t - last;
+        gaps.push(gap); if (gaps.length > 5) gaps.shift();
+        const usual = gaps.length >= 3 ? 1.3 * gaps.slice().sort((a, b) => a - b)[gaps.length >> 1] : 0;
+        calm = gap < Math.max(CALM_FRAME, Math.min(usual, 90)) ? calm + 1 : 0;
         last = t;
         if ((calm >= 2 && t - t0 >= hold) || t - t0 > VEIL_CAP) {
           cutting = false;
@@ -1040,6 +1065,8 @@
     if (!onKnob && !onLabel && !onWheel) return;
     if (!open && !onKnob) return;
     event.stopPropagation();
+    // (an open wheel stays where it is, whoever turns it)
+    if (!open) hand = event.pointerType || 'mouse';
     measure();
     endBuzzed = false;
     feel?.prime();
@@ -1231,11 +1258,13 @@
     if (!usable()) return;
     if (event.detail === 0) {
       // Keyboard: open and put focus on the current chapter.
+      if (!open) hand = null;
       bloom('key');
       labels[clamp(current, 0, LAST)]?.focus({ preventScroll: true });
       return;
     }
-    if (finePointer.matches) {
+    // (older Safaris don't say what clicked: then it is the hand that opened it)
+    if (finePointer.matches || (event.pointerType || hand) === 'mouse') {
       if (open && pinned) { collapse(true); return; }
       const wasOpen = open;
       bloom('click');
@@ -1263,12 +1292,12 @@
       if (source === 'pointer') feel?.grab(event.pointerType || 'mouse');
       go(k, { source });
       if (source === 'pointer') link.blur();
-      if (!finePointer.matches) touchIdle();
+      if (!finePointer.matches && (event.pointerType || hand) !== 'mouse') touchIdle();
     });
     link.addEventListener('focus', () => {
       // Only keyboard focus previews; a click or tap goes straight there.
       if (!usable() || !link.matches(':focus-visible')) return;
-      if (!open) bloom('focus');
+      if (!open) { hand = null; bloom('focus'); }
       if (gesture) return;
       // Keyboard preview: the wheel turns to the focused chapter; the page stays.
       if (owner === 'page') theta = thetaPage;
@@ -1295,7 +1324,7 @@
     if (next === null) return;
     event.preventDefault();
     event.stopPropagation();
-    if (onKnobKey && !open) bloom('key');
+    if (onKnobKey && !open) { hand = null; bloom('key'); }
     labels[clamp(next, 0, LAST)].focus({ preventScroll: true });
   });
   dial.addEventListener('focusout', (event) => {
@@ -1310,7 +1339,7 @@
   dial.addEventListener('pointerover', (event) => {
     if (event.pointerType !== 'mouse' || !inside(event.target)) return;
     clearTimeout(leaveTimer);
-    if (!open && !hoverTimer) hoverTimer = setTimeout(() => { hoverTimer = 0; bloom('hover'); }, HOVER_INTENT);
+    if (!open && !hoverTimer) hoverTimer = setTimeout(() => { hoverTimer = 0; if (!open) hand = 'mouse'; bloom('hover'); }, HOVER_INTENT);
   });
   dial.addEventListener('pointerout', (event) => {
     if (event.pointerType !== 'mouse' || inside(event.relatedTarget)) return;
@@ -1470,6 +1499,152 @@
   };
   window.addEventListener('worksplayer', onCover);
   window.addEventListener('courtopen', onCover);
+  /* ---- keeping the visitor's place ----
+   * Every chapter is so many screens long, so turning a phone or tablet, a
+   * split view or a dragged window edge makes the page longer or shorter, and
+   * the same number of pixels down is then another chapter. So the place is
+   * remembered as a chapter and a moment of it, and the page is put back
+   * there in the frame the new size is first drawn, and again after every
+   * refresh for a second (a turn can report its new size in steps). A visitor
+   * who scrolls meanwhile is let go at once. */
+  place = (() => {
+    const frameEl = document.querySelector('.chapter-zoom-bg');
+    const chapters = SECTIONS.map((id) => document.getElementById(id || 'hero'));
+    // Chapters that flow as an ordinary page (phones, short windows) keep the
+    // block that is in the middle of the screen; the numbers are the same
+    // moments on the chapter's timeline where it is a scene.
+    const BLOCKS = [[], [], [], [],
+      [[0.1, '.slate'], [0.5, '.shelf-cards']],
+      [[0.1, '.slate'], [0.4, '.degree-title'], [0.75, '.credential-strip']], [],
+      [[0.45, '.finale-title'], [0.8, '.reach']]];
+    let map = null, dirty = true, size = '', fresh = '', held = null;
+    let raf = 0, timer = 0, check = 0, letGoAt = 0, cost = 0, ranAt = 0;
+    // The small viewport (--stage-h) and the layout: a phone's toolbars and a
+    // pinch zoom change neither, and so leave the page alone.
+    const sizeKey = () => `${root.clientWidth} ${frameEl?.clientHeight || innerHeight} ${compact.matches}`;
+    // Layout only: the chapters' own transforms are left out.
+    const topOf = (el) => { let y = 0; for (let n = el; n; n = n.offsetParent) y += n.offsetTop; return y; };
+    function measureMap() {
+      const h = frameEl?.clientHeight || innerHeight;
+      const max = Math.max(0, root.scrollHeight - innerHeight);
+      const list = chapters.map((el, k) => {
+        if (!el) return null;
+        const stage = el.querySelector('.story-stage, .chapter-zoom-bg');
+        const run = stage && getComputedStyle(stage).position === 'sticky' ? el.offsetHeight - stage.clientHeight : 0;
+        return { el, k, top: topOf(el), run, scene: run > 1 };
+      }).filter(Boolean);
+      list.forEach((c, i) => {
+        const before = list[i - 1];
+        c.start = !before ? 0 : c.scene ? c.top : before.scene ? before.top + before.run : c.top - h / 2;
+      });
+      list.forEach((c, i) => {
+        const end = c.scene ? c.top + c.run : list[i + 1]?.start ?? max;
+        c.knots = [[0, c.start]];
+        if (!c.scene) {
+          for (const [t, selector] of BLOCKS[c.k]) {
+            const el = c.el.querySelector(selector);
+            if (!el?.offsetHeight) continue;
+            const y = topOf(el) + el.offsetHeight / 2 - h / 2;
+            // (the shelf stands still over half its scene: a small stretch of the page)
+            if (selector === '.shelf-cards') c.knots.push([0.42, y - h * 0.06], [0.9, y + h * 0.06]);
+            else c.knots.push([t, y]);
+          }
+        }
+        c.knots.push([1, Math.max(end, c.start + 1)]);
+        for (let j = 1; j < c.knots.length; j += 1) {
+          c.knots[j][1] = Math.max(c.knots[j - 1][1] + 1, Math.min(c.knots[j][1], c.knots[c.knots.length - 1][1]));
+        }
+      });
+      map = list;
+      dirty = false;
+    }
+    const along = (knots, v, a, b) => {
+      let j = 1;
+      while (j < knots.length - 1 && v > knots[j][a]) j += 1;
+      const p = knots[j - 1], q = knots[j];
+      return p[b] + (q[b] - p[b]) * clamp((v - p[a]) / (q[a] - p[a]), 0, 1);
+    };
+    function placeOf(y) {
+      let c = map[0];
+      for (const next of map) if (y >= next.start - 1) c = next;
+      const p = along(c.knots, y, 1, 0);
+      const range = c.scene && c.el._sceneRange;
+      return { k: c.k, t: range?._remap ? range._remap(p) : p };
+    }
+    function yOf({ k, t }) {
+      const c = map.find((item) => item.k === k);
+      const range = c.scene && c.el._sceneRange;
+      return along(c.knots, range?._unmap ? range._unmap(t) : t, 0, 1);
+    }
+    function putBack() {
+      measureMap();
+      const y = Math.round(clamp(yOf(held), 0, Math.max(0, root.scrollHeight - innerHeight)));
+      if (Math.abs(window.scrollY - y) > 1) window.scrollTo({ top: y, behavior: 'instant' });
+      rawY = y;
+    }
+    function drop() { held = null; pendingAfterRefresh = null; clearTimeout(check); clearTimeout(letGoAt); }
+    // The scenes are measured again straight away rather than a moment later,
+    // so no frame shows them at another chapter's place. While a window edge
+    // is being dragged, a slow machine does it every few frames.
+    function remeasure() {
+      raf = timer = 0;
+      if (fresh === size || !window.SceneKit) return;
+      const t0 = performance.now();
+      ScrollTrigger.refresh();
+      ranAt = performance.now();
+      cost = ranAt - t0;
+    }
+    function askRemeasure() {
+      if (!window.SceneKit || raf || timer) return;
+      const wait = ranAt + cost * 3 - performance.now();
+      if (wait > 0) timer = setTimeout(() => { timer = 0; raf = requestAnimationFrame(remeasure); }, wait);
+      else raf = requestAnimationFrame(remeasure);
+    }
+    function resized() {
+      const now = sizeKey();
+      if (now === size) return;
+      const first = !size;
+      size = now;
+      dirty = true;
+      // (at the top there is nothing to keep)
+      if (first || !map || window.OpeningActive) return;
+      // A dial on its way to a chapter carries on to it after the refresh,
+      // even if it arrives there, by the old measurements, before that.
+      if (travelling()) {
+        if (window.SceneKit) pendingAfterRefresh = goalK;
+        askRemeasure();
+        return;
+      }
+      if (rawY < 1) return;
+      if (!held) held = placeOf(rawY);
+      putBack();
+      askRemeasure();
+      // A browser may still move the page itself as a turn ends.
+      clearTimeout(check);
+      check = setTimeout(() => { if (held) { putBack(); window.SceneKit?.settle?.(); } }, 450);
+      clearTimeout(letGoAt);
+      letGoAt = setTimeout(drop, 1000);
+    }
+    ['wheel', 'touchmove', 'keydown', 'pointerdown'].forEach((type) => window.addEventListener(type, () => { if (held || pendingAfterRefresh !== null) drop(); }, { passive: true, capture: true }));
+    // Late fonts and pictures move the flowing chapters.
+    let later = 0;
+    const seen = () => { if (dirty && !held) measureMap(); };
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { dirty = true; clearTimeout(later); later = setTimeout(seen, 400); }).observe(document.body);
+    size = sizeKey();
+    return {
+      resized, drop, seen,
+      refreshed() {
+        fresh = size;
+        dirty = true;
+        if (!held) return;
+        putBack();
+        window.SceneKit?.settle?.();
+      },
+      get held() { return held; },
+      at: () => { if (dirty || !map) measureMap(); return placeOf(window.scrollY); },
+    };
+  })();
+
   let tuckWidth = innerWidth;
   function invalidate() {
     landDirty = true;
@@ -1490,10 +1665,17 @@
         const k = pendingAfterRefresh;
         pendingAfterRefresh = null;
         commit(k, { source: 'pointer', cut: true });
-      } else if (shown && owner === 'page') syncFromPage(pageY());
+        return;
+      }
+      place.refreshed();
+      if (shown && owner === 'page') syncFromPage(pageY());
     });
   }
-  window.addEventListener('resize', () => { invalidate(); if (shown && owner === 'page') syncFromPage(pageY()); }, { passive: true });
+  window.addEventListener('resize', () => {
+    invalidate();
+    place.resized();
+    if (shown && owner === 'page') syncFromPage(place.held ? rawY : pageY());
+  }, { passive: true });
   window.addEventListener('load', () => { landDirty = true; }, { once: true });
   document.fonts?.ready.then(() => { landDirty = true; tuck.reset(); });
 

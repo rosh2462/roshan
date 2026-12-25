@@ -15,7 +15,7 @@ function chooseQuality() {
     low,
     count: memory <= 2 ? 4000 : low ? 7000 : 16000,
     // Phones are viewed at 3x: a 1.25x canvas upscaled into visible blocks.
-    dpr: memory <= 2 ? 1 : mobile ? 2 : low ? 1.25 : 1.5,
+    dpr: mobile ? 2 : low ? 1.25 : 1.5,
     pointSize: mobile ? 1.6 : low ? 1.8 : 1.7,
     ambientFps: low ? 30 : 45,
   };
@@ -278,12 +278,16 @@ const fragmentShader = /* glsl */ `
   }
 `;
 
+// Pairing and packing the points is half of the bridge's work on the page's own thread: the
+// owner does it a frame before the rest (startBMWBridge.prepare) and hands the result over.
+startBMWBridge.prepare = (data) => makeGeometry(data, Math.min(data.count, chooseQuality().count));
+
 /**
  * Paired, flat photo samples: BMW release → living ribbons → Bosch assembly.
  * The owner supplies current FULL image rectangles and matching native masks.
  * This component never fetches assets, modifies DOM images or shares portrait state.
  */
-export function startBMWBridge({ canvas, state, data, onError, settle }) {
+export function startBMWBridge({ canvas, state, data, geometry: made, onError, settle }) {
   const count = Math.floor(Number(data?.count) || 0);
   if (!canvas || !state || count < 1 || data.source?.length !== count * 2
     || data.target?.length !== count * 2 || data.sourceColors?.length !== count * 3
@@ -294,7 +298,7 @@ export function startBMWBridge({ canvas, state, data, onError, settle }) {
   const initialCount = Math.min(count, quality.count);
   let pointCount = initialCount;
   let dpr = Math.min(devicePixelRatio || 1, quality.dpr);
-  const geometry = makeGeometry(data, pointCount);
+  const geometry = made || makeGeometry(data, pointCount);
   let renderer;
   try {
     renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false,
@@ -387,8 +391,22 @@ export function startBMWBridge({ canvas, state, data, onError, settle }) {
     needsClear = false;
     drawCalls = 0;
   }
+  // Between visits to this passage its canvas holds next to no graphics memory.
+  let parked = false, parking = 0;
+  function park(away) {
+    clearTimeout(parking);
+    if (away) {
+      if (!parked) parking = setTimeout(() => {
+        // (in a pause: it can hold the page for a moment)
+        (window.SceneIdle ? window.SceneIdle.quiet(250, 8000) : Promise.resolve()).then(() => {
+          if (disposed || enabled || parked) return;
+          parked = true; renderer.setDrawingBufferSize(2, 2, 1);
+        });
+      }, 3000);
+    } else if (parked) { parked = false; width = 0; resize(); }
+  }
   function resize() {
-    if (disposed) return;
+    if (disposed || parked) return;
     const rect = canvas.getBoundingClientRect();
     const nextWidth = Math.max(1, Math.round(state.viewport?.width || rect.width || innerWidth));
     const nextHeight = Math.max(1, Math.round(state.viewport?.height || rect.height || innerHeight));
@@ -430,7 +448,7 @@ export function startBMWBridge({ canvas, state, data, onError, settle }) {
     requestFrame();
   }
   function setActive(value) {
-    enabled = Boolean(value);
+    if (enabled !== Boolean(value) || (!value && !parked && !parking)) { enabled = Boolean(value); park(!enabled); }
     sync();
   }
   function setRect(uniform, value) {
@@ -444,10 +462,8 @@ export function startBMWBridge({ canvas, state, data, onError, settle }) {
     if (qualityReductions >= 2) return;
     pointCount = Math.max(Math.min(initialCount, 2400), Math.floor(pointCount * 0.75));
     geometry.setDrawRange(0, pointCount);
-    dpr = Math.max(0.85, dpr - 0.15);
     qualityReductions++;
     slowFrames = 0;
-    resize();
   }
   function draw(time) {
     raf = 0;
@@ -569,10 +585,11 @@ export function startBMWBridge({ canvas, state, data, onError, settle }) {
   // finish (settle), then upload with one cleared draw before `ready`.
   // Preparation never changes the photographs or shows an unfilled buffer.
   resize();
-  const compiled = renderer.extensions.has('KHR_parallel_shader_compile')
+  const parallel = renderer.extensions.has('KHR_parallel_shader_compile');
+  const compiled = parallel
     ? renderer.compileAsync(scene, camera) : Promise.resolve(renderer.compile(scene, camera));
   const ready = compiled
-    .then(() => settle?.())
+    .then(() => settle?.(parallel))
     .then(() => {
       if (disposed) throw new Error('BMW bridge was disposed during preparation');
       clearCanvas();

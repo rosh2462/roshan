@@ -116,7 +116,9 @@
     // under the opening's dark while its 3D loads (nothing on screen moves yet); otherwise once
     // the page has settled and everything else is ready
     if (document.documentElement.classList.contains('has-opening') && document.querySelector('.opening:not(.is-live)')) warm();
-    else if (window.SceneIdle) window.SceneIdle.prepare(10, warm, 600, 8000); else setTimeout(warm, 6000);
+    // (and only while nothing moves: opening the sound can hold the page for a quarter of a second.
+    // Not returned, so nothing queued after it waits for that pause.)
+    else if (window.SceneIdle) window.SceneIdle.prepare(10, () => { window.SceneIdle.quiet(600).then(warm); }, 0, 0); else setTimeout(warm, 6000);
   });
 
   function play(buffer, gain, rate) {

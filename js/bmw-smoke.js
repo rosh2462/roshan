@@ -55,6 +55,25 @@
   // a WebGL 2 context is itself a noticeable pause while the page loads.
   let gl = null;
   let parallelCompile = null;
+  // A phone short of memory can take the graphics away (often while the visitor is in another
+  // app). The veil then goes straight back to CSS and the smoke stops; allowing the restore
+  // (preventDefault) lets it start again. Until the graphics are back nothing here draws: calls
+  // on a lost context fail silently, and the car used to stand uncovered behind an empty canvas.
+  let lost = false;
+  canvas.addEventListener('webglcontextlost', (event) => {
+    event.preventDefault();
+    lost = true;
+    ready = false;
+    glVeil = drawn = smokeState.drawn = false;
+    building = progs = sim = null;   // (all of it went with the context)
+    builds++;
+    veilKey = '';
+    sizeDirty = true;
+    burst.t = Infinity;
+    section.classList.remove('has-gl-veil');
+    stop();
+  });
+  canvas.addEventListener('webglcontextrestored', () => { lost = false; begin(); });
   function createContext() {
     // preserveDrawingBuffer: the veil is redrawn only when it changes, so its
     // last frame must stay on screen in every engine (WebKit otherwise drops
@@ -65,13 +84,6 @@
     if (!context.getExtension('EXT_color_buffer_float') && !context.getExtension('EXT_color_buffer_half_float')) return false;
     gl = context;
     parallelCompile = gl.getExtension('KHR_parallel_shader_compile');
-    // A lost context hands the veil straight back to CSS; the smoke stops.
-    canvas.addEventListener('webglcontextlost', () => {
-      ready = false;
-      glVeil = false;
-      section.classList.remove('has-gl-veil');
-      stop();
-    }, { once: true });
     const posBuf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
     // One oversized triangle covering the whole clip-space square — cheaper
@@ -546,6 +558,7 @@
   };
   let progs = null;
   let building = null;
+  let builds = 0;   // (a build under way when the context is lost must not finish as if it were good)
   function shader(type, src) {
     const sh = gl.createShader(type);
     gl.shaderSource(sh, src);
@@ -554,26 +567,38 @@
   }
   function buildPrograms() {
     if (building) return building;
-    if (!createContext()) return (building = Promise.resolve(null));
-    const vs = shader(gl.VERTEX_SHADER, VERT);
-    const pending = Object.entries(PROGRAMS).map(([name, [src, names]]) => {
-      const fs = shader(gl.FRAGMENT_SHADER, src);
-      const prog = gl.createProgram();
-      gl.attachShader(prog, vs);
-      gl.attachShader(prog, fs);
-      gl.bindAttribLocation(prog, 0, 'a_pos');
-      gl.linkProgram(prog);
-      return { name, names, prog, fs };
-    });
+    const build = ++builds;
     const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    // In pieces, a frame each: someone swiping straight on starts this with their first scroll.
+    const nextGap = () => (window.SceneIdle?.nextGap ? window.SceneIdle.nextGap() : wait(16));
     building = (async () => {
-      if (parallelCompile) {
-        await wait(120);
-        while (!pending.every(({ prog }) => gl.getProgramParameter(prog, parallelCompile.COMPLETION_STATUS_KHR))) await wait(100);
-      } else {
-        // The driver links in its own time; check once it has had a pause.
-        await (window.SceneIdle ? window.SceneIdle.quiet(300, 2500) : wait(400));
+      if (!createContext()) return null;
+      await nextGap();
+      if (build !== builds) return null;
+      const vs = shader(gl.VERTEX_SHADER, VERT);
+      const pending = [];
+      for (const [name, [src, names]] of Object.entries(PROGRAMS)) {
+        if (pending.length && pending.length % 4 === 0) {
+          await nextGap();
+          if (build !== builds) return null;
+        }
+        const fs = shader(gl.FRAGMENT_SHADER, src);
+        const prog = gl.createProgram();
+        gl.attachShader(prog, vs);
+        gl.attachShader(prog, fs);
+        gl.bindAttribLocation(prog, 0, 'a_pos');
+        gl.linkProgram(prog);
+        pending.push({ name, names, prog, fs });
       }
+      if (parallelCompile) {
+        await wait(60);
+        while (build === builds && !pending.every(({ prog }) => gl.getProgramParameter(prog, parallelCompile.COMPLETION_STATUS_KHR))) await wait(50);
+      } else {
+        // The driver links in its own time; check once it has had a short pause (never the
+        // seconds a visitor who keeps scrolling takes to reach the headlamps).
+        await (window.SceneIdle ? window.SceneIdle.quiet(60, 250) : wait(250));
+      }
+      if (build !== builds) return null;
       const built = {};
       for (const { name, names, prog, fs } of pending) {
         if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
@@ -747,6 +772,9 @@
   // the next ignition starts from fresh air rather than stacking smoke.
   const BURST_AT = 0.27;   // both lamps are igniting (BMW_SCENE, js/chapters.js)
   const BURST_REARM = 0.20;
+  // It belongs to the ignition. Smoke that is ready later than this, or a jump further down the
+  // page, leaves it out; it used to stay armed and gush over the lit car on the way back up.
+  const BURST_UNTIL = 0.405;
   const BURST_LENGTH = 5.5;
   const burst = { t: Infinity, armed: null, seed: 0, count: 0, jet: 0, glow: 0, spread: 0, settle: 0, cover: 0 };
   smokeState.burst = burst;
@@ -754,14 +782,16 @@
     // Every progress read, even while the loop sleeps above the chapter.
     if (burst.armed === null) burst.armed = progress < BURST_AT; // landing mid-chapter: no replay
     if (progress < BURST_REARM) burst.armed = true;
+    if (progress > BURST_UNTIL) burst.armed = false;
   }
   // The push itself: full by .12 s, fading from .25 s (the outer sources
   // follow it a little later; burst.jet is the middle's).
   const burstJet = (t) => (t > 0 && t < BURST_LENGTH ? smooth(0, 0.12, t) * Math.exp(-Math.max(0, t - 0.25) / 0.55) : 0);
   function burstPhase(dt) {
     armBurst();
-    if (burst.armed && progress >= BURST_AT && progress < 0.54 && sim) {
+    if (burst.armed && progress >= BURST_AT && progress <= BURST_UNTIL && sim) {
       burst.armed = false; burst.t = 0; burst.count++; burst.seed = Math.random() * 6.283;
+      warm = 0;   // (it starts from cleared air: nothing left to settle first)
       freshAir();
     } else if (burst.t < BURST_LENGTH) burst.t += dt;
     else burst.t = Infinity;
@@ -1008,7 +1038,8 @@
     gl.uniform1i(g.u.pressure, 0);
     gl.uniform1i(g.u.div, 1);
     gl.uniform2f(g.u.texel, vel.texel[0], vel.texel[1]);
-    for (let i = 0; i < P.iterations; i++) {
+    // (every pass costs a phone a trip to memory, whatever its size: a slow one makes do with fewer)
+    for (let i = 0, n = window.SceneWeak ? Math.min(10, P.iterations) : P.iterations; i < n; i++) {
       bind(0, pressure.read);
       blit(pressure.write);
       pressure.swap();
@@ -1183,6 +1214,10 @@
   const clock = { t: 0, sim: 0 };
   let warm = 0;
   let sizeDirty = true;
+  // A phone moves the air at most 60 times a second (a 120 Hz screen would double the work and show
+  // nothing for it), a slow one 30; the picture itself is drawn at the screen's own pace.
+  const touch = window.matchMedia('(pointer: coarse)').matches;
+  let air = 0, aired = true;
 
   function render() {
     const d = progs.display;
@@ -1228,7 +1263,7 @@
   let glVeil = false;
   let veilKey = '';
   function present() {
-    if (!ready || !gl) return;
+    if (!ready || !gl || lost) return;
     if (sizeDirty || !sim) {
       resize();
       sizeDirty = false;
@@ -1243,7 +1278,7 @@
       drawn = true;
       smokeState.drawn = smoke;
       veilKey = key;
-      if (glVeil && !section.classList.contains('has-gl-veil')) section.classList.add('has-gl-veil');
+      if (glVeil && !section.classList.contains('has-gl-veil') && !gl.isContextLost()) section.classList.add('has-gl-veil');
     } else if (!glVeil) {
       clearCanvas();
       veilKey = '';
@@ -1276,8 +1311,9 @@
     clock.t += dt;
 
     // The history is reset on resume; only visible motion moves the air.
-    ptr.px = ptr.sx;
-    ptr.py = ptr.sy;
+    // (the finger's push is what it moved since the air last did)
+    if (aired) { ptr.px = ptr.sx; ptr.py = ptr.sy; air = 0; aired = false; }
+    air += dt;
     const follow = 1 - Math.exp(-dt * 22);
     ptr.sx += (ptr.x - ptr.sx) * follow;
     ptr.sy += (ptr.y - ptr.sy) * follow;
@@ -1305,24 +1341,33 @@
       if (progress <= SMOKE_FROM || progress >= 0.62) coverage = 0;
     }
     if (visible && (near || warm > 0)) {
-      if (near) {
+      if (near && air >= (touch ? (window.SceneWeak ? 1 / 33 : 1 / 65) : 0)) {
+        aired = true;
         // The air's speed under the pointer, in grid cells per second, with
         // only about a quarter of the pointer's own speed handed on.
         const cap = (v) => Math.max(-60, Math.min(60, v));
-        const mvx = cap(((ptr.sx - ptr.px) / dt) * sim.vel.w * 0.24);
-        const mvy = cap(((ptr.sy - ptr.py) / dt) * sim.vel.h * 0.24);
-        const sdt = Math.min(dt, 1 / 30);
+        const mvx = cap(((ptr.sx - ptr.px) / air) * sim.vel.w * 0.24);
+        const mvy = cap(((ptr.sy - ptr.py) / air) * sim.vel.h * 0.24);
+        const sdt = Math.min(air, 1 / 30);
         clock.sim += sdt;
         simulate(sdt, clock.sim, mvx, mvy);
       }
       // The first moments of the simulation are just smoke being poured
-      // in; it's brought up to speed a few frames at a time, behind the
-      // intro, so the smoke is already a settled thing when it's needed.
-      for (let i = 0; i < 8 && warm > 0; i++, warm--) {
+      // in; it's brought up to speed a few steps a frame, behind the intro,
+      // so the smoke is already a settled thing when it's needed. Eight
+      // while nothing moves, one or two under a scroll, and none once the
+      // ignition is near: from there the air runs at its own pace only
+      // (sped up then, the gush poured nine seconds of smoke in half a one).
+      // (a phone takes three at a time: eight were two hundred passes in one frame)
+      if (!near) aired = true;
+      const steps = burst.t < BURST_LENGTH || progress > SIM_FROM ? 0
+        : (window.SceneIdle?.idleFor?.() ?? Infinity) > 250 ? (touch ? 3 : 8) : progress > 0.15 ? 2 : 1;
+      for (let i = 0; i < steps && warm > 0; i++, warm--) {
         clock.sim += 1 / 30;
         simulate(1 / 30, clock.sim, 0, 0);
       }
     }
+    else aired = true;
     present();
     smokeState.frames++;
     smokeState.progress = progress;
@@ -1334,6 +1379,9 @@
 
   let frameId = 0;
   let last = 0;
+  // Its air may be brought up to speed: not while the opening plays or the name forms (the
+  // programs may be ready long before that), only from the queue's turn or the first scroll.
+  let mayWarm = false;
   function resetPointer() {
     // A paused canvas may have moved under a stationary pointer.
     if (ptr.seen) projectPointer();
@@ -1346,7 +1394,7 @@
     // Smoke on the canvas keeps the loop alive until it is cleared; the veil
     // alone does not (it is redrawn on change, from the scene clock).
     return (progress > SIM_FROM && progress < 0.62) || coverage > 0.002 || smokeState.drawn
-      || (progress < 0.62 && (!sim || warm > 0));
+      || (progress < 0.62 && (!sim || warm > 0) && (mayWarm || progress > 0));
   }
   function stop() {
     if (!frameId && !last && !smokeState.running && ptr.active === 0) return;
@@ -1385,15 +1433,28 @@
     if (sim && shouldRun()) frameId = requestAnimationFrame(frame);
     else stop();
   }
-  // Programs are built after the opening, or as soon as the car is near.
-  const begin = () => buildPrograms().then((built) => {
-    if (!built || ready) return;
+  // Programs are built once the name has formed, or with the first scroll.
+  const begin = () => (lost ? Promise.resolve() : buildPrograms().then((built) => {
+    if (!built || ready || lost) return;
     progs = built;
     ready = true;
     wake();
-  });
-  window.SceneIdle?.prepare(0, begin, 150, 1200);
-  if (!window.SceneIdle) begin();
+  }));
+  const settleAir = () => { mayWarm = true; wake(); };
+  window.SceneIdle?.prepare(0, () => begin().then(settleAir), 150, 1200);
+  if (!window.SceneIdle) begin().then(settleAir);
+  // With the opening on, sooner: while its headset waits to be put on (and the name, which
+  // warms up then too, has had a moment for that). Someone who puts it on and swipes straight
+  // through would otherwise start all of it with that swipe.
+  const opening = window.OpeningActive ? document.querySelector('.opening') : null;
+  if (opening) {
+    let waited = 0;
+    const watch = setInterval(() => {
+      if (building || !window.OpeningActive) { clearInterval(watch); return; }
+      waited = opening.classList.contains('is-waiting') && !document.hidden ? waited + 200 : 0;
+      if (waited >= 1200) { clearInterval(watch); begin(); }
+    }, 200);
+  }
   section.addEventListener('sceneprogress', () => { geometryDirty = true; if (!ready && progress > 0) begin(); wake(); });
   new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;

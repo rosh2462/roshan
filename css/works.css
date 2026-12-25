@@ -68,6 +68,8 @@ html.is-player-open body { overflow: hidden; }
   text-transform: uppercase;
   color: rgba(255, 255, 255, 0.5);
 }
+/* (on a phone it would run from edge to edge: the ball's half goes under the first) */
+@media (max-width: 480px) { .shelf-hint { padding-inline: max(20px, calc(50vw - 150px)); } }
 .shelf-hint::before {
   content: '';
   display: inline-block;
@@ -295,6 +297,25 @@ a.game-card:focus-visible { outline: none; }
   .shelf-cards li { scroll-snap-align: center; }
   .game-card__title { font-size: 1.45rem; }
 }
+/* Wide but short (a phone held sideways, a small laptop window): the three
+   games fit side by side, so there is nothing to swipe for. */
+@media (min-width: 600px) and (max-height: 600px) {
+  .story--works { --card-w: min(calc((100vw - 96px) / 3), 300px, calc((var(--stage-h) - 120px) * 0.8)); }
+  .shelf-cards {
+    justify-content: center;
+    padding: 12px 24px 52px;
+    overflow-x: visible;
+    scroll-snap-type: none;
+  }
+}
+/* A tablet held upright, or any window taller than it is wide: the width
+   alone set the cards' size, and left most of the screen empty. They stand
+   taller and closer together. */
+@media (min-width: 721px) and (min-height: 601px) and (max-aspect-ratio: 1/1) {
+  .story--works { --card-w: min(29vw, 336px); }
+  .game-card { aspect-ratio: 2 / 3; }
+  .shelf-cards { gap: 2vw; }
+}
 
 /* ---- the player ---- */
 .player__backdrop, .player__ui { display: none; }
@@ -399,6 +420,13 @@ html.is-player-covered body > :not(.player, .court) { visibility: hidden; }
 .has-works .player .poster-chrome { top: 84px; left: clamp(24px, 6vw, 96px); right: clamp(24px, 6vw, 96px); }
 .has-works .player .poster-hud { top: clamp(100px, 15vh, 136px); right: clamp(24px, 6vw, 96px); }
 .has-works .player .loop-hud { right: auto; left: clamp(24px, 6vw, 96px); }
+/* Below 1280px the copy's margin is narrower than the arrows, which then lay
+   on its first and last letters: it keeps clear of them instead. */
+@media (min-width: 721px) and (max-width: 1279px) {
+  .has-works .player .poster-content { max-width: min(760px, calc(106vw - 84px)); padding-left: 92px; }
+  .has-works .player .poster-chrome,
+  .has-works .player .loop-hud { left: 92px; }
+}
 /* The capture already carries this line as the game's own subtitle. */
 .has-works .player .poster-quote { display: none; }
 .has-works .player :is(.poster--neuromaze .poster-capture, .poster--escapequest .eq-feed) { animation: works-capture-drift 18s ease-in-out infinite alternate; animation-play-state: paused; }
@@ -565,6 +593,7 @@ html.is-player-covered body > :not(.player, .court) { visibility: hidden; }
     max-width: none;
     padding: 0 22px;
   }
+  .has-works .player .poster-eyebrow span { white-space: nowrap; }
   .has-works .player .poster-title { font-size: clamp(2.3rem, 11vw, 3.2rem); }
   .has-works .player .poster-desc { margin-top: 12px; font-size: 0.9rem; line-height: 1.5; }
   .has-works .player .project-facts { margin-top: 12px; font-size: 0.78rem; }
@@ -584,7 +613,7 @@ html.is-player-covered body > :not(.player, .court) { visibility: hidden; }
     inset: auto;
     top: 7%;
     left: 50%;
-    height: 40%;
+    height: max(40%, 60vw); /* (never narrower than the screen) */
     aspect-ratio: 16 / 9;
     translate: -52% 0;
     -webkit-mask-image: linear-gradient(to bottom, #000 66%, transparent 92%);
@@ -593,11 +622,64 @@ html.is-player-covered body > :not(.player, .court) { visibility: hidden; }
   .has-works .player .poster-hud { top: 92px; bottom: auto; right: 22px; }
   .has-works .player .loop-hud { right: auto; left: 22px; }
 }
+/* A tablet held upright is a tall screen too: the same crops as a phone's,
+   or the capture's own subtitle runs through the button. */
+@media (min-width: 721px) and (max-aspect-ratio: 1/1) {
+  .has-works .player .poster-bg::after,
+  .has-works .player .poster-scrim {
+    background: linear-gradient(to bottom, rgba(4, 4, 8, 0.4) 0%, transparent 22%, transparent 34%, rgba(4, 4, 8, 0.72) 58%, rgba(4, 4, 8, 0.96) 100%);
+  }
+  .has-works .player .poster--neuromaze .poster-capture { background-size: auto 122%; background-position: 50% 0; }
+  .has-works .player .poster--neuromaze .poster-video { height: 122%; object-position: 50% 0; }
+  .has-works .player .poster--escapequest .eq-feed {
+    inset: auto;
+    top: 7%;
+    left: 50%;
+    height: max(40%, 60vw);
+    aspect-ratio: 16 / 9;
+    translate: -52% 0;
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 14%, #000 66%, transparent 92%);
+    mask-image: linear-gradient(to bottom, transparent, #000 14%, #000 66%, transparent 92%);
+  }
+}
 @media (max-height: 600px) {
   .has-works .player .project-facts, .has-works .player .poster-tags { display: none; }
   .has-works .player .poster-content { bottom: 44px; }
   .has-works .player .poster-title { font-size: clamp(2rem, 7vh, 3rem); }
   .has-works .player .poster-desc { max-width: 520px; font-size: 0.86rem; }
+}
+/* Wide but not tall (small laptop windows, tablets held sideways): the
+   capture's own subtitle lay under the line that says how to browse. */
+@media (min-width: 600px) and (max-height: 719px), (min-width: 721px) and (min-aspect-ratio: 1/1) and (pointer: coarse) {
+  .has-works .player .poster--neuromaze .poster-capture { background-size: max(100%, 230vh) auto; background-position: 50% 0; }
+  .has-works .player .poster--neuromaze .poster-video { height: 122%; object-position: 50% 0; }
+}
+/* A phone held sideways: room for the title, two lines and the way in, and
+   for nothing else on top of them. */
+@media (max-height: 480px) {
+  .has-works .player .poster-chrome { display: none; }
+  .has-works .player .poster-content { bottom: 24px; }
+  .has-works .player .poster-title { margin-top: 6px; font-size: 1.75rem; }
+  .has-works .player .poster-desc { margin-top: 8px; max-width: 600px; font-size: 0.8rem; line-height: 1.4; }
+  .has-works .player .poster-cta { margin-top: 12px; padding: 8px 18px; }
+  .has-works .player .poster-bg::after {
+    background:
+      linear-gradient(to top, rgba(4, 4, 8, 0.8) 0%, rgba(4, 4, 8, 0.56) 44%, transparent 76%),
+      linear-gradient(90deg, rgba(4, 4, 8, 0.5), transparent 70%);
+  }
+  .player__swipe { display: none; }
+  /* the shelf's cards are small here, and so is what is on them */
+  .game-card__meta { left: 14px; right: 58px; bottom: 14px; gap: 5px; }
+  .game-card__title { font-size: 1.2rem; }
+  .game-card__genre { font-size: 0.58rem; letter-spacing: 0.1em; }
+  .game-card__play { right: 12px; bottom: 12px; width: 38px; height: 38px; }
+}
+@media (min-width: 480px) and (max-height: 480px) {
+  .has-works .player .loop-hud { left: auto; right: clamp(24px, 6vw, 96px); top: 76px; }
+}
+@media (max-height: 480px) and (pointer: coarse) {
+  .player__arrow { display: none; }
+  .has-works .player .poster-content { padding-left: clamp(24px, 6vw, 96px); }
 }
 
 /* A card called from the lab's monitor (js/works.js showShelf) glows once
@@ -665,6 +747,42 @@ html.is-player-covered body > :not(.player, .court) { visibility: hidden; }
   .has-story .story--works .game-card:focus-visible,
   .has-story .story--works .game-card.is-called { --lit: 1 !important; }
 }
+/* On a tablet the light is drawn once and only moved: redrawing gradients the
+   size of the screen on every frame of its way along the shelf is more than a
+   tablet has to spare. The same light, at the same places. */
+@media (min-width: 721px) and (min-height: 601px) and (pointer: coarse) {
+  .has-story .story--works .shelf-floor {
+    background: linear-gradient(to bottom, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.022) 6%, rgba(255, 255, 255, 0.007) 32%, transparent 70%);
+  }
+  /* each game's colour, pooled on the floor: a box no larger than the pool */
+  .has-story .story--works .shelf-floor::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 36%;
+    width: 28%;
+    height: 40%;
+    background: radial-gradient(ellipse 50% 85% at 50% 10%, rgba(var(--sr), var(--sg), var(--sb), 0.26), transparent 72%);
+    transform: translateX(calc((var(--spot-x) - 50%) / 0.28)) scaleX(var(--spot-w));
+    will-change: transform;
+  }
+  .has-story .story--works .shelf-spot {
+    mix-blend-mode: normal;
+    background: radial-gradient(ellipse 8% 70% at 50% -8%, rgba(255, 247, 232, 0.12), transparent 70%);
+    transform: translateX(calc(var(--spot-x) - 50%)) scaleX(var(--spot-w));
+    will-change: transform;
+  }
+  /* its beam takes on the game's colour too: again a box no larger than it */
+  .has-story .story--works .shelf-spot::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 34%;
+    width: 32%;
+    height: 56%;
+    background: radial-gradient(ellipse 65.6% 171.4% at 50% -28.6%, rgba(255, 240, 216, 0.17), rgba(var(--sr), var(--sg), var(--sb), 0.07) 48%, transparent 74%);
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .game-card__tilt, .game-card__art { transform: none !important; transition: none; }
@@ -673,4 +791,18 @@ html.is-player-covered body > :not(.player, .court) { visibility: hidden; }
   .has-works .player .poster--escapequest.is-active .eq-feed { animation: none; }
   .has-works .player .poster-content > *,
   .has-works .player .poster :is(.poster-chrome, .poster-quote, .poster-hud) { transition: none; }
+}
+
+/* Phones held sideways and split screens: the small cards keep the button in the corner above the
+   name, which otherwise ran under it. */
+@media (max-height: 480px) and (min-width: 480px) {
+  .game-card__play { top: 12px; bottom: auto; }
+  .game-card__meta { right: 12px; }
+  .game-card__title { font-size: 1.15rem; }
+}
+/* Browsers before the `translate` property (the drift would override the shift, so it rests) */
+@supports not (translate: 0) {
+  @media (max-width: 720px), (max-aspect-ratio: 1/1) {
+    .has-works .player .poster--escapequest .eq-feed { animation: none; transform: translateX(-52%); }
+  }
 }

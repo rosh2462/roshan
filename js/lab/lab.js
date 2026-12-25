@@ -40,6 +40,22 @@ function pickQuality() {
   };
 }
 
+/* On a device found weak (window.SceneWeak), the soft edge of a shadow is four reads of the shadow
+ * map at every pixel instead of sixteen. It takes the place of three's PCFShadowMap (seventeen
+ * reads), which nothing else on the site uses. */
+function lighterShadows() {
+  THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment.replace(
+    /#if defined\(\s*SHADOWMAP_TYPE_PCF\s*\)[\s\S]*?#elif defined\(\s*SHADOWMAP_TYPE_PCF_SOFT\s*\)/,
+    `#if defined( SHADOWMAP_TYPE_PCF )
+      vec2 at = shadowCoord.xy * shadowMapSize - 0.5, f = fract( at ), d = vec2( 1.0 ) / shadowMapSize;
+      vec2 uv = ( floor( at ) + 0.5 ) * d;
+      shadow = mix(
+        mix( texture2DCompare( shadowMap, uv, shadowCoord.z ), texture2DCompare( shadowMap, uv + vec2( d.x, 0.0 ), shadowCoord.z ), f.x ),
+        mix( texture2DCompare( shadowMap, uv + vec2( 0.0, d.y ), shadowCoord.z ), texture2DCompare( shadowMap, uv + d, shadowCoord.z ), f.x ), f.y );
+    #elif defined( SHADOWMAP_TYPE_PCF_SOFT )`);
+  return THREE.PCFShadowMap;
+}
+
 export async function startLab({ canvas, stage, state, pause: yieldToPage = null }) {
   performance.mark('hiwi:start');
   const quality = pickQuality();
@@ -64,7 +80,8 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  let light = !!window.SceneWeak; // drawn with less work (see govern())
+  renderer.shadowMap.type = light ? lighterShadows() : THREE.PCFSoftShadowMap;
   // The shadow texture is full resolution. Rebuild it when a caster changes,
   // rather than drawing the stationary room again for every dust frame.
   renderer.shadowMap.autoUpdate = false;
@@ -90,10 +107,23 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
     await yieldToPage();
     pieceAt = performance.now();
   };
+  // The buffers the size of the screen (4x smoothed: 80 MB on a foldable, 200 on a big tablet) are
+  // held only while the visitor is within a few screens of the chapter; further away they are
+  // parked at next to nothing (see fit()). In screens: on the way to it, and past it (less, as
+  // chapter 06, with its own large buffers, begins under two screens after it).
+  const AHEAD = 2.5, PAST = 1.5;
+  const chapter = stage.closest('.story');
+  const isNear = (ahead = AHEAD, past = PAST) => {
+    const r = (chapter || stage).getBoundingClientRect(), H = window.innerHeight;
+    return r.top < H * (1 + ahead) && r.bottom > -H * past;
+  };
+  let nearby = typeof IntersectionObserver === 'undefined' || isNear();
+  let parked = !nearby;
   // Size the drawing buffer now, while nothing is queued on the GPU. Sized
   // after the environment below, the canvas had to wait for that render to
   // finish first: a quarter-second stall on the main thread.
-  renderer.setDrawingBufferSize(Math.max(1, stage.clientWidth), Math.max(1, stage.clientHeight),
+  if (parked) renderer.setDrawingBufferSize(4, 4, 1);
+  else renderer.setDrawingBufferSize(Math.max(1, stage.clientWidth), Math.max(1, stage.clientHeight),
     Math.min(window.devicePixelRatio || 1, quality.maxDpr));
   await piece('renderer');
   // The reflection map is made later, in a pause of its own (see below).
@@ -165,31 +195,70 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
   // Whether the drawing buffer needs resizing (resizing it, even to the same
   // size, makes the canvas wait for the GPU).
   const drawingBuffer = new THREE.Vector2();
-  const bufferSize = (w, h) => {
+  const bufferIs = (w, h, d) => {
     renderer.getDrawingBufferSize(drawingBuffer);
-    return drawingBuffer.x !== Math.floor(w * dpr) || drawingBuffer.y !== Math.floor(h * dpr);
+    return drawingBuffer.x === Math.floor(w * d) && drawingBuffer.y === Math.floor(h * d) && renderer.getPixelRatio() === d;
   };
   function resize() {
     if (disposed) return;
     const w = Math.max(1, stage.clientWidth);
     const h = Math.max(1, stage.clientHeight);
-    const ratioChanged = renderer.getPixelRatio() !== dpr;
-    if (w === size.w && h === size.h && !ratioChanged) return;
+    const buffer = parked ? [4, 4, 1] : [w, h, dpr];
+    const fits = bufferIs(...buffer), same = w === size.w && h === size.h;
+    if (same && fits) return;
     size.w = w;
     size.h = h;
     size.x = stage.offsetLeft;
     size.y = stage.offsetTop;
     // setPixelRatio() also resizes the bitmap. Update both together once.
-    if (ratioChanged) renderer.setDrawingBufferSize(w, h, dpr);
-    else if (bufferSize(w, h)) renderer.setSize(w, h, false);
-    post?.setSize(w, h, dpr);
-    cameraRig.resize(w, h);
-    poseRevision++;
-    renderer.shadowMap.needsUpdate = true;
-    // Keep a still frame correct across resizes. (Driven mode has nothing to
-    // keep until it has drawn once: its first draw waits for the visitor.)
-    if (!running && (!driven || drawn > 0)) drawFrame();
+    if (!fits) renderer.setDrawingBufferSize(...buffer);
+    post?.setSize(...buffer);
+    if (!same) {
+      cameraRig.resize(w, h);
+      poseRevision++;
+    }
+    // A new size clears the picture: draw it again at once. (Driven mode has nothing
+    // to keep until it has drawn once: its first draw waits for the visitor.)
+    if (!driven || (drawn > 0 && primed)) drawFrame();
     return true;
+  }
+  /* Parked about three seconds after the visitor has gone, and back at full size, and drawn, before
+     they are here again. While it is still being compiled it stays small (a new size would hold the
+     page until the graphics card was done); start() sizes it in any case, so a jump of the dial
+     straight into the room never finds it empty. */
+  let parking = 0;
+  let prepared = false;
+  function unpark() {
+    clearTimeout(parking);
+    parking = 0;
+    if (!parked || disposed) return;
+    parked = false;
+    if (driven) L = target();
+    resize();
+    if (driven && !primed) prepare(); // (the graphics were taken away meanwhile)
+  }
+  function arrive() {
+    if (parked && prepared && isNear(0.25, 0.25)) { nearby = true; unpark(); }
+  }
+  function fit() {
+    if (nearby) {
+      clearTimeout(parking);
+      parking = 0;
+      // (in a pause of the scrolling if there is one soon: the first picture at a new size is a slow one)
+      if (prepared && parked) (idle ? idle.quiet(120, 400) : Promise.resolve()).then(() => { if (nearby) unpark(); });
+    } else if (!parked && !parking) {
+      parking = setTimeout(() => {
+        parking = 0;
+        if (disposed) return;
+        if (running) { fit(); return; } // (still on the screen: a moment longer)
+        // (in a pause: letting go of that much memory can hold the page for a moment)
+        (window.SceneIdle ? window.SceneIdle.quiet(250, 8000) : Promise.resolve()).then(() => {
+          if (disposed || parked || nearby || running) return;
+          parked = true;
+          resize();
+        });
+      }, 3000);
+    }
   }
   const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
   ro?.observe(stage);
@@ -200,10 +269,27 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
   let time = 0;
   let posedProgress = NaN;
   let posedRevision = -1;
-  let shadowBuild = NaN;
-  let shadowSelect = NaN;
+  let shadowDue = false;
+  let shadowHeld = false;
   let shadowUpdates = 0;
   let matrixUpdates = 0;
+
+  // Whether anything that casts a shadow has moved, come or gone since the shadows were last drawn
+  // (every caster on show, and where it is, compared with what was noted then).
+  const casts = [];
+  function castersMoved() {
+    let n = 0, moved = false;
+    const note = (v) => { if (casts[n] !== v) { casts[n] = v; moved = true; } n++; };
+    scene.traverseVisible((o) => {
+      if (!o.isMesh || !o.castShadow) return;
+      note(o.id);
+      if (o.isInstancedMesh) note(o.instanceMatrix.version);
+      const m = o.matrixWorld.elements;
+      for (let i = 0; i < 15; i++) if (i % 4 !== 3) note(m[i]);
+    });
+    if (casts.length !== n) { casts.length = n; moved = true; }
+    return moved;
+  }
 
   function pose(progress, t, preview = false) {
     const changed = progress !== posedProgress || posedRevision !== poseRevision;
@@ -234,14 +320,13 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
     if (changed || interactionChanged) {
       scene.updateMatrixWorld();
       matrixUpdates++;
-      const build = Math.min(progress, SCHEDULE.props[1]);
-      const select = workstation.target.group.position.y;
-      if (build !== shadowBuild || select !== shadowSelect) {
-        renderer.shadowMap.needsUpdate = true;
-        shadowBuild = build;
-        shadowSelect = select;
-      }
+      if (castersMoved()) shadowDue = true;
     }
+    // (on a weak device every second step of the building, and always the last)
+    if (shadowDue && (!light || shadowHeld || !changed)) {
+      renderer.shadowMap.needsUpdate = true;
+      shadowDue = shadowHeld = false;
+    } else shadowHeld = shadowDue;
   }
 
   // Draw whatever pose the scene is currently in. The canvas stays hidden
@@ -265,9 +350,16 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
     }
     if (shadowLight.shadow.needsUpdate) renderer.shadowMap.needsUpdate = true;
   }
+  // One picture that cannot be drawn (a missing browser feature) never costs the visitor the room:
+  // each is tried once, and the rest go on.
+  function paintRest() {
+    for (;;) {
+      try { paintAll(); return; } catch (err) { console.warn('HiWi lab: a picture could not be drawn \u2014', err); }
+    }
+  }
   function render(reveal = true) {
-    if (disposed || !contextAvailable) return;
-    paintAll(); // (normally done already, while the lab prepared)
+    if (disposed || !contextAvailable || parked) return;
+    paintRest(); // (normally done already, while the lab prepared)
     checkShadowInputs();
     const updateShadow = renderer.shadowMap.enabled && renderer.shadowMap.needsUpdate;
     if (post) post.render();
@@ -290,7 +382,6 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
   let raf = 0;
   let last = 0;
   let frames = 0;
-  let slow = 0;
   let inView = false;
   let drawn = 0; // frames actually drawn (for diagnostics)
   const parallel = renderer.extensions.has('KHR_parallel_shader_compile');
@@ -306,7 +397,6 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
   // The timeline hides the console (visibility) before it arrives and fades
   // it (opacity) after; either way there is nothing to draw.
   const host = stage.parentElement;
-  const chapter = stage.closest('.story');
   const cssVisible = () =>
     getComputedStyle(canvas).visibility !== 'hidden' && parseFloat(getComputedStyle(host).opacity) > 0.01;
   const visible = () => typeof state.visible === 'boolean' ? state.visible : cssVisible();
@@ -328,7 +418,8 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
   function frame(now) {
     if (disposed || !running) return;
     raf = requestAnimationFrame(frame);
-    const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
+    const ms = now - last;
+    const dt = Math.min(0.05, ms / 1000 || 0.016);
     last = now;
     time += dt;
 
@@ -342,27 +433,48 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
 
     // The chapter timeline already smooths wheel input. Read that pose
     // directly so the geometry, camera and DOM captions remain in sync.
+    const was = L;
     L = target();
+    if (L !== was) movedAt = now;
+    govern(ms);
+    // On a weak device the drifting dust alone doesn't need every frame: it is
+    // left cooler for the scroll that comes next.
+    if (light && now - movedAt > 200 && now - drawnAt < 27) return;
+    drawnAt = now;
 
     drawFrame();
     drawn++;
-    adapt(dt);
   }
 
-  // If frames are consistently slow, trade resolution, then bloom, for
-  // smoothness — never the scene itself.
-  function adapt(dt) {
-    if (state.noAdapt) return;
-    slow = dt > 0.028 ? slow + 1 : Math.max(0, slow - 2);
-    if (slow < 60) return;
-    slow = 0;
-    if (dpr > 1) {
-      dpr = Math.max(1, dpr - 0.25);
-      resize();
-    } else if (post && bloomOn) {
-      bloomOn = false;
-      post.setBloom(false);
-    }
+  /* A device that cannot keep up, once and for good: from then on the shadows follow the building
+   * every second frame, and at rest every second frame is left out. Neither can be seen, so it can
+   * happen at any moment; the resolution and the picture stay as they are. The scenes made after
+   * this one are told (window.SceneWeak). `gap` is the screen's own time between frames, taken
+   * before the lab draws anything: a screen that only shows 30 a second is not slow. */
+  let slowSpells = 0, movedAt = 0, drawnAt = 0, gap = 0, timed = false;
+  const spell = [];
+  function timeScreen() {
+    if (timed) return;
+    timed = true;
+    const gaps = [];
+    const beat = (was) => requestAnimationFrame((t) => {
+      if (was) gaps.push(t - was);
+      if (gaps.length < 30) beat(t);
+      else gap = gaps.sort((a, b) => a - b)[3];
+    });
+    beat(0);
+  }
+  function govern(ms) {
+    if (light || !gap || !(ms > 0) || ms > 250) return; // (a stall from elsewhere says nothing)
+    if (spell.push(ms) < 40) return;
+    // the average, without the few slowest; slow twice in a row, so a busy moment doesn't count
+    const kept = spell.sort((a, b) => a - b).slice(0, 35);
+    spell.length = 0;
+    const slow = kept.reduce((a, b) => a + b, 0) / kept.length > Math.max(21, Math.min(gap, 34) * 1.28);
+    slowSpells = slow ? slowSpells + 1 : 0;
+    if (slowSpells < 2) return;
+    light = true;
+    window.SceneWeak = 1;
   }
 
   function start() {
@@ -387,6 +499,7 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
       });
       return;
     }
+    unpark();
     running = true;
     last = performance.now();
     L = target(); // resume where the scroll is, don't sweep there from a stale pose
@@ -460,8 +573,10 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
   function contextRestored() {
     if (disposed) return;
     contextAvailable = true;
+    // The reflections were drawn by the graphics card itself, so they went with the old context
+    // and nothing can upload them again: without this the room came back darker.
+    applyEnvironment(scene, createEnvironment(renderer));
     poseRevision++;
-    shadowBuild = shadowSelect = NaN;
     renderer.shadowMap.needsUpdate = true;
     if (driven) wake();
     else drawFrame();
@@ -594,7 +709,7 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
         await pause(150, 1500);
         if (disposed || generation !== contextGeneration) return false;
         const t0 = performance.now();
-        paintTexture(texture);
+        try { paintTexture(texture); } catch (err) { console.warn('HiWi lab: a picture could not be drawn \u2014', err); }
         renderer.initTexture(texture);
         prepareLog.push({ step: 'texture', ms: Math.round(performance.now() - t0) });
       }
@@ -607,6 +722,19 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
     return preparation;
   }
   const warm = driven ? prepare() : Promise.resolve(false);
+  warm.then(() => { prepared = true; fit(); });
+  let nearIo = null;
+  if (typeof IntersectionObserver !== 'undefined') {
+    nearIo = new IntersectionObserver((entries) => {
+      nearby = entries[entries.length - 1].isIntersecting;
+      if (nearby) timeScreen();
+      fit();
+    }, { rootMargin: `${PAST * 100}% 0px ${AHEAD * 100}% 0px` });
+    nearIo.observe(chapter || stage);
+    // (an observer is told only after the frame has been shown: a jump of the dial straight into
+    // the room is met here, before it)
+    window.addEventListener('scroll', arrive, { passive: true });
+  }
 
   return {
     warm,
@@ -633,7 +761,7 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
     },
     // Diagnostics (used when tuning performance; harmless in production).
     stats: () => ({ running, inView, drawn, dpr, bloom: bloomOn, L, shadowUpdates, matrixUpdates,
-      contextAvailable, manualInput: interaction.stats() }),
+      contextAvailable, parked, light, gap, manualInput: interaction.stats() }),
     tune: ({ dpr: d, bloom: b, shadows: s } = {}) => {
       if (disposed) return;
       if (typeof d === 'number') dpr = d;
@@ -660,6 +788,9 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
       ro?.disconnect();
       window.removeEventListener('resize', resize);
       io?.disconnect();
+      nearIo?.disconnect();
+      window.removeEventListener('scroll', arrive);
+      clearTimeout(parking);
       chapter?.removeEventListener('sceneprogress', poll);
       document.removeEventListener('visibilitychange', poll);
       canvas.removeEventListener('webglcontextlost', contextLost);

@@ -86,13 +86,17 @@
   const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
   const easeOut = (t) => 1 - Math.pow(1 - t, 4);
 
-  function tween(duration, step) {
+  /* Counted frame by frame, at most 50 ms each: a phone that needs a moment for the first picture
+     starts the move late rather than jumping into the middle of it. `settle`: frames to wait first. */
+  function tween(duration, step, { settle = 0 } = {}) {
     return new Promise((resolve) => {
       if (reduceMotion || duration <= 0) { step(1); resolve(); return; }
-      const start = performance.now();
+      let elapsed = 0, last = performance.now(), wait = settle;
       step(0);
       const frame = (now) => {
-        const t = clamp01((now - start) / duration);
+        if (wait > 0) { wait--; last = now; requestAnimationFrame(frame); return; }
+        elapsed += Math.min(Math.max(0, now - last), 50); last = now;
+        const t = clamp01(elapsed / duration);
         step(t);
         if (t < 1) requestAnimationFrame(frame);
         else resolve();
@@ -269,7 +273,7 @@
       frame(mix(start, viewport(), e), cornerRadius(radius, e), art ? 1 - smooth(t / 0.13) : 0);
       backdrop.style.opacity = clamp01(t * 2.4).toFixed(3);
       if (!presented && t > 0.36) { presented = true; present(index); }
-    }).then(() => {
+    }, { settle: 2 }).then(() => {
       clearFrame();
       player.classList.remove('is-animating');
       present(index);
@@ -647,24 +651,43 @@
         if (hovered === i) hovered = -1;
         updateCardClip();
       });
-      card.addEventListener('focus', () => { hovered = i; updateCardClip(); });
+      // (keyboard focus only: a card gets its focus back when its game closes,
+      // and must not keep the footage from the cards seen after it)
+      card.addEventListener('focus', () => {
+        if (!card.matches(':focus-visible')) return;
+        hovered = i;
+        updateCardClip();
+      });
       card.addEventListener('blur', () => { if (hovered === i) hovered = -1; updateCardClip(); });
     });
     // Large screens: the spotlight (js/story.js) lights one game at a time
     // by raising its --lit to 1; that game is the one that plays.
     let spotFrame = 0;
     const readSpot = () => {
-      spotFrame = shelfShown ? requestAnimationFrame(readSpot) : 0;
+      spotFrame = shelfShown && !compact.matches ? requestAnimationFrame(readSpot) : 0;
       const lit = cards.map((card) => parseFloat(card.style.getPropertyValue('--lit')));
       const full = lit.map((v, i) => (v > 0.9 ? i : -1)).filter((i) => i >= 0);
       const next = full.length === 1 ? full[0] : -1;
       if (next !== spotlit) { spotlit = next; updateCardClip(); }
     };
+    const followSpot = () => {
+      if (shelfShown && !spotFrame && root.classList.contains('has-story') && !compact.matches) spotFrame = requestAnimationFrame(readSpot);
+    };
+    compact.addEventListener('change', followSpot);
+    let stillAsked = false;
     new IntersectionObserver(([entry]) => {
       shelfShown = entry.isIntersecting;
       if (shelfShown) {
-        if (!spotFrame && root.classList.contains('has-story') && !compact.matches) spotFrame = requestAnimationFrame(readSpot);
+        followSpot();
         updateCardClip();
+        // Escape Quest's still, before its poster is first shown: it opened
+        // on an empty dark screen while the picture arrived.
+        if (!stillAsked) {
+          stillAsked = true;
+          for (const src of ['assets/escapequest-capture.webp', 'assets/neuromaze-capture.webp?v=3']) {
+            const im = new Image(); im.src = src; im.decode?.().catch(() => {});
+          }
+        }
       } else {
         cancelAnimationFrame(spotFrame);
         spotFrame = 0;

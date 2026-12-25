@@ -42,6 +42,10 @@
   }
 
   gsap.registerPlugin(ScrollTrigger);
+  // By itself ScrollTrigger measures the page again when the window's `load` arrives, at once,
+  // even in the middle of a swipe, which stops dead. That is done at the end of this file
+  // instead, at rest, and only when the page's size has really changed.
+  ScrollTrigger.config({ autoRefreshEvents: 'visibilitychange,DOMContentLoaded,resize' });
 
   // Chapter 01's goggles (js/bmw/goggles.js) would get their own stretch of scroll
   // with the class has-goggles. They are off: the site opens with the headset instead
@@ -112,8 +116,13 @@
 
   // Narrow screens swap layouts that can't fit around the subject (BMW's
   // labels move into a list beneath the car). Kept in step with the CSS.
-  const narrow = window.matchMedia('(max-width: 720px)');
-  const desktopFraming = window.matchMedia('(min-width: 721px) and (pointer: fine)');
+  // (Narrow and tall, that is: held sideways, or on a small nearly square
+  // screen, there is no room beneath the car, and the labels go around it.)
+  const narrow = window.matchMedia('(max-width: 720px) and (max-aspect-ratio: 5/6)');
+  // The car is fitted to the window's height as well as its width, here and
+  // on any short, wide screen: a phone held sideways otherwise got a car as
+  // wide as the screen, with its labels over the lamps and off the bottom.
+  const desktopFraming = window.matchMedia('(min-width: 721px) and (pointer: fine), (max-height: 600px) and (orientation: landscape)');
 
   // Move through the display itself. Its glass becomes the particle portal;
   // the surrounding cockpit leaves the frame through camera travel alone.
@@ -233,7 +242,11 @@
   function photoPoint(scene, x, y, cw, ch) {
     const scale = fitScale(scene, cw, ch);
     const offsetX = (cw - scene.image.w * scale) / 2;
-    const offsetY = (ch - scene.image.h * scale) * scene.focusY;
+    let offsetY = (ch - scene.image.h * scale) * scene.focusY;
+    // The wider the window, the lower a width-fitted feature sinks. A scene can
+    // name the line on its photo that must stay above the frame's fading
+    // bottom edge (`keepAbove`); only windows wider than about 2.2:1 reach it.
+    if (scene.keepAbove && ch > 500) offsetY = Math.min(offsetY, ch * 0.86 - scene.keepAbove * scale);
     return [offsetX + x * scale, offsetY + y * scale];
   }
 
@@ -568,7 +581,8 @@
     pins: {
       lamp: { x: 327, y: 1973, elbow: [-0.02, -0.21] },
       body: { x: 1450, y: 1840, elbow: [0.1, -0.14] },
-      intake: { x: 1027, y: 2230, elbow: [0.19, 0.035] },
+      // (under: the bumper's lower right corner, see render)
+      intake: { x: 1027, y: 2230, elbow: [0.19, 0.035], under: [1510, 2520] },
     },
     // Fully lit by here; the rest of the chapter is the story.
     revealEnd: 0.405,
@@ -769,8 +783,19 @@
 
         const [w, h] = sizes[name];
         const below = label.classList.contains('callout--below');
-        const ex = Math.min(Math.max(ax + pin.elbow[0] * geo.cw, geo.cw * 0.05), geo.cw * 0.95 - w);
-        const ey = ay + pin.elbow[1] * geo.ch;
+        // (On a phone held sideways, or in a window hardly larger, the right
+        // margin also clears the dial, and labels may stand lower beside it.)
+        const small = geo.ch <= 500 || (geo.ch <= 600 && geo.cw <= 860);
+        const right = geo.cw - Math.max(geo.cw * 0.05, small ? 112 : 0);
+        const ex = Math.min(Math.max(ax + pin.elbow[0] * geo.cw, geo.cw * 0.05), right - w);
+        let ey = ay + pin.elbow[1] * geo.ch;
+        // On a tall or narrow window the label reaches back over the bumper:
+        // it goes beneath it, as far as the viewport's own frame allows.
+        if (pin.under) {
+          const [cornerX, cornerY] = screenPoint(...pin.under);
+          const floor = geo.ch * (small ? 0.96 : 0.91) - h - 14;
+          if (geo.ch > geo.cw * 0.9 || ex < cornerX) ey = Math.max(ey, Math.min(cornerY, floor));
+        }
         move(label, ex, below ? ey + 10 : ey - h - 10);
         write(leaders[name], 'd', `M${ax.toFixed(1)} ${ay.toFixed(1)}L${ex.toFixed(1)} ${ey.toFixed(1)}L${(ex + w).toFixed(1)} ${ey.toFixed(1)}`);
       });
@@ -824,6 +849,8 @@
     // display is taken from the "on" frame, and its outer few pixels are
     // black glass in both, so the swap has no visible edge.
     glass: [[371, 722], [668, 722], [683, 889], [359, 889]],
+    // (its lower edge: on very wide windows it sank into the frame's fade)
+    keepAbove: 889,
     screen: { x: 522, y: 806, w: 322, h: 179 },
     // The display's centre: where the light gathers, and what the camera
     // settles toward.
@@ -1141,8 +1168,8 @@
   // pins). It no longer waits for window `load`, which also waits for every
   // image and web font: anyone who scrolled in during a slow load saw the
   // chapters' raw markup (titles and callouts over a dark car) until it fired.
-  // Layout is remeasured on every refresh, and ScrollTrigger refreshes itself
-  // once fonts and images have arrived (`load`).
+  // Layout is remeasured on every refresh; remeasure(), below, asks for one if
+  // the fonts and images that arrive later have changed the page's length.
   function init() {
     setupHeroExit();
     setupPhotoScene(BMW_SCENE);
@@ -1171,7 +1198,26 @@
 
   start();
 
+  /* Measuring again takes the page to its top and back, which ends a swipe in progress. So it
+     happens only if the page's width or length is no longer what was last measured (every
+     chapter's length follows the screen's, and a phone's toolbars change neither), and never
+     while the page is moving. */
+  const pageSize = () => `${document.documentElement.clientWidth} ${document.documentElement.scrollHeight}`;
+  let measured = '', waiting = false;
+  ScrollTrigger.addEventListener('refresh', () => { measured = pageSize(); });
+  function remeasure() {
+    // (not measured at all yet: the scenes are still to be built, and are measured then)
+    if (waiting || !measured || !window.innerHeight || pageSize() === measured) return;
+    if (!ScrollTrigger.isScrolling()) { ScrollTrigger.refresh(); return; }
+    waiting = true;
+    const rested = () => { waiting = false; ScrollTrigger.removeEventListener('scrollEnd', rested); remeasure(); };
+    ScrollTrigger.addEventListener('scrollEnd', rested);
+  }
+  window.addEventListener('load', remeasure, { once: true });
+  document.fonts?.addEventListener('loadingdone', remeasure);
+  document.fonts?.ready.then(remeasure);
+  // (a tab first laid out while hidden can have been measured at another size)
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') ScrollTrigger.refresh();
+    if (document.visibilityState === 'visible') remeasure();
   });
 })();

@@ -7,7 +7,7 @@
  * rebuild it). Two things about how it loads:
  *
  *  - It waits. The lab sits well down a long page and the shared bundle is ~580 KB,
- *    so it is built during a pause after the opening (js/face/boot.js's
+ *    so it is built during a pause after the opening (js/scene-idle.js's
  *    SceneIdle), after the scenes before it — or, at the latest, when the
  *    visitor is within a couple of screens of the chapter.
  *
@@ -20,9 +20,7 @@
   const section = document.getElementById('chapter-beyond');
   if (!canvas || !stage || !section) return;
 
-  const bundleUrl = new URL('lab.bundle.js?v=110', document.currentScript.src).href;
   const state = (window.HiWiLabState = window.HiWiLabState || { progress: 0 });
-  state.noAdapt = true;
 
   function fail(err) {
     console.warn('HiWi lab: 3D scene unavailable —', err);
@@ -32,6 +30,7 @@
 
   let loading = null;
   let near = false;
+  let retried = false;
   function load() {
     if (loading) return loading;
     let done;
@@ -86,15 +85,13 @@
       }
       done();
     };
-    if (window.loadScene3D) {
-      window.loadScene3D().then(start).catch((err) => { fail(err); done(); });
-    } else {
-      const script = document.createElement('script');
-      script.src = bundleUrl;
-      script.onload = start;
-      script.onerror = () => { fail(new Error(`could not load ${bundleUrl}`)); done(); };
-      document.head.appendChild(script);
-    }
+    window.loadScene3D().then(start).catch((err) => {
+      done();
+      if (retried) { fail(err); return; }
+      // A connection that drops for a moment shouldn't cost the visitor the lab: once more.
+      retried = true;
+      setTimeout(() => { loading = null; load(); }, 3000);
+    });
     return loading;
   }
   // Third in story order, after the BMW bridge and the portrait.
