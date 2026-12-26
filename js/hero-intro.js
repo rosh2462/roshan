@@ -209,8 +209,8 @@
     if (darkness) {
       // End the upper shield above the bonnet; the original car and ground
       // smoke remain below it. Coordinates follow the rendered photo pose.
-      const lampY = plane.y + plane.height * (1973 / 3840);
-      const lampHeight = plane.height * (160 / 3840);
+      const lampY = plane.y + plane.height * (1984 / 3840);
+      const lampHeight = plane.height * (145 / 3840);
       const end = Math.max(innerHeight * .25, Math.min(innerHeight * .58, lampY - lampHeight * 1.7));
       writeStyle(darkness, '--energy-dark-end', `${end}px`);
       writeStyle(darkness, '--energy-dark-solid', `${Math.max(0, end - innerHeight * .13)}px`);

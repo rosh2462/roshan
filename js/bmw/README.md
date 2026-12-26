@@ -1,13 +1,24 @@
 # BMW to Bosch: the drive
 
-One camera move, on the scroll, from the BMW photograph to the Bosch display.
+One camera move, on the scroll, from the front of the BMW to the Bosch display.
 
-- `boot.js`: when it is prepared and shown; makes the two pictures the car carries (`loadPhotos`),
-  and exchanges them for the chapters' own photographs at the very ends.
-- `drive.js`: the car, its light and the camera's way (`KEYS`), evened out in `survey`. The BMW
-  photograph is projected onto the car from where it was taken, so if it is replaced, its camera
-  (`FRONT`) has to be solved again. Part of `js/lab/lab.bundle.js`: after a change run
-  `node js/build-scenes.mjs` and raise the bundle's `?v=` in `index.html` and `js/scene-idle.js`.
+- `boot.js`: when it is prepared and shown, and exchanged for the chapters' own pictures at the
+  very ends. Both pictures are taken of this same 3D car, so nothing is seen to change.
+- `drive.js`: the car, its light and the camera's way (`KEYS`), evened out in `survey`. Part of
+  `js/lab/lab.bundle.js`: after a change run `node js/build-scenes.mjs` and raise the bundle's
+  `?v=` in `index.html` and `js/scene-idle.js`.
+- Its start: the car stands in the dark, and is not faded in. A bar of light overhead travels from
+  its nose to its tail (`uBeam`), long lights come on behind it and, as the camera passes, one along
+  its side (`uFlank`). Their reflections are worked out for every point of the bodywork
+  (`OVERHEAD`, `overhead`). The floor is wet: it mirrors the car, drawn once more from below at half
+  the size (`reflect`), and the lamps' streaks. The lamps' rings are drawn smooth over the model's
+  (`RINGS`).
+- `shoot-front.mjs`: takes the BMW chapter's picture from where the camera starts (`FRONT`), and its
+  virtual prototype, the blue lines (`assets/m4-front*`). To be run again after any change to the
+  car's front, the floor, their light or that place. It prints where the lamps are, for `BMW_SCENE`
+  in `js/chapters.js`, and their lines, for `headlightPaths` in `js/hero-flow.js` (the name's dust
+  goes there). `FRONT` was solved from the photograph that was there before (`assets/bmw.jpg`), so
+  the framing is that photograph's.
 - There is one cabin: the car's own, with the Bosch display on its dashboard, lit the same all the
   way. The Bosch chapter's picture is taken in it, from where the camera stops (`COCKPIT`).
 - `shoot-cockpit.cjs`: takes that picture (`assets/m4-cockpit-*`). To be run again after any change
@@ -16,11 +27,11 @@ One camera move, on the scroll, from the BMW photograph to the Bosch display.
   there is cabin all round. It is exactly 1:2 and placed on whole pixels (`fitScale`, `photoPoint`):
   the browser would round it, and it would not lie on the 3D car.
 - `assets/bmw-drive/display.webp`: what the display shows.
-- Close to the dashboard a phone draws every pixel it has, to be as sharp as that picture
+- At either end a phone draws every pixel it has, to be as sharp as the chapters' pictures
   (`sharpness`). A device that can't keep up draws fewer; one that is only saving its battery (30
   pictures a second whatever is drawn) keeps its sharpness (`judge`).
 - The grade (`graded` in `drive.js`): the lights and surfaces are neutral, and the bodywork's greys
-  take the BMW photograph's balance, graphite with a touch of green. The cabin is exactly neutral.
+  graphite with a touch of green. The cabin is exactly neutral.
 - `build-car.mjs`: makes `assets/bmw-drive/car.glb` from the full model (not in the repository).
   If the camera's way changes, the car has to be made again: parts it never showed are left out.
 - `css/bmw-drive.css`: the overlay.

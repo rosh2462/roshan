@@ -436,7 +436,7 @@ p { margin: 0; }
   /* js/chapters.js never sets up the scenes under reduced motion (the
      whole file returns early), so the veil's own closed default would
      otherwise hide the photos permanently. */
-  .reveal-veil, .lamp-lit, .lamp-spill, .badge-lit, .zoom-bg-blur,
+  .reveal-veil, .lamp-lit, .lamp-spill, .zoom-bg-blur,
   .twin, .scan-line, .ripples, .strip, .screen-ui, .bmw-smoke-canvas { display: none; }
   /* The rest of the BMW scene's reduced-motion rules live at the very end
      of this file: its base rules are defined later than this block, so
@@ -740,56 +740,18 @@ p { margin: 0; }
   pointer-events: none;
 }
 
-/* ---- Illumination by brightening, never by painting ----
-   These two rules light the car by amplifying the pixels the photograph
-   ALREADY contains (backdrop-filter), instead of drawing glowing shapes
-   on top of it. That matters for three reasons: the emblem keeps its
-   exact shape, perspective, lettering and colours; the black bezel around
-   it stays black (brightening near-black is still near-black, so nothing
-   blooms outward into a halo); and because these elements paint nothing
-   of their own, they cannot introduce a second badge or a second pair of
-   lamps no matter how they are positioned.
-
-   Their size and position are set from js/chapters.js, measured off
-   assets/bmw.jpg itself — background-size:cover crops width-bound on a
-   landscape desktop but height-bound on a portrait phone, so no fixed
-   percentage can stay aligned to a feature across both. */
-.lamp-lit,
-.badge-lit {
+/* How far on each lamp is, as its opacity: js/bmw-smoke.js and js/hero-intro.js light the smoke
+   and the name's particles by it. It draws nothing. Its size and position are set from
+   js/chapters.js, on the picture's own lamps. */
+.lamp-lit {
   position: absolute;
+  z-index: 2;
   pointer-events: none;
   opacity: 0;
-  will-change: opacity;
 }
 
-/* A restrained lift: the corona rings are already bright in the photo, so
-   this only has to make them read as energised — pushing harder just
-   blows them out to white and loses the ice-blue. */
-.lamp-lit {
-  z-index: 2;
-  -webkit-backdrop-filter: brightness(1.55) saturate(1.2);
-  backdrop-filter: brightness(1.55) saturate(1.2);
-  -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 0%, #000 70%, transparent 100%);
-  mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 0%, #000 70%, transparent 100%);
-}
-
-/* The emblem sits in shadow in the photo, so it takes a stronger lift to
-   read as backlit — the blue becomes a deeper, brighter blue and the
-   white panels brighten, each only where that colour already is. */
-.badge-lit {
-  z-index: 3;
-  /* Saturation stays low deliberately: pushing it harder amplifies the
-     warm cast already in the cream panels and turns them gold. */
-  -webkit-backdrop-filter: brightness(1.95) saturate(1.18);
-  backdrop-filter: brightness(1.95) saturate(1.18);
-  -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 0%, #000 60%, transparent 100%);
-  mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 0%, #000 60%, transparent 100%);
-}
-
-/* The one additive layer: a faint wash of light falling on the bodywork
-   around each lamp, which is what light physically does. Kept well below
-   the lamps' own brightness so it reads as spill, never as a halo pasted
-   over them. */
+/* The flash of a lamp coming on, in the air around it. It settles into the glow
+   the picture's own lamps have. */
 .lamp-spill {
   position: absolute;
   z-index: 1;
@@ -1053,11 +1015,12 @@ p { margin: 0; }
   top: auto;
   left: calc(var(--hud-side) + 20px);
   bottom: calc(var(--hud-bottom) + 18px);
-  max-width: 300px;
+  /* (beside the car, which is about as wide as the screen is high) */
+  max-width: clamp(130px, calc(50vw - 0.5 * var(--stage-h) - var(--hud-side) - 36px), 300px);
 }
 .perf-trace {
   display: block;
-  width: 180px;
+  width: min(180px, 100%);
   height: 34px;
   margin-bottom: 8px;
   overflow: visible;
@@ -1072,6 +1035,21 @@ p { margin: 0; }
   stroke: var(--accent);
   stroke-width: 1.5;
   stroke-linejoin: round;
+}
+
+/* Where there is no room beside the car, it goes beneath it, its trace next to it. */
+@media (min-width: 721px) and (max-aspect-ratio: 31/20) {
+  .callout--perf {
+    display: grid;
+    grid-template-columns: auto 120px;
+    column-gap: 24px;
+    max-width: none;
+    white-space: nowrap;
+  }
+  .perf-trace { grid-column: 2; grid-row: 1 / 3; align-self: end; width: 120px; margin: 0; }
+}
+@media (min-width: 721px) and (min-aspect-ratio: 1/1) and (max-aspect-ratio: 31/20) {
+  .callout--perf { bottom: calc(var(--hud-bottom) - 38px); }
 }
 
 @media (max-width: 720px) {
@@ -1116,6 +1094,49 @@ p { margin: 0; }
   }
   .callout-text { font-size: 0.92rem; margin-top: 2px; }
   .perf-trace { display: none; }
+}
+
+/* A phone held sideways: the car fills the screen, and the labels are two short columns at its
+   foot, numbered like the pins. */
+@media (min-width: 721px) and (max-height: 500px) {
+  .scene-story--bmw {
+    --hud-top: 56px;
+    --hud-bottom: 14px;
+  }
+  .hud-caption { top: 26px; font-size: 0.85rem; }
+  .callout-leaders, .perf-trace { display: none; }
+  .callout-dots i {
+    width: 18px;
+    height: 18px;
+    margin: -9px 0 0 -9px;
+    display: grid;
+    place-items: center;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--bg);
+  }
+  .callouts {
+    position: absolute;
+    left: calc(var(--hud-side) + 16px);
+    right: calc(var(--hud-side) + 16px);
+    bottom: 26px;
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-content: space-between;
+    gap: 10px 24px;
+  }
+  .callout,
+  .callout--perf {
+    display: block;
+    position: relative;
+    left: auto !important;
+    top: auto !important;
+    translate: none !important;
+    bottom: auto;
+    max-width: none;
+    text-shadow: 0 0 6px var(--bg), 0 0 14px var(--bg), 0 0 14px var(--bg);
+  }
+  .callout-text { font-size: 0.85rem; margin-top: 1px; }
 }
 
 /* The virtual prototype and its render sweep, on the photo plane. --scan

@@ -1,5 +1,5 @@
 /* BMW -> Bosch: one camera move round the car and in to its display, in 3D (js/bmw/drive.js),
- * from the BMW photograph to the Bosch chapter's picture. This decides when it is made ready and
+ * from the BMW chapter's picture to the Bosch chapter's. This decides when it is made ready and
  * shown, and exchanges it for the chapters' own pictures at either end, where they are the same. Without it (no WebGL 2, reduced motion, opened from disk, a
  * failed download) the chapters' own photo move plays. */
 (() => {
@@ -19,7 +19,7 @@
   let experience, layer, source, target, canvas, loading = false, failed = false;
   // (the load under way; how often its download failed, and its graphics were taken away)
   let loads = 0, misses = 0, losses = 0;
-  let sourceFrame, targetFrame, sourceVeil, targetVeil;
+  let sourceFrame, targetFrame, targetVeil;
   let layoutKey = '', deferEntry = false, fadeUntil = 0;
   // A late entry crossfades over the native scenes instead of being skipped,
   // as long as the camera has not gone far round the car.
@@ -61,7 +61,7 @@
     experience?.dispose();
     experience = null;
     layer?.remove();
-    console.warn('BMW drive: keeping the photographs\' own transition.', error);
+    console.warn('BMW drive: keeping the pictures\' own transition.', error);
   }
 
   // The browser takes graphics back when memory is short, often while the visitor is away in
@@ -92,42 +92,20 @@
     return (car ||= fetch(carURL).then((r) => { if (!r.ok) throw new Error(`the car: ${r.status}`); return r.arrayBuffer(); })
       .catch((error) => { car = null; throw error; }));
   }
-  // The BMW photograph as its chapter shows it (the lamps lit), for the 3D car to carry: only the
-  // part with anything in it. It says which part that is, in widths of the photograph. And the
-  // picture on the display.
+  // The picture on the display.
   const picture = async (url) => {
     const img = new Image();
     img.src = url;
     await img.decode();
     return img;
   };
-  const sheet = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
-  let photos = null;
-  async function loadPhotos() {
-    if (photos) return photos;
-    const photo = /url\(["']?(.*?)["']?\)/.exec(getComputedStyle(bmw.querySelector('.photo-plane')).backgroundImage)[1];
-    const [car, screen] = await Promise.all([photo, displayURL].map(picture));
-    const small = matchMedia('(pointer: coarse)').matches;
-    // the BMW, 2160 x 3840: rows 1640 to 2580
-    const [front, f] = sheet(small ? 1280 : 1920, Math.round((small ? 1280 : 1920) * 940 / 2160));
-    const k = front.width / 2160;
-    f.drawImage(car, 0, 1640, 2160, 940, 0, 0, front.width, front.height);
-    // (as .lamp-lit and .badge-lit do: the picture's own light, more of it)
-    f.globalCompositeOperation = 'lighter';
-    for (const [x, y, w, h, more, solid] of [[327, 1973, 407, 208, .62, .7], [1768, 1978, 446, 212, .62, .7], [1027, 1902, 80, 49, .95, .6]]) {
-      const [c, g] = sheet(Math.ceil(w * k), Math.ceil(h * k));
-      g.drawImage(car, x - w / 2, y - h / 2, w, h, 0, 0, c.width, c.height);
-      g.globalCompositeOperation = 'destination-in';
-      g.setTransform(c.width / 2, 0, 0, c.height / 2, c.width / 2, c.height / 2);
-      const r = g.createRadialGradient(0, 0, 0, 0, 0, 1);
-      r.addColorStop(solid, `rgba(0,0,0,${more})`); r.addColorStop(1, 'transparent');
-      g.fillStyle = r; g.fillRect(-1, -1, 2, 2);
-      f.drawImage(c, (x - w / 2) * k, (y - h / 2 - 1640) * k);
-    }
-    // what the display shows, for the model's own
-    const [display, d] = sheet(screen.naturalWidth, screen.naturalHeight);
-    d.drawImage(screen, 0, 0);
-    return (photos = { display, front: { canvas: front, part: [0, 1640 / 2160, 1, 940 / 2160] } });
+  let display = null;
+  async function loadDisplay() {
+    if (display) return display;
+    const img = await picture(displayURL), c = document.createElement('canvas');
+    c.width = img.naturalWidth; c.height = img.naturalHeight;
+    c.getContext('2d').drawImage(img, 0, 0);
+    return (display = c);
   }
 
   function makeFrame(section, holder) {
@@ -151,6 +129,7 @@
     state.viewport = a.viewport;
     layer.style.width = `${a.viewport.width}px`;
     layer.style.height = `${a.viewport.height}px`;
+    let sourceVeil;
     [sourceFrame, sourceVeil] = makeFrame(bmw, source);
     [targetFrame, targetVeil] = makeFrame(bosch, target);
     for (const [frame, pose] of [[sourceFrame, a], [targetFrame, b]]) {
@@ -158,15 +137,10 @@
       frame.style.transformOrigin = pose.origin;
       frame.querySelector('.photo-plane').style.transform = 'translate3d(0px, 0px, 0px)';
     }
-    // Always copy the settled endpoint, even when loading during a fast jump.
-    sourceFrame.querySelectorAll('.lamp-lit,.badge-lit').forEach((el) => el.style.opacity = '1');
-    sourceFrame.querySelectorAll('.lamp-spill').forEach((el) => { el.style.opacity = '.75'; el.style.transform = 'scale(1)'; });
-    sourceVeil.style.setProperty('--li', '1');
-    sourceVeil.style.setProperty('--lr', '140');
-    for (const [i, uv] of [[1, [327 / 2160, 1973 / 3840]], [2, [1768 / 2160, 1978 / 3840]]]) {
-      sourceVeil.style.setProperty(`--l${i}x`, `${a.rect.x + uv[0] * a.rect.width}px`);
-      sourceVeil.style.setProperty(`--l${i}y`, `${a.rect.y + uv[1] * a.rect.height}px`);
-    }
+    // Always copy the settled endpoint, even when loading during a fast jump: the lamps on, and
+    // nothing over the picture.
+    sourceFrame.querySelectorAll('.lamp-spill,.lamp-lit').forEach((el) => el.remove());
+    sourceVeil.remove();
     targetVeil.style.setProperty('--rr', '100%');
     // the display is already on: it has been in sight through the windows
     targetFrame.querySelectorAll('.screen-on').forEach((el) => { el.style.opacity = '1'; el.style.visibility = 'inherit'; });
@@ -174,8 +148,8 @@
     experience?.resize();
   }
 
-  // The photographs themselves, only at the very ends: there the 3D car carries the same
-  // picture, seen from the same place, so nothing is seen to change.
+  // The chapters' own pictures, only at the very ends: they are of this same 3D car, seen from
+  // the same place, so nothing is seen to change.
   function paint(t) {
     const out = 1 - smooth(.004, .03, t), into = smooth(.972, .996, t);
     style(source, 'opacity', out.toFixed(3));
@@ -240,8 +214,8 @@
       // Between the steps: a quiet moment while the visitor is far off; once they are near,
       // just the next gap between two frames, so no two steps ever share one.
       const pause = () => idle?.pauseUntil(near, 300, 1000);
-      let bundle, model, pictures;
-      try { [bundle, model, pictures] = await Promise.all([window.loadScene3D(), loadCar(), loadPhotos()]); } catch (error) {
+      let bundle, model, shown;
+      try { [bundle, model, shown] = await Promise.all([window.loadScene3D(), loadCar(), loadDisplay()]); } catch (error) {
         // (a phone going through a tunnel: ask again in a moment)
         if (++misses > 2) throw error;
         setTimeout(() => { loading = false; load(); }, 3000);
@@ -256,7 +230,7 @@
       layer.append(canvas, source, target); document.body.append(layer);
       layout(true);
       await pause();
-      experience = bundle.startBMWDrive({ canvas, state, model, display: pictures.display, photos: pictures,
+      experience = bundle.startBMWDrive({ canvas, state, model, display: shown,
         low: matchMedia('(pointer: coarse)').matches || (navigator.deviceMemory || 8) <= 4,
         onFrame: (t) => { paint(t); if (Math.abs(t - state.progress) < .0005 && (t === 0 || t === 1)) sync(); },
         onError: (error) => { if (mine === loads) fallback(error); }, settle: pause });

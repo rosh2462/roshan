@@ -34,17 +34,13 @@
 .bmw-drive__canvas { z-index: 1; display: block; }
 .bmw-drive__source { z-index: 2; }
 .bmw-drive__target { z-index: 3; opacity: 0; }
-/* The photographs' edges are soft: backed with the page's dark, or the 3D car's
+/* The pictures' edges are soft: backed with the page's dark, or the 3D car's
    own would shine through them and add up while one gives way to the other. */
 .bmw-drive__source, .bmw-drive__target { background: var(--bg); }
 .bmw-drive .zoom-bg-image { will-change: auto; }
 .bmw-drive .photo-plane { will-change: auto; }
 .bmw-drive.is-active :is(.zoom-bg-image, .photo-plane) { will-change: transform; }
 .bmw-drive :is(.zoom-bg-blur, .twin, .ripples, .scan-line, .strip) { display: none; }
-.bmw-drive__source .lamp-lit {
-  -webkit-backdrop-filter: brightness(var(--bridge-lamp, 1.55)) saturate(1.2);
-  backdrop-filter: brightness(var(--bridge-lamp, 1.55)) saturate(1.2);
-}
 /* This gate cannot be overwritten by either chapter's GSAP opacity tween. */
 .is-bmw-drive :is(#bmw-chapter, #chapter-bosch) > :is(.chapter-zoom-bg, .chapter-content) {
   visibility: hidden !important;

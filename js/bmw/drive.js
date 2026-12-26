@@ -1,16 +1,19 @@
 /* Chapter 01 -> 02 · from the BMW to the Bosch display in one camera move.
  *
- * The car of the photograph, in 3D. The camera starts exactly where the BMW photograph was
- * taken from, goes round the car's left side in the dark, enters through the rear side window
- * and comes forward between the seats to the dashboard, where the Bosch display is on.
+ * One car, in 3D. The camera starts exactly where the BMW chapter's picture was taken from, goes
+ * round the car's left side in the dark, enters through the rear side window and comes forward
+ * between the seats to the dashboard, where the Bosch display is on.
  *
  * There is one cabin, the car's own, lit the same from the first sight of it to the last. The
  * Bosch chapter's picture is of this cabin, taken from where the camera stops (js/bmw/README.md:
  * how), so when js/bmw/boot.js exchanges the two there is nothing to see: they are the same.
  *
- * The BMW photograph's camera was solved from its own features (headlamp rings and emblem). It is
- * not faded over the 3D car either: it is projected onto it, from the place it was taken from,
- * and gives way to the car's own surfaces under way.
+ * The BMW chapter's picture is of this car too (js/bmw/shoot-front.mjs), in the framing of the
+ * photograph that was there before: that one's camera was solved from its headlamp rings and
+ * emblem. In it the car is dark but for its lamps and what they and one bar of light overhead
+ * show of its nose. The rest is not faded in: as the camera leaves, the bar travels to the car's
+ * tail, long lights come on behind it, and the car is seen by what it mirrors of them. It stands
+ * on a wet floor, which mirrors it in turn.
  *
  * Everything is a function of one number, 0..1, so scrolling back runs the move in reverse.
  * The car: "BMW M4 f82" by Black Snow, CC BY 4.0 (js/bmw/build-car.mjs).
@@ -29,11 +32,14 @@ const facing = (x, y, z, yaw, pitch, far) => ({
   at: V(x, y, z),
   to: V(x + Math.sin(yaw) * Math.cos(pitch) * far, y + Math.sin(pitch) * far, z + Math.cos(yaw) * Math.cos(pitch) * far),
 });
-const FRONT = { ...facing(0.16483, 0.72141, 5.80415, 3.17323, -0.03225, 4), f: 2.08608, cx: 0.49992, cy: 0.96024 };
+export const FRONT = { ...facing(0.16483, 0.72141, 5.80415, 3.17323, -0.03225, 4), f: 2.08608, cx: 0.49992, cy: 0.96024 };
 // (the camera's last place: between the front seats, a little to the driver's side, turned a little
 // the way the dashboard's middle is)
 const COCKPIT = { ...facing(0.06, 1.1, -0.62, -0.06, -0.03, 1), f: 0.772, cx: 0.49636, cy: 0.94434 };
 const GROUND = 0.012;
+// The daytime lights, two rings to a lamp: each ring's middle, its radius, how far below the middle
+// its straight foot is, and that foot's slope. (As the model has them, but round.)
+export const RINGS = [[0.5625, 0.658, 1.872, 0.0562, 0.0485, 0], [0.6925, 0.679, 1.796, 0.0605, 0.0523, 0.123]];
 // The Bosch display stands where the car's own does, in the recess behind the vents, turned to the
 // driver and leaning back as that one is, over the middle of the vents and as wide as they are:
 // its middle, those two angles, and its picture's size.
@@ -72,17 +78,55 @@ function track(column) {
 }
 const cameraAt = track(1), lookAt = track(2);
 
-/* The BMW photograph on the car, the cabin's light, and the soft edge of the chapters' frame: added
-   to the end of every surface's own shader. The picture is used as it is, past the lighting and
-   tone mapping. */
+/* What is mirrored of the lights overhead: a bar across the car, which travels, and a long light
+   along either side, which comes on behind it. Worked out for every point of the car, so the
+   reflections run over it as real ones do. */
+const OVERHEAD = `
+float band(float x, float w, float s) { return smoothstep(w + s, w - s * 0.4, abs(x)) * w / (w + 0.35 * s); }
+vec3 lights(vec3 from, vec3 r, vec2 soft) {
+  if (r.y < 0.03) return vec3(0.0);
+  float far = (2.9 - from.y) / r.y; vec2 at = from.xz + r.xz * far;
+  vec2 s = soft.x + soft.y * far + 1.5 * fwidth(at);
+  float bar = band(at.y - uBeam.x, 0.17, s.y) * smoothstep(2.1, 0.9, abs(at.x)) * uBeam.y;
+  float rails = band(abs(at.x) - 1.3, 0.1, s.x) * smoothstep(uBeam.z - 0.5, uBeam.z + 1.2, at.y) * smoothstep(8.0, 4.0, at.y) * min(1.0, uBeam.y);
+  return (vec3(0.93, 0.97, 1.0) * bar * 13.0 + vec3(1.0, 0.985, 0.96) * rails * 7.0) * smoothstep(0.03, 0.12, r.y);
+}`;
+// the page lays its dark (--bg) over the pictures with "screen", which takes a little off them
+// (and the Bosch chapter's picture gets dark towards its foot, uFoot: where that is, and its height)
+const FRAME = `
+const vec3 SCREEN = 1.0 - vec3(8.0, 9.0, 15.0) / 255.0;
+float theFrame() {
+  vec2 f = (gl_FragCoord.xy - uWindow.xy) / uWindow.zw;
+  vec2 a = clamp(min(f, 1.0 - f) / vec2(0.06, 0.14), 0.0, 1.0);
+  return a.x * a.y * smoothstep(0.012, 0.09, (gl_FragCoord.y - uFoot.x) / uFoot.y);
+}
+float grain() { return (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0; }`;
+/* The travelling light, the cabin's own, and the soft edge of the chapters' frame: added to every
+   surface's own shader. */
 const HEAD = `
-uniform sampler2D uPhoto; uniform mat4 uFrom; uniform vec3 uEye; uniform vec4 uPart; uniform float uOn, uFrame;
+uniform vec4 uBeam; uniform vec2 uFlank; uniform float uFrame;
 uniform vec4 uWindow; uniform vec2 uFoot; uniform vec3 uTint; varying vec3 vSpot;
-// The grade: the bodywork's greys take the photograph's balance, its colours keep theirs.
+// How far the light has come: from the car's nose, where it waits, to its tail. (uBeam: where the
+// bar of light overhead is, its power, how far the long lights behind it are on, and how far back
+// the car is out of the dark.)
+float arrived() { return smoothstep(uBeam.w - 0.75, uBeam.w + 0.35, vSpot.z); }
+${OVERHEAD}
+vec3 overhead(vec3 n, float rough) {
+  vec3 i = normalize(vSpot - cameraPosition);
+  float f = 0.045 + 0.955 * pow(1.0 - min(1.0, abs(dot(i, n))), 5.0);
+  vec3 r = reflect(i, n), c = lights(vSpot, r, vec2(0.03, rough * rough * 1.1));
+  // (and one along the car's side, which comes on from its nose to its tail as the camera passes)
+  if (r.x > 0.05 && uFlank.y > 0.0) {
+    float far = (4.6 - vSpot.x) / r.x; vec2 at = vSpot.yz + r.yz * far, s = 0.03 + rough * rough * 1.1 * far + 1.5 * fwidth(at);
+    c += vec3(0.95, 0.975, 1.0) * band(at.x - 1.75, 0.07, s.x) * smoothstep(uFlank.x - 0.1, uFlank.x + 1.3, at.y) * smoothstep(7.0, 3.0, at.y) * uFlank.y * 9.0 * smoothstep(0.05, 0.2, r.x);
+  }
+  return c * f;
+}
+// The grade: the bodywork's greys are a little cool, its colours keep theirs.
 vec3 graded(vec3 c) {
   float most = max(c.r, max(c.g, c.b)), least = min(c.r, min(c.g, c.b)), l = dot(c, vec3(0.2126, 0.7152, 0.0722));
   float grey = 1.0 - smoothstep(0.25, 0.6, (most - least) / max(most, 0.004));
-  // (less of it in the highlights, as in the photograph)
+  // (less of it in the highlights)
   vec3 tint = mix(uTint, mix(vec3(1.0), uTint, 0.4), smoothstep(0.2, 0.55, l));
   // (and what passes close by the lens, like the window's frame, falls into shadow)
   c *= mix(0.3, 1.0, smoothstep(0.15, 1.0, distance(vSpot, cameraPosition)));
@@ -101,34 +145,19 @@ vec3 cabined(vec3 c) {
   c *= mix(0.3, 1.0, smoothstep(0.12, 0.6, distance(vSpot, cameraPosition)));
   return c * 1.75 * pow(max(dot(c, vec3(0.2126, 0.7152, 0.0722)), 0.002), 0.16);
 }
-vec3 thePhoto(vec2 at) {   // (at: in widths of the photograph)
-  vec2 uv = (at - uPart.xy) / uPart.zw;
-  vec2 e = smoothstep(vec2(0.0), vec2(0.03), uv) * smoothstep(vec2(0.0), vec2(0.03), 1.0 - uv);
-  return texture2D(uPhoto, vec2(uv.x, 1.0 - uv.y)).rgb * e.x * e.y;
-}
-vec3 thePhoto() { vec4 p = uFrom * vec4(vSpot, 1.0); return p.w > 0.0 ? thePhoto(p.xy / p.w) : vec3(0.0); }
-// the page lays its dark (--bg) over the photographs with "screen", which takes a little off them
-const vec3 SCREEN = 1.0 - vec3(8.0, 9.0, 15.0) / 255.0;
-// (and the Bosch chapter's picture gets dark towards its foot, uFoot: where that is, and its height)
-float theFrame() {
-  vec2 f = (gl_FragCoord.xy - uWindow.xy) / uWindow.zw;
-  vec2 a = clamp(min(f, 1.0 - f) / vec2(0.06, 0.14), 0.0, 1.0);
-  return a.x * a.y * smoothstep(0.012, 0.09, (gl_FragCoord.y - uFoot.x) / uFoot.y);
-}`;
-// surfaces turned away from the photograph's camera only ever get a smear of it
-const BODY = `vec3 across = normalize(cross(dFdx(vSpot), dFdy(vSpot)));
-      on *= mix(smoothstep(0.05, 0.4, abs(dot(across, normalize(uEye - vSpot)))), 1.0, uOn * uOn * uOn);`;
+${FRAME}`;
 const LOOK = {
-  body: 'gl_FragColor.rgb = graded(gl_FragColor.rgb);',
+  body: 'gl_FragColor.rgb = graded(gl_FragColor.rgb) * arrived();',
   // (and the headliner, faintly, in what comes in by the windscreen: there is a roof overhead)
   cabin: `gl_FragColor.rgb = cabined(gl_FragColor.rgb);
       #ifdef STANDARD
         gl_FragColor.rgb += vec3(0.05, 0.055, 0.066) * smoothstep(1.17, 1.27, vSpot.y) * smoothstep(-0.75, 0.25, vSpot.z)
           * (0.3 + 0.7 * max(0.0, -inverseTransformDirection(normal, viewMatrix).y));
       #endif
-`,
-  light: 'gl_FragColor.rgb *= reach();',
-  // (the badges' blue, as it is in the photograph)
+      gl_FragColor.rgb *= arrived();`,
+  light: 'gl_FragColor.rgb *= reach() * arrived();',
+  lamp: '',
+  // (the badges' blue)
   logo: `if (abs(vSpot.z) < 1.0) gl_FragColor.rgb = cabined(gl_FragColor.rgb); else gl_FragColor.rgb = graded(gl_FragColor.rgb);
       float blue = clamp((gl_FragColor.b - gl_FragColor.r) * 2.5, 0.0, 1.0);
       gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(gl_FragColor.r, gl_FragColor.g + 0.1 * gl_FragColor.b, 0.86 * gl_FragColor.b), blue);`,
@@ -141,9 +170,11 @@ function dress(material, shared, kind = 'body') {
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>' + HEAD)
       // (the dials' figures and the buttons' signs are small: kept crisp)
       .replace('#include <map_fragment>', kind === 'light' ? THREE.ShaderChunk.map_fragment.replace('vMapUv )', 'vMapUv, -0.8 )') : '#include <map_fragment>')
+      .replace('#include <opaque_fragment>', kind === 'body' && material.isMeshStandardMaterial
+        ? 'outgoingLight += overhead(inverseTransformDirection(normal, viewMatrix), roughnessFactor) * (diffuseColor.a < 0.9 ? 1.5 : 1.0);\n#include <opaque_fragment>' : '#include <opaque_fragment>')
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>
-      { ${LOOK[kind]} float on = uOn; vec3 photo = thePhoto(); ${BODY}
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, photo, on) * mix(1.0, theFrame(), uFrame) * SCREEN; }`);
+      { ${LOOK[kind]}
+        gl_FragColor.rgb *= mix(1.0, theFrame(), uFrame) * SCREEN; }`);
   };
   material.customProgramCacheKey = () => `drive-${kind}`;
   return material;
@@ -155,7 +186,7 @@ const OUTSIDE = [
   [0.35, 9, -3.4, 4.6, 0, 5],
   [9, 0.3, 7, 1.5, 0, 4.5, 0xcacaca],
   [5, 0.35, 0, 2.6, -7, 5],
-  // (and a wide, faint one overhead: the graphite sheen the paint has in the photograph)
+  // (and a wide, faint one overhead, for a graphite sheen on the paint)
   [5, 12, 0, 6, 1, 0.5],
   [7, 2.4, 0, 3.4, 8, 0.32],
   [2.4, 0.22, 2.2, 2.2, 7, 3, 0xcacaca],
@@ -181,28 +212,21 @@ function studio(renderer, lights, blur, dark = 0) {
   return map;
 }
 
-export function startBMWDrive({ canvas, state, model, display, photos, low = false, onFrame, onError, settle = () => Promise.resolve() }) {
+export function startBMWDrive({ canvas, state, model, display, low = false, onFrame, onError, settle = () => Promise.resolve() }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
   renderer.debug.checkShaderErrors = false;
   renderer.setClearColor(0x000000, 0);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(40, 1, 0.03, 30);
   let disposed = false, active = false, raf = 0, q = state.progress, last = 0, built = false, dirty = true;
-  let W = 1, H = 1, dpr = 1, slow = 0, fine = true, close = false;
+  let W = 1, H = 1, dpr = 1, slow = 0, fine = true, close = true;
 
   const std = (color, roughness, metalness = 0, more = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...more });
   const glow = (color, power) => new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(power), toneMapped: false });
   const picture = (c) => { const t = new THREE.CanvasTexture(c); t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t; };
-  // the photograph: its picture, which part of the whole it is, and the camera it was taken with
-  const view = (() => {
-    const v = FRONT, photo = photos.front;
-    const cam = new THREE.PerspectiveCamera(); cam.position.copy(v.at); cam.lookAt(v.to); cam.updateMatrixWorld(true);
-    // world -> (x, y) in widths of the photograph, y down
-    const m = new THREE.Matrix4().set(v.f, 0, -v.cx, 0, 0, -v.f, -v.cy, 0, 0, 0, 1, 0, 0, 0, -1, 0);
-    return { from: m.multiply(cam.matrixWorldInverse), eye: v.at, map: picture(photo.canvas), part: new THREE.Vector4(...photo.part) };
-  })();
-  const shared = { uPhoto: { value: view.map }, uFrom: { value: view.from }, uEye: { value: view.eye }, uPart: { value: view.part },
-    uOn: { value: 1 }, uFrame: { value: 0 }, uWindow: { value: new THREE.Vector4(0, 0, 1, 1) }, uFoot: { value: new THREE.Vector2(-1e5, 1) }, uTint: { value: new THREE.Vector3(1, 1, 1) } };
+  const shared = { uBeam: { value: new THREE.Vector4(3, 1, 9, 1.8) }, uFlank: { value: new THREE.Vector2(7, 0) }, uFrame: { value: 0 },
+    uWindow: { value: new THREE.Vector4(0, 0, 1, 1) }, uFoot: { value: new THREE.Vector2(-1e5, 1) }, uTint: { value: new THREE.Vector3(1, 1, 1) } };
+  const indoors = [];         // (what the floor never mirrors)
   const M = {
     paint: std(0x0c0c0c, 0.2, 0.55, { side: THREE.DoubleSide }),
     carbon: std(0x080808, 0.28, 0.3, { side: THREE.DoubleSide }),
@@ -212,10 +236,11 @@ export function startBMWDrive({ canvas, state, model, display, photos, low = fal
     tyre: std(0x050505, 0.85, 0, { side: THREE.DoubleSide }),
     caliper: std(0x7a0f0f, 0.4, 0.2),
     glass: std(0x070707, 0.28, 0.2, { transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide }),
-    halo: glow(0xddf5ff, 1), brow: glow(0xddf5ff, 0.8),
+    brow: std(0x0b0c0e, 0.22, 0.2),
   };
   const all = (kind, set) => { for (const m of Object.values(set)) { dress(m, shared, kind); m.side = THREE.DoubleSide; } return set; };
   all('body', M);
+  M.halo = glow(0xe4f3ff, 1); all('lamp', { halo: M.halo });
   // the cabin: black leather and carbon, steel, and what is lit
   const cabin = all('cabin', {
     cabin: std(0x0d0d0d, 0.6), leather: std(0x0e0e0e, 0.52), soft: std(0x0a0a0a, 0.8), gloss: std(0x0a0a0a, 0.36),
@@ -239,7 +264,7 @@ export function startBMWDrive({ canvas, state, model, display, photos, low = fal
     // farther out on the way round where the view is narrow, so the car still reads as a whole
     const out = smooth(tall ? 0.2 : 0.08, tall ? 0.5 : 0.36, t) * (1 - smooth(0.51, 0.74, t));
     const away = 1 + (tall ? 0.42 : 0.12) * out;
-    // the lens: the first photograph's, one for the way round, the second photograph's
+    // the lens: the first picture's, one for the way round, the second picture's
     const between = tall ? W * 1.02 : Math.min(H * 1.3, W * 0.8);
     const leave = smooth(0.06, tall ? 0.46 : 0.38, t), arrive = smooth(0.64, 0.92, t);
     const lens = (p, q1, q2) => mix(mix(p, q1, leave), q2, arrive);
@@ -250,8 +275,8 @@ export function startBMWDrive({ canvas, state, model, display, photos, low = fal
   }
   /* The whole move worked out once per layout, then evened out: each moment is the average of the
      ones around it, so no turn, lens change or stop has a corner in it; and the time is shared out
-     so that the picture moves at an even pace. The ends stay exactly the photographs'. */
-  const N = 480, marks = []; let way = null;
+     so that the picture moves at an even pace. The ends stay exactly the pictures'. */
+  const N = 480, marks = []; let way = null, lens = 1;
   function survey() {
     const raw = Array.from({ length: N + 1 }, (_, i) => plan(i / N));
     const even = (list, r) => list.map((_, i) => {
@@ -302,7 +327,8 @@ export function startBMWDrive({ canvas, state, model, display, photos, low = fal
     const x = clamp(u) * N, i = Math.min(N - 1, Math.floor(x)), f = x - i, a = way.soft[i], b = way.soft[i + 1];
     const v = a.map((p, c) => p + (b[c] - p) * f);
     camera.position.set(v[0], v[1], v[2]); camera.lookAt(v[3], v[4], v[5]); camera.updateMatrixWorld(true);
-    const n = camera.near, k = n / Math.exp(v[6]);
+    lens = Math.exp(v[6]);
+    const n = camera.near, k = n / lens;
     camera.projectionMatrix.makePerspective(-v[7] * k, (W - v[7]) * k, v[8] * k, -(H - v[8]) * k, n, camera.far);
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
   }
@@ -313,10 +339,11 @@ export function startBMWDrive({ canvas, state, model, display, photos, low = fal
     M.glass.opacity = mix(0.34, 0, smooth(0.6, 0.72, t));
     M.glass.visible = M.glass.opacity > 0.01; M.glass.envMapIntensity = 0.45 * scene.environmentIntensity;
     lamp.intensity = 0.7 * (1 - within);
-    // the grade, the photograph's at first
+    // the grade, a little cooler at first
     const later = smooth(0.2, 0.75, t);
     shared.uTint.value.set(mix(0.95, 1, later), 1, mix(0.94, 1, later));
-    shared.uOn.value = 1 - smooth(0.09, 0.27, t);
+    shared.uBeam.value.set(mix(3, -6, smooth(0.03, 0.34, t)), 1 - smooth(0.58, 0.74, t), mix(9, -9, smooth(0.06, 0.42, t)), mix(1.75, -3.4, smooth(0.04, 0.3, t)));
+    shared.uFlank.value.set(mix(6, -8, smooth(0.2, 0.52, t)), smooth(0.18, 0.24, t) * (1 - smooth(0.5, 0.62, t)));
     // the soft edges of the BMW chapter's frame, gone as the camera leaves. The Bosch chapter's
     // picture has none, it only gets dark at its foot, below most screens
     shared.uFrame.value = Math.max(1 - smooth(0.05, 0.16, t), smooth(0.8, 0.95, t));
@@ -324,50 +351,158 @@ export function startBMWDrive({ canvas, state, model, display, photos, low = fal
     if (t >= 0.5) shared.uWindow.value.set(-1e5, -1e5, 2e5, 2e5);
     else if (r) shared.uWindow.value.set(r.x * dpr, (H - r.y - r.height) * dpr, r.width * dpr, r.height * dpr);
     if (t < 0.5) shared.uFoot.value.set(-1e5, 1); else shared.uFoot.value.set((H - state.target.y - state.target.height) * dpr, state.target.height * dpr);
-    // the lamps' glow in the air, fullest face on; and the ground
+    // the lamps' glow, fullest face on; and the ground
     for (const g of glows) {
       const d = g.position.distanceTo(camera.position), ahead = (camera.position.z - g.position.z) / d;
-      g.material.opacity = mix(0.27, 0.62, smooth(0.05, 0.22, t)) * smooth(0.25, 0.97, ahead);
-      g.visible = g.material.opacity > 0.004;
+      // (the far one goes sooner: the car's nose comes before it)
+      const on = g.material.uniforms.uGlow; on.value = smooth(g.position.x * camera.position.x < 0 ? 0.55 : 0.1, 0.95, ahead);
+      g.visible = on.value > 0.004;
     }
-    ground.material.uniforms.uLight.value = smooth(0.08, 0.32, t) * (1 - smooth(0.62, 0.78, t));
-    ground.visible = ground.material.uniforms.uLight.value > 0.002;
+    ground.material.uniforms.uLight.value = smooth(0.06, 0.3, t);
+    ground.material.uniforms.uClear.value = 1 - smooth(0.58, 0.68, t);
+    ground.visible = t < 0.68;
     night.material.uniforms.uLight.value = smooth(0.64, 0.84, t); night.visible = t > 0.64;
   }
 
-  /* the lamps' glow */
-  const glows = (() => {
-    const c = document.createElement('canvas'); c.width = c.height = 128;
-    const g = c.getContext('2d'), r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-    for (const [k, a] of [[0, 0.5], [0.12, 0.38], [0.2, 0.29], [0.28, 0.2], [0.36, 0.125], [0.45, 0.065], [0.55, 0.026], [0.7, 0.006], [1, 0]]) r.addColorStop(k, `rgba(198,222,255,${a})`);
-    g.fillStyle = r; g.fillRect(0, 0, 128, 128);
-    const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace;
-    return [-0.63, 0.63].map((x) => {
-      const m = new THREE.Sprite(new THREE.SpriteMaterial({ map, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true, toneMapped: false }));
-      m.position.set(x, 0.69, 1.8); m.scale.set(1.1, 0.92, 1); m.renderOrder = 3; scene.add(m); return m;
-    });
+  /* the lamps: their rings, whitest in the middle of the light, and the glow they have in the lens */
+  const rings = (() => {
+    const at = [], tint = [], index = [], M1 = 96;
+    const across = [[-0.0062, 0.36, 0.62, 1], [-0.0034, 0.82, 0.94, 1], [0, 1, 1, 1], [0.0034, 0.82, 0.94, 1], [0.0062, 0.36, 0.62, 1]];
+    for (const side of [-1, 1]) for (const [cx, cy, cz, r, foot, slope] of RINGS) {
+      const first = at.length / 3, lean = Math.atan(slope);
+      for (let i = 0; i <= M1; i++) {
+        const a = (i / M1) * Math.PI * 2, down = Math.cos(a - lean), flat = down > 0.05 ? foot / down : 9;
+        const h = Math.max(0.007 - Math.abs(r - flat), 0) / 0.007, d = Math.min(r, flat) - h * h * 0.007 / 4;
+        for (const [w, ...c] of across) { at.push(side * (cx + Math.sin(a) * (d + w)), cy - Math.cos(a) * (d + w), cz + 0.0016); tint.push(...c); }
+      }
+      for (let i = 0; i < M1; i++) for (let j = 0; j < 4; j++) {
+        const v = first + i * 5 + j;
+        // (the rings end at the light above them)
+        if (at[v * 3 + 1] < 0.701 + 0.157 * (Math.abs(at[v * 3]) - 0.547)) index.push(v, v + 1, v + 5, v + 1, v + 6, v + 5);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(tint, 3)); g.setIndex(index);
+    const m = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+    all('lamp', { m });
+    const o = new THREE.Mesh(g, m); scene.add(o); return o;
   })();
-
-  /* the ground: a faint floor the car stands on, lit by the lamps ahead of it and the long light
-     above, dark beneath the car, and gone before it has an edge */
-  const ground = (() => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(26, 26), new THREE.ShaderMaterial({
-      uniforms: { uLight: { value: 0 } }, depthWrite: false, transparent: true, blending: THREE.AdditiveBlending,
-      vertexShader: 'varying vec2 g; void main() { vec4 p = modelMatrix * vec4(position, 1.0); g = p.xz; gl_Position = projectionMatrix * viewMatrix * p; }',
-      fragmentShader: `varying vec2 g; uniform float uLight;
-        float noise(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+  const glows = [-1, 1].map((side) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 1.5), new THREE.ShaderMaterial({
+      uniforms: { ...shared, uGlow: { value: 1 }, uSide: { value: side } }, depthWrite: false, depthTest: false, transparent: true, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      vertexShader: 'varying vec2 q; varying vec3 vSpot; void main() { vec4 p = modelMatrix * vec4(position, 1.0); vSpot = p.xyz; q = position.xy; gl_Position = projectionMatrix * viewMatrix * p; }',
+      fragmentShader: `varying vec2 q; varying vec3 vSpot; uniform float uGlow, uSide, uFrame; uniform vec4 uWindow; uniform vec2 uFoot;
+        ${FRAME}
+        float ring(vec2 p, float r) { return abs(length(p) - r); }
         void main() {
-          vec2 q = abs(g - vec2(0.0, -0.05)) - vec2(0.62, 1.95);
-          float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
-          float shade = smoothstep(-0.12, 1.0, d);
-          float room = exp(-dot(g * vec2(0.36, 0.27), g * vec2(0.36, 0.27)));
-          vec2 h = g - vec2(0.0, 3.3); float beam = exp(-dot(h * vec2(0.62, 0.5), h * vec2(0.62, 0.5)));
-          vec3 c = vec3(0.052, 0.055, 0.056) * room + vec3(0.049, 0.055, 0.063) * beam;
-          gl_FragColor = vec4(c * shade * uLight + (noise(gl_FragCoord.xy) - 0.5) / 255.0 * uLight, 1.0);
+          vec2 p = vec2(q.x * uSide, q.y);
+          vec2 a = p - vec2(-0.0675, -0.012), b = p - vec2(0.0625, 0.009);
+          float d1 = ring(a, 0.056), d2 = ring(b, 0.0605);
+          vec2 e = p - vec2(-0.075, 0.034), f = vec2(0.215, 0.038); float d3 = length(e - f * clamp(dot(e, f) / dot(f, f), 0.0, 1.0));
+          float near = (exp(-d1 / 0.011) + exp(-d2 / 0.011)) * smoothstep(0.012, -0.012, p.y - 0.045 - 0.157 * p.x) + 0.6 * exp(-d3 / 0.011);
+          float d = length(p * vec2(0.86, 1.0)), wide = exp(-d * d / 0.022) * 0.2 + exp(-d / 0.13) * 0.17;
+          // (gone before the edge of the chapter's picture)
+          float edge = smoothstep(1.0, 0.45, length(q / vec2(1.15, 0.75))) * smoothstep(0.262, 0.1, p.x);
+          vec3 c = vec3(0.42, 0.62, 1.0) * near * 0.34 + vec3(0.36, 0.54, 0.95) * wide;
+          gl_FragColor = vec4(c * edge * uGlow * mix(1.0, theFrame(), uFrame) * SCREEN + grain() * edge, 1.0);
+        }`,
+    }));
+    m.position.set(side * 0.63, 0.67, 1.84); m.renderOrder = 3; scene.add(m); return m;
+  });
+
+  /* the ground: a wet, dark floor. The car stands in it upside down, soft, the softer the farther
+     from it, with the long lights overhead beside it; the lamps throw a little light ahead. */
+  const mirror = new THREE.PerspectiveCamera();
+  const pool = new THREE.WebGLRenderTarget(4, 4, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, colorSpace: THREE.SRGBColorSpace });
+  // (drawn with the very same shaders as the car itself: no others to make ready)
+  pool.isXRRenderTarget = true;
+  // where the floor is wetter and where less (red), and its ripples (green): clouds that repeat
+  const clouds = (() => {
+    const n = 256, data = new Uint8Array(n * n * 4);
+    const cloud = (cells, seed) => {
+      const at = (x, y) => { const v = Math.sin((x % cells) * 127.1 + (y % cells) * 311.7 + seed) * 43758.5453; return v - Math.floor(v); };
+      return (x, y) => {
+        const u = x * cells / n, v = y * cells / n, i = Math.floor(u), j = Math.floor(v), a = smooth(0, 1, u - i), b = smooth(0, 1, v - j);
+        return mix(mix(at(i, j), at(i + 1, j), a), mix(at(i, j + 1), at(i + 1, j + 1), a), b);
+      };
+    };
+    const broad = cloud(14, 1), fine = cloud(38, 2), ripple = cloud(32, 3);
+    for (let y = 0, k = 0; y < n; y++) for (let x = 0; x < n; x++, k += 4) {
+      data[k] = 255 * smooth(0.22, 0.72, 0.65 * broad(x, y) + 0.35 * fine(x, y)); data[k + 1] = 255 * ripple(x, y); data[k + 3] = 255;
+    }
+    const t = new THREE.DataTexture(data, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
+    return t;
+  })();
+  const ground = (() => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.ShaderMaterial({
+      uniforms: { ...shared, uLight: { value: 0 }, uPool: { value: pool.texture }, uClouds: { value: clouds }, uSize: { value: new THREE.Vector2(1, 1) }, uFocal: { value: 1 }, uClear: { value: 1 } },
+      depthWrite: false, transparent: true, blending: THREE.AdditiveBlending,
+      vertexShader: 'varying vec3 vSpot; void main() { vec4 p = modelMatrix * vec4(position, 1.0); vSpot = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
+      fragmentShader: `varying vec3 vSpot; uniform float uLight, uFocal, uFrame, uClear; uniform sampler2D uPool, uClouds; uniform vec2 uSize, uFoot; uniform vec4 uBeam, uWindow;
+        ${FRAME}
+        ${OVERHEAD}
+        float dot2(vec2 v) { return dot(v, v); }
+        void main() {
+          vec2 g = vSpot.xz; vec3 i = vSpot - cameraPosition; float away = length(i); i /= away;
+          // how far the car is from here, and so how high up it is mirrored
+          vec2 q = abs(g - vec2(0.0, -0.05)) - vec2(0.8, 2.15);
+          float d = length(max(q, 0.0)), rise = d / max(0.05, length(i.xz));
+          float wet = texture2D(uClouds, g / 12.2 + 0.31).r, ripple = texture2D(uClouds, g / 1.55).g;
+          float f = 0.025 + 0.975 * pow(1.0 - min(1.0, -i.y), 5.0);
+          // the mirrored car, blurred up and down more than sideways, as on wet ground
+          float blur = uFocal * (0.009 + 0.05 * rise * mix(1.5, 0.8, wet)) / away;
+          vec2 at = vec2(1.0 - gl_FragCoord.x / uSize.x, gl_FragCoord.y / uSize.y);
+          at.y += (ripple - 0.5) * blur * 0.55 / uSize.y * 2.0;
+          vec4 c = vec4(0.0); float sum = 0.0, lod = log2(max(1.0, blur * 0.55));
+          for (int k = -2; k <= 2; k++) { float w = exp(-0.4 * float(k * k)); c += w * textureLod(uPool, at + vec2(0.0, float(k) * blur * 0.8 / uSize.y * 2.0), lod); sum += w; }
+          c /= sum;
+          vec3 mirrored = c.rgb * c.rgb * (0.6 + 0.4 * c.rgb);
+          vec3 up = lights(vSpot, reflect(i, vec3(0.0, 1.0, 0.0)), vec2(0.28)) * 0.03 * (1.0 - c.a) * exp(-dot2(g * vec2(0.17, 0.13)));
+          // and each lamp's long streak towards whoever looks
+          float streak = 0.0;
+          if (cameraPosition.z > 1.95) for (int k = 0; k < 4; k++) {
+            vec2 l = vec2((k < 2 ? 1.0 : -1.0) * (k == 0 || k == 2 ? 0.5625 : 0.6925), 1.85), t = cameraPosition.xz - l; float n = length(t); t /= n;
+            float along = dot(g - l, t) / n, off = abs(dot(g - l, vec2(-t.y, t.x)));
+            float w = 0.03 + 0.045 * along * n * 0.5, best = along - 0.64 / (0.64 + cameraPosition.y);
+            streak += exp(-off * off / (w * w)) * exp(-best * best / (best < 0.0 ? 0.09 : 0.03)) * smoothstep(0.02, 0.16, along) * smoothstep(0.35, 0.85, t.y);
+          }
+          vec3 lamps = vec3(0.30, 0.46, 0.85) * streak * 0.1 * (0.82 + 0.36 * texture2D(uClouds, g / vec2(1.9, 3.5)).g);
+          vec3 wide = (mirrored * 1.5 + lamps + up) * f * mix(0.45, 1.0, wet) * uClear;
+          // the room's light and the lamps' on the ground itself, and the car's shadow
+          float shade = smoothstep(-0.12, 1.0, length(max(abs(g - vec2(0.0, -0.05)) - vec2(0.62, 1.95), 0.0)));
+          float room = exp(-dot2(g * vec2(0.3, 0.24)));
+          vec2 h = g - vec2(0.0, 3.1); float beam = exp(-dot2(h * vec2(0.62, 0.55)));
+          vec3 lit = (vec3(0.0030, 0.0033, 0.0036) * room + vec3(0.0022, 0.0029, 0.0042) * beam) * shade * mix(1.15, 0.7, wet) * uLight;
+          vec3 o = pow(wide + lit, vec3(1.0 / 2.2));
+          // (and it ends softly above the foot of the page, where a phone's browser has its bar)
+          // (at first, above the foot of the chapter's picture, which on a phone ends before the page does)
+          float near = smoothstep(0.40, 0.24, ${(FRONT.at.y - GROUND).toFixed(5)} / max(0.1, ${FRONT.at.z.toFixed(5)} - g.y));
+          float end = smoothstep(17.0, 8.0, length(g)) * mix(smoothstep(0.0, 0.17, gl_FragCoord.y / uSize.y), near, uFrame);
+          gl_FragColor = vec4((o * end * mix(1.0, theFrame(), uFrame)) * SCREEN + grain() * end, 1.0);
         }`,
     }));
     m.rotation.x = -Math.PI / 2; m.position.y = GROUND; m.renderOrder = -1; scene.add(m); return m;
   })();
+  // The car as the floor shows it: seen from as far below the floor as the camera is above it. That
+  // camera stands on its head, so the picture is the right way round for the graphics, and is read
+  // from right to left.
+  function reflect(u) {
+    const on = ground.visible; if (!on) return;
+    const e = camera.matrixWorld.elements, m = mirror.matrix.elements;
+    for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) m[c * 4 + r] = e[c * 4 + r] * (r === 1 ? -1 : 1) * (c === 0 ? -1 : 1);
+    m[13] += 2 * GROUND;
+    mirror.matrixAutoUpdate = false; mirror.matrixWorldNeedsUpdate = true; mirror.near = camera.near; mirror.far = camera.far;
+    mirror.projectionMatrix.copy(camera.projectionMatrix); mirror.projectionMatrix.elements[8] *= -1;
+    mirror.projectionMatrixInverse.copy(mirror.projectionMatrix).invert();
+    const k = 0.5, w = Math.max(4, Math.round(W * dpr * k)), h = Math.max(4, Math.round(H * dpr * k));
+    if (pool.width !== w || pool.height !== h) pool.setSize(w, h);
+    ground.material.uniforms.uSize.value.set(W * dpr, H * dpr);
+    ground.material.uniforms.uFocal.value = lens * dpr * k;
+    const frame = shared.uFrame.value, hidden = [ground, night, ...indoors].filter((o) => o.visible);
+    shared.uFrame.value = 0; for (const o of hidden) o.visible = false;
+    renderer.setRenderTarget(pool); renderer.clear(); renderer.render(scene, mirror); renderer.setRenderTarget(null);
+    shared.uFrame.value = frame; for (const o of hidden) o.visible = true;
+  }
 
   /* the night beyond the windscreen: hardly there, but the dashboard and the pillars stand out from it */
   const night = (() => {
@@ -409,9 +544,9 @@ export function startBMWDrive({ canvas, state, model, display, photos, low = fal
   }
 
   let released = false;
-  // Close to the dashboard, where the camera slows down, a phone draws every pixel it has: the
-  // dials are as sharp as in the chapter's picture before it stops, not from the moment it takes
-  // over. (No more than four million: a large tablet has enough already.)
+  // At either end, where the camera is slow, a phone draws every pixel it has: the lamps and the
+  // dials are as sharp as in the chapters' pictures, and not from the moment these take over.
+  // (No more than four million: a large tablet has enough already.)
   function sharpness() {
     const all = devicePixelRatio || 1, usual = Math.min(all, low ? 1.75 : 2);
     if (slow) return usual * 0.7;
@@ -425,7 +560,7 @@ export function startBMWDrive({ canvas, state, model, display, photos, low = fal
     dirty = true; wake();
   }
   function approach(t) {
-    close = t > (close ? 0.7 : 0.76);
+    close = t > (close ? 0.7 : 0.76) || t < (close ? 0.12 : 0.08);
     if (Math.abs(sharpness() - dpr) > 0.01) { dpr = sharpness(); renderer.setPixelRatio(dpr); dirty = true; }
   }
   // The camera has stopped, and nothing changes any more until the chapter takes over.
@@ -441,9 +576,9 @@ export function startBMWDrive({ canvas, state, model, display, photos, low = fal
     if (!state.source || !state.target) return;
     if (!way) survey();
     const u = moment(t);
-    pose(u); light(u);
+    pose(u); light(u); reflect(u);
     renderer.render(scene, camera);
-    // What is drawn is added to the page, like the photographs are (their black is the page's
+    // What is drawn is added to the page, like the chapters' pictures are (their black is the page's
     // own dark): the colours stay, their cover is taken away.
     const gl = renderer.getContext();
     gl.colorMask(false, false, false, true); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.colorMask(true, true, true, true);
@@ -452,7 +587,7 @@ export function startBMWDrive({ canvas, state, model, display, photos, low = fal
 
   // The camera follows the scroll with a little weight, so a mouse wheel's steps don't show.
   // A jump (a link, the dial) is not followed: it is simply there.
-  let late = 0, frames = 0, speed = 0, doubt = '', judging = false, drawn = 0;
+  let late = 0, frames = 0, span = 0, speed = 0, doubt = '', judging = false, drawn = 0;
   // A device that can't keep up draws fewer pixels, once and for good. But a phone saving its
   // battery shows 30 pictures a second whatever is drawn, and keeps its sharpness. So when the
   // pictures came late, a few with nothing drawn are timed at the next rest: late as well, it is
@@ -474,8 +609,9 @@ export function startBMWDrive({ canvas, state, model, display, photos, low = fal
   function frame(now) {
     raf = 0;
     if (!active || !built || disposed) return;
-    const dt = Math.min(64, now - last || 16); last = now;
-    if (!slow) { frames++; if (dt > 30) late++; if (frames > 40) { if (late > 20) doubt ||= dpr > Math.min(devicePixelRatio || 1, low ? 1.75 : 2) ? 'close' : 'all'; frames = late = 0; } }
+    const gap = last ? now - last : 16, dt = Math.min(64, gap || 16); last = now;
+    // (over some time, not some number of pictures: the slowest device shows the fewest)
+    if (!slow) { frames++; span += gap; if (gap > 30) late++; if (span > 700 && frames > 5) { if (late > frames / 2) doubt ||= dpr > Math.min(devicePixelRatio || 1, low ? 1.75 : 2) ? 'close' : 'all'; frames = late = span = 0; } }
     // a spring that never swings: it gathers speed and lets it go again, with no jerk at either
     const goal = state.progress, w = 15, h = dt / 1000, x = q - goal, e = Math.exp(-w * h), c = (speed + w * x) * h;
     let next = goal + (x + c) * e;
@@ -487,7 +623,7 @@ export function startBMWDrive({ canvas, state, model, display, photos, low = fal
       if (dirty || !still(q) || !still(drawn)) { dirty = false; draw(q); drawn = q; }
       onFrame?.(q);
     }
-    if (q !== state.progress) raf = requestAnimationFrame(frame); else { last = 0; frames = late = 0; if (doubt) judge(); }
+    if (q !== state.progress) raf = requestAnimationFrame(frame); else { last = 0; frames = late = span = 0; if (doubt) judge(); }
   }
   function wake() { if (active && built && !raf && !disposed) raf = requestAnimationFrame(frame); }
 
@@ -515,6 +651,17 @@ export function startBMWDrive({ canvas, state, model, display, photos, low = fal
       if (points.count > 300) for (let i = 0; i < points.count; i += step) marks.push(V(0, 0, 0).fromBufferAttribute(points, i).applyMatrix4(o.matrixWorld));
     });
     scene.add(gltf.scene);
+    gltf.scene.traverse((o) => { if (o.isMesh && Object.values(cabin).includes(o.material)) indoors.push(o); });
+    // (behind the grille it is dark: there is no engine in there, and the cabin's light came through)
+    const black = new THREE.MeshBasicMaterial({ color: 0 });
+    for (const [x, y, z, w, h] of [[0, 0.45, 1.74, 0.92, 0.56], [-0.64, 0.33, 1.76, 0.36, 0.34], [0.64, 0.33, 1.76, 0.36, 0.34]]) {
+      const back = new THREE.Mesh(new THREE.PlaneGeometry(w, h), black); back.position.set(x, y, z); scene.add(back);
+    }
+    // (and beneath the car, which the floor would show)
+    for (const [w, l] of [[1.3, 3.9], [1.5, 3.3]]) {
+      const under = new THREE.Mesh(new THREE.PlaneGeometry(w, l), black); under.rotation.x = Math.PI / 2; under.position.set(0, 0.2, 0); scene.add(under);
+    }
+    indoors.push(screen);
     screenPanel();
     scene.traverse((o) => { const m = o.material; if (m?.isMeshStandardMaterial && (Object.values(cabin).includes(m) || o.parent === screen)) { m.envMap = room; m.envMapIntensity = 1.45; } });
     await settle();
@@ -535,13 +682,12 @@ export function startBMWDrive({ canvas, state, model, display, photos, low = fal
     setActive(on) { if (on === active) { if (on) wake(); return; } active = on; if (on) { if (released) resize(); dirty = true; last = 0; wake(); } else if (raf) { cancelAnimationFrame(raf); raf = 0; } },
     // its screen-size buffers given back while another scene needs the room (js/scene-idle.js)
     release() { if (active || released) return; released = true; renderer.setSize(1, 1, false); },
-    draw, scene, camera, screen, uniforms: shared, stats: () => ({ q, dpr, slow, triangles: renderer.info.render.triangles, calls: renderer.info.render.calls }),
+    draw, scene, camera, screen, indoors, uniforms: shared, stats: () => ({ q, dpr, slow, triangles: renderer.info.render.triangles, calls: renderer.info.render.calls }),
     dispose() {
       if (disposed) return; disposed = true;
       if (raf) cancelAnimationFrame(raf);
       scene.traverse((o) => { o.geometry?.dispose(); for (const m of [].concat(o.material || [])) { m.map?.dispose(); m.dispose(); } });
-      view.map.dispose();
-      scene.environment?.dispose(); renderer.dispose(); renderer.forceContextLoss();
+      pool.dispose(); clouds.dispose(); scene.environment?.dispose(); renderer.dispose(); renderer.forceContextLoss();
     },
   };
 }

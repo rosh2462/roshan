@@ -578,25 +578,24 @@
     // the title card; the four contributions, all up
     reads: [[0.385, 0.42, 0.8], [0.7, 0.79, 0.4]],
     stops: [[0.375, 0.42], [0.665, 0.79]],
-    // Measured directly off assets/bmw.jpg, in its own pixel space: the
-    // centre and size of each lit feature.
+    // Where the lamps are in assets/m4-front.webp, in its own pixel space:
+    // their centre and size (js/bmw/shoot-front.mjs prints them).
     image: { w: 2160, h: 3840 },
     // Keep the bonnet, grille and lower bumper inside the camera's feathered
     // frame. Coarse-pointer/mobile layouts retain the original width fit.
     desktopFitHeight: 1700,
     focusY: 0.45,
-    lampL: { x: 327, y: 1973, w: 313, h: 160 },
-    lampR: { x: 1768, y: 1978, w: 343, h: 163 },
-    badge: { x: 1027, y: 1902, w: 53.5, h: 32.5 },
+    lampL: { x: 317, y: 1984, w: 279, h: 145 },
+    lampR: { x: 1762, y: 1984, w: 293, h: 146 },
     // Midway between the lamps: the front of the car.
-    spot: { x: (327 + 1768) / 2, y: (1973 + 1978) / 2 },
-    // Where each contribution is pinned on the photo, and where its label
+    spot: { x: 1040, y: 1984 },
+    // Where each contribution is pinned on the picture, and where its label
     // sits relative to that pin, as a fraction of the frame.
-    underCar: 2535,   // (the photograph's row just below the bumper)
+    underCar: 2560,   // (the picture's row just below the bumper)
     pins: {
-      lamp: { x: 327, y: 1973, elbow: [-0.02, -0.21] },
-      body: { x: 1450, y: 1840, elbow: [0.1, -0.14] },
-      intake: { x: 1027, y: 2230, elbow: [0.19, 0.035] },
+      lamp: { x: 317, y: 1984, elbow: [-0.165, -0.17] },
+      body: { x: 1450, y: 1840, elbow: [0.155, -0.075] },
+      intake: { x: 1027, y: 2424, elbow: [0.3, 0.05] },
     },
     // Fully lit by here; the rest of the chapter is the story.
     revealEnd: 0.405,
@@ -612,17 +611,16 @@
       this.labelSizesDirty = true;
       put($('.lamp-lit--left'), this.lampL, 1.3);
       put($('.lamp-lit--right'), this.lampR, 1.3);
-      put($('.badge-lit'), this.badge, 1.5);
       put($('.lamp-spill--left'), this.lampL, 2.6);
       put($('.lamp-spill--right'), this.lampR, 2.6);
       // Wide, flat rings centred under the grille, on the ground.
-      put($('.ripples'), { x: 1027, y: 2230, w: 1150, h: 380 });
+      put($('.ripples'), { x: 1027, y: 2470, w: 1300, h: 330 });
       // The sweep spans the car from above the bonnet to the ground
       // beneath it; its horizontal position is the --scan property.
       const scan = $('.scan-line');
       if (scan) {
-        const [, top] = on(0, 1560);
-        const [, bottom] = on(0, 2420);
+        const [, top] = on(0, 1340);
+        const [, bottom] = on(0, 2700);
         scan.style.top = `${top}px`;
         scan.style.height = `${bottom - top}px`;
       }
@@ -641,7 +639,9 @@
       if (veil) {
         gsap.set(veil, { '--li': 0, '--lr': 9 });
         tl.to(veil, { '--li': 1, duration: 0.15, ease: 'power1.inOut' }, 0.245)
-          .to(veil, { '--lr': 140, duration: 0.14, ease: 'power1.inOut' }, 0.265);
+          .to(veil, { '--lr': 140, duration: 0.14, ease: 'power1.inOut' }, 0.265)
+          // (and what is left of the dark, gone: from here on the picture is the 3D car's own)
+          .to(veil, { '--lr': 640, duration: 0.05, ease: 'power1.in' }, 0.405);
       }
       tl.to(img, { scale: APPROACH_SCALE, duration: 0.16, ease: 'power2.out' }, 0.265);
     },
@@ -652,7 +652,6 @@
       const spillR = $('.lamp-spill--right');
       const lampL = $('.lamp-lit--left');
       const lampR = $('.lamp-lit--right');
-      const badge = $('.badge-lit');
       const scan = $('.scan-line');
       const rings = $$('.ripples i');
       const corners = $$('.hud-corner');
@@ -677,22 +676,18 @@
       const { dots, labels, leaders } = this.refs;
 
       gsap.set([spillL, spillR], { opacity: 0, scale: 0.8 });
-      gsap.set([lampL, lampR, badge, scan, caption, perf, ...Object.values(labels)], { opacity: 0 });
+      gsap.set([lampL, lampR, scan, caption, perf, ...Object.values(labels)], { opacity: 0 });
       gsap.set(Object.values(dots), { opacity: 0, scale: 0 });
       gsap.set(corners, { opacity: 0, scale: 0.4 });
 
       // The lamps come up as the beam reaches them, left a beat before the
-      // right. These only amplify the corona rings the photo already has,
-      // so they stay crisp; the faint spill lights the bodywork.
+      // right: a flash of light in the lens, which settles into the glow the
+      // picture's own lamps have.
       tl.to(spillL, { opacity: 1, scale: 1, duration: 0.1, ease: 'power2.out' }, 0.248)
         .to(lampL, { opacity: 1, duration: 0.08, ease: 'power2.out' }, 0.252)
         .to(spillR, { opacity: 1, scale: 1, duration: 0.1, ease: 'power2.out' }, 0.262)
         .to(lampR, { opacity: 1, duration: 0.08, ease: 'power2.out' }, 0.268)
-        .to([spillL, spillR], { opacity: 0.75, duration: 0.1, ease: 'power1.out' }, 0.36);
-
-      // The emblem lights from within — the photograph's own blue and
-      // white panels brightening in place, the last detail to wake.
-      tl.to(badge, { opacity: 1, duration: 0.09, ease: 'power2.out' }, 0.292);
+        .to([spillL, spillR], { opacity: 0, duration: 0.1, ease: 'power1.inOut' }, 0.335);
 
       // The slate over the establishing shot, held, then docked. It waits
       // for the car: the lamps are already on and the light is reaching the
