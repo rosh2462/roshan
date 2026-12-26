@@ -2824,7 +2824,8 @@ a:focus-visible, button:focus-visible {
 .reach-more a:hover { color: var(--accent); }
 .reach-more a i { margin-left: 3px; font-style: normal; }
 /* (on a phone the whole line would wrap, up into the horizon's light) */
-@media (max-width: 480px) { .finale-made { display: none; } }
+@media (max-width: 480px) { .finale-made, .reach-word { display: none; } }
+@media (max-width: 374px) { .reach-more li + li::before { margin: 0 9px; } }
 .finale-footer {
   position: relative;
   z-index: 1;
