@@ -74,7 +74,7 @@ const cameraAt = track(1), lookAt = track(2);
    tone mapping. */
 const HEAD = `
 uniform sampler2D uPhoto; uniform mat4 uFrom; uniform vec3 uEye; uniform vec4 uPart; uniform float uOn, uFrame;
-uniform vec4 uWindow; uniform vec3 uTint; varying vec3 vSpot;
+uniform vec4 uWindow; uniform vec2 uFoot; uniform vec3 uTint; varying vec3 vSpot;
 // The grade: the bodywork's greys take the photograph's balance, its colours keep theirs.
 vec3 graded(vec3 c) {
   float most = max(c.r, max(c.g, c.b)), least = min(c.r, min(c.g, c.b)), l = dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -103,10 +103,11 @@ vec3 thePhoto(vec2 at) {   // (at: in widths of the photograph)
 vec3 thePhoto() { vec4 p = uFrom * vec4(vSpot, 1.0); return p.w > 0.0 ? thePhoto(p.xy / p.w) : vec3(0.0); }
 // the page lays its dark (--bg) over the photographs with "screen", which takes a little off them
 const vec3 SCREEN = 1.0 - vec3(8.0, 9.0, 15.0) / 255.0;
+// (and the Bosch chapter's picture gets dark towards its foot, uFoot: where that is, and its height)
 float theFrame() {
   vec2 f = (gl_FragCoord.xy - uWindow.xy) / uWindow.zw;
   vec2 a = clamp(min(f, 1.0 - f) / vec2(0.06, 0.14), 0.0, 1.0);
-  return a.x * a.y;
+  return (a.x * a.y) * smoothstep(0.012, 0.16, (gl_FragCoord.y - uFoot.x) / uFoot.y);
 }`;
 // surfaces turned away from the photograph's camera only ever get a smear of it
 const BODY = `vec3 across = normalize(cross(dFdx(vSpot), dFdy(vSpot)));
@@ -189,7 +190,7 @@ export function startBMWDrive({ canvas, state, model, display, photos, low = fal
     return { from: m.multiply(cam.matrixWorldInverse), eye: v.at, map: picture(photo.canvas), part: new THREE.Vector4(...photo.part) };
   })();
   const shared = { uPhoto: { value: view.map }, uFrom: { value: view.from }, uEye: { value: view.eye }, uPart: { value: view.part },
-    uOn: { value: 1 }, uFrame: { value: 0 }, uWindow: { value: new THREE.Vector4(0, 0, 1, 1) }, uTint: { value: new THREE.Vector3(1, 1, 1) } };
+    uOn: { value: 1 }, uFrame: { value: 0 }, uWindow: { value: new THREE.Vector4(0, 0, 1, 1) }, uFoot: { value: new THREE.Vector2(-1e5, 1) }, uTint: { value: new THREE.Vector3(1, 1, 1) } };
   const M = {
     paint: std(0x0c0c0c, 0.2, 0.55, { side: THREE.DoubleSide }),
     carbon: std(0x080808, 0.28, 0.3, { side: THREE.DoubleSide }),
@@ -308,6 +309,7 @@ export function startBMWDrive({ canvas, state, model, display, photos, low = fal
     shared.uFrame.value = Math.max(1 - smooth(0.05, 0.16, t), smooth(0.8, 0.95, t));
     const r = t < 0.5 ? state.sourceFrame : state.targetFrame;
     if (r) shared.uWindow.value.set(r.x * dpr, (H - r.y - r.height) * dpr, r.width * dpr, r.height * dpr);
+    if (t < 0.5) shared.uFoot.value.set(-1e5, 1); else shared.uFoot.value.set((H - state.target.y - state.target.height) * dpr, state.target.height * dpr);
     // the lamps' glow in the air, fullest face on; and the ground
     for (const g of glows) {
       const d = g.position.distanceTo(camera.position), ahead = (camera.position.z - g.position.z) / d;
