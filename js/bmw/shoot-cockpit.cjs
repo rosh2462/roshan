@@ -73,13 +73,17 @@ const NEAR = [331, 1040, 560, 420];   // left, top, width, height (BOSCH_SCENE.n
     const cw = Math.min(across, nw - x) * Z, ch = Math.min(down, nh - y) * Z;
     pieces.push({ input: await sharp(await shoot(nx + x, ny + y, Z, false)).extract({ left: 0, top: 0, width: cw, height: ch }).png().toBuffer(), left: x * Z, top: y * Z });
   }
-  const near = await sharp({ create: { width: nw * Z, height: nh * Z, channels: 3, background: '#000' } }).composite(pieces).png().toBuffer();
+  const plain = await sharp({ create: { width: nw * Z, height: nh * Z, channels: 3, background: '#000' } }).composite(pieces).removeAlpha().png().toBuffer();
+  // (soft towards its edges: the two pictures' compression differs by a shade in the dark)
+  const w0 = nw * Z, h0 = nh * Z, soft = Buffer.alloc(w0 * h0), rim = 34 * Z, ease = (d) => { const t = Math.min(1, d / rim); return t * t * (3 - 2 * t); };
+  for (let y = 0; y < h0; y++) for (let x = 0; x < w0; x++) soft[y * w0 + x] = Math.round(255 * ease(Math.min(x, w0 - 1 - x)) * ease(Math.min(y, h0 - 1 - y)));
+  const near = await sharp(plain).joinChannel(soft, { raw: { width: w0, height: h0, channels: 1 } }).png().toBuffer();
   console.log(JSON.stringify({ ...where, lit: [x0, y0, w, h], near: NEAR }));
   const out = (name) => path.join(root, 'assets', name);
   await sharp(off).webp({ quality: 89, effort: 6, smartSubsample: true }).toFile(out('m4-cockpit-off@2x.webp'));
   await sharp(on).webp({ quality: 90, effort: 6, smartSubsample: true }).toFile(out('m4-cockpit-display.webp'));
-  await sharp(near).webp({ quality: 88, effort: 6, smartSubsample: true }).toFile(out('m4-cockpit-near@2x.webp'));
-  await sharp(near).resize(nw * 4, nh * 4, { kernel: 'lanczos3' }).webp({ quality: 88, effort: 6, smartSubsample: true }).toFile(out('m4-cockpit-near.webp'));
+  await sharp(near).webp({ quality: 88, alphaQuality: 90, effort: 5, smartSubsample: true }).toFile(out('m4-cockpit-near@2x.webp'));
+  await sharp(near).resize(nw * 4, nh * 4, { kernel: 'lanczos3' }).webp({ quality: 88, alphaQuality: 90, effort: 5, smartSubsample: true }).toFile(out('m4-cockpit-near.webp'));
   const lit = await sharp(off).composite([{ input: await sharp(on).resize(2 * w, 2 * h).png().toBuffer(), left: 2 * x0, top: 2 * y0 }]).png().toBuffer();
   await sharp(lit).resize(W, H).linear([1, 1, 1], [0, 0, 0]).webp({ quality: 86, effort: 6 }).toFile(out('m4-cockpit-lit.webp'));
   const smear = await sharp(off).resize(940, 34, { fit: 'fill' }).png().toBuffer();

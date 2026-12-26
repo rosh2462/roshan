@@ -38,7 +38,7 @@ five times (`MOMENTS`), each time showing on the car itself what the words besid
   are, for `BOSCH_SCENE` in `js/chapters.js`. The picture reaches past every edge of any screen, so
   there is cabin all round. It is exactly 1:2 and placed on whole pixels (`fitScale`, `photoPoint`):
   the browser would round it, and it would not lie on the 3D car. It also takes the close-up
-  (`m4-cockpit-near*`) that lies over it while the chapter leans in to the display: phones get four
+  (`m4-cockpit-near*`) that lies over it, soft at its edges, while the chapter leans in to the display: phones get four
   pixels to a unit, large or dense screens six.
 - The carbon fibre in the cabin and the signs on its buttons are worked out per pixel (`WEAVE`,
   `sign`), so they stay sharp however near the camera is.
