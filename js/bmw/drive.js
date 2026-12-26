@@ -75,7 +75,7 @@ const cameraAt = track(1), lookAt = track(2);
    surface's own shader. The pictures are used as they are, past the lighting and tone mapping. */
 const HEAD = `
 uniform sampler2D uPhoto; uniform mat4 uFrom; uniform vec3 uEye; uniform vec4 uPart; uniform float uOn, uFrame;
-uniform vec4 uWindow; uniform float uInside; uniform vec3 uTint; uniform vec2 uTone; varying vec3 vSpot;
+uniform vec4 uWindow; uniform float uInside; uniform vec3 uTint; uniform vec2 uTone, uNight; uniform float uWave; varying vec3 vSpot;
 // The grade: the car's greys take the photographs' balance and contrast, its colours keep theirs.
 vec3 graded(vec3 c) {
   float most = max(c.r, max(c.g, c.b)), least = min(c.r, min(c.g, c.b)), l = dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -84,6 +84,12 @@ vec3 graded(vec3 c) {
   vec3 tint = mix(uTint, mix(vec3(1.0), uTint, 0.4), smoothstep(0.2, 0.55, l));
   // (and what passes close by the lens, like the window's frame, falls into shadow)
   c *= mix(0.3, 1.0, smoothstep(0.15, 1.0, distance(vSpot, cameraPosition)));
+  // (inside, only the dashboard is lit, by its own display: the rest of the 3D cabin, which is not
+  // the photograph's, stays in the dark for the photograph to light)
+  float off = length((vSpot - vec3(-0.03, 0.97, 0.42)) * vec3(0.5, 1.35, 1.0));
+  // (the bodywork round the windows keeps its light until the camera is through them)
+  float shell = max(smoothstep(0.68, 0.76, abs(vSpot.x)), smoothstep(1.27, 1.33, vSpot.y));
+  c *= mix(1.0, mix(0.05, 1.0, smoothstep(0.6, 0.36, off)), mix(uNight.x, uNight.y, shell));
   return c * mix(vec3(1.0), tint, grey) * uTone.x * pow(max(l, 0.002), uTone.y - 1.0);
 }
 vec3 thePhoto(vec2 at) {   // (at: in widths of the photograph)
@@ -92,6 +98,14 @@ vec3 thePhoto(vec2 at) {   // (at: in widths of the photograph)
   return texture2D(uPhoto, vec2(uv.x, 1.0 - uv.y)).rgb * e.x * e.y;
 }
 vec3 thePhoto() { vec4 p = uFrom * vec4(vSpot, 1.0); return p.w > 0.0 ? thePhoto(p.xy / p.w) : vec3(0.0); }
+// the cockpit photograph arrives as light does: from the display outwards
+float theWave() {
+  vec4 p = uFrom * vec4(vSpot, 1.0); vec2 at = p.xy / max(p.w, 0.001) - vec2(522.0, 806.0) / 941.0;
+  // (to the console and the seats last: those stand nearer than the model's, and only fall into
+  // place as the camera does)
+  float r = length(at * vec2(0.7, 1.0)) + 0.66 * smoothstep(0.17, 0.4, at.y);
+  return p.w > 0.0 ? smoothstep(0.0, 1.0, (uWave * 1.85 - r) / 0.42) : 0.0;
+}
 // how far inside a (four-sided, upright) part of the cockpit photograph this spot is seen, in its pixels
 float within(vec4 top, vec4 bottom) {   // (left, right, y, -)
   vec4 p = uFrom * vec4(vSpot, 1.0); vec2 at = p.xy / p.w * 941.0;
@@ -125,7 +139,8 @@ const ON = {
   // (the badge's blue, as it is in both photographs)
   logo: `float blue = clamp((gl_FragColor.b - gl_FragColor.r) * 2.5, 0.0, 1.0);
       gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(gl_FragColor.r, gl_FragColor.g + 0.1 * gl_FragColor.b, 0.86 * gl_FragColor.b), blue); ${BODY}`,
-  backdrop: BEHIND,
+  // (far behind the dashboard: it only lines up with it once the camera is nearly there)
+  backdrop: `on *= smoothstep(0.35, 1.0, uOn); ${BEHIND}`,
   display: '',
   // the display's frame is the photograph's from the first
   housing: `on = uInside * smoothstep(-1.0, 1.5, within(${quad(BEZEL)}));
@@ -139,7 +154,7 @@ function dress(material, shared, kind = 'body') {
       .replace('#include <project_vertex>', '#include <project_vertex>\nvSpot = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>' + HEAD)
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>
-      { float on = uOn; vec3 photo = thePhoto(); ${GRADED[kind] ? 'gl_FragColor.rgb = graded(gl_FragColor.rgb);' : ''} ${ON[kind]}
+      { float on = mix(uOn, max(theWave(), pow(uOn, 12.0)), uInside); vec3 photo = thePhoto(); ${GRADED[kind] ? 'gl_FragColor.rgb = graded(gl_FragColor.rgb);' : ''} ${ON[kind]}
         gl_FragColor.rgb = mix(gl_FragColor.rgb, photo, on) * mix(1.0, theFrame(), uFrame) * SCREEN; }`);
   };
   material.customProgramCacheKey = () => `drive-${kind}`;
@@ -188,7 +203,7 @@ export function startBMWDrive({ canvas, state, model, display, photos, low = fal
   });
   const shared = { uPhoto: { value: views[0].map }, uFrom: { value: views[0].from }, uEye: { value: views[0].eye },
     uPart: { value: views[0].part }, uOn: { value: 1 }, uFrame: { value: 0 }, uWindow: { value: new THREE.Vector4(0, 0, 1, 1) },
-    uInside: { value: 0 }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uTone: { value: new THREE.Vector2(1, 1) } };
+    uInside: { value: 0 }, uNight: { value: new THREE.Vector2() }, uWave: { value: 0 }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uTone: { value: new THREE.Vector2(1, 1) } };
   const M = {
     paint: std(0x0c0c0c, 0.2, 0.55, { side: THREE.DoubleSide }),
     carbon: std(0x080808, 0.28, 0.3, { side: THREE.DoubleSide }),
@@ -305,6 +320,7 @@ export function startBMWDrive({ canvas, state, model, display, photos, low = fal
     const front = 1 - smooth(0.09, 0.27, t), cockpit = smooth(0.8, 0.94, t), v = views[t < 0.5 ? 0 : 1];
     shared.uPhoto.value = v.map; shared.uFrom.value = v.from; shared.uEye.value = v.eye; shared.uPart.value = v.part;
     shared.uInside.value = t < 0.5 ? 0 : 1;
+    shared.uNight.value.set(smooth(0.5, 0.68, t), smooth(0.69, 0.8, t)); shared.uWave.value = smooth(0.64, 0.985, t);
     shared.uOn.value = Math.max(front, cockpit);
     // the soft edges of the photographs' frame: gone as the camera leaves, back before it arrives
     shared.uFrame.value = Math.max(1 - smooth(0.05, 0.16, t), smooth(0.8, 0.95, t));
@@ -406,13 +422,30 @@ export function startBMWDrive({ canvas, state, model, display, photos, low = fal
 
   // The camera follows the scroll with a little weight, so a mouse wheel's steps don't show.
   // A jump (a link, the dial) is not followed: it is simply there.
-  let late = 0, frames = 0, speed = 0;
+  let late = 0, frames = 0, speed = 0, doubt = false, judging = false;
+  // A device that can't keep up draws fewer pixels, once and for good. But a phone saving its
+  // battery shows 30 pictures a second whatever is drawn, and keeps its sharpness. So when the
+  // pictures came late, a few with nothing drawn are timed at the next rest: late as well, it is
+  // the phone's own pace.
+  function judge() {
+    if (judging) return;
+    judging = true;
+    const gaps = []; let was = 0;
+    const tick = (now) => {
+      if (raf || !active || disposed) { judging = false; return; }   // (moving again: at the next rest)
+      if (was) gaps.push(now - was);
+      was = now;
+      if (gaps.length < 9) { requestAnimationFrame(tick); return; }
+      judging = doubt = false;
+      if (gaps.sort((a, b) => a - b)[4] < 26) { slow = 1; resize(); }
+    };
+    requestAnimationFrame(tick);
+  }
   function frame(now) {
     raf = 0;
     if (!active || !built || disposed) return;
     const dt = Math.min(64, now - last || 16); last = now;
-    // a device that can't keep up draws fewer pixels, once and for good
-    if (!slow && dt > 0) { frames++; if (dt > 30) late++; if (frames > 40) { if (late > 20) { slow = 1; raf = -1; resize(); raf = 0; } frames = late = 0; } }
+    if (!slow) { frames++; if (dt > 30) late++; if (frames > 40) { doubt ||= late > 20; frames = late = 0; } }
     // a spring that never swings: it gathers speed and lets it go again, with no jerk at either
     const goal = state.progress, w = 15, h = dt / 1000, x = q - goal, e = Math.exp(-w * h), c = (speed + w * x) * h;
     let next = goal + (x + c) * e;
@@ -420,7 +453,7 @@ export function startBMWDrive({ canvas, state, model, display, photos, low = fal
     if (Math.abs(x) > 0.5 || (next - goal) * x <= 0 || (Math.abs(next - goal) < 0.0004 && Math.abs(speed) < 0.02)) { next = goal; speed = 0; }
     const moved = next !== q; q = next;
     if (moved || dirty) { dirty = false; draw(q); onFrame?.(q); }
-    if (q !== state.progress) raf = requestAnimationFrame(frame); else { last = 0; frames = late = 0; }
+    if (q !== state.progress) raf = requestAnimationFrame(frame); else { last = 0; frames = late = 0; if (doubt) judge(); }
   }
   function wake() { if (active && built && !raf && !disposed) raf = requestAnimationFrame(frame); }
 

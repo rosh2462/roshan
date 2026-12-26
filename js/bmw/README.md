@@ -9,6 +9,11 @@ One camera move, on the scroll, from the BMW photograph to the Bosch display.
   camera (`FRONT`, `COCKPIT`) has to be solved again. Part of `js/lab/lab.bundle.js`:
   after a change run `node js/build-scenes.mjs` and raise the bundle's `?v=` in `index.html`
   and `js/scene-idle.js`.
+- The cockpit photograph is of a different cabin from the model's, so the two are never lit at once:
+  coming in, only the dashboard round the display is lit (`uNight`), and the photograph then spreads
+  from the display outwards, the console and the seats last (`theWave`).
+- A device that can't keep up draws fewer pixels; one that is only saving its battery (30 pictures a
+  second whatever is drawn) keeps its sharpness (`judge`).
 - The grade (`graded` in `drive.js`): the lights and surfaces are neutral, and the greys take the
   photographs' balance: the BMW's graphite has a touch of green, the cockpit is exactly neutral.
   The reds and the badge's blue are the photographs' own.
