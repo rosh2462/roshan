@@ -72,7 +72,10 @@
       const pause = (ms = 200, limit = 900, still = false) => (!idle || state.visible ? Promise.resolve()
         : still && !state.soon ? stillOr(ms, limit)
           : near || state.soon ? nextGap() : idle.quiet(ms, limit));
+      // (chapter 06 keeps its own heavy drawing out of this one's way until it is over: js/now/boot.js)
+      const settled = () => setTimeout(() => { state.drawing = false; }, 200);
       try {
+        state.drawing = true;
         window.HiWiLab = await window.HiWiLabBundle.startLab({ canvas, stage, state, pause });
         // Hold the background queue until its shaders are prepared.
         await window.HiWiLab.warm;
@@ -80,6 +83,7 @@
       } catch (err) {
         fail(err);
       }
+      settled();
       done();
     };
     window.loadScene3D().then(start).catch((err) => {

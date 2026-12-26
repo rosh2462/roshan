@@ -62,6 +62,7 @@
     // 0.6-scale canvas, so keeping the buffer costs next to nothing.
     const context = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true });
     if (!context) return false;
+    window.canScene3D?.yes?.();
     if (!context.getExtension('EXT_color_buffer_float') && !context.getExtension('EXT_color_buffer_half_float')) return false;
     gl = context;
     parallelCompile = gl.getExtension('KHR_parallel_shader_compile');

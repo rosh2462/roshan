@@ -6,7 +6,7 @@ import { createMaterials, createEnvironment, createEnvironmentNow, applyEnvironm
 import { createLighting } from './lighting.js';
 import { createCameraRig } from './camera-rig.js';
 import { createPost } from './post.js';
-import { compileInTurn } from './compile.js';
+import { compileInTurn, cardDone } from './compile.js';
 import { createGrid } from './components/grid.js';
 import { createFloor } from './components/floor.js';
 import { createWalls } from './components/walls.js';
@@ -696,6 +696,55 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
     });
     return [...textures];
   }
+  /* The first drawing of anything is slow on many graphics cards, even with its program made: the
+   * driver finishes the program and takes in the shapes only then. All in the room's first frame,
+   * that held a fast scroll for almost half a second. So everything is drawn once here, unseen and
+   * at next to no size, a few things at a time, and the card is let finish in between.
+   * (Each is drawn through a stand-in that is always "there", as most of the room isn't built yet.
+   * Computers only: phones and tablets gained nothing by it, and it cost them memory.) */
+  async function firstDrawing(current) {
+    if (live || inBits) return;
+    const stand = new THREE.Scene(), tiny = post ? new THREE.WebGLRenderTarget(8, 8, { type: THREE.HalfFloatType }) : null;
+    stand.matrixWorldAutoUpdate = false;
+    stand.fog = scene.fog; stand.environment = scene.environment;
+    const lights = [], firsts = [], others = [], seen = new Set();
+    const alone = { visible: { value: true }, frustumCulled: { value: false }, children: { value: [] }, matrixWorldAutoUpdate: { value: false } };
+    scene.updateMatrixWorld();
+    scene.traverse((o) => {
+      if (o.isLight) lights.push(Object.create(o, alone));
+      else if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.material) {
+        // (the first with each program is the slow one; the rest only bring their shapes)
+        const m = Array.isArray(o.material) ? o.material[0] : o.material;
+        const key = [renderer.properties.get(m).currentProgram?.id, m.side, m.transparent, m.blending, !!o.castShadow].join();
+        (seen.has(key) ? others : firsts).push(Object.create(o, alone));
+        seen.add(key);
+      }
+    });
+    const turns = [];
+    for (let i = 0; i < firsts.length; i += 3) turns.push(firsts.slice(i, i + 3));
+    for (let i = 0; i < others.length; i += 40) turns.push(others.slice(i, i + 40));
+    firstTurns = turns.length;
+    try {
+      for (const things of turns) {
+        if (!current()) return;
+        const before = renderer.getRenderTarget();
+        renderer.setRenderTarget(tiny);
+        try {
+          stand.children = [...lights, ...things];
+          renderer.shadowMap.needsUpdate = true;
+          renderer.render(stand, camera);
+        } finally { renderer.setRenderTarget(before); }
+        await cardDone(renderer, 400);
+        if (idle?.nextGap) await idle.nextGap();
+      }
+      if (current() && !live) { post?.render(); await cardDone(renderer, 400); }
+    } finally {
+      stand.children = [];
+      tiny?.dispose();
+      renderer.shadowMap.needsUpdate = true;   // (the shadows drawn meanwhile were not the room's)
+    }
+  }
+  let firstTurns = 0;
   let preparation = null;
   function prepare() {
     if (preparation) return preparation;
@@ -739,6 +788,11 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
         prepareLog.push({ step: 'texture', ms: Math.round(performance.now() - t0) });
       }
       prepareLog.push({ step: 'textures', programs: renderer.info.programs?.length });
+      await pause(150, 1500);
+      const t0 = performance.now();
+      try { await firstDrawing(() => !disposed && contextAvailable && generation === contextGeneration); }
+      catch (err) { console.warn('HiWi lab: first drawing skipped \u2014', err); }
+      prepareLog.push({ step: 'firstDrawing', turns: firstTurns, ms: Math.round(performance.now() - t0), programs: renderer.info.programs?.length });
       return true;
     })().catch((err) => {
       if (!disposed) console.warn('HiWi lab: shader preparation skipped —', err);

@@ -133,12 +133,13 @@ export async function startNow({ canvas, stage, state, ui, words, quest, pause =
      not what costs, so its steps are others: the fingertip leaves out what is finer than a pixel,
      then the picture comes at a steady 30 a second (the words stay at the screen's own pace), which
      looks smoother than frames that now make it and now don't. One way only, and nothing to rebuild. */
-  const gpu = (() => {
+  // (asked only when wanted: the question makes the page wait for the graphics card, up to 0.3 s)
+  const gpuName = () => {
     try {
       const gl = renderer.getContext(), e = gl.getExtension('WEBGL_debug_renderer_info');
       return String(e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
     } catch (err) { return ''; }
-  })();
+  };
   const LEVELS = coarse ? [{ samples: 2, lite: 0 }, { samples: 2, lite: 1 }, { samples: 2, lite: 2 }]
     : [{ samples: 4 }, { samples: 2 }, { samples: 0 }];
   const TOP = coarse && window.SceneWeak ? 1 : 0;   // (an earlier scene already found this phone slow)
@@ -188,6 +189,7 @@ export async function startNow({ canvas, stage, state, ui, words, quest, pause =
     clearTimeout(settling);
     settling = setTimeout(() => { resize(); if (live && !parked) render(); }, 120);
   });
+  await cardDone(renderer);   // (a new size waits for the card too)
   resize();
   const gov = { best: 1000, n: 0, buf: new Array(40).fill(0) };
   function govern(ms, now) {
@@ -301,5 +303,5 @@ export async function startNow({ canvas, stage, state, ui, words, quest, pause =
   fit(); ro.observe(stage);
   render(); mark('ready');
   live = true;
-  return { wake, fit, render, renderer, view, stats: () => ({ frameMs: gov.m, dpr: baseDpr, level: Z.level, samples: lv().samples, gpu, programs: renderer.info.programs.length }) };
+  return { wake, fit, render, renderer, view, stats: () => ({ frameMs: gov.m, dpr: baseDpr, level: Z.level, samples: lv().samples, gpu: gpuName(), programs: renderer.info.programs.length }) };
 }

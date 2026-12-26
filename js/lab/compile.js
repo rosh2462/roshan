@@ -38,14 +38,15 @@ export async function compileInTurn(renderer, { objects, camera, lights = null, 
 /* The reflection map of a small scene (three's PMREMGenerator.fromScene), without the wait.
  * Its programs used to be made in the middle of drawing it, which held a slow phone for a fifth of
  * a second. Where the browser can, they are made in the background first, for the same kind of
- * target, and the drawing then finds them ready. The map is the same either way. (Phones and
- * tablets only: on computers it gained nothing, and now and then cost a longer frame elsewhere.)
+ * target, and the drawing then finds them ready. The map is the same either way. Before the drawing
+ * asks about them, the graphics card is given time to finish what it has: any question put to it
+ * while it is busy holds the page until it is done.
  * (_setSize, _allocateTargets and _blurMaterial are three's own, r170: without them it is simply
  * drawn as before.) */
 export async function bakeEnvironment(renderer, scene, sigma) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const spare = [];
-  if (matchMedia('(pointer: coarse)').matches && renderer.extensions.has('KHR_parallel_shader_compile') && pmrem._allocateTargets && pmrem._setSize) {
+  if (renderer.extensions.has('KHR_parallel_shader_compile') && pmrem._allocateTargets && pmrem._setSize) {
     try {
       pmrem._setSize(256);
       const target = pmrem._allocateTargets(); spare.push(target);
@@ -62,7 +63,7 @@ export async function bakeEnvironment(renderer, scene, sigma) {
       } finally { renderer.setRenderTarget(before); renderer.toneMapping = tone; }
       // (never held up by it: a context lost meanwhile might not answer)
       await Promise.race([ready, new Promise((resolve) => setTimeout(resolve, 1500))]);
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      await cardDone(renderer, 1500);
     } catch (error) { /* then it is drawn as before */ }
   }
   const { texture } = pmrem.fromScene(scene, sigma);

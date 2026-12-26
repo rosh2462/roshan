@@ -21,8 +21,10 @@
 }
 /* The single fixed field travels from the opening into the native BMW scene.
    It has no hit surface, scroll pin, or influence on the chapter's lighting. */
-.hero-particle-journey { position: fixed; inset: 0; z-index: 6; pointer-events: none; overflow: hidden; }
-.hero-particle-journey.is-bmw-entry { position: absolute; z-index: 4; }
+/* (100vw: the width it has inside the BMW scene, so its picture is not made again, 15 px wider,
+   under the first scroll) */
+.hero-particle-journey { position: fixed; inset: 0 auto 0 0; width: 100vw; z-index: 6; pointer-events: none; overflow: hidden; }
+.hero-particle-journey.is-bmw-entry { position: absolute; inset: 0; width: auto; z-index: 4; }
 /* Entry only: below the sharp intro and chapter copy, above the scene.
    JS leaves this invisible at homepage progress zero and retires it as the
    original headlight illumination takes over. The native smoke is untouched. */

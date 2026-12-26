@@ -189,7 +189,14 @@
         // (they used to go on after two frames whatever the visitor was doing, so the city was built
         // in the middle of someone's first swipes through the chapters above it). A `heavy` one waits
         // longer for it; if every step did, someone who never stops would find the chapter unready.
-        const pause = (heavy) => window.SceneIdle.pauseUntil(close, 120, heavy ? 600 : 200);
+        const step = (heavy) => window.SceneIdle.pauseUntil(close, 120, heavy ? 600 : 200);
+        // A heavy one also lets chapter 04's room finish its own first drawing. In a fast scroll the two
+        // met on the graphics card, and the page stood still for up to half a second. (Never when the
+        // visitor is already here, and never for long.)
+        const pause = async (heavy) => {
+          for (const until = performance.now() + 1500; heavy && window.HiWiLabState?.drawing && !state.visible && performance.now() < until;) await new Promise((r) => setTimeout(r, 40));
+          return step(heavy);
+        };
         const quest = await model;
         api = await bundle.startNow({ canvas, stage, state, ui, words, quest, pause });
         window.NowScene = api;
