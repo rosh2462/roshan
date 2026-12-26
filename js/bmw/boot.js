@@ -190,7 +190,8 @@
     const out = 1 - smooth(.004, .03, t), into = smooth(.972, .996, t);
     style(source, 'opacity', out.toFixed(3));
     style(target, 'opacity', into.toFixed(3));
-    style(canvas, 'opacity', (1 - Math.max(out, into)).toFixed(3));
+    // (the canvas lies under them and stays: faded as well, the picture would dip in between)
+    style(canvas, 'opacity', out < 1 && into < 1 ? '1' : '0');
     style(source, 'visibility', out > 0 ? 'inherit' : 'hidden');
     style(target, 'visibility', into > 0 ? 'inherit' : 'hidden');
   }

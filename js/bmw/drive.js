@@ -75,7 +75,17 @@ const cameraAt = track(1), lookAt = track(2);
    surface's own shader. The pictures are used as they are, past the lighting and tone mapping. */
 const HEAD = `
 uniform sampler2D uPhoto; uniform mat4 uFrom; uniform vec3 uEye; uniform vec4 uPart; uniform float uOn, uFrame;
-uniform vec4 uWindow; uniform float uInside; varying vec3 vSpot;
+uniform vec4 uWindow; uniform float uInside; uniform vec3 uTint; uniform vec2 uTone; varying vec3 vSpot;
+// The grade: the car's greys take the photographs' balance and contrast, its colours keep theirs.
+vec3 graded(vec3 c) {
+  float most = max(c.r, max(c.g, c.b)), least = min(c.r, min(c.g, c.b)), l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  float grey = 1.0 - smoothstep(0.25, 0.6, (most - least) / max(most, 0.004));
+  // (less of it in the highlights, as in the photograph)
+  vec3 tint = mix(uTint, mix(vec3(1.0), uTint, 0.4), smoothstep(0.2, 0.55, l));
+  // (and what passes close by the lens, like the window's frame, falls into shadow)
+  c *= mix(0.3, 1.0, smoothstep(0.15, 1.0, distance(vSpot, cameraPosition)));
+  return c * mix(vec3(1.0), tint, grey) * uTone.x * pow(max(l, 0.002), uTone.y - 1.0);
+}
 vec3 thePhoto(vec2 at) {   // (at: in widths of the photograph)
   vec2 uv = (at - uPart.xy) / uPart.zw;
   vec2 e = smoothstep(vec2(0.0), vec2(0.03), uv) * smoothstep(vec2(0.0), vec2(0.03), 1.0 - uv);
@@ -88,6 +98,8 @@ float within(vec4 top, vec4 bottom) {   // (left, right, y, -)
   vec4 e = mix(top, bottom, (at.y - top.z) / (bottom.z - top.z));
   return p.w > 0.0 ? min(min(at.x - e.x, e.y - at.x), min(at.y - top.z, bottom.z - at.y)) : -99.0;
 }
+// the page lays its dark (--bg) over the photographs with "screen", which takes a little off them
+const vec3 SCREEN = 1.0 - vec3(8.0, 9.0, 15.0) / 255.0;
 float theFrame() {
   vec2 f = (gl_FragCoord.xy - uWindow.xy) / uWindow.zw;
   vec2 a = clamp(min(f, 1.0 - f) / vec2(0.06, 0.14), 0.0, 1.0);
@@ -110,12 +122,16 @@ const ON = {
   body: BODY,
   // (the red light is the dashboard's: on the seats' edges it looked like lamps)
   seat: `gl_FragColor.r = min(gl_FragColor.r, gl_FragColor.b * 1.1); ${BODY}`,
+  // (the badge's blue, as it is in both photographs)
+  logo: `float blue = clamp((gl_FragColor.b - gl_FragColor.r) * 2.5, 0.0, 1.0);
+      gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(gl_FragColor.r, gl_FragColor.g + 0.1 * gl_FragColor.b, 0.86 * gl_FragColor.b), blue); ${BODY}`,
   backdrop: BEHIND,
   display: '',
   // the display's frame is the photograph's from the first
   housing: `on = uInside * smoothstep(-1.0, 1.5, within(${quad(BEZEL)}));
       gl_FragColor.a = max(on, uOn * uOn * uOn); on = max(on, uOn);`,
 };
+const GRADED = { body: true, seat: true, logo: true };
 function dress(material, shared, kind = 'body') {
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, shared);
@@ -123,8 +139,8 @@ function dress(material, shared, kind = 'body') {
       .replace('#include <project_vertex>', '#include <project_vertex>\nvSpot = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>' + HEAD)
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>
-      { float on = uOn; vec3 photo = thePhoto(); ${ON[kind]}
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, photo, on) * mix(1.0, theFrame(), uFrame); }`);
+      { float on = uOn; vec3 photo = thePhoto(); ${GRADED[kind] ? 'gl_FragColor.rgb = graded(gl_FragColor.rgb);' : ''} ${ON[kind]}
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, photo, on) * mix(1.0, theFrame(), uFrame) * SCREEN; }`);
   };
   material.customProgramCacheKey = () => `drive-${kind}`;
   return material;
@@ -133,15 +149,18 @@ function dress(material, shared, kind = 'body') {
 /* the studio: darkness with a few long lights, which slide along the bodywork as the camera goes */
 function studio(renderer) {
   const room = new THREE.Scene();
-  const light = (w, h, x, y, z, power, color = 0xdfe9ff) => {
+  const light = (w, h, x, y, z, power, color = 0xe8e8e8) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(power), side: THREE.DoubleSide }));
     m.position.set(x, y, z); m.lookAt(0, 0, 0); room.add(m);
   };
   light(0.7, 11, 2.6, 5, 0, 9);
   light(0.35, 9, -3.4, 4.6, 0, 5);
-  light(9, 0.3, 7, 1.5, 0, 4.5, 0xa9cfff);
+  light(9, 0.3, 7, 1.5, 0, 4.5, 0xcacaca);
   light(5, 0.35, 0, 2.6, -7, 5);
-  light(2.4, 0.22, 2.2, 2.2, 7, 3, 0xa9cfff);
+  // (and a wide, faint one overhead: the graphite sheen the paint has in the photograph)
+  light(5, 12, 0, 6, 1, 0.5);
+  light(7, 2.4, 0, 3.4, 8, 0.32);
+  light(2.4, 0.22, 2.2, 2.2, 7, 3, 0xcacaca);
   const pm = new THREE.PMREMGenerator(renderer), map = pm.fromScene(room, 0.012).texture;
   pm.dispose();
   room.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
@@ -169,28 +188,28 @@ export function startBMWDrive({ canvas, state, model, display, photos, low = fal
   });
   const shared = { uPhoto: { value: views[0].map }, uFrom: { value: views[0].from }, uEye: { value: views[0].eye },
     uPart: { value: views[0].part }, uOn: { value: 1 }, uFrame: { value: 0 }, uWindow: { value: new THREE.Vector4(0, 0, 1, 1) },
-    uInside: { value: 0 } };
+    uInside: { value: 0 }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uTone: { value: new THREE.Vector2(1, 1) } };
   const M = {
-    paint: std(0x0a0c10, 0.2, 0.55, { side: THREE.DoubleSide }),
-    carbon: std(0x07080a, 0.28, 0.3, { side: THREE.DoubleSide }),
-    trim: std(0x060709, 0.5, 0.1, { side: THREE.DoubleSide }),
-    metal: std(0x8d949e, 0.26, 1, { side: THREE.DoubleSide }),
-    rim: std(0x16181d, 0.3, 0.8, { side: THREE.DoubleSide }),
-    tyre: std(0x050506, 0.85, 0, { side: THREE.DoubleSide }),
-    caliper: std(0x6e0b0a, 0.4, 0.2),
-    cabin: std(0x0e0f12, 0.62, 0, { side: THREE.DoubleSide }),
-    seat: std(0x0b0c0f, 0.55, 0, { side: THREE.DoubleSide }),
-    marks: std(0x2a2d33, 0.5, 0, { side: THREE.DoubleSide }),
-    glass: std(0x05070a, 0.04, 0.2, { transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide }),
-    halo: glow(0xb4dcff, 1.5), brow: glow(0xb4dcff, 1.5),
-    screen: std(0x020203, 0.3),
+    paint: std(0x0c0c0c, 0.2, 0.55, { side: THREE.DoubleSide }),
+    carbon: std(0x080808, 0.28, 0.3, { side: THREE.DoubleSide }),
+    trim: std(0x070707, 0.5, 0.1, { side: THREE.DoubleSide }),
+    metal: std(0x939393, 0.26, 1, { side: THREE.DoubleSide }),
+    rim: std(0x181818, 0.3, 0.8, { side: THREE.DoubleSide }),
+    tyre: std(0x050505, 0.85, 0, { side: THREE.DoubleSide }),
+    caliper: std(0x7a0f0f, 0.4, 0.2),
+    cabin: std(0x0f0f0f, 0.5, 0, { side: THREE.DoubleSide }),
+    seat: std(0x0c0c0c, 0.55, 0, { side: THREE.DoubleSide }),
+    marks: std(0x2d2d2d, 0.5, 0, { side: THREE.DoubleSide }),
+    glass: std(0x070707, 0.28, 0.2, { transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide }),
+    halo: glow(0xddf5ff, 1), brow: glow(0xddf5ff, 0.8),
+    screen: std(0x020202, 0.3),
   };
   for (const m of Object.values(M)) dress(m, shared, m === M.seat ? 'seat' : 'body');
-  const lamp = new THREE.PointLight(0xa9d4ff, 0, 3, 2); lamp.position.set(0, 0.55, 2.7);
+  const lamp = new THREE.PointLight(0xe9f2ff, 0, 3, 2); lamp.position.set(0, 0.55, 2.7);
   // the cabin's own light: the display, and the red strips low at the sides
-  const glowing = new THREE.PointLight(0xff4a3c, 0, 1.2, 1.8); glowing.position.set(-0.03, 1.0, 0.2);
-  const strip = new THREE.PointLight(0xff2a1e, 0, 1.1, 2); strip.position.set(-0.05, 0.55, 0.1);
-  const above = new THREE.HemisphereLight(0xc4d2ea, 0x14161c, 0);
+  const glowing = new THREE.PointLight(0xff5c4c, 0, 1.2, 1.8); glowing.position.set(-0.03, 1.02, -0.02);
+  const strip = new THREE.PointLight(0xd42121, 0, 1.1, 2); strip.position.set(-0.05, 0.55, 0.1);
+  const above = new THREE.HemisphereLight(0xd2d2d2, 0x161616, 0);
   scene.add(lamp, glowing, strip, above);
 
   const at = V(0, 0, 0), to = V(0, 0, 0);
@@ -272,11 +291,16 @@ export function startBMWDrive({ canvas, state, model, display, photos, low = fal
   function light(t) {
     const outside = smooth(0.05, 0.3, t), inside = smooth(0.6, 0.82, t);
     scene.environmentIntensity = mix(mix(0.6, 3.6, outside), 1.1, inside);
-    scene.environmentRotation.y = mix(-0.5, 0.45, smooth(0.0, 0.72, t));
+    scene.environmentRotation.y = M.cabin.envMapRotation.y = M.glass.envMapRotation.y = mix(-0.5, 0.45, smooth(0.0, 0.72, t));
     M.glass.opacity = mix(0.34, 0, smooth(0.6, 0.72, t));
-    M.glass.visible = M.glass.opacity > 0.01;
+    M.glass.visible = M.glass.opacity > 0.01; M.glass.envMapIntensity = 0.45 * scene.environmentIntensity;
     lamp.intensity = 0.7 * (1 - inside);
-    glowing.intensity = 0.1 * inside; strip.intensity = 0.13 * inside; above.intensity = 1.7 * inside;
+    glowing.intensity = 0.07 * inside; strip.intensity = 0.05 * inside; above.intensity = 0.9 * inside;
+    M.cabin.envMapIntensity = mix(scene.environmentIntensity, 1.15, inside);
+    // the grade, from the first photograph's to the second's
+    const later = smooth(0.2, 0.75, t);
+    shared.uTint.value.set(mix(0.95, 1, later), 1, mix(0.94, 1, later));
+    shared.uTone.value.set(mix(1, 1.5, inside), mix(1, 1.25, inside));
     // the photographs
     const front = 1 - smooth(0.09, 0.27, t), cockpit = smooth(0.8, 0.94, t), v = views[t < 0.5 ? 0 : 1];
     shared.uPhoto.value = v.map; shared.uFrom.value = v.from; shared.uEye.value = v.eye; shared.uPart.value = v.part;
@@ -332,7 +356,7 @@ export function startBMWDrive({ canvas, state, model, display, photos, low = fal
           float shade = smoothstep(-0.12, 1.0, d);
           float room = exp(-dot(g * vec2(0.36, 0.27), g * vec2(0.36, 0.27)));
           vec2 h = g - vec2(0.0, 3.3); float beam = exp(-dot(h * vec2(0.62, 0.5), h * vec2(0.62, 0.5)));
-          vec3 c = vec3(0.046, 0.054, 0.072) * room + vec3(0.034, 0.056, 0.09) * beam;
+          vec3 c = vec3(0.052, 0.055, 0.056) * room + vec3(0.049, 0.055, 0.063) * beam;
           gl_FragColor = vec4(c * shade * uLight + (noise(gl_FragCoord.xy) - 0.5) / 255.0 * uLight, 1.0);
         }`,
     }));
@@ -356,7 +380,7 @@ export function startBMWDrive({ canvas, state, model, display, photos, low = fal
     // its housing, a little larger, just behind it
     const back = g.clone(), e = back.attributes.position;
     HOUSING.forEach((p, i) => { const v = corner(p).addScaledVector(forward, 0.004); e.setXYZ(i, v.x, v.y, v.z); });
-    scene.add(new THREE.Mesh(back, dress(new THREE.MeshBasicMaterial({ color: 0x050506, side: THREE.DoubleSide, transparent: true }), shared, 'housing')));
+    scene.add(new THREE.Mesh(back, dress(new THREE.MeshBasicMaterial({ color: 0x050505, side: THREE.DoubleSide, transparent: true }), shared, 'housing')));
   }
 
   let released = false;
@@ -401,7 +425,7 @@ export function startBMWDrive({ canvas, state, model, display, photos, low = fal
   function wake() { if (active && built && !raf && !disposed) raf = requestAnimationFrame(frame); }
 
   const ready = (async () => {
-    scene.environment = studio(renderer);
+    scene.environment = M.cabin.envMap = M.glass.envMap = studio(renderer);
     await settle();
     const gltf = await new Promise((res, rej) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parse(model, '', res, rej));
     if (disposed) return;
@@ -410,7 +434,7 @@ export function startBMWDrive({ canvas, state, model, display, photos, low = fal
     gltf.scene.traverse((o) => {
       if (!o.isMesh) return;
       const kind = [o.name, o.parent?.name].find((n) => n === 'logo' || M[n]);
-      if (kind === 'logo') o.material = dress(std(0xffffff, 0.35, 0, { map: o.material.map }), shared);
+      if (kind === 'logo') o.material = dress(std(0xffffff, 0.35, 0, { map: o.material.map }), shared, 'logo');
       else o.material = M[kind] || M.trim;
       if (kind === 'glass') o.renderOrder = 2;
       const points = o.geometry.attributes.position, step = Math.max(1, Math.floor(points.count / 14));
@@ -440,7 +464,7 @@ export function startBMWDrive({ canvas, state, model, display, photos, low = fal
     setActive(on) { if (on === active) { if (on) wake(); return; } active = on; if (on) { if (released) resize(); dirty = true; last = 0; wake(); } else if (raf) { cancelAnimationFrame(raf); raf = 0; } },
     // its screen-size buffers given back while another scene needs the room (js/scene-idle.js)
     release() { if (active || released) return; released = true; renderer.setSize(1, 1, false); },
-    draw, scene, camera, stats: () => ({ q, dpr, slow, triangles: renderer.info.render.triangles, calls: renderer.info.render.calls }),
+    draw, scene, camera, uniforms: shared, stats: () => ({ q, dpr, slow, triangles: renderer.info.render.triangles, calls: renderer.info.render.calls }),
     dispose() {
       if (disposed) return; disposed = true;
       if (raf) cancelAnimationFrame(raf);
