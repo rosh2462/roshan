@@ -1,14 +1,15 @@
 /* BMW -> Bosch: one camera move round the car and in to its display, in 3D (js/bmw/drive.js),
- * from the BMW chapter's picture to the Bosch chapter's. This decides when it is made ready and
- * shown, and exchanges it for the chapters' own pictures at either end, where they are the same. Without it (no WebGL 2, reduced motion, opened from disk, a
- * failed download) the chapters' own photo move plays. */
+ * from the BMW chapter's picture to the Bosch chapter's, with the lines about the work on the way.
+ * This decides when it is made ready and shown, sets the lines, and exchanges it for the chapters'
+ * own pictures at either end, where they are the same. Without it (no WebGL 2, reduced motion,
+ * opened from disk, a failed download) the chapters play on their own (js/chapters.js). */
 (() => {
   const root = document.documentElement;
   const bmw = document.getElementById('bmw-chapter');
   const bosch = document.getElementById('chapter-bosch');
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   if (!bmw || !bosch || motion.matches || !window.BMWDriveLength) return;
-  const carURL = new URL('../../assets/bmw-drive/car.glb?v=4', document.currentScript.src).href;
+  const carURL = new URL('../../assets/bmw-drive/car.glb?v=5', document.currentScript.src).href;
   const displayURL = new URL('../../assets/bmw-drive/display.webp?v=1', document.currentScript.src).href;
   const clamp = (x) => Math.min(1, Math.max(0, x));
   const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -22,8 +23,8 @@
   let sourceFrame, targetFrame, targetVeil;
   let layoutKey = '', deferEntry = false, fadeUntil = 0;
   // A late entry crossfades over the native scenes instead of being skipped,
-  // as long as the camera has not gone far round the car.
-  const LATE_ENTRY_LIMIT = .4, LATE_FADE_MS = 350;
+  // as long as the camera is not on its way into the car already.
+  const LATE_ENTRY_LIMIT = .8, LATE_FADE_MS = 450;
   // A little way into the BMW chapter, preparation stops waiting for scroll
   // pauses and takes the gaps between frames instead: a visitor scrolling
   // straight through would arrive first. (Not from the very first pixel: the
@@ -31,7 +32,7 @@
   const near = () => {
     const a = bmw._sceneRange;
     return Boolean(a && state.end > 0 && window.SceneKit
-      && window.SceneKit.scrollPosition() > a.start + (state.start - a.start) * .15);
+      && window.SceneKit.scrollPosition() > a.start + (state.start - a.start) * .18);
   };
   const style = (node, key, value) => {
     if (node.style[key] !== value) node.style[key] = value;
@@ -40,7 +41,8 @@
   function ranges() {
     const a = bmw._sceneRange, b = bosch._sceneRange;
     if (!a || !b) return false;
-    state.start = a.start + (a.end - a.start) * (a._unmap ? a._unmap(0.87) : 0.87);
+    const from = window.BMWDriveFrom;
+    state.start = a.start + (a.end - a.start) * (a._unmap ? a._unmap(from) : from);
     state.end = b.start + (b.end - b.start) * (b._unmap ? b._unmap(0.22) : 0.22);
     return state.end > state.start;
   }
@@ -75,6 +77,7 @@
     loads++;   // (a load still under way was for the canvas that is gone)
     state.ready = false;
     clear();
+    window.SoftStops?.refresh();
     experience?.dispose();
     layer?.remove();
     experience = layer = null;
@@ -142,23 +145,58 @@
     sourceFrame.querySelectorAll('.lamp-spill,.lamp-lit').forEach((el) => el.remove());
     sourceVeil.remove();
     targetVeil.style.setProperty('--rr', '100%');
+    targetFrame.querySelector('.cabin-near')?.remove();
     // the display is already on: it has been in sight through the windows
     targetFrame.querySelectorAll('.screen-on').forEach((el) => { el.style.opacity = '1'; el.style.visibility = 'inherit'; });
     if (experience) paint(experience.shown);
     experience?.resize();
   }
 
+  // The lines about the work: each comes, stays and goes in its own stretch of the way
+  // (`moments`, js/bmw/drive.js), its words a little after one another.
+  let lines = null, dock = null;
+  function makeWords(holder) {
+    dock = bmw.querySelector('.slate-dock').cloneNode(true);
+    const moments = bmw.querySelector('.moments').cloneNode(true);
+    for (const el of [dock, ...moments.querySelectorAll('.moment > *')]) el.removeAttribute('style');
+    dock.style.opacity = '1';
+    holder.append(dock, moments);
+    lines = [...moments.querySelectorAll('.moment')].map((el) => ({ el, words: [...el.children] }));
+  }
+  function speak(u) {
+    lines.forEach(({ el, words }, i) => {
+      const [from, to] = experience.moments[i], long = to - from, shown = u > from && u < to;
+      style(el, 'visibility', shown ? 'inherit' : 'hidden');
+      if (!shown) return;
+      words.forEach((word, k) => {
+        const a = from + long * (.02 + .055 * k), come = smooth(a, a + long * .2, u), go = smooth(to - long * .2, to - long * .02, u);
+        style(word, 'opacity', (come * (1 - go)).toFixed(3));
+        style(word, 'transform', `translate3d(0, ${((1 - come) * 26 - go * 16).toFixed(2)}px, 0)`);
+      });
+    });
+    style(dock, 'opacity', (1 - smooth(.985, .994, u)).toFixed(3));
+  }
+  // Where each line is fully up, in pixels of the page (js/stops.js).
+  window.BMWDriveStops = () => {
+    if (!state.ready || failed || !ranges()) return null;
+    const y = (u) => state.start + (state.end - state.start) * experience.when(u);
+    return { from: state.start, to: state.end, zones: experience.moments.map(([from, to]) => [y(from + (to - from) * .34), y(to - (to - from) * .24)]) };
+  };
+
   // The chapters' own pictures, only at the very ends: they are of this same 3D car, seen from
   // the same place, so nothing is seen to change.
   function paint(t) {
-    const out = 1 - smooth(.004, .03, t), into = smooth(.972, .996, t);
+    if (!experience?.moments) return;
+    const u = experience.place;
+    speak(u);
+    const out = 1 - smooth(.002, .018, u), into = smooth(.9925, .998, u);
     style(source, 'opacity', out.toFixed(3));
     // (there a little ahead of time, as good as invisible, so that it is drawn when it is needed)
-    style(target, 'opacity', Math.max(into, t > .85 ? .002 : 0).toFixed(3));
+    style(target, 'opacity', Math.max(into, u > .9 ? .002 : 0).toFixed(3));
     // (the canvas lies under them and stays: faded as well, the picture would dip in between)
     style(canvas, 'opacity', out < 1 && into < 1 ? '1' : '0');
     style(source, 'visibility', out > 0 ? 'inherit' : 'hidden');
-    style(target, 'visibility', t > .85 ? 'inherit' : 'hidden');
+    style(target, 'visibility', u > .9 ? 'inherit' : 'hidden');
   }
 
   // The Bosch chapter's picture is large, and a browser unpacks a picture where it is first shown:
@@ -227,7 +265,9 @@
       source = document.createElement('div'); source.className = 'bmw-drive__source';
       target = document.createElement('div'); target.className = 'bmw-drive__target';
       canvas = document.createElement('canvas'); canvas.className = 'bmw-drive__canvas';
-      layer.append(canvas, source, target); document.body.append(layer);
+      const words = document.createElement('div'); words.className = 'bmw-drive__words scene-story scene-story--bmw';
+      makeWords(words);
+      layer.append(canvas, source, target, words); document.body.append(layer);
       layout(true);
       await pause();
       experience = bundle.startBMWDrive({ canvas, state, model, display: shown,
@@ -250,6 +290,7 @@
       deferEntry = p >= LATE_ENTRY_LIMIT && p < .98;
       state.ready = true;
       sync();
+      window.SoftStops?.refresh();
       await pause();
       if (mine === loads) unpack();
     } catch (error) { if (mine === loads) fallback(error); }

@@ -588,10 +588,6 @@ html.is-player-open .dial-tap { pointer-events: none; }
 /* ---- living with the rest of the page ---- */
 html.is-player-open .dial,
 html.is-player-open .site-mark { opacity: 0 !important; visibility: hidden !important; }
-@media (min-width: 721px) {
-  /* The BMW viewport's corner bracket clears the knob. */
-  .scene-story--bmw { --hud-bottom: max(9vh, 100px); }
-}
 @media (max-width: 720px), (max-height: 600px) {
   :root { --dial-lane: 96px; --dial-floor: 112px; }
   /* A small screen has the page right behind the chips: darker there. */
@@ -604,9 +600,6 @@ html.is-player-open .site-mark { opacity: 0 !important; visibility: hidden !impo
   .has-story .story--contact .story-stage { padding-bottom: var(--dial-floor); }
   /* No top bar any more: chapters land flush, their own padding clears the mark. */
   #work, #education, #contact { scroll-margin-top: 0; }
-}
-@media (max-width: 720px) {
-  .callout--perf { padding-right: var(--dial-lane); }
 }
 
 /* ---- without scripts: the chapter links as a plain row ---- */

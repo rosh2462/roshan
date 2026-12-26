@@ -38,6 +38,9 @@
       const y = (t) => range.start + (range._unmap ? range._unmap(t) : t) * (range.end - range.start);
       for (const [a, b] of list) out.push([y(a), y(b)]);
     }
+    // (round the car the lines have places of their own: js/bmw/boot.js)
+    const drive = window.BMWDriveStops?.();
+    if (drive) out.splice(0, out.length, ...out.filter(([a]) => a < drive.from || a > drive.to), ...drive.zones);
     if (compact.matches) {
       for (const sel of FLOWING) {
         const els = sel.map((q) => document.querySelector(q)).filter(Boolean);
@@ -94,22 +97,29 @@
   /* ---- mouse and trackpad: the last stretch of a scroll ---- */
   const busy = () => document.hidden || /\bis-(player|quick|court)-open\b/.test(root.className)
     || (window.SiteDial && window.SiteDial.state.owner !== 'page');
-  let from = null, last = 0, dir = 0, byHand = false, timer = 0, frame = 0;
+  let from = null, last = 0, dir = 0, byHand = false, timer = 0, frame = 0, look = 0;
   function cancel() {
     if (frame) cancelAnimationFrame(frame);
     frame = 0;
     clearTimeout(timer);
+    cancelAnimationFrame(look);
     from = null;
   }
   function glide(to) {
-    const start = scrollY, gap = to - start, ms = Math.min(1100, 450 + Math.abs(gap) * 0.9), t0 = performance.now();
+    // (from where the page is when it sets off, which on a busy one is a moment later)
+    let start = null, gap, ms, t0;
     const step = (now) => {
+      if (start === null) { start = scrollY; gap = to - start; ms = Math.min(1100, 450 + Math.abs(gap) * 0.9); t0 = now; }
       const t = Math.min(1, Math.max(0, (now - t0) / ms));
       scrollTo(0, start + gap * (t * t * (3 - 2 * t)));
       frame = t < 1 ? requestAnimationFrame(step) : 0;
       if (!frame) byHand = false;
     };
     frame = requestAnimationFrame(step);
+  }
+  // (a busy page hears late that it is still being scrolled: two pictures on, it must be where it was)
+  function check() {
+    look = requestAnimationFrame(() => { look = requestAnimationFrame(rested); });
   }
   function rested() {
     const y = scrollY, moved = from === null ? 0 : Math.abs(y - from);
@@ -130,7 +140,8 @@
     last = y;
     if (marked !== null) { clearTimeout(free); free = setTimeout(() => setMark(null), 400); }   // arrived
     clearTimeout(timer);
-    timer = setTimeout(rested, REST_MS);
+    cancelAnimationFrame(look);
+    timer = setTimeout(check, REST_MS);
   }, { passive: true });
   addEventListener('wheel', (event) => { if (event.ctrlKey) return; if (frame) cancel(); byHand = true; }, { passive: true });
   for (const type of ['pointerdown', 'touchstart', 'keydown']) {
@@ -140,5 +151,5 @@
   ScrollTrigger.addEventListener('refresh', refresh);
   touch.addEventListener('change', refresh);
   if (ScrollTrigger.getAll().length) refresh();
-  window.SoftStops = { pause, get zones() { return zones; }, spot };
+  window.SoftStops = { pause, refresh, get zones() { return zones; }, spot };
 })();

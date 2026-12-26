@@ -1,9 +1,21 @@
 # BMW to Bosch: the drive
 
-One camera move, on the scroll, from the front of the BMW to the Bosch display.
+One camera move, on the scroll, from the front of the BMW to the Bosch display. On the way it rests
+five times (`MOMENTS`), each time showing on the car itself what the words beside it say:
+
+1. the car in the light bar: real-time VR visuals;
+2. custom shaders: the paint runs over the car, from black over satin silver to a metallic blue
+   with flakes and clear coat (`paint.js`), worked out live for every pixel;
+3. optimized assets: the car opens into its parts and shows what is inside (`parts.js`);
+4. acoustics: from behind, the exhausts' sound spreads as waves in the wet floor, which meet and
+   fade as real ones do (`waves` in `drive.js`);
+5. embedded rendering: the same car, turning, drawn live on the display in the car (`onDisplay`).
+
 
 - `boot.js`: when it is prepared and shown, and exchanged for the chapters' own pictures at the
   very ends. Both pictures are taken of this same 3D car, so nothing is seen to change.
+- The words are in `index.html` (`.moments`); `boot.js` shows them (`speak`), css in `css/bmw-drive.css`.
+  Without the 3D they pass over the chapter's picture instead (`js/chapters.js`).
 - `drive.js`: the car, its light and the camera's way (`KEYS`), evened out in `survey`. Part of
   `js/lab/lab.bundle.js`: after a change run `node js/build-scenes.mjs` and raise the bundle's
   `?v=` in `index.html` and `js/scene-idle.js`.
@@ -13,8 +25,8 @@ One camera move, on the scroll, from the front of the BMW to the Bosch display.
   (`OVERHEAD`, `overhead`). The floor is wet: it mirrors the car, drawn once more from below at half
   the size (`reflect`), and the lamps' streaks. The lamps' rings are drawn smooth over the model's
   (`RINGS`).
-- `shoot-front.mjs`: takes the BMW chapter's picture from where the camera starts (`FRONT`), and its
-  virtual prototype, the blue lines (`assets/m4-front*`). To be run again after any change to the
+- `shoot-front.mjs`: takes the BMW chapter's picture from where the camera starts (`FRONT`,
+  `assets/m4-front*`). To be run again after any change to the
   car's front, the floor, their light or that place. It prints where the lamps are, for `BMW_SCENE`
   in `js/chapters.js`, and their lines, for `headlightPaths` in `js/hero-flow.js` (the name's dust
   goes there). `FRONT` was solved from the photograph that was there before (`assets/bmw.jpg`), so
@@ -25,7 +37,11 @@ One camera move, on the scroll, from the front of the BMW to the Bosch display.
   to the car, the cabin or the camera's last place; it prints where the display and the red strip
   are, for `BOSCH_SCENE` in `js/chapters.js`. The picture reaches past every edge of any screen, so
   there is cabin all round. It is exactly 1:2 and placed on whole pixels (`fitScale`, `photoPoint`):
-  the browser would round it, and it would not lie on the 3D car.
+  the browser would round it, and it would not lie on the 3D car. It also takes the close-up
+  (`m4-cockpit-near*`) that lies over it while the chapter leans in to the display: phones get four
+  pixels to a unit, large or dense screens six.
+- The carbon fibre in the cabin and the signs on its buttons are worked out per pixel (`WEAVE`,
+  `sign`), so they stay sharp however near the camera is.
 - `assets/bmw-drive/display.webp`: what the display shows.
 - At either end a phone draws every pixel it has, to be as sharp as the chapters' pictures
   (`sharpness`). A device that can't keep up draws fewer; one that is only saving its battery (30
@@ -33,7 +49,8 @@ One camera move, on the scroll, from the front of the BMW to the Bosch display.
 - The grade (`graded` in `drive.js`): the lights and surfaces are neutral, and the bodywork's greys
   graphite with a touch of green. The cabin is exactly neutral.
 - `build-car.mjs`: makes `assets/bmw-drive/car.glb` from the full model (not in the repository).
-  If the camera's way changes, the car has to be made again: parts it never showed are left out.
+  If the camera's way changes, the car has to be made again: parts it never showed are left out. It
+  also works out how deep in shadow every point lies, and which part it belongs to (`_PART`).
 - `css/bmw-drive.css`: the overlay.
 - Its length in screens of scroll is `DRIVE` in `js/chapters.js`.
 

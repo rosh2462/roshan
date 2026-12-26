@@ -94,9 +94,6 @@
    * is the subject.)
    */
   const BASE_SCALE = 0.7;
-  // Positions that follow the camera use the independent `translate`
-  // property where supported (it composes with GSAP's own transforms).
-  const moveByTranslate = typeof CSS !== 'undefined' && CSS.supports?.('translate', '1px 1px');
   const APPROACH_SCALE = 0.84;
 
   // The veil's hole is a radial gradient: fully transparent out to --rr,
@@ -339,7 +336,13 @@
         el.style.top = `${y - h / 2}px`;
       };
 
-      scene.place({ $, put, on, scale });
+      // How far down the screen a point of the photo is once the approach has ended.
+      const settled = (y) => {
+        const [oy, py] = [scene.origin.y, y].map((v) => photoPoint(scene, 0, v, cw, ch)[1]);
+        return oy + (py - oy) * APPROACH_SCALE;
+      };
+
+      scene.place({ $, put, on, scale, settled });
 
       // A scene can zoom about its own focal point rather than the frame's
       // centre, which pins that point in place on screen as the camera
@@ -564,20 +567,17 @@
   }
 
   /* ---------- Chapter 01 · BMW — VR Developer ----------
-   * The real car, revealed in darkness; the slate; then a render sweep
-   * turns it into its virtual prototype — the vehicle before it exists —
-   * inside a VR viewport, and each contribution is pinned to the part of
-   * the scene it shaped: shaders on the lamps' light, Blender assets on the
-   * body's surface mesh, acoustics as sound spreading from the front of the
-   * car, rendering performance as the viewport's own frame-time trace. The
-   * sweep returns the real car, and the camera cranes away into the next
-   * chapter.
+   * The real car, revealed in darkness, and the slate. Then the camera goes round it while it
+   * shows, a line at a time, what the work was: that is one 3D scene of its own (js/bmw/drive.js),
+   * which takes over from this one at DRIVE_FROM and ends in the next chapter. Where it can't
+   * play, the lines come and go over the car as it stands, and the camera cranes away.
    */
+  const DRIVE_FROM = window.BMWDriveFrom = 0.475;
   const BMW_SCENE = {
     id: 'bmw-chapter',
-    // the title card; the four contributions, all up
-    reads: [[0.385, 0.42, 0.8], [0.7, 0.79, 0.4]],
-    stops: [[0.375, 0.42], [0.665, 0.79]],
+    // the title card; the lines about the work
+    reads: [[0.385, 0.42, 0.8], [0.5, 0.84, 2.2]],
+    stops: [[0.375, 0.42], ...[0, 1, 2, 3, 4].map((i) => [0.518 + i * 0.068, 0.548 + i * 0.068])],
     // Where the lamps are in assets/m4-front.webp, in its own pixel space:
     // their centre and size (js/bmw/shoot-front.mjs prints them).
     image: { w: 2160, h: 3840 },
@@ -589,14 +589,6 @@
     lampR: { x: 1762, y: 1984, w: 293, h: 146 },
     // Midway between the lamps: the front of the car.
     spot: { x: 1040, y: 1984 },
-    // Where each contribution is pinned on the picture, and where its label
-    // sits relative to that pin, as a fraction of the frame.
-    underCar: 2560,   // (the picture's row just below the bumper)
-    pins: {
-      lamp: { x: 317, y: 1984, elbow: [-0.165, -0.17] },
-      body: { x: 1450, y: 1840, elbow: [0.155, -0.075] },
-      intake: { x: 1027, y: 2424, elbow: [0.3, 0.05] },
-    },
     // Fully lit by here; the rest of the chapter is the story.
     revealEnd: 0.405,
     // You put on a VR headset, and the car exists only inside it. The timeline holds at
@@ -607,23 +599,11 @@
     // The light arriving, and the crane out into the next chapter.
     transitions: [[0, 0.405], [0.86, 1]],
 
-    place({ $, put, on }) {
-      this.labelSizesDirty = true;
+    place({ $, put }) {
       put($('.lamp-lit--left'), this.lampL, 1.3);
       put($('.lamp-lit--right'), this.lampR, 1.3);
       put($('.lamp-spill--left'), this.lampL, 2.6);
       put($('.lamp-spill--right'), this.lampR, 2.6);
-      // Wide, flat rings centred under the grille, on the ground.
-      put($('.ripples'), { x: 1027, y: 2470, w: 1300, h: 330 });
-      // The sweep spans the car from above the bonnet to the ground
-      // beneath it; its horizontal position is the --scan property.
-      const scan = $('.scan-line');
-      if (scan) {
-        const [, top] = on(0, 1340);
-        const [, bottom] = on(0, 2700);
-        scan.style.top = `${top}px`;
-        scan.style.height = `${bottom - top}px`;
-      }
     },
 
     // The reveal is the car's own light, not a beam from above: the veil
@@ -634,7 +614,7 @@
     // rather than simply uncovered. They overlap the lamps' own wake-up
     // below. The name's points finish tracing the LEDs by 0.215 and hold
     // there, charging, until native light begins at 0.245. Its reach then
-    // finds the full front by 0.405, before the render sweep at 0.44.
+    // finds the full front by 0.405, before the camera sets off.
     intro(tl, { img, veil }) {
       if (veil) {
         gsap.set(veil, { '--li': 0, '--lr': 9 });
@@ -646,39 +626,13 @@
       tl.to(img, { scale: APPROACH_SCALE, duration: 0.16, ease: 'power2.out' }, 0.265);
     },
 
-    beats(tl, ctx) {
-      const { $, $$, plane } = ctx;
+    beats(tl, { $, $$ }) {
       const spillL = $('.lamp-spill--left');
       const spillR = $('.lamp-spill--right');
       const lampL = $('.lamp-lit--left');
       const lampR = $('.lamp-lit--right');
-      const scan = $('.scan-line');
-      const rings = $$('.ripples i');
-      const corners = $$('.hud-corner');
-      const caption = $('.hud-caption');
-      const perf = $('.callout--perf');
-      const perfLine = $('.perf-line');
-
-      // Kept for render(), which positions the pins and labels per frame.
-      this.refs = {
-        dots: Object.fromEntries([...$$('.callout-dots i')].map((el) => [el.dataset.pin, el])),
-        labels: Object.fromEntries([...$$('.callout[data-pin]')].map((el) => [el.dataset.pin, el])),
-        leaders: Object.fromEntries([...$$('.callout-leaders path')].map((el) => [el.dataset.pin, el])),
-      };
-      const invalidateLabelSizes = () => { this.labelSizesDirty = true; };
-      this.labelSizesObserver?.disconnect();
-      if (typeof ResizeObserver !== 'undefined') {
-        this.labelSizesObserver = new ResizeObserver(invalidateLabelSizes);
-        Object.values(this.refs.labels).forEach((label) => this.labelSizesObserver.observe(label));
-      }
-      document.fonts?.addEventListener('loadingdone', invalidateLabelSizes);
-      document.fonts?.ready.then(invalidateLabelSizes);
-      const { dots, labels, leaders } = this.refs;
-
       gsap.set([spillL, spillR], { opacity: 0, scale: 0.8 });
-      gsap.set([lampL, lampR, scan, caption, perf, ...Object.values(labels)], { opacity: 0 });
-      gsap.set(Object.values(dots), { opacity: 0, scale: 0 });
-      gsap.set(corners, { opacity: 0, scale: 0.4 });
+      gsap.set([lampL, lampR], { opacity: 0 });
 
       // The lamps come up as the beam reaches them, left a beat before the
       // right: a flash of light in the lens, which settles into the glow the
@@ -695,54 +649,18 @@
       // than over the top of the darkness and the smoke it's emerging from.
       const dock = slateBeats(tl, $, { at: 0.30, dockAt: 0.44 });
 
-      // The render sweep: the real car becomes its virtual prototype, and
-      // the VR viewport draws in around it.
-      tl.to(scan, { opacity: 1, duration: 0.01 }, 0.44)
-        .to(plane, { '--scan': '102%', duration: 0.08, ease: 'power1.inOut' }, 0.44)
-        .to(scan, { opacity: 0, duration: 0.01 }, 0.515)
-        .to(corners, { opacity: 1, scale: 1, duration: 0.03, stagger: 0.005, ease: 'power2.out' }, 0.47)
-        .to(caption, { opacity: 1, duration: 0.03, ease: 'power1.out' }, 0.49);
-
-      // The contributions, one at a time: the pin lands, the leader draws
-      // out to the label, the label arrives.
-      const pinIn = (name, at) => {
-        tl.to(dots[name], { opacity: 1, scale: 1, duration: 0.015, ease: 'back.out(3)' }, at)
-          .to(leaders[name], { attr: { 'stroke-dashoffset': 0 }, duration: 0.03, ease: 'power1.inOut' }, at + 0.008)
-          .fromTo(labels[name], { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.03, ease: 'power2.out' }, at + 0.022);
-      };
-      pinIn('lamp', 0.52);
-      pinIn('body', 0.56);
-      pinIn('intake', 0.6);
-      // Sound spreading from the car, in waves, for as long as the
-      // annotation is up.
-      tl.fromTo(rings, { '--r': 0 }, {
-        '--r': 1,
-        duration: 0.05,
-        stagger: 0.017,
-        repeat: 2,
-        ease: 'power1.out',
-      }, 0.6);
-      tl.fromTo(perf, { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.03, ease: 'power2.out' }, 0.64)
-        .to(perfLine, { attr: { 'stroke-dashoffset': 0 }, duration: 0.06, ease: 'none' }, 0.645);
-
-      // (0.7 → 0.79: everything holds, to be read.) Then the annotations
-      // clear and the sweep runs back, returning the real car.
-      tl.to([...Object.values(labels), ...Object.values(dots), perf, caption, ...corners],
-        { opacity: 0, duration: 0.025, ease: 'power1.in' }, 0.79)
-        .to(Object.values(leaders), { attr: { 'stroke-dashoffset': 1 }, duration: 0.025, ease: 'power1.in' }, 0.79)
-        .to(scan, { opacity: 1, duration: 0.01 }, 0.8)
-        .to(plane, { '--scan': '-2%', duration: 0.055, ease: 'power1.inOut' }, 0.8)
-        .to(scan, { opacity: 0, duration: 0.01 }, 0.85)
-        .to(dock, { opacity: 0, duration: 0.02, ease: 'power1.in' }, 0.845);
+      // The lines about the work, one after the other.
+      $$('.moment').forEach((moment, i) => {
+        const at = 0.5 + i * 0.068, words = [...moment.children];
+        gsap.set(words, { opacity: 0, y: 22 });
+        tl.to(words, { opacity: 1, y: 0, duration: 0.014, stagger: 0.003, ease: 'power2.out' }, at)
+          .to(words, { opacity: 0, y: -14, duration: 0.012, ease: 'power1.in' }, at + 0.054);
+      });
+      tl.to(dock, { opacity: 0, duration: 0.02, ease: 'power1.in' }, 0.85);
     },
 
-    // Pins track the car on screen as the camera moves; labels sit at a
-    // fixed offset from their pins, with a leader from the pin out to an
-    // underline beneath the label. On narrow screens the labels are a list
-    // (CSS), so only the numbered pins are placed.
-    render({ geo, screenPoint, veil }) {
-      if (!this.refs || !geo.cw) return;
-
+    render({ screenPoint, veil }) {
+      if (!veil) return;
       // The lamps are the light sources, so the veil's holes and the
       // smoke's scattering both follow them as the camera pushes in and
       // later cranes away. Written here, once per frame, and read by
@@ -750,56 +668,17 @@
       // disagree about where the light is.
       // Only changed values are written: an unchanged write still restyles
       // (and repaints) the whole viewport-sized layer they belong to.
-      const write = (el, name, value) => {
-        if (el._written?.[name] === value) return;
-        (el._written ||= {})[name] = value;
-        if (name === 'd') el.setAttribute('d', value);
-        else if (name.startsWith('--')) el.style.setProperty(name, value);
-        else el.style[name] = value;
+      const write = (name, value) => {
+        if (veil._written?.[name] === value) return;
+        (veil._written ||= {})[name] = value;
+        veil.style.setProperty(name, value);
       };
-      if (veil) {
-        const [ax, ay] = screenPoint(this.lampL.x, this.lampL.y);
-        const [bx, by] = screenPoint(this.lampR.x, this.lampR.y);
-        write(veil, '--l1x', `${ax.toFixed(2)}px`);
-        write(veil, '--l1y', `${ay.toFixed(2)}px`);
-        write(veil, '--l2x', `${bx.toFixed(2)}px`);
-        write(veil, '--l2y', `${by.toFixed(2)}px`);
-      }
-
-      const { dots, labels, leaders } = this.refs;
-      const compact = narrow.matches;
-      // The labels move each camera frame, but their layout dimensions do
-      // not. Font, viewport and wrapping changes invalidate this cache.
-      if (!compact && (this.labelSizesDirty || !this.labelSizes)) {
-        this.labelSizes = Object.fromEntries(Object.keys(this.pins)
-          .map((name) => [name, [labels[name].offsetWidth, labels[name].offsetHeight]]));
-        this.labelSizesDirty = false;
-      }
-      const sizes = compact ? null : this.labelSizes;
-      // Pins and labels move by the compositor's `translate`, not left/top,
-      // so following the camera needs no layout.
-      const move = (el, x, y) => (moveByTranslate
-        ? write(el, 'translate', x === null ? '' : `${x.toFixed(1)}px ${y.toFixed(1)}px`)
-        : (write(el, 'left', x === null ? '' : `${x.toFixed(1)}px`), write(el, 'top', y === null ? '' : `${y.toFixed(1)}px`)));
-      Object.entries(this.pins).forEach(([name, pin]) => {
-        const dot = dots[name];
-        const label = labels[name];
-        // A pin that is not on screen yet keeps its last position.
-        if (!(gsap.getProperty(dot, 'opacity') > 0 || gsap.getProperty(label, 'opacity') > 0)) return;
-        const [ax, ay] = screenPoint(pin.x, pin.y);
-        move(dot, ax, ay);
-        if (compact) { move(label, null, null); return; }
-
-        const [w, h] = sizes[name];
-        const below = label.classList.contains('callout--below');
-        const ex = Math.min(Math.max(ax + pin.elbow[0] * geo.cw, geo.cw * 0.05), geo.cw * 0.95 - w);
-        let ey = ay + pin.elbow[1] * geo.ch;
-        // On an upright tablet the car is small in a tall picture, and this label came to lie
-        // over its bumper: it goes beneath it.
-        if (below && geo.ch > geo.cw) ey = Math.max(ey, screenPoint(pin.x, this.underCar)[1]);
-        move(label, ex, below ? ey + 10 : ey - h - 10);
-        write(leaders[name], 'd', `M${ax.toFixed(1)} ${ay.toFixed(1)}L${ex.toFixed(1)} ${ey.toFixed(1)}L${(ex + w).toFixed(1)} ${ey.toFixed(1)}`);
-      });
+      const [ax, ay] = screenPoint(this.lampL.x, this.lampL.y);
+      const [bx, by] = screenPoint(this.lampR.x, this.lampR.y);
+      write('--l1x', `${ax.toFixed(2)}px`);
+      write('--l1y', `${ay.toFixed(2)}px`);
+      write('--l2x', `${bx.toFixed(2)}px`);
+      write('--l2y', `${by.toFixed(2)}px`);
     },
 
     // The crane out. The camera rises up and away over the car, starting
@@ -832,7 +711,7 @@
    */
   // The way round the car and in to this display (js/bmw/drive.js) needs room of its own: this
   // many extra screens of scroll. None where it cannot play; the crane below is what it was.
-  const DRIVE = window.BMWDriveLength = window.WebGL2RenderingContext && location.protocol !== 'file:' ? 1.9 : 0;
+  const DRIVE = window.BMWDriveLength = window.WebGL2RenderingContext && location.protocol !== 'file:' ? 1.3 : 0;
   document.getElementById('chapter-bosch')?.style.setProperty('--drive', DRIVE);
   const BOSCH_SCENE = {
     id: 'chapter-bosch',
@@ -856,6 +735,8 @@
     // The part of the cabin that the picture with the display on covers:
     // left, top, width, height.
     lit: [475, 1066, 272, 148],
+    // The close-up of the display and the controls below it (m4-cockpit-near), the same way.
+    near: [331, 1040, 560, 420],
     // The display's centre: where the light gathers, and what the camera
     // settles toward.
     spot: { x: 611, y: 1139 },
@@ -870,8 +751,27 @@
     // The crane arriving and settling, and the darkness closing at the end.
     transitions: [[0, 0.24], [BOSCH_HANDOFF.zoomStart, 1]],
 
-    place({ $, put, on, scale }) {
+    // The upper edge of the rear-view mirror: the title stands clear above it.
+    mirror: 918,
+
+    place({ $, put, on, scale, settled }) {
       this.uiSizeDirty = true;
+      this.setNear = () => {
+        const el = $('.cabin-near'), [x, y, w] = this.near, sharp = window.devicePixelRatio || 1;
+        if (!el || !el.naturalWidth) return;
+        // (one pixel of the picture to one of the screen's, then sized by the transform alone)
+        const wide = el.naturalWidth / sharp;
+        el.style.width = `${wide}px`;
+        el.style.transform = `translate(${x * scale}px, ${y * scale}px) scale(${w * scale / wide})`;
+      };
+      this.setNear();
+      // On a tall screen the title card ends above the mirror (on a wide one it stands beside it).
+      const slate = $('.slate');
+      if (slate) slate.style.top = '';
+      if (slate && window.innerWidth <= window.innerHeight) {
+        const top = parseFloat(getComputedStyle(slate).top), clear = settled(this.mirror) - 18 - slate.offsetHeight;
+        if (clear < top) slate.style.top = `${Math.round(Math.max(Math.min(top, 56), clear))}px`;
+      }
       const screenOn = $('.screen-on');
       if (screenOn) {
         // (the picture with the display on is only of the display, three
@@ -978,6 +878,18 @@
         ease: 'power2.inOut',
       }, 0.4)
         .to(ui, { autoAlpha: 1, duration: 0.04, ease: 'power1.out' }, 0.48);
+
+      // (and the picture gives way to its close-up, the same but sharper)
+      const near = $('.cabin-near');
+      if (near) {
+        tl.fromTo(near, { opacity: 0 }, { opacity: 1, duration: 0.03, ease: 'none' }, 0.42);
+        this.fetchNear = () => {
+          this.fetchNear = null;
+          const img = new Image(), sharp = pushScale() * geo.scale * (window.devicePixelRatio || 1) > 4.6 ? '@2x' : '';
+          img.src = `assets/m4-cockpit-near${sharp}.webp?v=1`;
+          img.decode().then(() => { near.addEventListener('load', () => this.setNear?.(), { once: true }); near.src = img.src; }).catch(() => {});
+        };
+      }
 
       // The opaque work interface has replaced the boot logo. Clear that
       // underlying image now, so fading the interface later cannot expose it.
@@ -1096,6 +1008,7 @@
     render({ screenPoint }) {
       const ui = this.refs && this.refs.ui;
       if (!ui) return;
+      this.fetchNear?.();
       // The camera changes the projected quad, not this untransformed box.
       // Layout, fonts and ResizeObserver invalidate its dimensions.
       if (this.uiSizeDirty || !this.uiSize) {
@@ -1238,7 +1151,7 @@
   // for a painted, non-zero viewport (a collapsed 0-size one would wedge the
   // pins). It no longer waits for window `load`, which also waits for every
   // image and web font: anyone who scrolled in during a slow load saw the
-  // chapters' raw markup (titles and callouts over a dark car) until it fired.
+  // chapters' raw markup (titles and lines over a dark car) until it fired.
   // Layout is remeasured on every refresh; remeasure(), below, asks for one if
   // the fonts and images that arrive later have changed the page's length.
   function init() {

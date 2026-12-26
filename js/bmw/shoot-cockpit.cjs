@@ -5,6 +5,8 @@
  * js/chapters.js), more than any screen shows of it. Writes:
  *   assets/m4-cockpit-off@2x.webp    all of it, the display off
  *   assets/m4-cockpit-display.webp   the display, on
+ *   assets/m4-cockpit-near.webp      the display's surroundings, the display off, for when the camera
+ *   assets/m4-cockpit-near@2x.webp   leans in to it: four and six pixels to a unit (NEAR)
  *   assets/m4-cockpit-lit.webp       all of it, the display on: the page without motion
  *   assets/m4-cockpit-motion.jpg     smeared, for the plain camera move where there is no 3D
  * and prints where the display and the red strip are in it, for BOSCH_SCENE.
@@ -14,6 +16,7 @@
 const { chromium } = require('playwright'), sharp = require('sharp');
 const http = require('http'), fs = require('fs'), path = require('path');
 const root = path.join(__dirname, '../..'), W = 1221, H = 2442, TILE = 407;
+const NEAR = [331, 1040, 560, 420];   // left, top, width, height (BOSCH_SCENE.near)
 
 (async () => {
   const server = http.createServer((q, a) => {
@@ -64,10 +67,19 @@ const root = path.join(__dirname, '../..'), W = 1221, H = 2442, TILE = 407;
   const [x0, y0] = [0, 1].map((k) => Math.floor(Math.min(...where.glass.map((p) => p[k]))) - 4);
   const [w, h] = [0, 1].map((k) => Math.ceil(Math.max(...where.glass.map((p) => p[k]))) + 4 - [x0, y0][k]);
   const on = await sharp(await shoot(x0, y0, 3, true)).extract({ left: 0, top: 0, width: 3 * w, height: 3 * h }).png().toBuffer();
-  console.log(JSON.stringify({ ...where, lit: [x0, y0, w, h] }));
+  // the close-up, each pixel of it out of four
+  const [nx, ny, nw, nh] = NEAR, Z = 6, pieces = [], across = Math.floor(2 * W / Z), down = Math.floor(2 * TILE / Z);
+  for (let y = 0; y < nh; y += down) for (let x = 0; x < nw; x += across) {
+    const cw = Math.min(across, nw - x) * Z, ch = Math.min(down, nh - y) * Z;
+    pieces.push({ input: await sharp(await shoot(nx + x, ny + y, Z, false)).extract({ left: 0, top: 0, width: cw, height: ch }).png().toBuffer(), left: x * Z, top: y * Z });
+  }
+  const near = await sharp({ create: { width: nw * Z, height: nh * Z, channels: 3, background: '#000' } }).composite(pieces).png().toBuffer();
+  console.log(JSON.stringify({ ...where, lit: [x0, y0, w, h], near: NEAR }));
   const out = (name) => path.join(root, 'assets', name);
   await sharp(off).webp({ quality: 89, effort: 6, smartSubsample: true }).toFile(out('m4-cockpit-off@2x.webp'));
   await sharp(on).webp({ quality: 90, effort: 6, smartSubsample: true }).toFile(out('m4-cockpit-display.webp'));
+  await sharp(near).webp({ quality: 88, effort: 6, smartSubsample: true }).toFile(out('m4-cockpit-near@2x.webp'));
+  await sharp(near).resize(nw * 4, nh * 4, { kernel: 'lanczos3' }).webp({ quality: 88, effort: 6, smartSubsample: true }).toFile(out('m4-cockpit-near.webp'));
   const lit = await sharp(off).composite([{ input: await sharp(on).resize(2 * w, 2 * h).png().toBuffer(), left: 2 * x0, top: 2 * y0 }]).png().toBuffer();
   await sharp(lit).resize(W, H).linear([1, 1, 1], [0, 0, 0]).webp({ quality: 86, effort: 6 }).toFile(out('m4-cockpit-lit.webp'));
   const smear = await sharp(off).resize(940, 34, { fit: 'fill' }).png().toBuffer();

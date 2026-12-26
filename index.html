@@ -73,7 +73,7 @@
       window.OpeningActive = true; window.HeroHold = true; window.HeroFromOpening = true;
       // what it needs, fetched from the start; the headset is handed to js/scene-idle.js
       // (as a preload link Safari downloaded it twice, and it then came too late to play)
-      const pre = document.createElement('link'); pre.rel = 'preload'; pre.as = 'script'; pre.href = 'js/lab/lab.bundle.js?v=132';
+      const pre = document.createElement('link'); pre.rel = 'preload'; pre.as = 'script'; pre.href = 'js/lab/lab.bundle.js?v=133';
       document.head.appendChild(pre);
       if (location.protocol !== 'file:') window.QuestFetch = fetch('assets/now/quest3-packed.glb?v=1').catch(() => null);
       // If its script never comes, the page must not stay dark behind it.
@@ -131,12 +131,12 @@
   }
 </script>
 <link id="portfolioFonts" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="css/style.css?v=199" />
+<link rel="stylesheet" href="css/style.css?v=200" />
 <link rel="stylesheet" href="css/portrait-mask.css?v=8" />
-<link rel="stylesheet" href="css/bmw-drive.css?v=4" />
+<link rel="stylesheet" href="css/bmw-drive.css?v=5" />
 <link rel="stylesheet" href="css/hero-particles.css?v=18" />
 <link rel="stylesheet" href="css/works.css?v=10" />
-<link rel="stylesheet" href="css/dial.css?v=9" />
+<link rel="stylesheet" href="css/dial.css?v=10" />
 <link rel="stylesheet" href="css/court.css?v=1" />
 <link rel="stylesheet" href="css/quick.css?v=2" />
 <style>#hero .stage-text { opacity: 1; }</style>
@@ -242,14 +242,13 @@
       </a>
     </section>
 
-    <!-- CHAPTER 01: BMW — VR Developer. The work is shown on the car
-         itself: the real car is revealed in darkness and the chapter slate
-         names the company and role; then a render sweep turns the car into
-         its virtual prototype — "the vehicle before it exists" — inside a VR
-         viewport, and each contribution is pinned to the part of the scene
-         it shaped. The sweep returns the real car, and the camera cranes up
-         and away into the next chapter. Driven by js/chapters.js
-         (BMW_SCENE). -->
+    <!-- CHAPTER 01: BMW — VR Developer. The car is revealed in darkness and the
+         chapter slate names the company and role; then the camera sets off round
+         it, and the car itself shows what each line of the work means: new paint
+         runs over it (shaders), it opens into its parts (assets), its exhaust
+         note spreads over the wet floor (acoustics), and inside, its own display
+         draws it live (performance). That is one 3D scene (js/bmw/drive.js) which
+         ends in the next chapter. Driven by js/chapters.js (BMW_SCENE). -->
 <section class="chapter-container chapter-container--handoff chapter-container--opening" id="bmw-chapter">
   <!-- Where "the journey" starts for links: the car lit, the hero gone.
        The section itself begins a screen earlier, underneath the hero. -->
@@ -268,17 +267,9 @@
       <div class="photo-plane" style="background-image: url('assets/m4-front.webp');">
         <!-- The same picture, pre-smeared vertically: faded in at the fastest
              moment of the crane as motion blur, which turns the lamps into
-             light trails (see .zoom-bg-blur). -->
+             light trails (see .zoom-bg-blur). Both are taken of the 3D car
+             by js/bmw/shoot-front.mjs. -->
         <div class="zoom-bg-layer zoom-bg-blur" style="background-image: url('assets/m4-front-motion.jpg');" aria-hidden="true"></div>
-        <!-- The virtual prototype: the same view of the same car, as its
-             geometry. The render sweep (.scan-line) reveals it across the car
-             and later takes it back (see .twin). All three are taken of the 3D
-             car by js/bmw/shoot-front.mjs. -->
-        <div class="zoom-bg-layer twin" style="background-image: url('assets/m4-front-lines.webp');" aria-hidden="true"></div>
-        <div class="scan-line" aria-hidden="true"></div>
-        <!-- Sound spreading from the front of the car: the acoustics
-             contribution, pinned where it happens. -->
-        <div class="ripples" aria-hidden="true"><i></i><i></i><i></i></div>
         <!-- Light lives on the car, so it scales/moves with it: the flash of
              each lamp as it comes on, and how far on it is (.lamp-lit draws
              nothing; js/bmw-smoke.js and js/hero-intro.js read it). Placed on
@@ -305,10 +296,7 @@
   </div>
 
   <!-- The scene's words. The slate names the company and the role as a
-       title card, then docks into the corner for the rest of the chapter.
-       The contributions aren't captions: each is pinned to the part of the
-       virtual car it shaped (positioned by js/chapters.js), and together
-       they read as the annotated VR scene the job produced. -->
+       title card, then docks into the corner for the rest of the chapter. -->
   <div class="chapter-content scene-story scene-story--bmw">
     <header class="slate">
       <p class="slate-index">Chapter 01</p>
@@ -318,49 +306,33 @@
     </header>
     <p class="slate-dock" aria-hidden="true"><b>01</b>BMW<span>VR Developer</span></p>
 
-    <!-- The VR viewport the virtual car is shown in. -->
-    <div class="hud" aria-hidden="true">
-      <i class="hud-corner hud-corner--tl"></i>
-      <i class="hud-corner hud-corner--tr"></i>
-      <i class="hud-corner hud-corner--bl"></i>
-      <i class="hud-corner hud-corner--br"></i>
+    <!-- What the work was, a line at a time, while the camera goes round the car and the car
+         shows it (js/bmw/drive.js; where that can't play, over the chapter's own picture). -->
+    <div class="moments">
+      <p class="moment"><span class="moment-text">Real-time VR visuals for decision-making</span></p>
+      <ol>
+        <li class="moment">
+          <span class="moment-kicker">Shading</span>
+          <span class="moment-text">Custom shaders</span>
+          <span class="moment-note">The code that decides how paint, metal and light behave.</span>
+        </li>
+        <li class="moment">
+          <span class="moment-kicker">Assets</span>
+          <span class="moment-text">Optimized Blender assets</span>
+          <span class="moment-note">Every part in detail, and still light enough for VR.</span>
+        </li>
+        <li class="moment">
+          <span class="moment-kicker">Acoustics</span>
+          <span class="moment-text">Realistic in-VR acoustic behavior</span>
+          <span class="moment-note">Sound spreads, meets and fades as it does around a real car.</span>
+        </li>
+        <li class="moment">
+          <span class="moment-kicker">Performance</span>
+          <span class="moment-text">Embedded automotive rendering performance</span>
+          <span class="moment-note">3D that runs smoothly on the car’s own screen.</span>
+        </li>
+      </ol>
     </div>
-    <p class="hud-caption"><span>VR viewport · Real time</span>Real-time VR visuals for decision-making</p>
-
-    <svg class="callout-leaders" aria-hidden="true">
-      <path pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" data-pin="lamp"></path>
-      <path pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" data-pin="body"></path>
-      <path pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" data-pin="intake"></path>
-    </svg>
-    <div class="callout-dots" aria-hidden="true">
-      <i data-pin="lamp">1</i>
-      <i data-pin="body">2</i>
-      <i data-pin="intake">3</i>
-    </div>
-    <ol class="callouts">
-      <li class="callout" data-pin="lamp">
-        <span class="callout-kicker"><b>01</b>Shading</span>
-        <span class="callout-text">Custom shaders</span>
-      </li>
-      <li class="callout" data-pin="body">
-        <span class="callout-kicker"><b>02</b>Assets</span>
-        <span class="callout-text">Optimized Blender assets</span>
-      </li>
-      <li class="callout callout--below" data-pin="intake">
-        <span class="callout-kicker"><b>03</b>Acoustics</span>
-        <span class="callout-text">Realistic in-VR acoustic behavior</span>
-      </li>
-      <li class="callout callout--perf">
-        <!-- A steady frame-time trace under its budget line: illustrative,
-             not a measurement. -->
-        <svg class="perf-trace" viewBox="0 0 200 40" preserveAspectRatio="none" aria-hidden="true">
-          <line class="perf-budget" x1="0" y1="12" x2="200" y2="12"></line>
-          <polyline class="perf-line" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" points="0,26 12,25 24,27 36,24 48,26 60,25 72,27 84,23 96,26 108,25 120,26 132,24 144,26 156,25 168,27 180,25 192,26 200,25"></polyline>
-        </svg>
-        <span class="callout-kicker"><b>04</b>Performance</span>
-        <span class="callout-text">Embedded automotive rendering performance</span>
-      </li>
-    </ol>
   </div>
 </section>
 
@@ -382,6 +354,9 @@
                From js/bmw/shoot-cockpit.cjs, 2442 x 4884. -->
           <div class="photo-plane" style="background-image: url('assets/m4-cockpit-off@2x.webp');">
             <div class="zoom-bg-layer zoom-bg-blur" style="background-image: url('assets/m4-cockpit-motion.jpg');" aria-hidden="true"></div>
+            <!-- The display and what is around it at full sharpness, for the lean-in
+                 (fetched and put in place by js/chapters.js). -->
+            <img class="cabin-near" alt="" aria-hidden="true" decoding="async">
             <!-- The display, on: only that part of the picture, laid over it and
                  clipped to the glass by js/chapters.js. -->
             <div class="zoom-bg-layer screen-on" style="background-image: url('assets/m4-cockpit-display.webp');" aria-hidden="true"></div>
@@ -1037,7 +1012,7 @@
   </section>
 
   <!-- First, so the opening never waits for the rest: deferred scripts run in order. -->
-  <script src="js/scene-idle.js?v=16" defer fetchpriority="high"></script>
+  <script src="js/scene-idle.js?v=17" defer fetchpriority="high"></script>
   <script src="js/opening.js?v=52" defer fetchpriority="high"></script>
   <!-- Local particles initialize independently of the chapter animation library. -->
   <script src="assets/hero-bmw-points.js?v=1" defer></script>
@@ -1046,7 +1021,7 @@
   <!-- GSAP 3.12.5, unmodified, served from here so the chapters depend on no other site. -->
   <script src="js/vendor/gsap-3.12.5.min.js" defer></script>
   <script src="js/vendor/ScrollTrigger-3.12.5.min.js" defer></script>
-  <script src="js/chapters.js?v=97" defer></script>
+  <script src="js/chapters.js?v=98" defer></script>
   <script src="js/story.js?v=88" defer></script>
   <script src="js/contact-light.js?v=6" defer></script>
   <script src="js/works.js?v=10" defer></script>
@@ -1054,9 +1029,9 @@
   <script src="js/court.js?v=1" defer></script>
   <script src="js/quick.js?v=2" defer></script>
   <script src="js/dial.js?v=15" defer></script>
-  <script src="js/stops.js?v=1" defer></script>
+  <script src="js/stops.js?v=2" defer></script>
   <script src="js/face/boot.js?v=102" defer></script>
-  <script src="js/bmw/boot.js?v=22" defer></script>
+  <script src="js/bmw/boot.js?v=23" defer></script>
   <script src="js/bmw/goggles.js?v=25" defer></script>
   <script src="js/bmw-smoke.js?v=59" defer></script>
   <script src="js/main.js?v=14" defer></script>

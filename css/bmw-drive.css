@@ -40,7 +40,9 @@
 .bmw-drive .zoom-bg-image { will-change: auto; }
 .bmw-drive .photo-plane { will-change: auto; }
 .bmw-drive.is-active :is(.zoom-bg-image, .photo-plane) { will-change: transform; }
-.bmw-drive :is(.zoom-bg-blur, .twin, .ripples, .scan-line, .strip) { display: none; }
+.bmw-drive__words { position: absolute; inset: 0; z-index: 4; }
+.bmw-drive__words .moment { visibility: hidden; }
+.bmw-drive :is(.zoom-bg-blur, .strip) { display: none; }
 /* This gate cannot be overwritten by either chapter's GSAP opacity tween. */
 .is-bmw-drive :is(#bmw-chapter, #chapter-bosch) > :is(.chapter-zoom-bg, .chapter-content) {
   visibility: hidden !important;
