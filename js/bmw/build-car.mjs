@@ -51,6 +51,15 @@ const surface = (name, mat) => {
 const THIN = { paint: [0.6, 0.0006], cabin: [0.35, 0.002], seat: [0.35, 0.003], trim: [0.3, 0.002], rim: [0.22, 0.004], tyre: [0.6, 0.003],
   carbon: [0.4, 0.002], metal: [0.4, 0.002], caliper: [0.25, 0.01], marks: [0.6, 0.002] };
 
+// The cockpit photograph's wheel has its rim higher on the hub than the model's. The rim is moved
+// to match, more the farther from the hub, so the photograph lands on it.
+const HUB = [0.3602, 0.9272, 0.1416], UP = [0, 0.9026, 0.4305], RISE = [0.0331, -0.035];
+const wheel = (v) => {
+  const d = [v[0] - HUB[0], v[1] - HUB[1], v[2] - HUB[2]], u = d[1] * UP[1] + d[2] * UP[2];
+  const k = Math.min(1, Math.max(0, (Math.hypot(d[0], u) - 0.065) / 0.085)), move = k * k * (3 - 2 * k) * (RISE[0] + RISE[1] * u);
+  return [v[0], v[1] + UP[1] * move, v[2] + UP[2] * move];
+};
+
 const src = await io.read(input);
 const parts = new Map();
 let logoMaterials = new Set();
@@ -71,7 +80,7 @@ for (const node of src.getRoot().listNodes()) {
     if (!parts.has(kind)) parts.set(kind, { p: [], n: [], t: [], i: [] });
     const out = parts.get(kind), base = out.p.length / 3, a = [], b = [];
     for (let k = 0; k < P.getCount(); k++) {
-      P.getElement(k, a); out.p.push(...mul(m, a[0], a[1], a[2], 1));
+      P.getElement(k, a); const at = mul(m, a[0], a[1], a[2], 1); out.p.push(...(/steer_carbon/.test(name) ? wheel(at) : at));
       N.getElement(k, b); const v = mul(m, b[0], b[1], b[2], 0), l = Math.hypot(...v) || 1; out.n.push(v[0] / l, v[1] / l, v[2] / l);
       if (kind === 'logo') { const uv = T ? T.getElement(k, []) : [0, 0]; out.t.push(uv[0], uv[1]); }
     }

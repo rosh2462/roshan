@@ -2,12 +2,16 @@
 
 One camera move, on the scroll, from the BMW photograph to the Bosch display.
 
-- `boot.js`: when it is prepared and shown; fades the two photographs out and in over the 3D car.
-- `drive.js`: the car, its light and the camera's way (`KEYS`). Part of `js/lab/lab.bundle.js`:
+- `boot.js`: when it is prepared and shown; makes the two pictures the car carries (`loadPhotos`),
+  and exchanges them for the chapters' own photographs at the very ends.
+- `drive.js`: the car, its light and the camera's way (`KEYS`), evened out in `survey`. The
+  photographs are projected onto the car from where they were taken, so if one is replaced, its
+  camera (`FRONT`, `COCKPIT`) has to be solved again. Part of `js/lab/lab.bundle.js`:
   after a change run `node js/build-scenes.mjs` and raise the bundle's `?v=` in `index.html`
   and `js/scene-idle.js`.
 - `build-car.mjs`: makes `assets/bmw-drive/car.glb` from the full model (not in the repository).
   If the camera's way changes, the car has to be made again: parts it never showed are left out.
+  It also raises the steering wheel's rim to where the cockpit photograph has it.
 - `css/bmw-drive.css`: the overlay.
 - Its length in screens of scroll is `DRIVE` in `js/chapters.js`.
 
