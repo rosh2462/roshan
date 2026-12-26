@@ -416,7 +416,7 @@
       };
       measureStretch();
       ScrollTrigger.addEventListener('refreshInit', measureStretch);
-      const spans = () => { const all = range.end - range.start; return { all, base: all - extra }; };
+      const spans = () => { const all = range.end - range.start - (range._readsPx || 0); return { all, base: all - extra }; };
       range._remap = (p) => {
         const { all, base } = spans();
         if (!(extra > 0 && base > 0)) { section[key] = 0; return p; }
@@ -431,6 +431,12 @@
         const A = from * base, B = to * base + extra;
         return (t <= from ? t * base : t >= to ? t * base + extra : A + ((t - from) / (to - from)) * (B - A)) / all;
       };
+    }
+
+    // More scroll where the words are up (see addReads).
+    if (scene.reads) {
+      addReads(section, bg, range, scene.reads);
+      section._stops = scene.stops;
     }
 
     // A scene that carries straight on from the one before it overlaps it
@@ -555,6 +561,9 @@
    */
   const BMW_SCENE = {
     id: 'bmw-chapter',
+    // the title card; the four contributions, all up
+    reads: [[0.385, 0.42, 0.8], [0.7, 0.79, 0.4]],
+    stops: [[0.375, 0.42], [0.665, 0.79]],
     // Measured directly off assets/bmw.jpg, in its own pixel space: the
     // centre and size of each lit feature.
     image: { w: 2160, h: 3840 },
@@ -814,6 +823,9 @@
    */
   const BOSCH_SCENE = {
     id: 'chapter-bosch',
+    // the title card; each of the display's three pages
+    reads: [[0.325, 0.38, 0.5], [0.58, 0.605, 0.3], [0.677, 0.7, 0.3], [0.745, 0.775, 0.3]],
+    stops: [[0.315, 0.38], [0.565, 0.605], [0.665, 0.7], [0.735, 0.778]],
     continues: true,
     // Measured directly off assets/bosch-cockpit-*.png, in their own pixel
     // space. The page shows the @2x.webp upscales of them — exactly twice
@@ -1101,7 +1113,67 @@
       if (scrub && typeof scrub.progress === 'function') scrub.progress(1);
     });
   };
-  window.SceneKit = { slateBeats, trackTransitions, driveSharedScene, settle, scrollPosition: () => sharedScroll.y };
+  /* ---------- Time to read ----------
+   * A chapter plays on the scroll, so a line used to be readable only for as long as the
+   * timeline happened to leave it up: a third of a screen for a title card, which one flick
+   * went straight past. `reads` lists the stretches of a scene's timeline where its words are
+   * all up, [from, to, extra]: each gets `extra` more screens of scroll, over which the scene
+   * drifts on slowly instead of standing dead still. Everything outside them runs as before.
+   * The section grows by the same amount (--reads, css/style.css). It wraps whatever stretch
+   * the scene already has (_remap / _unmap). js/stops.js settles the page on them. */
+  function addReads(section, stage, range, reads) {
+    const total = reads.reduce((sum, r) => sum + r[2], 0);
+    section.style.setProperty('--reads', total.toFixed(3));
+    const inner = range._remap, innerBack = range._unmap;
+    let segs = null, key = '';
+    const measure = () => { range._readsPx = total * stage.clientHeight; segs = null; };
+    measure();
+    ScrollTrigger.addEventListener('refreshInit', measure);
+    const spans = () => {
+      const all = range.end - range.start, base = all - range._readsPx;
+      const k = `${all}|${base}`;
+      if (!segs || key !== k) {
+        key = k;
+        segs = reads.map(([from, to, extra]) => ({
+          a: (innerBack ? innerBack(from) : from) * base,
+          b: (innerBack ? innerBack(to) : to) * base,
+          extra: extra * stage.clientHeight,
+        }));
+      }
+      return { all, base };
+    };
+    range._remap = (p) => {
+      const { all, base } = spans();
+      if (!(all > 0 && base > 0)) return inner ? inner(p) : p;
+      let x = p * all, off = 0;
+      for (const s of segs) {
+        const at = s.a + off, len = s.b - s.a + s.extra;
+        if (x < at) break;
+        if (x < at + len) { off = x - (s.a + ((x - at) / len) * (s.b - s.a)); break; }
+        off += s.extra;
+      }
+      x = Math.min(1, (x - off) / base);
+      return inner ? inner(x) : x;
+    };
+    range._unmap = (t) => {
+      const { all, base } = spans();
+      if (!(all > 0 && base > 0)) return innerBack ? innerBack(t) : t;
+      const x = (innerBack ? innerBack(t) : t) * base;
+      let off = 0;
+      for (const s of segs) {
+        if (x <= s.a) break;
+        if (x < s.b) { off += ((x - s.a) / (s.b - s.a)) * s.extra; break; }
+        off += s.extra;
+      }
+      return (x + off) / all;
+    };
+    return () => {
+      ScrollTrigger.removeEventListener('refreshInit', measure);
+      section.style.removeProperty('--reads');
+      range._remap = inner; range._unmap = innerBack; range._readsPx = 0;
+    };
+  }
+  window.SceneKit = { addReads, slateBeats, trackTransitions, driveSharedScene, settle, scrollPosition: () => sharedScroll.y };
 
   /* ---------- The hero lifting away ----------
    * The hero is a curtain over the BMW scene, which starts a screen early,

@@ -486,14 +486,14 @@ p { margin: 0; }
 /* Each chapter now tells its whole story in place — reveal, slate, the
    work shown on the scene, and the crane between them — so each gets a
    longer stretch of scroll to do it unhurriedly. */
-.chapter-container--handoff { height: calc(5 * var(--stage-h)); }
+.chapter-container--handoff { height: calc((5 + var(--reads, 0)) * var(--stage-h)); }
 
 /* ...and Bosch picks up exactly where it went dark: pulled up by a screen,
    so the BMW scene's last frame and this one's first are the same scroll
    position, with no dead screen of darkness between them. Transparent, so
    the overlapping screen never covers the end of the BMW push. */
 .chapter-container--continues {
-  height: calc(5.6 * var(--stage-h));
+  height: calc((5.6 + var(--reads, 0)) * var(--stage-h));
   margin-top: calc(-1 * var(--stage-h));
   background: none;
 }
@@ -720,7 +720,7 @@ p { margin: 0; }
    photo itself through GSAP, js/bmw/goggles.js; these through a separate translate). */
 .has-goggles #bmw-chapter :is(.reveal-veil, .bmw-smoke-canvas, .hero-particle-journey) { translate: 0 var(--head-y, 0px); }
 /* The BMW chapter's extra stretch of scroll for the headset, in screens. */
-.has-goggles #bmw-chapter { --goggles: 3; height: calc(400vh + 3 * var(--stage-h)); }
+.has-goggles #bmw-chapter { --goggles: 3; height: calc(400vh + (3 + var(--reads, 0)) * var(--stage-h)); }
 
 .bmw-smoke-canvas {
   position: absolute;
@@ -1578,11 +1578,14 @@ p { margin: 0; }
 }
 .story .slate-dock { display: none; }
 
+/* Phones: a swipe comes to rest on the next text instead of flying past several (js/stops.js). */
+html.has-soft-stop { scroll-snap-type: y mandatory; }
+.soft-stop { position: absolute; left: 0; width: 1px; height: 1px; pointer-events: none; visibility: hidden; scroll-snap-align: start; scroll-snap-stop: always; }
 .has-story .story { margin-top: calc(-1 * var(--stage-h)); pointer-events: none; }
-.has-story .story--beyond { --portrait-stretch: 1.6; height: calc((6 + var(--portrait-stretch)) * var(--stage-h)); }
+.has-story .story--beyond { --portrait-stretch: 1.6; height: calc((6 + var(--portrait-stretch) + var(--reads, 0)) * var(--stage-h)); }
 .has-story .story--beyond .story-stage { background: #000; }
-.has-story .story--works { height: calc(3.2 * var(--stage-h)); }
-.has-story .story--education { height: calc(2.6 * var(--stage-h)); }
+.has-story .story--works { height: calc((3.2 + var(--reads, 0)) * var(--stage-h)); }
+.has-story .story--education { height: calc((2.6 + var(--reads, 0)) * var(--stage-h)); }
 .has-story .story--contact { height: calc(2.6 * var(--stage-h)); }
 .has-story .story-stage {
   pointer-events: auto;
@@ -2931,9 +2934,9 @@ a:focus-visible, button:focus-visible {
 /* Phones and short windows get an editorial flow for projects and closing
    information. Reading never depends on catching a horizontal camera move. */
 @media (max-width: 720px), (max-height: 600px) {
-  .chapter-container--handoff { height: calc(4.2 * var(--stage-h)); }
-  .chapter-container--continues { height: calc(4.8 * var(--stage-h)); }
-  .has-story .story--beyond { --portrait-stretch: 1.8; height: calc((5.4 + var(--portrait-stretch)) * var(--stage-h)); }
+  .chapter-container--handoff { height: calc((4.2 + var(--reads, 0)) * var(--stage-h)); }
+  .chapter-container--continues { height: calc((4.8 + var(--reads, 0)) * var(--stage-h)); }
+  .has-story .story--beyond { --portrait-stretch: 1.8; height: calc((5.4 + var(--portrait-stretch) + var(--reads, 0)) * var(--stage-h)); }
   .has-story .story--works,
   .has-story .story--education,
   .has-story .story--contact { height: auto; margin-top: 0; }
@@ -3187,7 +3190,7 @@ a:focus-visible, button:focus-visible {
 .now-live { display: inline-flex; align-items: center; gap: 8px; color: var(--accent); }
 .now-live::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px rgba(var(--accent-rgb), .9); }
 
-.has-story .story--now { height: calc(11.5 * var(--stage-h)); }
+.has-story .story--now { height: calc((11.5 + var(--reads, 0)) * var(--stage-h)); }
 .has-story .story--now .story-stage { background: #030304; }
 /* the slate reads over the light coming down behind it */
 .story--now .slate { text-shadow: 0 0 14px rgba(3, 3, 4, .95), 0 0 32px rgba(3, 3, 4, .8); }
@@ -3255,7 +3258,7 @@ a:focus-visible, button:focus-visible {
 
 @media (max-width: 720px), (max-height: 600px) {
   /* Phones keep this chapter pinned (it is handled by touch); it follows Education's ordinary flow. */
-  .has-story .story--now { height: calc(10.5 * var(--stage-h)); margin-top: 0; }
+  .has-story .story--now { height: calc((10.5 + var(--reads, 0)) * var(--stage-h)); margin-top: 0; }
   .has-story .now-card { font-size: 1.6rem; }
   .has-story .now-cards { bottom: max(40px, 7vh); }
 }

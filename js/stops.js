@@ -1,0 +1,144 @@
+(() => {
+  /* ---------- Soft stops ----------
+   * The chapters play on the scroll, and people scrolled past the words without meaning to.
+   * Each scene says where its words are all up (`stops`, js/chapters.js and js/story.js); this
+   * helps the page come to rest there, and never holds it:
+   *
+   *   Touch: while a finger is swiping, its speed says how far the page will coast. If that
+   *   would carry it past the next text, one invisible mark is put there and the browser's
+   *   own scroll snapping brings the coasting to rest on it; the next swipe goes on as usual.
+   *   Slow scrolling never meets a mark: snapping is off except during such a swipe.
+   *
+   *   Mouse and trackpad: scrolling is left entirely alone. Once it has stopped between two
+   *   texts, close before the next one, the page glides the rest of the way, in the direction
+   *   it was going. Any input ends the glide at once. Longer passages without words (the
+   *   headset, the stars) are left where they are.
+   */
+  const root = document.documentElement;
+  if (!root.classList.contains('has-story') || typeof ScrollTrigger === 'undefined') return;
+  const touch = matchMedia('(hover: none) and (pointer: coarse)');
+  const compact = matchMedia('(max-width: 720px), (max-height: 600px)');
+  const PINNED = ['bmw-chapter', 'chapter-bosch', 'chapter-beyond', 'chapter-work', 'chapter-education', 'chapter-now'];
+  // (on phones these are ordinary pages: their blocks, brought to the middle of the screen)
+  const FLOWING = [['#chapter-work .shelf'], ['#chapter-education .degree-block', '#chapter-education .credential-strip']];
+  const REACH = 0.6;        // how far before a text the page may still glide on to it, in screens
+  const REST_MS = 200;      // no scrolling for this long: it has stopped
+  const MIN_MOVE = 60;      // px; less than this wasn't going anywhere
+
+  const maxScroll = () => ScrollTrigger.maxScroll(window);
+  const pageTop = (el) => { let y = 0; for (let n = el; n; n = n.offsetParent) y += n.offsetTop; return y; };
+
+  let zones = null;
+  function measure() {
+    const H = innerHeight, max = maxScroll(), out = [];
+    for (const id of PINNED) {
+      const section = document.getElementById(id), range = section?._sceneRange;
+      if (!section?._stops || !range || !(range.end > range.start)) continue;
+      const list = id === 'chapter-now' ? [...section._stops, ...(window.NowStops?.() || [])] : section._stops;
+      const y = (t) => range.start + (range._unmap ? range._unmap(t) : t) * (range.end - range.start);
+      for (const [a, b] of list) out.push([y(a), y(b)]);
+    }
+    if (compact.matches) {
+      for (const sel of FLOWING) {
+        const els = sel.map((q) => document.querySelector(q)).filter(Boolean);
+        if (!els.length) continue;
+        const first = els[0], last = els[els.length - 1];
+        const mid = (pageTop(first) + pageTop(last) + last.offsetHeight) / 2 - H / 2;
+        out.push([mid - H * 0.12, mid + H * 0.12]);
+      }
+    }
+    out.push([max - H * 0.12, max]);
+    return out.map(([a, b]) => [Math.max(0, a), Math.min(max, b)]).filter(([a, b]) => b > a).sort((p, q) => p[0] - q[0]);
+  }
+  // where in its zone a text is stopped on: a little way in, so everything has settled
+  const spot = ([a, b]) => Math.round(b >= maxScroll() - 1 ? b : a + Math.min((b - a) * 0.4, innerHeight * 0.3));
+
+  /* ---- touch: a mark for a hard swipe to come to rest on ---- */
+  const COAST_MS = 480;     // a swipe let go at v px/ms coasts about v * this (Chrome and Safari alike)
+  const mark = document.createElement('div');
+  mark.className = 'soft-stop';
+  mark.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(mark);
+  let marked = null, samples = [], movedAt = 0, free = 0;
+  function setMark(y) {
+    if (y === marked) return;
+    marked = y;
+    if (y !== null) mark.style.top = `${y}px`;
+    root.classList.toggle('has-soft-stop', y !== null);
+  }
+  function aim(event) {
+    if (event.touches.length !== 1 || !zones || busy()) { setMark(null); return; }
+    const now = event.timeStamp;
+    samples.push([now, event.touches[0].clientY]);
+    while (samples.length > 2 && now - samples[0][0] > 90) samples.shift();
+    movedAt = now;
+    const [t0, y0] = samples[0], v = now > t0 ? (y0 - event.touches[0].clientY) / (now - t0) : 0;   // > 0: down the page
+    const y = scrollY, end = y + v * COAST_MS;
+    if (Math.abs(v) < 0.5) { setMark(null); return; }
+    // the first text on the way, not counting the one it is on now
+    const next = v > 0 ? zones.find((z) => z[0] > y + 4) : zones.filter((z) => z[1] < y - 4).pop();
+    const at = next ? spot(next) : null;
+    // (or one it would fall just short of)
+    const passes = at !== null && (v > 0 ? end > at - innerHeight * 0.15 : end < at + innerHeight * 0.15);
+    setMark(passes ? at : null);
+  }
+  addEventListener('touchstart', () => { samples = []; clearTimeout(free); setMark(null); }, { passive: true });
+  addEventListener('touchmove', aim, { passive: true });
+  addEventListener('touchend', (event) => {
+    if (event.timeStamp - movedAt > 60) setMark(null);   // it was held still before letting go
+  }, { passive: true });
+  addEventListener('touchcancel', () => setMark(null), { passive: true });
+  function pause() { cancel(); setMark(null); }          // (the dial moves the page itself)
+  function refresh() { zones = measure(); }
+
+  /* ---- mouse and trackpad: the last stretch of a scroll ---- */
+  const busy = () => document.hidden || /\bis-(player|quick|court)-open\b/.test(root.className)
+    || (window.SiteDial && window.SiteDial.state.owner !== 'page');
+  let from = null, last = 0, dir = 0, byHand = false, timer = 0, frame = 0;
+  function cancel() {
+    if (frame) cancelAnimationFrame(frame);
+    frame = 0;
+    clearTimeout(timer);
+    from = null;
+  }
+  function glide(to) {
+    const start = scrollY, gap = to - start, ms = Math.min(1100, 450 + Math.abs(gap) * 0.9), t0 = performance.now();
+    const step = (now) => {
+      const t = Math.min(1, Math.max(0, (now - t0) / ms));
+      scrollTo(0, start + gap * (t * t * (3 - 2 * t)));
+      frame = t < 1 ? requestAnimationFrame(step) : 0;
+      if (!frame) byHand = false;
+    };
+    frame = requestAnimationFrame(step);
+  }
+  function rested() {
+    const y = scrollY, moved = from === null ? 0 : Math.abs(y - from);
+    from = null;
+    if (!byHand || moved < MIN_MOVE || !dir || !zones || touch.matches || busy()) return;
+    byHand = false;
+    if (zones.some(([a, b]) => y >= a - 2 && y <= b + 2)) return;
+    const next = dir > 0 ? zones.find(([a]) => a > y) : zones.filter(([, b]) => b < y).pop();
+    if (!next) return;
+    if (Math.abs((dir > 0 ? next[0] : next[1]) - y) > innerHeight * REACH) return;
+    glide(dir > 0 ? spot(next) : Math.round(Math.max(spot(next), next[1] - innerHeight * 0.3)));
+  }
+  addEventListener('scroll', () => {
+    const y = scrollY;
+    if (frame) { last = y; return; }
+    if (from === null) from = last;
+    if (y !== last) dir = Math.sign(y - last);
+    last = y;
+    if (marked !== null) { clearTimeout(free); free = setTimeout(() => setMark(null), 400); }   // arrived
+    clearTimeout(timer);
+    timer = setTimeout(rested, REST_MS);
+  }, { passive: true });
+  addEventListener('wheel', (event) => { if (event.ctrlKey) return; if (frame) cancel(); byHand = true; }, { passive: true });
+  for (const type of ['pointerdown', 'touchstart', 'keydown']) {
+    addEventListener(type, () => { if (frame) cancel(); byHand = false; }, { passive: true });
+  }
+
+  ScrollTrigger.addEventListener('refresh', refresh);
+  touch.addEventListener('change', refresh);
+  if (ScrollTrigger.getAll().length) refresh();
+  window.SoftStops = { pause, get zones() { return zones; }, spot };
+})();

@@ -139,6 +139,11 @@
       lines.filter(xray).forEach((ln) => ln.card.remove());
       lines = lines.filter((ln) => !xray(ln));
     }
+    // Where each line is fully up, on the chapter's own 0..1 (js/stops.js).
+    window.NowStops = () => {
+      const back = (c) => { let a = 0, b = 1; for (let i = 0; i < 24; i++) { const m = (a + b) / 2; if (pace(m) < c) a = m; else b = m; } return (a + b) / 2; };
+      return lines.map((ln) => [back(ln.at[1]), Math.min(0.955, back(ln.at[2]))]).filter(([a, b]) => b > a);
+    };
     return { clock: () => pace(clamp(state.progress || 0)), draw, noHeadset, Q_END };
   })();
 

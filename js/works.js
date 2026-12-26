@@ -717,7 +717,7 @@
     const stage = section.querySelector('.story-stage');
     if (root.classList.contains('has-story') && !compact.matches && stage) {
       const top = section.getBoundingClientRect().top + window.scrollY;
-      window.scrollTo({ top: top + SHELF_AT * Math.max(0, section.offsetHeight - stage.clientHeight), behavior: reduceMotion ? 'auto' : 'smooth' });
+      window.scrollTo({ top: top + (section._sceneRange?._unmap?.(SHELF_AT) ?? SHELF_AT) * Math.max(0, section.offsetHeight - stage.clientHeight), behavior: reduceMotion ? 'auto' : 'smooth' });
     } else if (window.SiteDial?.go) {
       window.SiteDial.go(4, { source: 'pointer' });
     } else {

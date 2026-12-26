@@ -16,7 +16,7 @@
   if (reduceMotion || typeof gsap === 'undefined' || typeof ScrollTrigger === 'undefined' || !window.SceneKit) return;
 
   gsap.registerPlugin(ScrollTrigger);
-  const { slateBeats, trackTransitions, driveSharedScene } = window.SceneKit;
+  const { addReads, slateBeats, trackTransitions, driveSharedScene } = window.SceneKit;
 
   document.documentElement.classList.add('has-story');
   // (Chapter 03's headset clip, js/headset.js, has moved on: the headset is now chapter 01's
@@ -37,7 +37,7 @@
     measure();
     ScrollTrigger.addEventListener('refreshInit', measure);
     const spans = () => {
-      const all = range.end - range.start;
+      const all = range.end - range.start - (range._readsPx || 0);
       const base = all - extra;
       return { all, base, face: FACE_T * base + extra };
     };
@@ -84,8 +84,22 @@
         onToggle: (self) => trackTransitions(scene, self),
         onRefresh: (self) => trackTransitions(scene, self),
     };
-    const tl = gsap.timeline(shared ? { paused: true } : { scrollTrigger: scrollConfig });
-    const range = shared ? ScrollTrigger.create(scrollConfig) : tl.scrollTrigger;
+    // A scene with extra time to read (addReads, js/chapters.js) is played by a tween that
+    // follows the scroll, so the scroll can pass slowly over some of it.
+    const reads = scene.reads;
+    const played = reads && !shared;
+    const tl = gsap.timeline(shared || played ? { paused: true } : { scrollTrigger: scrollConfig });
+    let range = shared ? ScrollTrigger.create(scrollConfig) : tl.scrollTrigger;
+    let player = null;
+    if (played) {
+      const head = { p: 0 };
+      const play = () => tl.progress(range?._remap ? range._remap(head.p) : head.p);
+      player = gsap.fromTo(head, { p: 0 }, { p: 1, duration: 1, ease: 'none', immediateRender: false, onUpdate: play, scrollTrigger: scrollConfig });
+      range = player.scrollTrigger;
+      // (as the shared clock does: measured from its first pose, then put back where it was)
+      player._rewind = () => { tl.progress(0, true); tl.invalidate(); };
+      player._play = play;
+    }
     // The chapter dial (js/dial.js) lands each chapter at a point of its range.
     if (!shared) section._sceneRange = range;
 
@@ -109,6 +123,10 @@
     }
 
     scene.build(tl, { $, $$, geo, compact });
+    if (player) {
+      ScrollTrigger.addEventListener('refreshInit', player._rewind);
+      ScrollTrigger.addEventListener('refresh', player._play);
+    }
     const render = () => {
       if (!shared) return;
       section._sceneProgress = tl.progress();
@@ -126,11 +144,19 @@
     ScrollTrigger.addEventListener('refresh', render);
     render();
     const stopHold = shared ? stretchScene(section, stage, range) : null;
+    const stopReads = reads ? addReads(section, stage, range, reads) : null;
+    section._stops = scene.stops;
     const stopShared = shared ? driveSharedScene(section, tl, range) : null;
     // Keep refresh listeners from accumulating when responsive layouts change.
     return () => {
       stopShared?.();
+      stopReads?.();
       stopHold?.();
+      section._stops = null;
+      if (player) {
+        ScrollTrigger.removeEventListener('refreshInit', player._rewind);
+        ScrollTrigger.removeEventListener('refresh', player._play);
+      }
       if (section._sceneRange === range) section._sceneRange = null;
       ScrollTrigger.removeEventListener('refreshInit', measure);
       ScrollTrigger.removeEventListener('refresh', render);
@@ -161,6 +187,9 @@
   const BEYOND = {
     id: 'chapter-beyond',
     transitions: [[0, 0.24], [0.40, 0.48], [0.88, 1]],
+    // the introduction; the lab brought into Unity (its other two captions are up for long enough)
+    reads: [[0.32, 0.405, 0.5], [0.72, 0.762, 0.5]],
+    stops: [[0.312, 0.405], [0.53, 0.675], [0.715, 0.762], [0.81, 0.93]],
     build(tl, { $, $$, geo, compact }) {
       // Scene A holds a single, sharp portrait while the introduction
       // settles in. The particles arrive through the dashboard display;
@@ -294,6 +323,8 @@
   const WORKS = {
     id: 'chapter-work',
     transitions: [[0, 0.16], [0.9, 1]],
+    reads: [[0.105, 0.14, 0.5]],
+    stops: [[0.1, 0.14], [0.36, 0.9]],
     build(tl, { $, $$, geo }) {
       const section = document.getElementById('chapter-work');
       const stage = $('.story-stage');
@@ -386,6 +417,8 @@
   const EDUCATION = {
     id: 'chapter-education',
     transitions: [[0, 0.18], [0.88, 1]],
+    reads: [[0.12, 0.16, 0.5], [0.53, 0.86, 0.3]],
+    stops: [[0.115, 0.16], [0.51, 0.87]],
     build(tl, { $, $$ }) {
       const beam = $('.grad-beam');
       const floorGlow = $('.grad-floor-glow');
@@ -438,6 +471,8 @@
   const NOW = {
     id: 'chapter-now',
     transitions: [[0, 0.062], [0.955, 1]],
+    reads: [[0.066, 0.105, 0.3]],
+    stops: [[0.062, 0.105]],   // the title card (the story's lines: NowStops, js/now/boot.js)
     build(tl, { $, compact }) {
       const state = (window.NowState = window.NowState || { progress: 0, reveal: 0, visible: false });
       state.progress = 0;
