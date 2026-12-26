@@ -821,10 +821,14 @@
    * camera moves through the dashboard display into the particle field
    * that assembles the portrait opening Chapter 03.
    */
+  // The way round the car and in to this display (js/bmw/drive.js) needs room of its own: this
+  // many extra screens of scroll. None where it cannot play; the crane below is what it was.
+  const DRIVE = window.BMWDriveLength = window.WebGL2RenderingContext && location.protocol !== 'file:' ? 1.9 : 0;
+  document.getElementById('chapter-bosch')?.style.setProperty('--drive', DRIVE);
   const BOSCH_SCENE = {
     id: 'chapter-bosch',
-    // the title card; each of the display's three pages
-    reads: [[0.325, 0.38, 0.5], [0.58, 0.605, 0.3], [0.677, 0.7, 0.3], [0.745, 0.775, 0.3]],
+    // (the drive); the title card; each of the display's three pages
+    reads: [...(DRIVE ? [[0, 0.2, DRIVE]] : []), [0.325, 0.38, 0.5], [0.58, 0.605, 0.3], [0.677, 0.7, 0.3], [0.745, 0.775, 0.3]],
     stops: [[0.315, 0.38], [0.565, 0.605], [0.665, 0.7], [0.735, 0.778]],
     continues: true,
     // Measured directly off assets/bosch-cockpit-*.png, in their own pixel
@@ -936,9 +940,10 @@
       // The display's backlight catches as the camera slows toward it,
       // then, once the camera has settled, the display boots fully — the
       // Bosch mark resolves, with a restrained glow on the dashboard.
-      tl.to(screenOn, { autoAlpha: 0.35, duration: 0.06, ease: 'power1.out' }, 0.07)
+      // (After the drive it is on already: it was in sight through the windows.)
+      tl.to(screenOn, { autoAlpha: DRIVE ? 1 : 0.35, duration: 0.06, ease: 'power1.out' }, 0.07)
         .to(screenOn, { autoAlpha: 1, duration: 0.09, ease: 'power2.inOut' }, 0.17)
-        .to(spill, { autoAlpha: 1, duration: 0.1, ease: 'power2.out' }, 0.17);
+        .to(spill, { autoAlpha: 1, duration: DRIVE ? 0.04 : 0.1, ease: 'power2.out' }, 0.17);
 
       // The slate, over the booted display. It docks as the camera leans in.
       const dock = slateBeats(tl, $, { at: 0.23, dockAt: 0.4 });

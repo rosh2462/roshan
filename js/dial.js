@@ -153,7 +153,7 @@
   // (its shaders compiled, its assets in). Unready spans are cut through.
   function spanReady(k) {
     if (k === 0) { const h = window.HeroIntroState; return !h || h.completed || !!h.fallback; }
-    if (k === 1) { const b = window.BMWBridgeState; return !b || b.ready; }
+    if (k === 1) { const b = window.BMWDriveState; return !b || b.ready; }
     if (k === 2) return !root.classList.contains('has-story') || !!window.PortraitState?.ready || !window.PortraitState;
     if (k === 3) return !root.classList.contains('has-story') || window.HiWiLabState?.warmed === true;
     return true;
