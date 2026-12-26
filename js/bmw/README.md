@@ -11,9 +11,10 @@ One camera move, on the scroll, from the BMW photograph to the Bosch display.
 - There is one cabin: the car's own, with the Bosch display on its dashboard, lit the same all the
   way. The Bosch chapter's picture is taken in it, from where the camera stops (`COCKPIT`).
 - `shoot-cockpit.cjs`: takes that picture (`assets/m4-cockpit-*`). To be run again after any change
-  to the car, the cabin's surfaces or light, the display or `COCKPIT`; it prints where the display
-  and the red strip are, for `BOSCH_SCENE` in `js/chapters.js`. Otherwise the change shows as a jump
-  where the chapter takes over.
+  to the car, the cabin or the camera's last place; it prints where the display and the red strip
+  are, for `BOSCH_SCENE` in `js/chapters.js`. The picture reaches past every edge of any screen, so
+  there is cabin all round. It is exactly 1:2 and placed on whole pixels (`fitScale`, `photoPoint`):
+  the browser would round it, and it would not lie on the 3D car.
 - `assets/bmw-drive/display.webp`: what the display shows.
 - Close to the dashboard a phone draws every pixel it has, to be as sharp as that picture
   (`sharpness`). A device that can't keep up draws fewer; one that is only saving its battery (30

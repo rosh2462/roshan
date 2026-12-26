@@ -556,6 +556,15 @@ p { margin: 0; }
   mask-image: none;
 }
 
+/* The cabin of the Bosch chapter: the camera is inside the car, and the
+   picture runs on past the frame on every side. Nothing is feathered, and
+   the page's dark is laid over all of it (see ::after below). */
+.zoom-bg-image--whole {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+.zoom-bg-image.zoom-bg-image--whole::after { inset: -25%; }
+
 /* The photograph itself, with everything attached to it. js/chapters.js
    sizes it to the whole photo (fitted by width, placed vertically by the
    scene's focus) and the frame above crops it; when the camera cranes, it
@@ -797,6 +806,7 @@ p { margin: 0; }
    the screen's blacks to a maroon haze and flattened the boot screen. */
 .screen-on {
   z-index: 2;
+  background-size: 0 0; /* placed by js/chapters.js: it is only of the display */
 }
 
 /* Until js/chapters.js has built the scenes (it waits for GSAP), a chapter's
@@ -3088,6 +3098,8 @@ a:focus-visible, button:focus-visible {
   .chapter-container--opening { margin-top: 0; }
   .scene-anchor { top: 0; }
   .chapter-zoom-bg { position: relative; }
+  /* (the cabin with its display on, in one picture) */
+  #chapter-bosch .photo-plane { background-image: url('../assets/m4-cockpit-lit.webp') !important; }
   .chapter-content { position: static; height: auto; margin-top: 0; padding: 40px 32px 96px; }
   /* The slate, then the contributions as a plain list beneath it. */
   .slate { position: static; }

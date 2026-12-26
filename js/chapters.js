@@ -106,6 +106,8 @@
   // (fully closed) — wherever it happens to be centred.
   const VEIL_OPEN = '58%';
   const VEIL_CLOSED = '-42%';
+  // (inside the car nothing closes round the picture: the cabin runs past the screen's edges)
+  const VEIL_GONE = '100%';
 
   // The crane between the chapters, in frame heights of travel: how far
   // the car drops as the camera rises away from it, and how far below its
@@ -217,7 +219,13 @@
   // instead on a phone, times that factor, so it fills the screen the way
   // it does on a desktop (the sides, which are only cabin, crop).
   function fitScale(scene, cw, ch) {
-    const byWidth = cw / scene.image.w;
+    // (`across`: how much of a picture's width the frame shows, where it runs on past the sides;
+    // on the tallest phones less of it, so that it reaches the top and the foot as well.
+    // In whole pixels, like its place below: the browser would round them, and the 3D car that
+    // it is to match would be a fraction of a pixel off)
+    const byWidth = scene.image.across
+      ? Math.ceil(scene.image.w * Math.max(cw / scene.image.across, ch / (scene.image.h * APPROACH_SCALE))) / scene.image.w
+      : cw / scene.image.w;
     // A portrait photograph must also respect the available desktop height:
     // fitting by width alone crops the front on short or very wide screens.
     if (scene.desktopFitHeight && desktopFraming.matches)
@@ -236,8 +244,14 @@
   // re-export with the same framing needs no changes.
   function photoPoint(scene, x, y, cw, ch) {
     const scale = fitScale(scene, cw, ch);
-    const offsetX = (cw - scene.image.w * scale) / 2;
-    const offsetY = (ch - scene.image.h * scale) * scene.focusY;
+    let offsetX = (cw - scene.image.w * scale) / 2;
+    let offsetY = (ch - scene.image.h * scale) * scene.focusY;
+    if (scene.image.across) {
+      // (no edge of it in sight where the approach ends, seen from a little farther)
+      const inset = (1 - APPROACH_SCALE) * scene.origin.y * scale;
+      offsetY = Math.round(Math.max(Math.min(offsetY, -inset), ch - scene.image.h * scale * APPROACH_SCALE - inset));
+      offsetX = Math.round(offsetX);
+    }
     return [offsetX + x * scale, offsetY + y * scale];
   }
 
@@ -832,28 +846,31 @@
     stops: [[0.315, 0.38], [0.565, 0.605], [0.665, 0.7], [0.735, 0.778]],
     continues: true,
     // The car's own cabin, taken by js/bmw/shoot-cockpit.cjs, which also
-    // prints the places below. In units of half a pixel of the @2x frames
-    // (only the ratio matters).
-    image: { w: 941, h: 1672 },
-    // Fitted by width on a phone too (no coverNarrow): the photo runs the
-    // full dashboard edge to edge, and covering the height cropped the wheel
-    // and the passenger side off a portrait screen.
-    // Lower than BMW's 45%: the dashboard sits higher in this frame, and
-    // this keeps it clear of the slate above it on laptop-height screens.
+    // prints the places below. In units of half a pixel of the @2x frame
+    // (only the ratio matters). The picture is larger than any screen shows
+    // of it, even at the approach's 0.84: you are in the car, so there is
+    // cabin up to every edge, and beyond (.zoom-bg-image--whole).
+    // (Exactly twice as tall as wide: see fitScale.)
+    image: { w: 1221, h: 2442, across: 941 },
+    // Placed so that the display is clear of the slate above it on
+    // laptop-height screens.
     focusY: 0.42,
-    // The display's picture, a slight trapezoid (it leans back, so its
-    // bottom edge is wider): top-left, top-right, bottom-right, bottom-left.
-    glass: [[377.9, 725.5], [681.6, 725.5], [686.6, 889.6], [375.6, 889.6]],
+    // The display's picture, a slight trapezoid (it leans back, and is
+    // turned to the driver): top-left, top-right, bottom-right, bottom-left.
+    glass: [[484.6, 1071.8], [740.7, 1070.7], [742.3, 1209.1], [479.1, 1207.4]],
+    // The part of the cabin that the picture with the display on covers:
+    // left, top, width, height.
+    lit: [475, 1066, 272, 148],
     // The display's centre: where the light gathers, and what the camera
     // settles toward.
-    spot: { x: 530, y: 808 },
-    origin: { x: 530, y: 808 },
+    spot: { x: 611, y: 1139 },
+    origin: { x: 611, y: 1139 },
     // The dashboard's red light strip: from under the display out to the
     // passenger's side and back, and in from the driver's.
     strips: {
-      out: [[560, 961], [900, 965.4]],
-      back: [[900, 965.4], [560, 961]],
-      in: [[400, 955.4], [530, 960.2]],
+      out: [[640, 1323.8], [1080, 1323.8]],
+      back: [[1080, 1323.8], [640, 1323.8]],
+      in: [[440, 1319.2], [600, 1322.6]],
     },
     // The crane arriving and settling, and the darkness closing at the end.
     transitions: [[0, 0.24], [BOSCH_HANDOFF.zoomStart, 1]],
@@ -862,10 +879,19 @@
       this.uiSizeDirty = true;
       const screenOn = $('.screen-on');
       if (screenOn) {
-        screenOn.style.clipPath = `polygon(${this.glass.map(([x, y]) => {
-          const [px, py] = on(x, y);
-          return `${px}px ${py}px`;
-        }).join(', ')})`;
+        // (the picture with the display on is only of the display, three
+        // pixels to a unit; put in place by a transform, which is exact,
+        // where a size and a position would be rounded to whole pixels)
+        const [x0, y0, w, h] = this.lit;
+        Object.assign(screenOn.style, {
+          inset: '0 auto auto 0',
+          width: `${w * 3}px`,
+          height: `${h * 3}px`,
+          backgroundSize: '100% 100%',
+          transformOrigin: '0 0',
+          transform: `translate(${x0 * scale}px, ${y0 * scale}px) scale(${scale / 3})`,
+          clipPath: `polygon(${this.glass.map(([x, y]) => `${(x - x0) * 3}px ${(y - y0) * 3}px`).join(', ')})`,
+        });
       }
 
       Object.entries(this.strips).forEach(([name, [from, to]]) => {
@@ -893,7 +919,7 @@
         const open = {
           '--rx': () => `${focus()[0]}%`,
           '--ry': () => `${focus()[1]}%`,
-          '--rr': VEIL_OPEN,
+          '--rr': VEIL_GONE,
         };
         gsap.set(veil, open);
         tl.set(veil, open, 0);
@@ -942,9 +968,11 @@
       // Lean in: the display comes to the middle of the frame, large
       // enough to read — about 60% of a desktop's width, nearly all of a
       // phone's. Then the Bosch screen hands over to the work.
-      const glassW = (this.glass[1][0] + this.glass[2][0] - this.glass[0][0] - this.glass[3][0]) / 2;
+      const [a, b, c, d] = this.glass;
+      const glassW = (b[0] + c[0] - a[0] - d[0]) / 2;
+      const glassH = (c[1] + d[1] - a[1] - b[1]) / 2;
       const pushScale = () => {
-        const target = Math.min(geo.cw * (geo.ch > geo.cw ? 0.84 : 0.58), geo.ch * 0.58 * glassW / 164);
+        const target = Math.min(geo.cw * (geo.ch > geo.cw ? 0.84 : 0.58), geo.ch * 0.58 * glassW / glassH);
         return target / (glassW * geo.scale);
       };
       tl.to(img, {
@@ -1017,7 +1045,7 @@
       // The extra inset takes the bezel beyond every corner before handoff.
       // A bounded image layer is reused; only its compositor transform moves.
       const nearScale = () => {
-        return Math.max(geo.cw / (303 * geo.scale), geo.ch / (164 * geo.scale)) * 1.16;
+        return Math.max(geo.cw / (glassW * geo.scale), geo.ch / (glassH * geo.scale)) * 1.16;
       };
       tl.to(img, {
         scale: nearScale,

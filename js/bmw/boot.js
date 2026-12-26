@@ -8,7 +8,7 @@
   const bosch = document.getElementById('chapter-bosch');
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   if (!bmw || !bosch || motion.matches || !window.BMWDriveLength) return;
-  const carURL = new URL('../../assets/bmw-drive/car.glb?v=3', document.currentScript.src).href;
+  const carURL = new URL('../../assets/bmw-drive/car.glb?v=4', document.currentScript.src).href;
   const displayURL = new URL('../../assets/bmw-drive/display.webp?v=1', document.currentScript.src).href;
   const clamp = (x) => Math.min(1, Math.max(0, x));
   const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -167,7 +167,7 @@
       sourceVeil.style.setProperty(`--l${i}x`, `${a.rect.x + uv[0] * a.rect.width}px`);
       sourceVeil.style.setProperty(`--l${i}y`, `${a.rect.y + uv[1] * a.rect.height}px`);
     }
-    targetVeil.style.setProperty('--rr', '58%');
+    targetVeil.style.setProperty('--rr', '100%');
     // the display is already on: it has been in sight through the windows
     targetFrame.querySelectorAll('.screen-on').forEach((el) => { el.style.opacity = '1'; el.style.visibility = 'inherit'; });
     if (experience) paint(experience.shown);

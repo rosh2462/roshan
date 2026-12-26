@@ -1,16 +1,19 @@
 /* Takes the Bosch chapter's picture of the car's own cabin, from exactly where the drive's camera
  * stops (COCKPIT in js/bmw/drive.js), so the chapter's picture and the 3D car are the same.
  * To be taken again whenever the car, the cabin's surfaces or light, the display or that place
- * change (after node js/build-scenes.mjs). Writes, 1882 x 3344:
- *   assets/m4-cockpit-off@2x.webp, assets/m4-cockpit-on@2x.webp (the display off, and on)
- *   assets/m4-cockpit-motion.jpg (smeared, for the plain camera move where there is no 3D)
- * and prints where the display and the red strip are in it, for BOSCH_SCENE in js/chapters.js.
+ * change (after node js/build-scenes.mjs). The picture is 1221 x 2442 units (BOSCH_SCENE.image in
+ * js/chapters.js), more than any screen shows of it. Writes:
+ *   assets/m4-cockpit-off@2x.webp    all of it, the display off
+ *   assets/m4-cockpit-display.webp   the display, on
+ *   assets/m4-cockpit-lit.webp       all of it, the display on: the page without motion
+ *   assets/m4-cockpit-motion.jpg     smeared, for the plain camera move where there is no 3D
+ * and prints where the display and the red strip are in it, for BOSCH_SCENE.
  *
  *   node js/bmw/shoot-cockpit.cjs      (needs playwright and sharp)
  */
 const { chromium } = require('playwright'), sharp = require('sharp');
 const http = require('http'), fs = require('fs'), path = require('path');
-const root = path.join(__dirname, '../..'), W = 1882, H = 3344;
+const root = path.join(__dirname, '../..'), W = 1221, H = 2442, TILE = 407;
 
 (async () => {
   const server = http.createServer((q, a) => {
@@ -19,47 +22,56 @@ const root = path.join(__dirname, '../..'), W = 1882, H = 3344;
   }).listen(0, '127.0.0.1');
   await new Promise((r) => server.on('listening', r));
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  // (drawn twice as large, and brought down: no jagged edges)
-  const page = await (await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 2 })).newPage();
+  // (in strips, twice as large as needed, and brought down: no jagged edges)
+  const page = await (await browser.newContext({ viewport: { width: 2 * W, height: 2 * TILE }, deviceScaleFactor: 2 })).newPage();
   page.on('pageerror', (e) => console.log(e.message));
   await page.goto(`http://127.0.0.1:${server.address().port}/`);
-  const where = await page.evaluate(async ([W, H]) => {
+  const where = await page.evaluate(async ([W, H, TILE]) => {
     const sheet = async (url) => {
       const c = document.createElement('canvas'); c.width = c.height = 8;
       if (url) { const i = new Image(); i.src = url; await i.decode(); c.width = i.width; c.height = i.height; c.getContext('2d').drawImage(i, 0, 0); }
       return c;
     };
-    const canvas = document.createElement('canvas'); canvas.style.cssText = `position:absolute;left:0;top:0;width:${W}px;height:${H}px`; document.body.append(canvas);
-    const all = { x: 0, y: 0, width: W, height: H }, wide = { x: -2 * W, y: -2 * H, width: 5 * W, height: 5 * H };
-    const d = window.drive = HiWiLabBundle.startBMWDrive({ canvas, display: await sheet('/assets/bmw-drive/display.webp'), photos: { front: { canvas: await sheet(), part: [0, 0, 1, 1] } },
-      state: { progress: 0, viewport: { width: W, height: H }, source: all, target: all, sourceFrame: wide, targetFrame: wide },
+    const canvas = document.createElement('canvas'); canvas.style.cssText = `position:absolute;left:0;top:0;width:${2 * W}px;height:${2 * TILE}px`; document.body.append(canvas);
+    // (part of the picture from (x, y), enlarged so many times, fills the canvas)
+    const state = { progress: 0, viewport: { width: 2 * W, height: 2 * TILE }, sourceFrame: { x: -1e4, y: -1e4, width: 3e4, height: 3e4 } };
+    window.frame = (x, y, zoom) => { state.source = state.target = { x: -x * zoom, y: -y * zoom, width: W * zoom, height: H * zoom }; };
+    frame(0, 0, 2);
+    const d = window.drive = HiWiLabBundle.startBMWDrive({ canvas, state, display: await sheet('/assets/bmw-drive/display.webp'), photos: { front: { canvas: await sheet(), part: [0, 0, 1, 1] } },
       model: await (await fetch('/assets/bmw-drive/car.glb')).arrayBuffer(), onError: (e) => console.log(e.stack) });
-    await d.ready; d.draw(1); d.camera.updateMatrixWorld(true);
+    await d.ready;
+    window.take = (x, y, zoom, on) => { frame(x, y, zoom); d.screen.getObjectByName('picture').visible = on; d.resize(); d.draw(1); };
+    take(0, 0, 2, true); d.camera.updateMatrixWorld(true);
     d.camera.matrixWorldInverse.copy(d.camera.matrixWorld).invert();
-    const px = (v) => { v.applyMatrix4(d.camera.matrixWorldInverse).applyMatrix4(d.camera.projectionMatrix); return [(v.x + 1) / 2 * 941, (1 - v.y) / 2 * 1672].map((n) => +n.toFixed(1)); };
+    const px = (v) => { v.applyMatrix4(d.camera.matrixWorldInverse).applyMatrix4(d.camera.projectionMatrix); return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * TILE].map((n) => +n.toFixed(1)); };
     const point = (o, i) => o.position.clone().fromBufferAttribute(o.geometry.attributes.position, i).applyMatrix4(o.matrixWorld);
     const picture = d.screen.getObjectByName('picture'); picture.updateWorldMatrix(true, false);
     const strip = [];
     d.scene.traverse((o) => { if (o.isMesh && (o.name === 'strip' || o.parent.name === 'strip')) { o.updateWorldMatrix(true, false); for (let i = 0; i < o.geometry.attributes.position.count; i++) { const v = point(o, i); if (v.z > 0.29 && Math.abs(v.x) < 0.7) strip.push(px(v)); } } });
-    const line = {}; for (const [x, y] of strip) { const k = Math.round(x / 40) * 40; if (x > -20 && x < 961) (line[k] ||= []).push(y); }
+    const line = {}; for (const [x, y] of strip) { const k = Math.round(x / 40) * 40; if (x > -20 && x < W + 20) (line[k] ||= []).push(y); }
     return { glass: [0, 1, 3, 2].map((i) => px(point(picture, i))), strip: Object.entries(line).map(([x, ys]) => [+x, +(ys.reduce((a, b) => a + b) / ys.length).toFixed(1)]).sort((a, b) => a[0] - b[0]) };
-  }, [W, H]);
-  console.log(JSON.stringify(where));
+  }, [W, H, TILE]);
   // (as the page draws it, the canvas is a little darker: the page's own dark is laid over it)
   const back = [8, 9, 15].map((v) => 1 / (1 - v / 255));
-  for (const on of [false, true]) {
-    await page.evaluate((on) => { drive.screen.getObjectByName('picture').visible = on; drive.draw(1); }, on);
-    const shot = await sharp(await page.screenshot()).removeAlpha().resize(W, H, { kernel: 'lanczos3' }).linear(back, [0, 0, 0]).png().toBuffer();
-    // (only the display is ever shown of the picture with the display on: the rest of it is left out)
-    const [left, top] = [0, 1].map((k) => Math.floor(Math.min(...where.glass.map((p) => p[k]))) * 2 - 12);
-    const [width, height] = [0, 1].map((k) => Math.ceil(Math.max(...where.glass.map((p) => p[k]))) * 2 + 12 - [left, top][k]);
-    const picture = on ? sharp({ create: { width: W, height: H, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite([{ input: await sharp(shot).extract({ left, top, width, height }).toBuffer(), left, top }]) : sharp(shot);
-    await picture.webp({ quality: 89, effort: 6, smartSubsample: true }).toFile(path.join(root, `assets/m4-cockpit-${on ? 'on' : 'off'}@2x.webp`));
-    if (!on) {
-      const smear = await sharp(shot).resize(940, 30, { fit: 'fill' }).png().toBuffer();
-      await sharp(smear).resize(940, 1670, { fit: 'fill', kernel: 'cubic' }).linear(1.6, 0).jpeg({ quality: 84 }).toFile(path.join(root, 'assets/m4-cockpit-motion.jpg'));
-    }
-    if (process.env.KEEP) fs.writeFileSync(path.join(process.env.KEEP, `cockpit-${on ? 'on' : 'off'}.png`), shot);
-  }
+  const shoot = async (x, y, zoom, on) => {
+    await page.evaluate((a) => take(...a), [x, y, zoom, on]);
+    return sharp(await page.screenshot()).removeAlpha().resize(2 * W, 2 * TILE, { kernel: 'lanczos3' }).linear(back, [0, 0, 0]).png().toBuffer();
+  };
+  const strips = [];
+  for (let y = 0; y < H; y += TILE) strips.push({ input: await shoot(0, y, 2, false), left: 0, top: 2 * y });
+  const off = await sharp({ create: { width: 2 * W, height: 2 * H, channels: 3, background: '#000' } }).composite(strips).png().toBuffer();
+  // the display, three pixels to a unit
+  const [x0, y0] = [0, 1].map((k) => Math.floor(Math.min(...where.glass.map((p) => p[k]))) - 4);
+  const [w, h] = [0, 1].map((k) => Math.ceil(Math.max(...where.glass.map((p) => p[k]))) + 4 - [x0, y0][k]);
+  const on = await sharp(await shoot(x0, y0, 3, true)).extract({ left: 0, top: 0, width: 3 * w, height: 3 * h }).png().toBuffer();
+  console.log(JSON.stringify({ ...where, lit: [x0, y0, w, h] }));
+  const out = (name) => path.join(root, 'assets', name);
+  await sharp(off).webp({ quality: 89, effort: 6, smartSubsample: true }).toFile(out('m4-cockpit-off@2x.webp'));
+  await sharp(on).webp({ quality: 90, effort: 6, smartSubsample: true }).toFile(out('m4-cockpit-display.webp'));
+  const lit = await sharp(off).composite([{ input: await sharp(on).resize(2 * w, 2 * h).png().toBuffer(), left: 2 * x0, top: 2 * y0 }]).png().toBuffer();
+  await sharp(lit).resize(W, H).linear([1, 1, 1], [0, 0, 0]).webp({ quality: 86, effort: 6 }).toFile(out('m4-cockpit-lit.webp'));
+  const smear = await sharp(off).resize(940, 34, { fit: 'fill' }).png().toBuffer();
+  await sharp(smear).resize(940, 1880, { fit: 'fill', kernel: 'cubic' }).linear(1.6, 0).jpeg({ quality: 84 }).toFile(out('m4-cockpit-motion.jpg'));
+  if (process.env.KEEP) { fs.writeFileSync(path.join(process.env.KEEP, 'cockpit-off.png'), off); fs.writeFileSync(path.join(process.env.KEEP, 'cockpit-lit.png'), lit); }
   await browser.close(); server.close();
 })().catch((e) => { console.error(e); process.exit(1); });

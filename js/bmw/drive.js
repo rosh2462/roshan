@@ -30,11 +30,14 @@ const facing = (x, y, z, yaw, pitch, far) => ({
   to: V(x + Math.sin(yaw) * Math.cos(pitch) * far, y + Math.sin(pitch) * far, z + Math.cos(yaw) * Math.cos(pitch) * far),
 });
 const FRONT = { ...facing(0.16483, 0.72141, 5.80415, 3.17323, -0.03225, 4), f: 2.08608, cx: 0.49992, cy: 0.96024 };
-// (the camera's last place: between the front seats, a little to the driver's side)
-const COCKPIT = { ...facing(0.05, 1.1, -0.62, 0, -0.03, 1), f: 0.951, cx: 0.505, cy: 0.848 };
+// (the camera's last place: between the front seats, a little to the driver's side, turned a little
+// the way the dashboard's middle is)
+const COCKPIT = { ...facing(0.06, 1.1, -0.62, -0.06, -0.03, 1), f: 0.772, cx: 0.49636, cy: 0.94434 };
 const GROUND = 0.012;
-// The Bosch display on the dashboard: its middle, how far it leans back, and its picture's size.
-const DISPLAY = { at: V(-0.012, 1.06, 0.385), lean: 0.16, w: 0.345, h: 0.1855 };
+// The Bosch display stands where the car's own does, in the recess behind the vents, turned to the
+// driver and leaning back as that one is, over the middle of the vents and as wide as they are:
+// its middle, those two angles, and its picture's size.
+const DISPLAY = { at: V(-0.0085, 1.084, 0.437), turn: 0.1305, lean: 0.22, w: 0.292, h: 0.157 };
 
 // The way round: [time, camera, what it looks at]. x is the car's left, z its front.
 const KEYS = [
@@ -85,9 +88,12 @@ vec3 graded(vec3 c) {
   c *= mix(0.3, 1.0, smoothstep(0.15, 1.0, distance(vSpot, cameraPosition)));
   return c * mix(vec3(1.0), tint, grey);
 }
-// (towards the passenger's door the light runs out, before the picture does; and above the display,
-// where the chapter's title stands)
-float reach() { return mix(0.06, 1.0, smoothstep(-0.55, -0.2, vSpot.x)) * mix(0.12, 1.0, smoothstep(1.27, 1.17, vSpot.y)); }
+// (the roof's middle and the mirror get less of the light: the chapter's title stands before them)
+float reach() {
+  float over = smoothstep(1.17, 1.3, vSpot.y), side = smoothstep(0.3, 0.6, abs(vSpot.x));
+  float mirror = smoothstep(1.1, 1.16, vSpot.y) * smoothstep(0.41, 0.37, vSpot.z) * smoothstep(-0.1, 0.05, vSpot.z) * (1.0 - side);
+  return mix(1.0, mix(0.35, 1.3, side), over) * mix(1.0, 0.45, mirror);
+}
 // The cabin at night: lit from the dashboard, darker the farther from it. It never changes.
 vec3 cabined(vec3 c) {
   float off = length((vSpot - vec3(0.02, 0.95, 0.4)) * vec3(0.85, 0.95, 0.8));
@@ -107,14 +113,20 @@ const vec3 SCREEN = 1.0 - vec3(8.0, 9.0, 15.0) / 255.0;
 float theFrame() {
   vec2 f = (gl_FragCoord.xy - uWindow.xy) / uWindow.zw;
   vec2 a = clamp(min(f, 1.0 - f) / vec2(0.06, 0.14), 0.0, 1.0);
-  return (a.x * a.y) * smoothstep(0.012, 0.16, (gl_FragCoord.y - uFoot.x) / uFoot.y);
+  return a.x * a.y * smoothstep(0.012, 0.09, (gl_FragCoord.y - uFoot.x) / uFoot.y);
 }`;
 // surfaces turned away from the photograph's camera only ever get a smear of it
 const BODY = `vec3 across = normalize(cross(dFdx(vSpot), dFdy(vSpot)));
       on *= mix(smoothstep(0.05, 0.4, abs(dot(across, normalize(uEye - vSpot)))), 1.0, uOn * uOn * uOn);`;
 const LOOK = {
   body: 'gl_FragColor.rgb = graded(gl_FragColor.rgb);',
-  cabin: 'gl_FragColor.rgb = cabined(gl_FragColor.rgb);',
+  // (and the headliner, faintly, in what comes in by the windscreen: there is a roof overhead)
+  cabin: `gl_FragColor.rgb = cabined(gl_FragColor.rgb);
+      #ifdef STANDARD
+        gl_FragColor.rgb += vec3(0.05, 0.055, 0.066) * smoothstep(1.17, 1.27, vSpot.y) * smoothstep(-0.75, 0.25, vSpot.z)
+          * (0.3 + 0.7 * max(0.0, -inverseTransformDirection(normal, viewMatrix).y));
+      #endif
+`,
   light: 'gl_FragColor.rgb *= reach();',
   // (the badges' blue, as it is in the photograph)
   logo: `if (abs(vSpot.z) < 1.0) gl_FragColor.rgb = cabined(gl_FragColor.rgb); else gl_FragColor.rgb = graded(gl_FragColor.rgb);
@@ -305,10 +317,12 @@ export function startBMWDrive({ canvas, state, model, display, photos, low = fal
     const later = smooth(0.2, 0.75, t);
     shared.uTint.value.set(mix(0.95, 1, later), 1, mix(0.94, 1, later));
     shared.uOn.value = 1 - smooth(0.09, 0.27, t);
-    // the soft edges of the chapters' frame: gone as the camera leaves, back before it arrives
+    // the soft edges of the BMW chapter's frame, gone as the camera leaves. The Bosch chapter's
+    // picture has none, it only gets dark at its foot, below most screens
     shared.uFrame.value = Math.max(1 - smooth(0.05, 0.16, t), smooth(0.8, 0.95, t));
-    const r = t < 0.5 ? state.sourceFrame : state.targetFrame;
-    if (r) shared.uWindow.value.set(r.x * dpr, (H - r.y - r.height) * dpr, r.width * dpr, r.height * dpr);
+    const r = state.sourceFrame;
+    if (t >= 0.5) shared.uWindow.value.set(-1e5, -1e5, 2e5, 2e5);
+    else if (r) shared.uWindow.value.set(r.x * dpr, (H - r.y - r.height) * dpr, r.width * dpr, r.height * dpr);
     if (t < 0.5) shared.uFoot.value.set(-1e5, 1); else shared.uFoot.value.set((H - state.target.y - state.target.height) * dpr, state.target.height * dpr);
     // the lamps' glow in the air, fullest face on; and the ground
     for (const g of glows) {
@@ -318,6 +332,7 @@ export function startBMWDrive({ canvas, state, model, display, photos, low = fal
     }
     ground.material.uniforms.uLight.value = smooth(0.08, 0.32, t) * (1 - smooth(0.62, 0.78, t));
     ground.visible = ground.material.uniforms.uLight.value > 0.002;
+    night.material.uniforms.uLight.value = smooth(0.64, 0.84, t); night.visible = t > 0.64;
   }
 
   /* the lamps' glow */
@@ -354,6 +369,21 @@ export function startBMWDrive({ canvas, state, model, display, photos, low = fal
     m.rotation.x = -Math.PI / 2; m.position.y = GROUND; m.renderOrder = -1; scene.add(m); return m;
   })();
 
+  /* the night beyond the windscreen: hardly there, but the dashboard and the pillars stand out from it */
+  const night = (() => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(60, 14), new THREE.ShaderMaterial({
+      uniforms: { uLight: { value: 0 } }, depthWrite: false, transparent: true, blending: THREE.AdditiveBlending,
+      vertexShader: 'varying vec2 g; void main() { vec4 p = modelMatrix * vec4(position, 1.0); g = p.xy; gl_Position = projectionMatrix * viewMatrix * p; }',
+      fragmentShader: `varying vec2 g; uniform float uLight;
+        void main() {
+          float up = g.y - 0.6;
+          float haze = exp(-abs(up) * (up > 0.0 ? 0.62 : 2.0)) * exp(-g.x * g.x * 0.012);
+          gl_FragColor = vec4(vec3(0.052, 0.066, 0.098) * haze * uLight, 1.0);
+        }`,
+    }));
+    m.rotation.y = Math.PI; m.position.set(0, 6, 9); m.renderOrder = -2; scene.add(m); return m;
+  })();
+
   /* the Bosch display, standing on the dashboard */
   const screen = new THREE.Group();
   function screenPanel() {
@@ -365,14 +395,16 @@ export function startBMWDrive({ canvas, state, model, display, photos, low = fal
       return depth ? new THREE.ExtrudeGeometry(s, { depth, bevelThickness: 0.0016, bevelSize: 0.0016, bevelSegments: 3, curveSegments: 10 }) : new THREE.ShapeGeometry(s, 10);
     };
     const put = (g, m, z) => { const o = new THREE.Mesh(g, m); o.position.z = z; screen.add(o); return o; };
-    const frame = all('cabin', { rim: std(0x8c8c8c, 0.42, 1), glass: std(0x020202, 0.3) });
+    const frame = all('cabin', { rim: std(0x5e5e5e, 0.4, 1), glass: std(0x020202, 0.3) });
     put(plate(w + 0.022, h + 0.022, 0.011, 0.012), frame.rim, -0.014);
     put(plate(w + 0.018, h + 0.018, 0.0095), frame.glass, 0.0004);
+    // (its foot, down into the recess, over what is left of the car's own)
+    put(plate(0.27, 0.05, 0.004, 0.006), M.gloss, -0.02).position.y = -h / 2 - 0.022;
     const map = new THREE.CanvasTexture(display); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
     const lit = all('light', { picture: new THREE.MeshBasicMaterial({ map, toneMapped: false }) });
     put(new THREE.PlaneGeometry(w, h), lit.picture, 0.0012).name = 'picture';
-    // (facing the back of the car, leaning away)
-    screen.position.copy(DISPLAY.at); screen.rotation.set(-DISPLAY.lean, Math.PI, 0, 'YXZ');
+    // (facing the back of the car)
+    screen.position.copy(DISPLAY.at); screen.rotation.set(-DISPLAY.lean, Math.PI - DISPLAY.turn, 0, 'YXZ');
     scene.add(screen);
   }
 
