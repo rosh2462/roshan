@@ -831,9 +831,9 @@
     reads: [...(DRIVE ? [[0, 0.2, DRIVE]] : []), [0.325, 0.38, 0.5], [0.58, 0.605, 0.3], [0.677, 0.7, 0.3], [0.745, 0.775, 0.3]],
     stops: [[0.315, 0.38], [0.565, 0.605], [0.665, 0.7], [0.735, 0.778]],
     continues: true,
-    // Measured directly off assets/bosch-cockpit-*.png, in their own pixel
-    // space. The page shows the @2x.webp upscales of them — exactly twice
-    // the size, so the same coordinates hold (only the ratio matters).
+    // The car's own cabin, taken by js/bmw/shoot-cockpit.cjs, which also
+    // prints the places below. In units of half a pixel of the @2x frames
+    // (only the ratio matters).
     image: { w: 941, h: 1672 },
     // Fitted by width on a phone too (no coverNarrow): the photo runs the
     // full dashboard edge to edge, and covering the height cropped the wheel
@@ -841,25 +841,19 @@
     // Lower than BMW's 45%: the dashboard sits higher in this frame, and
     // this keeps it clear of the slate above it on laptop-height screens.
     focusY: 0.42,
-    // The display's glass, a slight trapezoid (it tilts back, so its bottom
-    // edge is wider), inset a few pixels inside the bezel: top-left,
-    // top-right, bottom-right, bottom-left. The two frames were rendered
-    // separately and don't line up across the whole cabin — only the
-    // display is taken from the "on" frame, and its outer few pixels are
-    // black glass in both, so the swap has no visible edge.
-    glass: [[371, 722], [668, 722], [683, 889], [359, 889]],
-    screen: { x: 522, y: 806, w: 322, h: 179 },
+    // The display's picture, a slight trapezoid (it leans back, so its
+    // bottom edge is wider): top-left, top-right, bottom-right, bottom-left.
+    glass: [[377.9, 725.5], [681.6, 725.5], [686.6, 889.6], [375.6, 889.6]],
     // The display's centre: where the light gathers, and what the camera
     // settles toward.
-    spot: { x: 522, y: 806 },
-    origin: { x: 522, y: 806 },
-    // The cabin's red ambient strips, measured on the photo: the long one
-    // from the display's right edge out to the door, and the short one
-    // between the wheel and the display.
+    spot: { x: 530, y: 808 },
+    origin: { x: 530, y: 808 },
+    // The dashboard's red light strip: from under the display out to the
+    // passenger's side and back, and in from the driver's.
     strips: {
-      out: [[684, 790], [941, 799]],
-      back: [[941, 799], [684, 790]],
-      in: [[312, 788], [364, 788]],
+      out: [[560, 961], [900, 965.4]],
+      back: [[900, 965.4], [560, 961]],
+      in: [[400, 955.4], [530, 960.2]],
     },
     // The crane arriving and settling, and the darkness closing at the end.
     transitions: [[0, 0.24], [BOSCH_HANDOFF.zoomStart, 1]],
@@ -873,7 +867,6 @@
           return `${px}px ${py}px`;
         }).join(', ')})`;
       }
-      put($('.screen-spill'), this.screen, 2.2);
 
       Object.entries(this.strips).forEach(([name, [from, to]]) => {
         const el = $(`.strip--${name}`);
@@ -913,7 +906,6 @@
     beats(tl, ctx) {
       const { $, $$, img, geo } = ctx;
       const screenOn = $('.screen-on');
-      const spill = $('.screen-spill');
       const ui = $('.screen-ui');
       const pages = [1, 2, 3].map((n) => ui.querySelector(`.sui-page--${n}`));
       const pageDots = ui.querySelectorAll('.sui-dots i');
@@ -932,18 +924,17 @@
 
       // autoAlpha: once faded out they leave rendering entirely (Firefox keeps
       // invisible will-change layers otherwise, inside the zooming frame).
-      gsap.set([screenOn, spill], { autoAlpha: 0 });
+      gsap.set(screenOn, { autoAlpha: 0 });
       gsap.set(ui, { autoAlpha: 0 });
       gsap.set(pages, { opacity: 0, x: 24 });
       gsap.set(strips, { autoAlpha: 0 });
 
       // The display's backlight catches as the camera slows toward it,
       // then, once the camera has settled, the display boots fully — the
-      // Bosch mark resolves, with a restrained glow on the dashboard.
+      // Bosch mark resolves.
       // (After the drive it is on already: it was in sight through the windows.)
       tl.to(screenOn, { autoAlpha: DRIVE ? 1 : 0.35, duration: 0.06, ease: 'power1.out' }, 0.07)
-        .to(screenOn, { autoAlpha: 1, duration: 0.09, ease: 'power2.inOut' }, 0.17)
-        .to(spill, { autoAlpha: 1, duration: DRIVE ? 0.04 : 0.1, ease: 'power2.out' }, 0.17);
+        .to(screenOn, { autoAlpha: 1, duration: 0.09, ease: 'power2.inOut' }, 0.17);
 
       // The slate, over the booted display. It docks as the camera leans in.
       const dock = slateBeats(tl, $, { at: 0.23, dockAt: 0.4 });
@@ -953,7 +944,7 @@
       // phone's. Then the Bosch screen hands over to the work.
       const glassW = (this.glass[1][0] + this.glass[2][0] - this.glass[0][0] - this.glass[3][0]) / 2;
       const pushScale = () => {
-        const target = Math.min(geo.cw * (geo.ch > geo.cw ? 0.84 : 0.58), geo.ch * 0.58 * glassW / 167);
+        const target = Math.min(geo.cw * (geo.ch > geo.cw ? 0.84 : 0.58), geo.ch * 0.58 * glassW / 164);
         return target / (glassW * geo.scale);
       };
       tl.to(img, {
@@ -1026,7 +1017,7 @@
       // The extra inset takes the bezel beyond every corner before handoff.
       // A bounded image layer is reused; only its compositor transform moves.
       const nearScale = () => {
-        return Math.max(geo.cw / (297 * geo.scale), geo.ch / (167 * geo.scale)) * 1.16;
+        return Math.max(geo.cw / (303 * geo.scale), geo.ch / (164 * geo.scale)) * 1.16;
       };
       tl.to(img, {
         scale: nearScale,
@@ -1041,7 +1032,6 @@
         .fromTo($('.strip--out .pulse'), { '--t': 0 }, { '--t': 1, duration: 0.09, ease: 'power1.inOut' }, 0.82)
         .to(strips, { autoAlpha: 0, duration: 0.035 }, 0.84)
         .to(dock, { opacity: 0, duration: 0.035, ease: 'sine.inOut' }, 0.84)
-        .to(spill, { autoAlpha: 0, duration: 0.035, ease: 'sine.inOut' }, 0.84)
         .to(ui, { autoAlpha: 0, duration: 0.035, ease: 'sine.inOut' }, 0.84);
     },
 

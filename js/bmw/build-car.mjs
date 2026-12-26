@@ -9,11 +9,12 @@
  *
  * seen.json: per surface, which triangles the camera's path ever shows; the others are dropped.
  * Without it everything is kept, unthinned (that copy is what the path is measured on).
- * Needs @gltf-transform/core, @gltf-transform/extensions, meshoptimizer. */
+ * Needs @gltf-transform/core, @gltf-transform/extensions, @gltf-transform/functions, meshoptimizer, sharp. */
 import { readFileSync } from 'node:fs';
 import { Document, NodeIO } from '@gltf-transform/core';
-import { ALL_EXTENSIONS, EXTMeshoptCompression, KHRMeshQuantization } from '@gltf-transform/extensions';
+import { ALL_EXTENSIONS, EXTMeshoptCompression, EXTTextureWebP, KHRMeshQuantization } from '@gltf-transform/extensions';
 import { quantize, reorder } from '@gltf-transform/functions';
+import sharp from 'sharp';
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 
 const [, , input, output, seenFile] = process.argv;
@@ -27,10 +28,23 @@ const surface = (name, mat) => {
   if (/runninglight/.test(mat)) return 'halo';
   if (/headsignal_L$/.test(mat)) return 'brow';
   if (/bmw_logo/.test(mat)) return 'logo';
-  if (/etkc_screen/.test(mat)) return 'screen';
-  if (/transparent|hedlight_o|rgb|Mpower|V_logo|reset_badge|Badge/.test(mat)) return null;
+  if (/etkc_screen|transparent|hedlight_o|Mpower|V_logo|reset_badge|Badge|int_decals_pad/.test(mat)) return null;
+  const inside = /interior|seat|doorpanel|steer|sunvisor|stalk|pedal|needle/.test(name);
+  if (/^ARm4_rgb/.test(mat)) return 'strip';
   if (/^ARm4_glass|crystal/.test(mat) || /headlightglass/.test(name)) return 'glass';
-  if (/buckedseat/.test(name)) return 'seat';
+  if (inside) {
+    if (/gauges/.test(mat)) return 'needle';
+    if (/hazard/.test(mat)) return 'strip';
+    if (/symbols/.test(mat)) return 'symbols';
+    if (/seams/.test(mat)) return 'stitch';
+    if (/carbon/.test(mat)) return 'weave';
+    if (/color_interior/.test(mat)) return 'leather';
+    if (/chrome|metal/.test(mat)) return 'steel';
+    if (/^mirror/.test(mat)) return 'mirror';
+    if (/INT_Decals/.test(mat)) return 'gloss';
+    if (/alcnt|black\.003|INTER_tcz|Belt/.test(mat)) return 'soft';
+    return 'cabin';
+  }
   // (behind the bumper's mesh, where bright metal would only sparkle)
   if (/bumper_F/.test(name) && /metal|chrome|Metal|Details/.test(mat)) return 'trim';
   // (seen from the front, the tail lights would shine through the empty engine bay)
@@ -40,29 +54,45 @@ const surface = (name, mat) => {
   // (dark steel: polished, the discs sparkled through the bumper's mesh)
   if (/amdb11/.test(name)) return 'rim';
   if (/wheel/.test(name) && /vt_/.test(name)) return 'rim';
-  if (/ARm4_main/.test(mat)) return /interior|doorpanel/.test(name) ? 'cabin' : 'paint';
-  if (/symbols|Decals|decals|gauges|hazard/.test(mat)) return 'marks';
+  if (/ARm4_main/.test(mat)) return 'paint';
+  if (/Decals|decals/.test(mat)) return 'trim';
   if (/chrome|metal|Metal|alum|mirror|brake|misc|Light_D|beam|tailsignal/.test(mat)) return 'metal';
   if (/carbon/.test(mat)) return 'carbon';
-  if (/interior|seat|doorpanel|steer|sunvisor|stalk|pedal/.test(name) || /interior|INT_|int_|alcnt/.test(mat)) return 'cabin';
+  if (/interior|INT_|int_|alcnt/.test(mat)) return 'cabin';
   return 'trim';
 };
 // how much of each surface's triangles to keep, and how far (of its size) the shape may move
-const THIN = { paint: [0.6, 0.0006], cabin: [0.35, 0.002], seat: [0.35, 0.003], trim: [0.3, 0.002], rim: [0.22, 0.004], tyre: [0.6, 0.003],
-  carbon: [0.4, 0.002], metal: [0.4, 0.002], caliper: [0.25, 0.01], marks: [0.6, 0.002] };
+const THIN = { paint: [0.6, 0.0006], trim: [0.3, 0.002], rim: [0.22, 0.004], tyre: [0.6, 0.003], carbon: [0.4, 0.002], metal: [0.4, 0.002], caliper: [0.25, 0.01],
+  cabin: [0.55, 0.0006], leather: [0.5, 0.0008], soft: [0.6, 0.0006], gloss: [0.5, 0.0006], weave: [0.6, 0.0006], steel: [0.6, 0.0006] };
 
-// The cockpit photograph's wheel has its rim higher on the hub than the model's. The rim is moved
-// to match, more the farther from the hub, so the photograph lands on it.
-const HUB = [0.3602, 0.9272, 0.1416], UP = [0, 0.9026, 0.4305], RISE = [0.0331, -0.035];
-const wheel = (v) => {
-  const d = [v[0] - HUB[0], v[1] - HUB[1], v[2] - HUB[2]], u = d[1] * UP[1] + d[2] * UP[2];
-  const k = Math.min(1, Math.max(0, (Math.hypot(d[0], u) - 0.065) / 0.085)), move = k * k * (3 - 2 * k) * (RISE[0] + RISE[1] * u);
-  return [v[0], v[1] + UP[1] * move, v[2] + UP[2] * move];
+// The speedometer and the rev counter stand at nought: the model's needles point straight up.
+const DIAL = { speedo: [0.419, 0.961, 0.423], tacho: [0.292, 0.961, 0.423] }, TURN = 2.2, FACE = 0.275;
+const needle = (name) => {
+  const hub = DIAL[/needle_(speedo|tacho)/.exec(name)?.[1]];
+  if (!hub) return null;
+  // (about the face's own axis; the car's left, x, is the driver's left)
+  const up = [0, Math.cos(FACE), Math.sin(FACE)], out = [0, Math.sin(FACE), -Math.cos(FACE)], c = Math.cos(TURN), k = Math.sin(TURN);
+  return (v, isPoint) => {
+    const d = isPoint ? v.map((x, i) => x - hub[i]) : v;
+    const a = d[0], b = d[1] * up[1] + d[2] * up[2], n = d[1] * out[1] + d[2] * out[2], a2 = a * c + b * k, b2 = b * c - a * k;
+    const w = [a2, b2 * up[1] + n * out[1], b2 * up[2] + n * out[2]];
+    return isPoint ? w.map((x, i) => x + hub[i]) : w;
+  };
 };
+// Two solid white shapes among the symbols (a lever's grips) would shine like lamps: left out.
+async function wiped(image) {
+  const { data, info } = await sharp(image).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  for (const [x0, y0, x1, y1] of [[76, 324, 376, 404]]) for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) data[(y * info.width + x) * 4 + 3] = 0;
+  return sharp(data, { raw: info }).png().toBuffer();
+}
+// The model's racing buckets stand between the camera and the dashboard: lower ones here.
+const SEAT = [0.35, 0.7];
+// the pictures the surfaces carry: [colour, relief, size]
+const PICTURES = { logo: ['base', null, 512], symbols: ['base', null, 1024], stitch: ['base', null, 256], weave: [null, 'normal', 128], leather: [null, 'normal', 256] };
 
 const src = await io.read(input);
 const parts = new Map();
-let logoMaterials = new Set();
+const pictured = new Map();
 const mul = (m, x, y, z, w) => [m[0] * x + m[4] * y + m[8] * z + m[12] * w, m[1] * x + m[5] * y + m[9] * z + m[13] * w, m[2] * x + m[6] * y + m[10] * z + m[14] * w];
 for (const node of src.getRoot().listNodes()) {
   const mesh = node.getMesh();
@@ -75,14 +105,18 @@ for (const node of src.getRoot().listNodes()) {
     if (!kind) continue;
     // the far side's wheels are only ever glimpsed through the bumper: their tyres are enough
     if ((kind === 'rim' || kind === 'caliper') && m[12] < -0.3) continue;
-    if (kind === 'logo') logoMaterials.add(prim.getMaterial());
+    if (PICTURES[kind] && !pictured.has(kind)) {
+      const m = prim.getMaterial(), [base, relief] = PICTURES[kind];
+      if ((!base || m.getBaseColorTexture()) && (!relief || m.getNormalTexture())) pictured.set(kind, m);
+    }
+    const turn = needle(name);
     const P = prim.getAttribute('POSITION'), N = prim.getAttribute('NORMAL'), T = prim.getAttribute('TEXCOORD_0'), I = prim.getIndices();
     if (!parts.has(kind)) parts.set(kind, { p: [], n: [], t: [], i: [] });
     const out = parts.get(kind), base = out.p.length / 3, a = [], b = [];
     for (let k = 0; k < P.getCount(); k++) {
-      P.getElement(k, a); const at = mul(m, a[0], a[1], a[2], 1); out.p.push(...(/steer_carbon/.test(name) ? wheel(at) : at));
-      N.getElement(k, b); const v = mul(m, b[0], b[1], b[2], 0), l = Math.hypot(...v) || 1; out.n.push(v[0] / l, v[1] / l, v[2] / l);
-      if (kind === 'logo') { const uv = T ? T.getElement(k, []) : [0, 0]; out.t.push(uv[0], uv[1]); }
+      P.getElement(k, a); const at = mul(m, a[0], a[1], a[2], 1); if (/buckedseat/.test(name)) at[1] = SEAT[0] + (at[1] - SEAT[0]) * SEAT[1]; out.p.push(...(turn ? turn(at, true) : at));
+      N.getElement(k, b); let v = mul(m, b[0], b[1], b[2], 0); if (turn) v = turn(v, false); const l = Math.hypot(...v) || 1; out.n.push(v[0] / l, v[1] / l, v[2] / l);
+      if (PICTURES[kind]) { const uv = T ? T.getElement(k, []) : [0, 0]; out.t.push(uv[0], uv[1]); }
     }
     const count = I ? I.getCount() : P.getCount();
     for (let k = 0; k < count; k++) out.i.push(base + (I ? I.getScalar(k) : k));
@@ -124,8 +158,12 @@ for (const [kind, part] of parts) {
   const prim = doc.createPrimitive().setIndices(acc('SCALAR', index)).setAttribute('POSITION', acc('VEC3', p)).setAttribute('NORMAL', acc('VEC3', n));
   if (t.length) {
     prim.setAttribute('TEXCOORD_0', acc('VEC2', t));
-    const tex = [...logoMaterials].map((x) => x.getBaseColorTexture()).find(Boolean);
-    if (tex) prim.setMaterial(doc.createMaterial('logo').setBaseColorTexture(doc.createTexture('logo').setImage(tex.getImage()).setMimeType(tex.getMimeType())));
+    const m = pictured.get(kind), [base, relief, size] = PICTURES[kind], made = doc.createMaterial(kind);
+    const small = async (tex) => doc.createTexture(kind).setMimeType('image/webp')
+      .setImage(new Uint8Array(await sharp(kind === 'symbols' ? await wiped(tex.getImage()) : tex.getImage()).resize({ width: size, withoutEnlargement: true }).webp({ quality: 86, alphaQuality: 90 }).toBuffer()));
+    if (base) made.setBaseColorTexture(await small(m.getBaseColorTexture()));
+    if (relief) made.setNormalTexture(await small(m.getNormalTexture()));
+    prim.setMaterial(made);
   }
   scene.addChild(doc.createNode(kind).setMesh(doc.createMesh(kind).addPrimitive(prim)));
 }
@@ -135,4 +173,5 @@ if (seen) {
   doc.createExtension(KHRMeshQuantization).setRequired(true);
   doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.FILTER });
 }
+doc.createExtension(EXTTextureWebP).setRequired(true);
 await io.write(output, doc);

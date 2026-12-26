@@ -4,22 +4,24 @@ One camera move, on the scroll, from the BMW photograph to the Bosch display.
 
 - `boot.js`: when it is prepared and shown; makes the two pictures the car carries (`loadPhotos`),
   and exchanges them for the chapters' own photographs at the very ends.
-- `drive.js`: the car, its light and the camera's way (`KEYS`), evened out in `survey`. The
-  photographs are projected onto the car from where they were taken, so if one is replaced, its
-  camera (`FRONT`, `COCKPIT`) has to be solved again. Part of `js/lab/lab.bundle.js`:
-  after a change run `node js/build-scenes.mjs` and raise the bundle's `?v=` in `index.html`
-  and `js/scene-idle.js`.
-- The cockpit photograph is of a different cabin from the model's, so the two are never lit at once:
-  coming in, only the dashboard round the display is lit (`uNight`), and the photograph then spreads
-  from the display outwards, the console and the seats last (`theWave`).
-- A device that can't keep up draws fewer pixels; one that is only saving its battery (30 pictures a
-  second whatever is drawn) keeps its sharpness (`judge`).
-- The grade (`graded` in `drive.js`): the lights and surfaces are neutral, and the greys take the
-  photographs' balance: the BMW's graphite has a touch of green, the cockpit is exactly neutral.
-  The reds and the badge's blue are the photographs' own.
+- `drive.js`: the car, its light and the camera's way (`KEYS`), evened out in `survey`. The BMW
+  photograph is projected onto the car from where it was taken, so if it is replaced, its camera
+  (`FRONT`) has to be solved again. Part of `js/lab/lab.bundle.js`: after a change run
+  `node js/build-scenes.mjs` and raise the bundle's `?v=` in `index.html` and `js/scene-idle.js`.
+- There is one cabin: the car's own, with the Bosch display on its dashboard, lit the same all the
+  way. The Bosch chapter's picture is taken in it, from where the camera stops (`COCKPIT`).
+- `shoot-cockpit.cjs`: takes that picture (`assets/m4-cockpit-*`). To be run again after any change
+  to the car, the cabin's surfaces or light, the display or `COCKPIT`; it prints where the display
+  and the red strip are, for `BOSCH_SCENE` in `js/chapters.js`. Otherwise the change shows as a jump
+  where the chapter takes over.
+- `assets/bmw-drive/display.webp`: what the display shows.
+- Close to the dashboard a phone draws every pixel it has, to be as sharp as that picture
+  (`sharpness`). A device that can't keep up draws fewer; one that is only saving its battery (30
+  pictures a second whatever is drawn) keeps its sharpness (`judge`).
+- The grade (`graded` in `drive.js`): the lights and surfaces are neutral, and the bodywork's greys
+  take the BMW photograph's balance, graphite with a touch of green. The cabin is exactly neutral.
 - `build-car.mjs`: makes `assets/bmw-drive/car.glb` from the full model (not in the repository).
   If the camera's way changes, the car has to be made again: parts it never showed are left out.
-  It also raises the steering wheel's rim to where the cockpit photograph has it.
 - `css/bmw-drive.css`: the overlay.
 - Its length in screens of scroll is `DRIVE` in `js/chapters.js`.
 

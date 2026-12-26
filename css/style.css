@@ -592,8 +592,7 @@ p { margin: 0; }
      -vf "scale=1080:1920:flags=area,avgblur=sizeX=1:sizeY=52,
           avgblur=sizeX=1:sizeY=28,curves=all='0/0 0.04/0.05 0.18/0.5 0.5/0.9 1/1'"
      -q:v 2
-   (bosch-cockpit-motion.jpg, from bosch-cockpit-off.png: 940:1670, sizeY
-   44 then 24, curves '0/0 0.06/0.07 0.3/0.5 1/1'). Half resolution is
+   (m4-cockpit-motion.jpg comes from js/bmw/shoot-cockpit.cjs). Half resolution is
    plenty for a blur, but not much less: blocky compression shows once
    it's stretched across a large screen. Regenerate if a photo is
    replaced. */
@@ -800,20 +799,6 @@ p { margin: 0; }
   z-index: 2;
 }
 
-/* The light a switched-on display casts on the dashboard around it:
-   faint, warm-red from the boot screen's accent, and well below the
-   screen's own brightness so it reads as spill, not a halo. */
-.screen-spill {
-  position: absolute;
-  z-index: 1;
-  border-radius: 50%;
-  background: radial-gradient(ellipse, rgba(255, 92, 76, 0.13) 0%, rgba(255, 92, 76, 0.05) 45%, rgba(255, 92, 76, 0) 76%);
-  mix-blend-mode: screen;
-  opacity: 0;
-  pointer-events: none;
-  filter: blur(22px);
-}
-
 /* Until js/chapters.js has built the scenes (it waits for GSAP), a chapter's
    words are only its finished-state markup, which over the still-dark stage
    reads as a broken page. The head marks that wait; it lifts on init, or by
@@ -862,7 +847,7 @@ p { margin: 0; }
 .callout-dots i, .callout, .callout-leaders, .lamp-spill, .ripples i {
   will-change: transform, opacity;
 }
-.zoom-bg-blur, .scan-line, .screen-on, .screen-spill, .strip { will-change: opacity; }
+.zoom-bg-blur, .scan-line, .screen-on, .strip { will-change: opacity; }
 
 .slate {
   position: absolute;
@@ -2113,7 +2098,7 @@ html.has-soft-stop { scroll-snap-type: y mandatory; }
 
 /* The rendered camera owns the handoff, independent of overlapping opacity
    tweens. Reverse scrolling removes these gates before the cockpit returns. */
-.has-story #chapter-bosch.has-particle-portal :is(.screen-on, .screen-spill, .screen-ui, .strip, .chapter-content),
+.has-story #chapter-bosch.has-particle-portal :is(.screen-on, .screen-ui, .strip, .chapter-content),
 .has-story #chapter-bosch.has-left-dashboard .chapter-zoom-bg {
   visibility: hidden !important;
 }
@@ -3129,9 +3114,6 @@ a:focus-visible, button:focus-visible {
   .callout,
   .callout--perf { position: static; max-width: none; }
   .contrib-list li { color: var(--text); padding-left: 14px; border-left: 2px solid var(--accent); }
-  /* With no JS to clip it, the "display on" frame simply shows whole —
-     the static end state, screen lit. */
-  .screen-spill { display: none; }
 }
 
 /* The original monitor label doubles as an accessible XR control. */

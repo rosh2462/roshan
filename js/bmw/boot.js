@@ -1,6 +1,6 @@
 /* BMW -> Bosch: one camera move round the car and in to its display, in 3D (js/bmw/drive.js),
- * between the two photographs. This decides when it is made ready and shown, and fades the
- * photographs out and in over it. Without it (no WebGL 2, reduced motion, opened from disk, a
+ * from the BMW photograph to the Bosch chapter's picture. This decides when it is made ready and
+ * shown, and exchanges it for the chapters' own pictures at either end, where they are the same. Without it (no WebGL 2, reduced motion, opened from disk, a
  * failed download) the chapters' own photo move plays. */
 (() => {
   const root = document.documentElement;
@@ -8,7 +8,8 @@
   const bosch = document.getElementById('chapter-bosch');
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   if (!bmw || !bosch || motion.matches || !window.BMWDriveLength) return;
-  const carURL = new URL('../../assets/bmw-drive/car.glb?v=2', document.currentScript.src).href;
+  const carURL = new URL('../../assets/bmw-drive/car.glb?v=3', document.currentScript.src).href;
+  const displayURL = new URL('../../assets/bmw-drive/display.webp?v=1', document.currentScript.src).href;
   const clamp = (x) => Math.min(1, Math.max(0, x));
   const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
   const state = window.BMWDriveState = {
@@ -91,12 +92,12 @@
     return (car ||= fetch(carURL).then((r) => { if (!r.ok) throw new Error(`the car: ${r.status}`); return r.arrayBuffer(); })
       .catch((error) => { car = null; throw error; }));
   }
-  // The two photographs as the chapters show them (the lamps lit, the display on), for the 3D car
-  // to carry: only the parts with anything in them. Each says which part it is, in widths of the
-  // photograph. And the display alone, for the model's own.
-  const picture = async (node) => {
+  // The BMW photograph as its chapter shows it (the lamps lit), for the 3D car to carry: only the
+  // part with anything in it. It says which part that is, in widths of the photograph. And the
+  // picture on the display.
+  const picture = async (url) => {
     const img = new Image();
-    img.src = /url\(["']?(.*?)["']?\)/.exec(getComputedStyle(node).backgroundImage)[1];
+    img.src = url;
     await img.decode();
     return img;
   };
@@ -104,7 +105,8 @@
   let photos = null;
   async function loadPhotos() {
     if (photos) return photos;
-    const [car, off, on] = await Promise.all([bmw.querySelector('.photo-plane'), bosch.querySelector('.photo-plane'), bosch.querySelector('.screen-on')].map(picture));
+    const photo = /url\(["']?(.*?)["']?\)/.exec(getComputedStyle(bmw.querySelector('.photo-plane')).backgroundImage)[1];
+    const [car, screen] = await Promise.all([photo, displayURL].map(picture));
     const small = matchMedia('(pointer: coarse)').matches;
     // the BMW, 2160 x 3840: rows 1640 to 2580
     const [front, f] = sheet(small ? 1280 : 1920, Math.round((small ? 1280 : 1920) * 940 / 2160));
@@ -122,22 +124,10 @@
       g.fillStyle = r; g.fillRect(-1, -1, 2, 2);
       f.drawImage(c, (x - w / 2) * k, (y - h / 2 - 1640) * k);
     }
-    // the cockpit, 941 x 1672: rows 560 to 1540
-    const [cockpit, c] = sheet(small ? 1180 : 1882, Math.round((small ? 1180 : 1882) * 980 / 941));
-    const n = off.naturalWidth / 941, m = cockpit.width / 941;
-    c.drawImage(off, 0, 560 * n, 941 * n, 980 * n, 0, 0, cockpit.width, cockpit.height);
-    // (.screen-spill: the display's light on the dashboard, under the glass)
-    c.save(); c.globalCompositeOperation = 'lighter'; c.setTransform(425 * m, 0, 0, 236 * m, 522 * m, (806 - 560) * m);
-    const red = c.createRadialGradient(0, 0, 0, 0, 0, 1);
-    for (const [at, a] of [[0, .11], [.25, .095], [.41, .068], [.51, .055], [.64, .037], [.75, .022], [.83, .011], [.92, .004], [1, 0]]) red.addColorStop(at, `rgba(255,92,76,${a})`);
-    c.fillStyle = red; c.fillRect(-1, -1, 2, 2); c.restore();
-    c.save(); c.beginPath();
-    for (const [x, y] of [[371, 722], [668, 722], [683, 889], [359, 889]]) c.lineTo(x * m, (y - 560) * m);
-    c.clip(); c.drawImage(on, 0, 560 * n, 941 * n, 980 * n, 0, 0, cockpit.width, cockpit.height); c.restore();
-    const [display, d] = sheet(648, 334);
-    d.drawImage(on, 359 * n, 722 * n, 324 * n, 167 * n, 0, 0, 648, 334);
-    return (photos = { display, front: { canvas: front, part: [0, 1640 / 2160, 1, 940 / 2160] },
-      cockpit: { canvas: cockpit, part: [0, 560 / 941, 1, 980 / 941] } });
+    // what the display shows, for the model's own
+    const [display, d] = sheet(screen.naturalWidth, screen.naturalHeight);
+    d.drawImage(screen, 0, 0);
+    return (photos = { display, front: { canvas: front, part: [0, 1640 / 2160, 1, 940 / 2160] } });
   }
 
   function makeFrame(section, holder) {
@@ -179,7 +169,7 @@
     }
     targetVeil.style.setProperty('--rr', '58%');
     // the display is already on: it has been in sight through the windows
-    targetFrame.querySelectorAll('.screen-on,.screen-spill').forEach((el) => { el.style.opacity = '1'; el.style.visibility = 'inherit'; });
+    targetFrame.querySelectorAll('.screen-on').forEach((el) => { el.style.opacity = '1'; el.style.visibility = 'inherit'; });
     if (experience) paint(experience.shown);
     experience?.resize();
   }
