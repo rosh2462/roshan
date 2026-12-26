@@ -179,11 +179,25 @@
   function paint(t) {
     const out = 1 - smooth(.004, .03, t), into = smooth(.972, .996, t);
     style(source, 'opacity', out.toFixed(3));
-    style(target, 'opacity', into.toFixed(3));
+    // (there a little ahead of time, as good as invisible, so that it is drawn when it is needed)
+    style(target, 'opacity', Math.max(into, t > .85 ? .002 : 0).toFixed(3));
     // (the canvas lies under them and stays: faded as well, the picture would dip in between)
     style(canvas, 'opacity', out < 1 && into < 1 ? '1' : '0');
     style(source, 'visibility', out > 0 ? 'inherit' : 'hidden');
-    style(target, 'visibility', into > 0 ? 'inherit' : 'hidden');
+    style(target, 'visibility', t > .85 ? 'inherit' : 'hidden');
+  }
+
+  // The Bosch chapter's picture is large, and a browser unpacks a picture where it is first shown:
+  // that was at the very moment it takes over from the 3D car. Shown here for a moment, as good as
+  // invisible, while nothing moves.
+  async function unpack() {
+    const url = /url\(["']?(.*?)["']?\)/.exec(getComputedStyle(bosch.querySelector('.photo-plane')).backgroundImage)?.[1];
+    try { await picture(url); } catch { return; }
+    if (state.visible || !layer) return;
+    const shown = layer;
+    shown.classList.add('is-unpacking');
+    await new Promise((done) => setTimeout(done, 300));
+    shown.classList.remove('is-unpacking');
   }
 
   function sync() {
@@ -262,6 +276,8 @@
       deferEntry = p >= LATE_ENTRY_LIMIT && p < .98;
       state.ready = true;
       sync();
+      await pause();
+      if (mine === loads) unpack();
     } catch (error) { if (mine === loads) fallback(error); }
   }
 

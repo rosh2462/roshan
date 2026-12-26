@@ -16,6 +16,10 @@
   contain: layout paint style;
 }
 .bmw-drive.is-active { visibility: visible; opacity: 1; }
+/* The Bosch picture, drawn once before it is needed (unpack in js/bmw/boot.js). */
+.bmw-drive.is-unpacking:not(.is-active) { visibility: visible; opacity: .002; background: none; }
+.bmw-drive.is-unpacking:not(.is-active) :is(.bmw-drive__canvas, .bmw-drive__source) { visibility: hidden !important; }
+.bmw-drive.is-unpacking:not(.is-active) .bmw-drive__target { visibility: visible !important; opacity: 1 !important; }
 /* Ready only after the pass began: crossfade in over the native scenes. */
 .bmw-drive.is-late { transition: opacity .35s ease-out; }
 .bmw-drive__source,
