@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { PALETTE } from './config.js';
+import { bakeEnvironment } from './compile.js';
 
 /* The lab's material set: the things a real university lab is made of —
  * painted plaster, vinyl floor, beech desk-tops, laminate, powder-coated
@@ -60,7 +61,7 @@ export function createMaterials(env = null) {
 /* A dark studio for reflections: a warm key softbox, a cool window strip and
  * a small overhead kicker, baked once into a PMREM environment so glass and
  * metal reflect the same light the room is lit by. */
-export function createEnvironment(renderer) {
+function studio() {
   const env = new THREE.Scene();
   env.add(
     new THREE.Mesh(
@@ -82,14 +83,24 @@ export function createEnvironment(renderer) {
   box(10, 26, PALETTE.ice, 2.6, [30, 10, -14]);
   box(14, 14, 0xffffff, 1.8, [0, 40, 2]);
 
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const rt = pmrem.fromScene(env, 0.04);
-  pmrem.dispose();
+  return env;
+}
+function clear(env) {
   env.traverse((o) => {
     if (o.geometry) o.geometry.dispose();
     if (o.material) o.material.dispose();
   });
-  return rt.texture;
+}
+export async function createEnvironment(renderer) {
+  const env = studio();
+  try { return await bakeEnvironment(renderer, env, 0.04); } finally { clear(env); }
+}
+/* (in one go: for a room already on screen whose graphics memory was lost) */
+export function createEnvironmentNow(renderer) {
+  const env = studio(), pmrem = new THREE.PMREMGenerator(renderer);
+  const { texture } = pmrem.fromScene(env, 0.04);
+  pmrem.dispose(); clear(env);
+  return texture;
 }
 
 /* The reflection map, once it exists (it is made late in the build, in a

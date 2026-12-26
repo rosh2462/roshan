@@ -21,6 +21,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { bakeEnvironment } from '../lab/compile.js';
 import { unpackModel } from '../opening/unpack.js';
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -121,8 +122,8 @@ export async function buildXray({ quest, renderer, pause, coarse }) {
    * Its own materials, lit as the site's opening lit it. The scan takes it away (a fine grain of
    * it at a time, a cold seam of light where the scan is), leaving its X-ray. */
   await pause(true);
-  const pm = new THREE.PMREMGenerator(renderer);
-  const envTex = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose();
+  const envTex = await bakeEnvironment(renderer, new RoomEnvironment(), 0.04);
+  await pause();
   const seenMat = new Set();
   for (const m of meshes) {
     const mat = m.material; if (seenMat.has(mat)) continue; seenMat.add(mat);
@@ -159,10 +160,12 @@ export async function buildXray({ quest, renderer, pause, coarse }) {
   await pause(true);
   const LY = VC.y - 0.022;
   const ray = new THREE.Raycaster();
-  const lensPins = [-0.032, 0.032].map((x) => {
+  const lensPins = [];
+  for (const x of [-0.032, 0.032]) {   // (a frame each: every ray is tried on the whole model)
     ray.set(V(VC.x + x, LY, -1), V(0, 0, 1));
-    return ray.intersectObjects(meshes, false).map((h) => h.point).filter((q) => q.z > vb.min.z - 0.03)[0] || V(VC.x + x, LY, vb.min.z + 0.01);
-  });
+    lensPins.push(ray.intersectObjects(meshes, false).map((h) => h.point).filter((q) => q.z > vb.min.z - 0.03)[0] || V(VC.x + x, LY, vb.min.z + 0.01));
+    await pause();
+  }
   const lensU = { uK: { value: 1 }, uT: U.uT, uScan: U.uScan, uScanAx: U.uScanAx };
   const lensMat = new THREE.ShaderMaterial({
     uniforms: lensU,

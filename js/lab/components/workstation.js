@@ -16,7 +16,7 @@ import { neuroMazePreview } from '../preview.js';
  * shows Blender; when the scene goes to Unity the picture cross-fades to the
  * Unity editor; and in the last stage it is the object that gets selected —
  * and, selected, it powers on into a NeuroMaze preview that opens chapter 04. */
-export function createWorkstation({ materials }) {
+export async function createWorkstation({ materials, rest }) {
   const [tx, , tz] = LAYOUT.workstation;
   const top = LAYOUT.tableTop;
   const group = new THREE.Group();
@@ -32,6 +32,7 @@ export function createWorkstation({ materials }) {
   [-1.32, 1.32].forEach((dx) => add(part({ size: [0.05, top - 0.05, 1.1], at: [tx + dx, 0, tz], material: materials.laminate, radius: 0.01, fx: 'drop', drop: 3.2 })));
   add(part({ size: [2.56, 0.42, 0.03], at: [tx, 0.26, tz - 0.5], material: materials.laminate, radius: 0.008, fx: 'drop', drop: 3.2, wire: false }));
 
+  await rest();
   // ---- the main monitor (a group, so it can be selected and lifted whole) ---
   const [mrx, mrz] = LAYOUT.monitorRel;
   const mx = tx + mrx;
@@ -53,37 +54,46 @@ export function createWorkstation({ materials }) {
   preview.mesh.position.z = 0.003;
   monitorGroup.add(preview.mesh);
 
+  await rest();
   // ---- the second monitor, keyboard, mouse ------------------------------
   const mon2 = monitor(0.86, 0.52);
   add(solid(place(mon2.body, tx - 0.8, top, tz - 0.38, 0.25), materials.plastic, { shadow: true }));
   add(solid(screenPlane(mon2, tx - 0.8, top, tz - 0.38, 0.25), pictureMaterial(codeScreen(2), 0.85), { shadow: false }));
+  await rest();
   add(solid(place(keyboard(), tx - 0.15, top, tz + 0.12), mappedMaterial(keyboardTexture(), 0.5)));
   add(solid(place(mouse(), tx + 0.34, top, tz + 0.14, 0.1), materials.plastic));
 
+  await rest();
   // ---- the headset and its controllers, resting on the desk ---------------
   const hs = headset();
+  await rest();
   add(solid(place(hs.shell, tx + 1.02, top, tz + 0.1, -0.5), materials.plasticWhite));
   add(solid(place(hs.dark, tx + 1.02, top, tz + 0.1, -0.5), materials.plastic));
+  await rest();
   add(solid(place(controller(), tx + 0.9, top, tz + 0.47, 0.6), materials.plasticWhite));
   add(solid(place(controller(), tx + 1.1, top, tz + 0.42, 1.05), materials.plasticWhite));
 
+  await rest();
   // ---- lamp, mug, notebook, PC ------------------------------------------
   const l = lamp();
   add(solid(place(l.body, tx - 1.2, top, tz - 0.42, 0.5), materials.steelDark));
   const bulb = add(solid(place(l.bulb, tx - 1.2, top, tz - 0.42, 0.5), materials.lampBulb.clone(), { shadow: false }));
+  await rest();
   add(solid(place(mug(), tx - 1.02, top, tz + 0.2, 0.4), materials.plasticWhite));
   add(solid(place(box(0.22, 0.025, 0.3, [0, 0, 0], 0.004), tx - 0.62, top, tz + 0.32, 0.25), materials.paper));
   add(solid(place(box(0.22, 0.48, 0.46, [0, 0, 0], 0.02), tx + 1.0, 0, tz - 0.22, -0.2), materials.plastic, { drop: 3 }));
 
   // ---- two chairs, one pulled out ----------------------------------------
-  [
+  for (const [x, z, ry, fab] of [
     [tx + 0.5, tz + 1.35, Math.PI + 0.3, materials.fabric],
     [tx - 0.85, tz + 1.7, Math.PI - 0.55, materials.fabricBlue],
-  ].forEach(([x, z, ry, fab]) => {
+  ]) {
+    await rest();
     const c = officeChair();
+    await rest();
     add(solid(place(c.base, x, 0, z, ry), materials.steelDark, { drop: 3.4, shadow: true }));
     add(solid(place(c.fabric, x, 0, z, ry), fab, { drop: 3.4, shadow: true }));
-  });
+  }
 
   // What the interaction needs to know about the main monitor.
   const bezelH = mon.top - 0.15;

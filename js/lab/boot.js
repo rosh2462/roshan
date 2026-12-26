@@ -39,10 +39,7 @@
     stage.classList.add('is-loading'); // shows the spinner until the first frame
     try {
       // A cheap capability check before paying for the download.
-      const probe = document.createElement('canvas');
-      const gl = probe.getContext('webgl2');
-      if (!gl) throw new Error('WebGL 2 unavailable');
-      gl.getExtension('WEBGL_lose_context')?.loseContext();
+      if (!window.canScene3D()) throw new Error('WebGL 2 unavailable');
     } catch (err) {
       fail(err);
       done();

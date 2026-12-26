@@ -38,6 +38,8 @@
   let wasVisible = false;
   const textNodes = [...section.querySelectorAll('.intro-pull, .intro-support, .intro-now')];
   const compact = matchMedia('(max-width: 720px), (max-height: 600px)');
+  // (a tablet held upright: he stands above the words, see css/style.css)
+  const upright = matchMedia('(min-width: 721px) and (max-width: 860px) and (min-height: 601px), (min-width: 721px) and (max-aspect-ratio: 1/1)');
   const root = document.documentElement;
   const style = (node, key, value) => {
     if (node && node.style[key] !== value) node.style[key] = value;
@@ -94,13 +96,13 @@
   function layout() {
     const width = document.documentElement.clientWidth;
     const height = section.querySelector('.story-stage').clientHeight || window.innerHeight;
-    const key = `${width}:${height}:${compact.matches}`;
+    const key = `${width}:${height}:${compact.matches}:${upright.matches}`;
     if (key === layoutKey) { sync(); return; }
     layoutKey = key;
     sampleGeneration += 1;
     state.textEnabled = false;
     state.viewport = { width, height };
-    const portrait = width <= 720 && height > width;
+    const portrait = (width <= 720 && height > width) || upright.matches;
     const introTop = parseFloat(getComputedStyle(section.querySelector('.reveal-copy')).top);
     state.frame = portrait
       ? { x: 0, y: 84, width, height: Math.max(130, Math.min(height * 0.5, (introTop || height * 0.52) - 104)) }
@@ -321,10 +323,7 @@
     if (loadStarted || failed) return;
     loadStarted = true;
     try {
-      const probe = document.createElement('canvas');
-      const gl = probe.getContext('webgl2');
-      if (!gl) return;
-      gl.getExtension('WEBGL_lose_context')?.loseContext();
+      if (!window.canScene3D()) return;
       const bundle = await window.loadScene3D();
       const asset = bundle.loadPortraitAsset();
       asset.catch(() => {});

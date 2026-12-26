@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 import { PALETTE, SCHEDULE } from './config.js';
 import { seg, smooth } from './timeline.js';
-import { createMaterials, createEnvironment, applyEnvironment, paintTexture, paintAll } from './materials.js';
+import { createMaterials, createEnvironment, createEnvironmentNow, applyEnvironment, paintTexture, paintAll } from './materials.js';
 import { createLighting } from './lighting.js';
 import { createCameraRig } from './camera-rig.js';
 import { createPost } from './post.js';
@@ -104,10 +104,21 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
   // Each piece's main-thread time, for tuning (state.buildLog).
   const buildLog = (state.buildLog = []);
   let pieceAt = performance.now();
+  // Inside a large piece (the furniture): a frame's pause whenever it has worked for a few
+  // milliseconds. Whole, one of them held a slow phone for a fifth of a second mid-swipe.
+  // (Phones and tablets only: a computer makes each in a frame or two, and there the pauses only
+  // moved the room's first drawing into a fast scroll.)
+  const inBits = matchMedia('(pointer: coarse)').matches;
+  let restAt = performance.now();
+  const rest = async () => {
+    if (!inBits || performance.now() - restAt < 6 || state.visible || !idle?.nextGap) return;
+    await idle.nextGap();
+    restAt = performance.now();
+  };
   const piece = async (name) => {
     buildLog.push({ step: name, ms: Math.round(performance.now() - pieceAt) });
     await yieldToPage();
-    pieceAt = performance.now();
+    pieceAt = restAt = performance.now();
   };
   // The buffers the size of the screen (4x smoothed: 80 MB on a foldable, 200 on a big tablet) are
   // held only while the visitor is within a few screens of the chapter; further away they are
@@ -143,15 +154,15 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
   await piece('grid+floor');
   const walls = createWalls({ materials });
   await piece('walls');
-  const desks = createDesks({ materials });
+  const desks = await createDesks({ materials, rest });
   await piece('desks');
-  const storage = createStorage({ materials });
+  const storage = await createStorage({ materials, rest });
   await piece('storage');
-  const island = createIsland({ materials });
+  const island = await createIsland({ materials, rest });
   await piece('island');
-  const workstation = createWorkstation({ materials });
+  const workstation = await createWorkstation({ materials, rest });
   await piece('workstation');
-  const props = createProps({ materials });
+  const props = await createProps({ materials, rest });
   await piece('props');
   const atmosphere = createAtmosphere({ quality });
   releaseRoundedBoxes();
@@ -185,7 +196,7 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
   // as the visitor arrived), or goes at once if the visitor gets there first.
   await yieldToPage(250, 800, true);
   pieceAt = performance.now();
-  applyEnvironment(scene, createEnvironment(renderer));
+  applyEnvironment(scene, await createEnvironment(renderer));
   await piece('environment');
   const post = quality.bloom ? createPost(renderer, scene, camera) : null;
   let bloomOn = !!post;
@@ -589,7 +600,7 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
     contextAvailable = true;
     // The reflections were drawn by the graphics card itself, so they went with the old context
     // and nothing can upload them again: without this the room came back darker.
-    applyEnvironment(scene, createEnvironment(renderer));
+    applyEnvironment(scene, createEnvironmentNow(renderer));
     poseRevision++;
     renderer.shadowMap.needsUpdate = true;
     if (driven) wake();

@@ -14,8 +14,19 @@
      for it; the scenes built after it then start with their lighter settings. */
   window.SceneWeak = window.SceneWeak || 0;
 
+  /* Can this browser do WebGL 2? Asked once, for all the scenes: each asked for itself, and every
+     answer cost a graphics context (up to 0.2 s, often in the middle of a scroll). A no is asked
+     again, as it can be a passing one. */
+  let can = false;
+  window.canScene3D = () => {
+    if (can) return true;
+    const gl = window.WebGL2RenderingContext && document.createElement('canvas').getContext('webgl2');
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    return (can = !!gl);
+  };
+
   /* ---- the 3D bundle (three.js and every scene), once ---- */
-  const bundleUrl = new URL('lab/lab.bundle.js?v=122', base).href;
+  const bundleUrl = new URL('lab/lab.bundle.js?v=123', base).href;
   let bundle;
   window.loadScene3D = () => {
     if (window.HiWiLabBundle?.startPortrait) return Promise.resolve(window.HiWiLabBundle);
@@ -114,6 +125,7 @@
     function start() {
       if (started) return;
       started = true;
+      quiet(120, 600).then(() => window.canScene3D());
       drain();
     }
     /* Downloads cost no frames, so they don't wait for a pause: they begin as soon as nothing

@@ -113,10 +113,11 @@
   ['pointerup', 'touchend', 'click', 'keydown'].forEach((type) => document.addEventListener(type, unlock, { capture: true, passive: true }));
   addEventListener('DOMContentLoaded', () => {
     const warm = () => { if (!muted && !ctx) audio(); };
+    // (never while the page is scrolled: a visitor who doesn't stop gets it with their first tap)
     // under the opening's dark while its 3D loads (nothing on screen moves yet); otherwise once
     // the page has settled and everything else is ready
     if (document.documentElement.classList.contains('has-opening') && document.querySelector('.opening:not(.is-live)')) warm();
-    else if (window.SceneIdle) window.SceneIdle.prepare(10, warm, 600, 8000); else setTimeout(warm, 6000);
+    else if (window.SceneIdle) window.SceneIdle.prepare(10, () => { window.SceneIdle.quiet(900).then(warm); }); else setTimeout(warm, 6000);
   });
 
   function play(buffer, gain, rate) {

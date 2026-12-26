@@ -569,6 +569,7 @@
     spot: { x: (327 + 1768) / 2, y: (1973 + 1978) / 2 },
     // Where each contribution is pinned on the photo, and where its label
     // sits relative to that pin, as a fraction of the frame.
+    underCar: 2535,   // (the photograph's row just below the bumper)
     pins: {
       lamp: { x: 327, y: 1973, elbow: [-0.02, -0.21] },
       body: { x: 1450, y: 1840, elbow: [0.1, -0.14] },
@@ -774,7 +775,10 @@
         const [w, h] = sizes[name];
         const below = label.classList.contains('callout--below');
         const ex = Math.min(Math.max(ax + pin.elbow[0] * geo.cw, geo.cw * 0.05), geo.cw * 0.95 - w);
-        const ey = ay + pin.elbow[1] * geo.ch;
+        let ey = ay + pin.elbow[1] * geo.ch;
+        // On an upright tablet the car is small in a tall picture, and this label came to lie
+        // over its bumper: it goes beneath it.
+        if (below && geo.ch > geo.cw) ey = Math.max(ey, screenPoint(pin.x, this.underCar)[1]);
         move(label, ex, below ? ey + 10 : ey - h - 10);
         write(leaders[name], 'd', `M${ax.toFixed(1)} ${ay.toFixed(1)}L${ex.toFixed(1)} ${ey.toFixed(1)}L${(ex + w).toFixed(1)} ${ey.toFixed(1)}`);
       });

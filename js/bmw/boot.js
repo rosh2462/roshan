@@ -259,9 +259,7 @@
     loading = true;
     const mine = ++loads;
     try {
-      const probe = document.createElement('canvas').getContext('webgl2');
-      if (!probe) throw new Error('WebGL 2 unavailable');
-      probe.getExtension('WEBGL_lose_context')?.loseContext();
+      if (!window.canScene3D()) throw new Error('WebGL 2 unavailable');
       const idle = window.SceneIdle;
       // Between the steps: a quiet moment while the visitor is far off; once they are near,
       // just the next gap between two frames, so no two steps ever share one.

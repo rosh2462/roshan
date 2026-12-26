@@ -180,10 +180,7 @@
     stage.classList.add('is-loading');
     loading = (async () => {
       try {
-        const probe = document.createElement('canvas');
-        const gl = window.WebGL2RenderingContext && probe.getContext('webgl2');
-        if (!gl) throw new Error('WebGL 2 unavailable');
-        gl.getExtension('WEBGL_lose_context')?.loseContext();
+        if (!window.canScene3D()) throw new Error('WebGL 2 unavailable');
         // the headset it opens on: the same model the site's opening puts on (failing soft: the city alone)
         const model = window.loadQuestModel().catch((e) => { console.warn('Now chapter: no headset model —', e); return null; });
         const bundle = await window.loadScene3D().catch((e) => { e.again = true; throw e; });

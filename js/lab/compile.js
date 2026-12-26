@@ -8,6 +8,8 @@
  *   objects   what is to be drawn        lights   whose lights it is drawn with (default: its own)
  *   target    what it is drawn into      gap      resolves when the next piece may go
  */
+import * as THREE from 'three';
+
 export async function compileInTurn(renderer, { objects, camera, lights = null, target = null, gap }) {
   const seen = new Set(), known = new Set(renderer.info.programs), list = [];
   objects.traverse((o) => {
@@ -31,4 +33,59 @@ export async function compileInTurn(renderer, { objects, camera, lights = null, 
     }
     if (made || performance.now() - since > 10) { await gap(); since = performance.now(); }
   }
+}
+
+/* The reflection map of a small scene (three's PMREMGenerator.fromScene), without the wait.
+ * Its programs used to be made in the middle of drawing it, which held a slow phone for a fifth of
+ * a second. Where the browser can, they are made in the background first, for the same kind of
+ * target, and the drawing then finds them ready. The map is the same either way. (Phones and
+ * tablets only: on computers it gained nothing, and now and then cost a longer frame elsewhere.)
+ * (_setSize, _allocateTargets and _blurMaterial are three's own, r170: without them it is simply
+ * drawn as before.) */
+export async function bakeEnvironment(renderer, scene, sigma) {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const spare = [];
+  if (matchMedia('(pointer: coarse)').matches && renderer.extensions.has('KHR_parallel_shader_compile') && pmrem._allocateTargets && pmrem._setSize) {
+    try {
+      pmrem._setSize(256);
+      const target = pmrem._allocateTargets(); spare.push(target);
+      const eye = new THREE.PerspectiveCamera(90, 1, 0.1, 100), flat = new THREE.OrthographicCamera();
+      const back = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false }));
+      spare.push(back.geometry, back.material);
+      const before = renderer.getRenderTarget(), tone = renderer.toneMapping;
+      renderer.toneMapping = THREE.NoToneMapping;
+      renderer.setRenderTarget(target);
+      let ready;
+      try {
+        ready = Promise.all([renderer.compileAsync(scene, eye), renderer.compileAsync(back, eye),
+          renderer.compileAsync(new THREE.Mesh(pmrem._lodPlanes[0], pmrem._blurMaterial), flat)]);
+      } finally { renderer.setRenderTarget(before); renderer.toneMapping = tone; }
+      // (never held up by it: a context lost meanwhile might not answer)
+      await Promise.race([ready, new Promise((resolve) => setTimeout(resolve, 1500))]);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    } catch (error) { /* then it is drawn as before */ }
+  }
+  const { texture } = pmrem.fromScene(scene, sigma);
+  pmrem.dispose();
+  for (const thing of spare) thing.dispose();
+  return texture;
+}
+
+/* Resolves once the graphics card has done everything it was given, without the page standing
+ * still for it (resizing a canvas does: up to 0.4 s, right after a scene's first drawing). */
+export function cardDone(renderer, limit = 2500) {
+  const gl = renderer.getContext();
+  const fence = gl.fenceSync?.(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  if (!fence) return Promise.resolve();
+  gl.flush();
+  const until = performance.now() + limit;
+  return new Promise((resolve) => {
+    const look = () => {
+      const lost = gl.isContextLost();
+      if (!lost && performance.now() < until && gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED) { setTimeout(look, 12); return; }
+      if (!lost) gl.deleteSync(fence);
+      resolve();
+    };
+    setTimeout(look, 12);
+  });
 }

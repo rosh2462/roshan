@@ -11,7 +11,7 @@ import { blenderScreen, unityScreen, codeScreen, drawerFront, keyboardTexture } 
  * across them, and then each of the three workstations is set up — monitor,
  * keyboard, mouse, PC under the desk, and an office chair pulled out at a
  * slightly different angle, the way people leave them. */
-export function createDesks({ materials }) {
+export async function createDesks({ materials, rest }) {
   const group = new THREE.Group();
   const X = LAYOUT.deskX;
   const structure = [];
@@ -41,6 +41,7 @@ export function createDesks({ materials }) {
   panel(-3.97);
   S(part({ size: [0.84, 0.04, 6.7], at: [X, 0.72, -0.65], material: materials.wood, radius: 0.012, fx: 'drop', drop: 2.4, keepWire: 0.1 }));
 
+  await rest();
   // ---- the three workstations ------------------------------------------
   const screens = [
     { tex: blenderScreen(), gain: 0.85 },
@@ -53,7 +54,8 @@ export function createDesks({ materials }) {
   const bulbs = [];
   const lampPositions = [];
 
-  LAYOUT.deskStations.forEach((z, i) => {
+  for (const [i, z] of LAYOUT.deskStations.entries()) {
+    await rest();
     const m = monitor(0.86, 0.52);
     I(solid(place(m.body, X - 0.05, 0.76, z, Math.PI / 2), materials.plastic, { shadow: true }));
     I(solid(screenPlane(m, X - 0.05, 0.76, z, Math.PI / 2), pictureMaterial(screens[i].tex, screens[i].gain), { shadow: false }));
@@ -61,11 +63,14 @@ export function createDesks({ materials }) {
     I(solid(place(mouse(), X + 0.3, 0.76, z + 0.36), materials.plastic));
     I(solid(place(box(0.22, 0.48, 0.46, [0, 0, 0], 0.02), X - 0.05, 0, towerZ[i], Math.PI / 2), materials.plastic, { drop: 3 }));
 
+    await rest();
     const c = officeChair();
+    await rest();
     const rot = -Math.PI / 2 + chairJitter[i];
     I(solid(place(c.base, X + 1.15, 0, z + 0.1, rot), materials.steelDark, { drop: 3.4, shadow: true }));
     I(solid(place(c.fabric, X + 1.15, 0, z + 0.1, rot), i === 1 ? materials.fabricBlue : materials.fabric, { drop: 3.4, shadow: true }));
-  });
+  }
+  await rest();
 
   // small things that make a desk somebody's desk
   const l = lamp();

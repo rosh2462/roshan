@@ -16,7 +16,7 @@
 import * as THREE from 'three';
 import { buildCity } from './city.js';
 import { createNowPost } from './post.js';
-import { compileInTurn } from '../lab/compile.js';
+import { compileInTurn, cardDone } from '../lab/compile.js';
 import { buildXray } from './xray.js';
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -295,7 +295,7 @@ export async function startNow({ canvas, stage, state, ui, words, quest, pause =
   for (const t of texs) { renderer.initTexture(t); await tick(); }
   mark('textures'); await pause(true);
   // draw it once off screen at each quality's target, so nothing is first made as it is seen
-  for (const n of new Set(LEVELS.slice(Z.top, Z.top + 1).map((l) => l.samples))) { post.setSamples(n); post.render(scene, camera); await pause(); }
+  for (const n of new Set(LEVELS.slice(Z.top, Z.top + 1).map((l) => l.samples))) { post.setSamples(n); post.render(scene, camera); await cardDone(renderer); await pause(); }
   post.setSamples(lv().samples);
   cw.setLite(lv().lite || 0);
   fit(); ro.observe(stage);

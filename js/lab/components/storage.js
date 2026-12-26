@@ -10,7 +10,7 @@ import { lockerFront } from '../screens.js';
  * of binders, archive boxes and plastic bins. The units are extruded up from
  * the floor (the same move the equipment racks used to make); what they hold
  * drops onto the shelves afterwards. */
-export function createStorage({ materials }) {
+export async function createStorage({ materials, rest }) {
   const group = new THREE.Group();
   const units = [];
   const contents = [];
@@ -32,6 +32,7 @@ export function createStorage({ materials }) {
   });
 
   // ---- open shelving -----------------------------------------------------
+  await rest();
   const SX = -2.05;
   const SZ = -4.76;
   const boards = [0.02, 0.55, 1.05, 1.55, 2.03];
@@ -43,6 +44,7 @@ export function createStorage({ materials }) {
   const shelf = part({ size: [1.7, 2.06, 0.38], at: [SX, 0, SZ], geometry: frame, material: materials.steel, fx: 'rise' });
   group.add(shelf.root);
   units.push(shelf);
+  await rest();
 
   // what's on the shelves, one merged mesh with a colour per item
   const binder = [0x8c2f39, 0x2f5a8c, 0x2e6b4f, 0x7b7b82, 0xd0a13a, 0x33363f, 0xc9c3b4];
@@ -51,7 +53,7 @@ export function createStorage({ materials }) {
   const items = [];
   let n = 0;
   const r = () => hash(n++ * 1.37 + 3.1);
-  boards.slice(0, 4).forEach((y, level) => {
+  for (const [level, y] of boards.slice(0, 4).entries()) {
     let x = -0.78;
     const top = y + 0.03;
     while (x < 0.7) {
@@ -79,8 +81,9 @@ export function createStorage({ materials }) {
       items.push(tint(box(w, h, d, [x + w / 2, top, 0.0], 0.004), col));
       x += w + (level === 0 || level === 2 ? 0.04 : 0.005);
       if (level >= 1 && r() > 0.9) x += 0.16; // a gap, as real shelves have
+      await rest();
     }
-  });
+  }
   const stuff = part({ size: [1.7, 1.7, 0.38], at: [SX, 0, SZ], geometry: merge(items), material: materials.vertex, radius: 0.01, fx: 'drop', drop: 2.6, wire: false });
   group.add(stuff.root);
   contents.push(stuff);

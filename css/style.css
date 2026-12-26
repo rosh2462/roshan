@@ -38,6 +38,10 @@ html {
      reappearing over a chapter while scrolling up quickly). Nav-link clicks
      get their own scoped smooth scroll in js/main.js instead. */
   color-scheme: dark;
+  /* Some phone browsers (Samsung's above all) make text larger on their own, letters but not the
+     boxes: in scenes fitted to the screen the lines ran over each other. Zooming still works. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 body {
@@ -2899,6 +2903,28 @@ a:focus-visible, button:focus-visible {
 
 }
 
+/* Tablets held upright: he stands above the words, both in the middle, as on a phone.
+   (The headline used to run across his face: it was centred, he stood at the left.)
+   js/face/boot.js asks the same question. */
+@media (min-width: 721px) and (max-width: 860px) and (min-height: 601px), (min-width: 721px) and (max-aspect-ratio: 1/1) {
+  .has-story .reveal-copy {
+    left: 24px;
+    right: 24px;
+    top: calc(var(--stage-h) * 0.56);
+    bottom: auto;
+    transform: none;
+    max-width: 760px;
+    margin: 0 auto;
+    text-align: center;
+  }
+  .has-story .intro-pull { font-size: clamp(1.5rem, min(5.2vw, var(--stage-h) * 0.044), 3.2rem); text-wrap: balance; }
+  .has-story .intro-support { font-size: clamp(1rem, 2vw, 1.15rem); }
+  .story--beyond .slate-dock { top: 70px; left: 0; right: 0; justify-content: center; }
+  .story--beyond .intro-now { display: block; text-align: center; }
+  .story--beyond .intro-now .now-dot { display: inline-block; margin-right: 8px; vertical-align: 0.1em; transform: none; }
+  .story--beyond .intro-now > span:last-child { display: inline; }
+}
+
 /* Phones and short windows get an editorial flow for projects and closing
    information. Reading never depends on catching a horizontal camera move. */
 @media (max-width: 720px), (max-height: 600px) {
@@ -3379,8 +3405,10 @@ a:focus-visible, button:focus-visible {
 @media (max-width: 720px), (max-height: 600px) {
   /* each chapter that follows a dark stage starts in that stage's own black and comes up into
      the page's dark over most of a screen, so there is never a line where one ends */
+  /* (it comes up over the lab's faded floor: there was nearly half a screen of nothing between) */
+  .has-story .story--works { margin-top: calc(-0.24 * var(--stage-h)); background: none; }
   .has-story .story--works .story-stage {
-    background: linear-gradient(to bottom, #000 0, #000 10vh, var(--bg) calc(0.9 * var(--stage-h)));
+    background: linear-gradient(to bottom, transparent 0, #000 calc(0.24 * var(--stage-h)), #000 calc(0.3 * var(--stage-h)), var(--bg) var(--stage-h));
   }
   .has-story .story--contact .story-stage {
     background: linear-gradient(to bottom, #030304 0, #030304 8vh, var(--bg) calc(0.9 * var(--stage-h)));

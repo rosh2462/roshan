@@ -9,7 +9,7 @@ import { codeScreen, blenderScreen, floorPlanSheet } from '../screens.js';
 /* The shared table towards the back wall: laptops, a printed floor plan of
  * the lab spread across it, mugs, and three chairs pulled up to it. A lab is
  * a place people work together, not only a row of desks. */
-export function createIsland({ materials }) {
+export async function createIsland({ materials, rest }) {
   const [ix, , iz] = LAYOUT.island;
   const group = new THREE.Group();
   const structure = [];
@@ -37,30 +37,36 @@ export function createIsland({ materials }) {
     return place(g, x, y, z, ry);
   };
 
+  await rest();
   // on the table
   const top = 0.76;
   I(solid(place(box(1.5, 0.006, 0.95, [0, 0, 0], 0.002), ix - 0.25, top, iz, 0.12), mappedMaterial(floorPlanSheet(), 0.9, 0)));
   const a = laptop();
   const b = laptop();
+  await rest();
   I(solid(place(a.base, ix - 1.1, top, iz + 0.28), materials.steel));
   I(solid(place(a.lid, ix - 1.1, top, iz + 0.28), materials.steel));
   I(solid(lidScreen(ix - 1.1, top, iz + 0.28, 0), pictureMaterial(codeScreen(3), 0.85), { shadow: false }));
+  await rest();
   I(solid(place(b.base, ix + 1.15, top, iz - 0.22, Math.PI), materials.steel));
   I(solid(place(b.lid, ix + 1.15, top, iz - 0.22, Math.PI), materials.steel));
   I(solid(lidScreen(ix + 1.15, top, iz - 0.22, Math.PI), pictureMaterial(blenderScreen(), 0.85), { shadow: false }));
+  await rest();
   I(solid(place(mug(), ix + 0.55, top, iz + 0.32, 0.8), materials.plasticWhite));
   I(solid(place(mug(), ix - 0.1, top, iz - 0.36, 2.1), materials.pot));
 
   // three chairs
-  [
+  for (const [x, z, ry, fab] of [
     [ix - 0.45, iz + 1.1, Math.PI - 0.2, materials.fabric],
     [ix + 0.75, iz + 1.0, Math.PI + 0.4, materials.fabricBlue],
     [ix + 0.2, iz - 1.05, 0.15, materials.fabric],
-  ].forEach(([x, z, ry, fab]) => {
+  ]) {
+    await rest();
     const c = officeChair();
+    await rest();
     I(solid(place(c.base, x, 0, z, ry), materials.steelDark, { drop: 3.4, shadow: true }));
     I(solid(place(c.fabric, x, 0, z, ry), fab, { drop: 3.4, shadow: true }));
-  });
+  }
 
   return {
     group,
