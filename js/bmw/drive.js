@@ -79,8 +79,9 @@ const KEYS = [
 // on top of what the camera's move there takes]. In turn: what the work is for, the shaders, the
 // parts, the sound in the wind tunnel, the same at the driver's ear, and the car's own display.
 // (and where a hard swipe comes to rest, where that is not simply its middle: once the wind blows at
-// its strongest, once both lines lie on each other)
-export const MOMENTS = [[0.055, 0.155, 0.035], [0.185, 0.365, 0.15], [0.4, 0.6, 0.1], [0.655, 0.785, 0.12, [0.738, 0.755]], [0.868, 0.922, 0.11, [0.9055, 0.9115]], [0.936, 0.974, 0.1]];
+// its strongest, once both lines lie on each other. The last one waits until the seat and the
+// microphone have gone by: on a wide screen they pass where its words stand)
+export const MOMENTS = [[0.055, 0.155, 0.035], [0.185, 0.365, 0.15], [0.4, 0.6, 0.1], [0.655, 0.785, 0.12, [0.738, 0.755]], [0.868, 0.922, 0.11, [0.9055, 0.9115]], [0.947, 0.974, 0.1]];
 const LAID = [0.212, 0.24];
 // ... and one without words: the camera has arrived, and the red line opens into the Bosch picture.
 const RESTS = [...MOMENTS, [0.976, 0.9935, 0.035]];

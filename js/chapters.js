@@ -561,7 +561,8 @@
     gsap.set(lines, { opacity: 0, y: 16 });
     gsap.set(dock, { opacity: 0, x: -8 });
     tl.to(lines, { opacity: 1, y: 0, duration, stagger, ease: 'power2.out' }, at)
-      .to(lines, { opacity: 0, y: -10, duration: 0.03, ease: 'power1.in' }, dockAt - 0.02)
+      // (gone before the small one comes: on a phone that stands in the same place)
+      .to(lines, { opacity: 0, y: -10, duration: 0.02, ease: 'power1.in' }, dockAt - 0.02)
       .to(dock, { opacity: 1, x: 0, duration: 0.03, ease: 'power2.out' }, dockAt);
     return dock;
   }
