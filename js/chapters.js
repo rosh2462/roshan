@@ -577,7 +577,7 @@
     id: 'bmw-chapter',
     // the title card; the lines about the work
     reads: [[0.385, 0.42, 0.8], [0.5, 0.84, 2.2]],
-    stops: [[0.375, 0.42], ...[0, 1, 2, 3, 4].map((i) => [0.518 + i * 0.068, 0.548 + i * 0.068])],
+    stops: [[0.375, 0.42], ...[0, 1, 2, 3, 4, 5].map((i) => [0.524 + i * 0.057, 0.543 + i * 0.057])],
     // Where the lamps are in assets/m4-front.webp, in its own pixel space:
     // their centre and size (js/bmw/shoot-front.mjs prints them).
     image: { w: 2160, h: 3840 },
@@ -886,7 +886,7 @@
         this.fetchNear = () => {
           this.fetchNear = null;
           const img = new Image(), sharp = pushScale() * geo.scale * (window.devicePixelRatio || 1) > 4.6 ? '@2x' : '';
-          img.src = `assets/m4-cockpit-near${sharp}.webp?v=1`;
+          img.src = `assets/m4-cockpit-near${sharp}.webp?v=2`;
           img.decode().then(() => { near.addEventListener('load', () => this.setNear?.(), { once: true }); near.src = img.src; }).catch(() => {});
         };
       }

@@ -47,6 +47,7 @@ const partOf = (name, x, z) => {
   if (/headlight/.test(name) && !/interior/.test(name)) return 20 + left;
   if (/taillight/.test(name)) return 22 + left;
   if (/ARm4_engine_|header_i6/.test(name)) return 28;
+  if (/buckedseat_L/.test(name)) return 29;
   return 0;
 };
 const surface = (name, mat) => {
@@ -128,7 +129,9 @@ async function wiped(image) {
   for (let i = 0; i < W * H; i++) { all[i * 4] = wide[i * 3]; all[i * 4 + 1] = wide[i * 3 + 1]; all[i * 4 + 2] = wide[i * 3 + 2]; all[i * 4 + 3] = soft[i]; }
   return sharp(all, { raw: { width: W, height: H, channels: 4 } }).png().toBuffer();
 }
-// The model's racing buckets stand between the camera and the dashboard: lower ones here.
+// The model's racing buckets stand between the Bosch chapter's camera and the dashboard: lower ones
+// here. Only the driver's keeps its height, for its headrest carries the microphone: js/bmw/parts.js
+// lowers that one the same way, while it is out of sight.
 const SEAT = [0.35, 0.7];
 // the pictures the surfaces carry: [colour, relief, size]
 const PICTURES = { logo: ['base', null, 512], symbols: ['base', null, 2048], stitch: ['base', null, 256], weave: [null, 'normal', 128], leather: [null, 'normal', 256] };
@@ -155,7 +158,7 @@ for (const node of src.getRoot().listNodes()) {
     if (!parts.has(kind)) parts.set(kind, { p: [], n: [], t: [], i: [], w: [] });
     const out = parts.get(kind), base = out.p.length / 3, a = [], b = [];
     for (let k = 0; k < P.getCount(); k++) {
-      P.getElement(k, a); const at = mul(m, a[0], a[1], a[2], 1); if (/buckedseat/.test(name)) at[1] = SEAT[0] + (at[1] - SEAT[0]) * SEAT[1]; out.p.push(...(turn ? turn(at, true) : at));
+      P.getElement(k, a); const at = mul(m, a[0], a[1], a[2], 1); if (/buckedseat_R/.test(name)) at[1] = SEAT[0] + (at[1] - SEAT[0]) * SEAT[1]; out.p.push(...(turn ? turn(at, true) : at));
       out.w.push(k ? out.w[base] : partOf(name, at[0], at[2]));
       N.getElement(k, b); let v = mul(m, b[0], b[1], b[2], 0); if (turn) v = turn(v, false); const l = Math.hypot(...v) || 1; out.n.push(v[0] / l, v[1] / l, v[2] / l);
       if (PICTURES[kind]) { const uv = T ? T.getElement(k, []) : [0, 0]; out.t.push(uv[0], uv[1]); }
@@ -207,7 +210,7 @@ for (const [kind, part] of parts) {
     const bits = Buffer.from(seen[kind] || '', 'base64'), near = Buffer.from(seen.near?.[kind] || '', 'base64'), kept = [];
     for (let t = 0; t < index.length / 3; t++) if (bits[t >> 3] & (1 << (t & 7))) {
       if (kind === 'symbols' && part.p[index[t * 3] * 3 + 1] > 1.05) continue;   // (the roof's: they stood behind the chapter's title)
-      if (near[t >> 3] & (1 << (t & 7))) close.add(kept.length / 3);
+      if (near[t >> 3] & (1 << (t & 7)) || part.w[index[t * 3]] === 29) close.add(kept.length / 3);   // (and the seat, which one looks past)
       kept.push(index[t * 3], index[t * 3 + 1], index[t * 3 + 2]);
     }
     index = new Uint32Array(kept);

@@ -162,7 +162,8 @@
     dock.style.opacity = '1';
     holder.append(dock, moments);
     lines = [...moments.querySelectorAll('.moment')].map((el) => ({ el, words: [...el.children] }));
-    live = { wind: moments.querySelector('[data-live="wind"]'), pace: moments.querySelector('[data-live="pace"]') };
+    const find = (name) => moments.querySelector(`[data-live="${name}"]`);
+    live = { wind: find('wind'), track: find('track'), pace: find('pace'), layers: [...find('layers').children].reverse() };
   }
   const say = (node, words) => { if (node && node.textContent !== words) node.textContent = words; };
   function speak(u) {
@@ -176,18 +177,27 @@
         style(word, 'transform', `translate3d(0, ${((1 - come) * 26 - go * 16).toFixed(2)}px, 0)`);
       });
     });
-    // (how fast the wind is just now; and what this very device draws, as it was timed)
-    say(live.wind, String(Math.round(experience.wind(u))));
-    const { triangles, rate } = experience.stats();
-    if (u > .93) many = Math.max(many, Math.round(triangles / 1000));
-    if (many) say(live.pace, `${many},000 triangles${rate ? ` at ${rate} frames a second,` : ', drawn live'} on your device`);
+    // (each layer's name lights up as that layer comes over the car)
+    if (u > .18 && u < .37) experience.laid(u).forEach((k, i) => style(live.layers[i], 'opacity', (.42 + .58 * k).toFixed(3)));
+    // (how fast the wind is just now; and what this very device draws, counted in that scene, as it was timed)
+    if (u > .65 && u < .79) {
+      const wind = experience.wind(u);
+      say(live.wind, String(Math.round(wind)));
+      style(live.track, 'transform', `scaleX(${((wind - 50) / 70).toFixed(3)})`);
+    }
+    if (u < .93) many = 0;
+    else if (u > .942) {
+      const { triangles, rate } = experience.stats();
+      many ||= Math.round(triangles / 1000);
+      say(live.pace, `${many},000 triangles${rate ? ` at ${rate} frames a second` : ''}, live on your device`);
+    }
     style(dock, 'opacity', (1 - smooth(.985, .994, u)).toFixed(3));
   }
   // Where each line is fully up, in pixels of the page (js/stops.js).
   window.BMWDriveStops = () => {
     if (!state.ready || failed || !ranges()) return null;
     const y = (u) => state.start + (state.end - state.start) * experience.when(u);
-    return { from: state.start, to: state.end, zones: experience.moments.map(([from, to]) => [y(from + (to - from) * .34), y(to - (to - from) * .24)]) };
+    return { from: state.start, to: state.end, zones: experience.moments.map(([from, to, , rest]) => (rest || [from + (to - from) * .34, to - (to - from) * .24]).map(y)) };
   };
 
   // The chapters' own pictures, only at the very ends: they are of this same 3D car, seen from
@@ -320,7 +330,7 @@
   window.SceneIdle?.prepare(1, () => { if (!motion.matches) return load(); });
   window.addEventListener('sceneclock', sync);
   // (the photos are only copied again if a refresh really moved them)
-  window.ScrollTrigger?.addEventListener('refresh', () => { layout(); sync(); });
+  window.ScrollTrigger?.addEventListener('refresh', () => { layout(); sync(); if (state.ready) window.SoftStops?.refresh(); });
   state.viewport.height = bmw.querySelector('.chapter-zoom-bg').clientHeight || innerHeight;
   sync();
   document.addEventListener('visibilitychange', () => { sync(); again(); });

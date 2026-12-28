@@ -6,15 +6,20 @@ six times (`MOMENTS`), each time showing on the car itself what the words beside
 1. the car in the light bar: real-time VR visuals;
 2. custom shaders: close to the nose, one surface built up in five bands that stand on the car side
    by side, under one light that passes over them: its triangles, its normals, metal flakes, clear
-   coat, beads of water (`passes.js`, `paint.js`; `layers` in `drive.js`: when each arrives);
+   coat, beads of water (`passes.js`, `paint.js`; `layers` in `drive.js`: when each arrives, and with
+   it its name beside the car, `laid`). The flakes are shown much larger than they are (`uFlake`);
 3. optimized assets: the car opens into its parts and shows what is inside (`parts.js`);
 4. acoustics: the car in the wind tunnel, from 50 to 120 km/h (`wind`). Threads of smoke show the
-   air (`wind.js`); its sound spreads as waves in the water the car stands in, higher and finer the
-   faster the wind is, over the steel of the turntable (`waves`, `below` in `drive.js`);
-5. the virtual microphone: a measuring microphone at the driver's ear (`EAR`), the needle going from
-   50 to 120 once more, and on the display how loud it is, as recorded and as measured in VR
-   (`sound.js`). The lines are drawn, not measured: they carry no figures but the two speeds;
-6. embedded rendering: a land with one road, drawn live on the car's own display (`road.js`). The line of
+   air (`wind.js`); its sound spreads as waves in the water the car stands in, higher and closer
+   together the faster the wind is, over the steel of the turntable (`waves`, `below` in `drive.js`);
+5. the virtual microphone, seen from behind the driver's seat: a measuring microphone on an arm from
+   the headrest, where the driver's ear is (`EAR`), the needle going from 50 to 120 once more, and on
+   the display how loud it is: a wide pale track as recorded, a fine blue line as measured in VR
+   (`sound.js`). The lines are drawn, not measured: they carry no figures but the two speeds. The seat
+   has its real height only there, and changes it where nobody sees it (`uSeat`, `LOW` in `parts.js`):
+   in the Bosch chapter's picture it would stand before the dashboard;
+6. embedded rendering: a land with one road, drawn live on the car's own display (`road.js`): large
+   flat triangles far off, and the detail running ahead along the road as one scrolls. The line of
    the sound becomes its farthest ridge, and at the end the red line of the Bosch picture (`LINE`).
 
 - `boot.js`: when it is prepared and shown, and exchanged for the chapters' own pictures at the

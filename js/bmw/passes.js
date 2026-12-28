@@ -29,7 +29,7 @@ export const BARE = `
 // (over what the surface looks like, in the picture's own colours: the normals, and the edges)
 export const passes = (normal) => `
   { vec3 n_ = ${normal}; if (layered()) {
-    vec4 on_ = passed(vHome); float open_ = pow(1.0 - vDark, 1.3), s_ = along(vHome);
+    vec4 on_ = passed(vHome); float open_ = pow(max(0.0, 1.0 - vDark), 1.3), s_ = along(vHome);
     vec3 c = (viewMatrix * vec4(n_, 0.0)).xyz * 0.5 + 0.5; c = pow(c, vec3(1.45)); c = mix(vec3(dot(c, vec3(0.33))), c, 0.78) * 0.66 * mix(0.12, 1.0, open_);
     gl_FragColor.rgb = mix(gl_FragColor.rgb, c, on_.y * (1.0 - on_.z) * step(0.9, diffuseColor.a));   // (not on the windows)
     // each coat has a thickness: its edge catches the light, and shades the one below

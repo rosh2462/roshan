@@ -264,12 +264,12 @@
       <!-- The whole picture, and everything that belongs to it. This
            window (.zoom-bg-image) is the camera's frame; the plane slides
            behind it when the camera cranes. -->
-      <div class="photo-plane" style="background-image: url('assets/m4-front.webp');">
+      <div class="photo-plane" style="background-image: url('assets/m4-front.webp?v=2');">
         <!-- The same picture, pre-smeared vertically: faded in at the fastest
              moment of the crane as motion blur, which turns the lamps into
              light trails (see .zoom-bg-blur). Both are taken of the 3D car
              by js/bmw/shoot-front.mjs. -->
-        <div class="zoom-bg-layer zoom-bg-blur" style="background-image: url('assets/m4-front-motion.jpg');" aria-hidden="true"></div>
+        <div class="zoom-bg-layer zoom-bg-blur" style="background-image: url('assets/m4-front-motion.jpg?v=2');" aria-hidden="true"></div>
         <!-- Light lives on the car, so it scales/moves with it: the flash of
              each lamp as it comes on, and how far on it is (.lamp-lit draws
              nothing; js/bmw-smoke.js and js/hero-intro.js read it). Placed on
@@ -314,8 +314,8 @@
         <li class="moment">
           <span class="moment-kicker">Shading</span>
           <span class="moment-text">Custom shaders</span>
-          <span class="moment-note">One light, five layers. Code decides how each of them answers it.</span>
-          <span class="moment-steps"><i>Water</i> <i>Clear coat</i> <i>Flakes</i> <i>Normals</i> <i>Triangles</i></span>
+          <span class="moment-note">From bare triangles to wet paint: code decides how each surface meets the light.</span>
+          <span class="moment-steps" data-live="layers"><i>Water</i> <i>Clear coat</i> <i>Flakes</i> <i>Normals</i> <i>Triangles</i></span>
         </li>
         <li class="moment">
           <span class="moment-kicker">Assets</span>
@@ -326,18 +326,18 @@
           <span class="moment-kicker">Acoustics</span>
           <span class="moment-text">Realistic in-VR acoustic behavior</span>
           <span class="moment-note">The sound inside the car, measured in the wind tunnel and played back in VR.</span>
-          <span class="moment-live"><b data-live="wind">50–120</b> km/h wind</span>
+          <span class="moment-live"><b data-live="wind">50–120</b> km/h wind <span class="moment-track"><i>50</i><i><i data-live="track"></i></i><i>120</i></span></span>
         </li>
         <li class="moment">
           <span class="moment-kicker">Virtual microphone</span>
           <span class="moment-text">Placed at the driver’s ear</span>
-          <span class="moment-note">It checks that VR is as loud as the real recording, at every speed.</span>
+          <span class="moment-note">It checks that the sound level in VR matches the real recording, from 50 to 120 km/h.</span>
           <span class="moment-steps moment-steps--lines"><i>Recorded</i> <i>Virtual</i></span>
         </li>
         <li class="moment">
           <span class="moment-kicker">Performance</span>
           <span class="moment-text">Embedded automotive rendering performance</span>
-          <span class="moment-note">Full detail where you look, and no more. So it stays smooth on the car’s own screen.</span>
+          <span class="moment-note">Models, shaders and materials, tuned to look better and still run smoothly.</span>
           <span class="moment-live" data-live="pace"></span>
         </li>
       </ol>
@@ -361,8 +361,8 @@
           <!-- The cabin of the 3D car the camera has just flown into, taken
                from exactly where it stops, so the two are the same picture.
                From js/bmw/shoot-cockpit.cjs, 2442 x 4884. -->
-          <div class="photo-plane" style="background-image: url('assets/m4-cockpit-off@2x.webp');">
-            <div class="zoom-bg-layer zoom-bg-blur" style="background-image: url('assets/m4-cockpit-motion.jpg');" aria-hidden="true"></div>
+          <div class="photo-plane" style="background-image: url('assets/m4-cockpit-off@2x.webp?v=2');">
+            <div class="zoom-bg-layer zoom-bg-blur" style="background-image: url('assets/m4-cockpit-motion.jpg?v=2');" aria-hidden="true"></div>
             <!-- The display and what is around it at full sharpness, for the lean-in
                  (fetched and put in place by js/chapters.js). -->
             <img class="cabin-near" alt="" aria-hidden="true" decoding="async">

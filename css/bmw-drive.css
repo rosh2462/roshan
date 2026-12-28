@@ -43,14 +43,13 @@
 .bmw-drive__words { position: absolute; inset: 0; z-index: 4; }
 .bmw-drive__words .moment { visibility: hidden; }
 .bmw-drive :is(.zoom-bg-blur, .strip) { display: none; }
-/* This gate cannot be overwritten by either chapter's GSAP opacity tween. */
-.is-bmw-drive :is(#bmw-chapter, #chapter-bosch) > :is(.chapter-zoom-bg, .chapter-content) {
-  visibility: hidden !important;
-}
+/* This gate cannot be overwritten by either chapter's GSAP opacity tween. (The words stay there for
+   those who have the page read to them: the ones on the car are only for the eye.) */
+.is-bmw-drive :is(#bmw-chapter, #chapter-bosch) > .chapter-zoom-bg { visibility: hidden !important; }
+.is-bmw-drive :is(#bmw-chapter, #chapter-bosch) > .chapter-content { opacity: 0 !important; pointer-events: none; }
 .is-bmw-drive .cursor-glow { opacity: 0 !important; }
 @media (prefers-reduced-motion: reduce) {
   .bmw-drive { display: none; }
-  .is-bmw-drive :is(#bmw-chapter, #chapter-bosch) > :is(.chapter-zoom-bg, .chapter-content) {
-    visibility: visible !important;
-  }
+  .is-bmw-drive :is(#bmw-chapter, #chapter-bosch) > .chapter-zoom-bg { visibility: visible !important; }
+  .is-bmw-drive :is(#bmw-chapter, #chapter-bosch) > .chapter-content { opacity: 1 !important; }
 }

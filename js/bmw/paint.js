@@ -33,7 +33,7 @@ vec4 bead(vec3 p, vec3 n, float cell, float seed, float grown) {
   const mat3 askew = mat3(0.7544, -0.5133, 0.4092, 0.6493, 0.6920, -0.3155, -0.1212, 0.5037, 0.8553);
   p = askew * p; n = askew * n;
   vec3 g = floor(p / cell + seed), h = chance(g + 0.5), k = chance(g + 7.5);
-  float R = cell * mix(0.16, 0.37, k.x * k.x) * grown * step(k.y, 0.55);
+  float R = cell * mix(0.17, 0.40, k.x * k.x) * grown * step(k.y, 0.8);
   vec3 d = p - (g - seed + 0.5 + h * 0.15) * cell; float off = dot(d, n), r2 = R * R - off * off;
   if (r2 < cell * cell * 0.0016) return vec4(0.0, 0.0, 0.0, 9.0);
   d -= n * off; float r = sqrt(r2), q = length(d) / r;
@@ -51,12 +51,13 @@ export const PAINT_BASE = `
     vec3 deep = mix(vec3(0.004, 0.030, 0.115), vec3(0.006, 0.112, 0.40), pow(face, 1.6));
     diffuseColor.rgb = mix(diffuseColor.rgb, deep, coated);
     roughnessFactor = mix(roughnessFactor, 0.36, coated); metalnessFactor = mix(metalnessFactor, 0.88, coated);
-    if (coated > 0.0 && gloss < 1.0) {
+    if (coated > 0.0 && layered() && along(at) - uLayer.w < 0.22) {
       vec4 f = flake(at / uFlake);
       // (as many as fall on one pixel show as one: from afar they melt into a sheen)
-      shown = smoothstep(0.9, 0.3, px / uFlake) * coated * (1.0 - gloss);
-      n = normalize(mix(n, normalize(n + f.xyz * 0.40), shown));
-      tile = mix(1.0, smoothstep(0.0, 0.08, f.w), shown);
+      // (under the clear coat they are seen a little farther, as through glass)
+      shown = smoothstep(0.9, 0.3, px / uFlake) * coated * (1.0 - gloss * smoothstep(0.0, 0.22, along(at) - uLayer.w));
+      n = normalize(mix(n, normalize(n + f.xyz * 0.32), shown));
+      tile = mix(1.0, mix(0.62, 1.0, smoothstep(0.0, 0.10, f.w)), shown);
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.07, 0.17, 0.40) * (1.0 + 0.5 * f.y) + vec3(0.14, 0.15, 0.17) * max(0.0, f.x), shown);
       roughnessFactor = mix(roughnessFactor, 0.22, shown); metalnessFactor = mix(metalnessFactor, 1.0, shown);
     }
@@ -65,7 +66,7 @@ export const PAINT_BASE = `
       // (they grow behind the edge the water comes with, and shrink away behind the one it dries with)
       float s = along(at), grown = smoothstep(0.0, 0.10, s - uWet.x) * smoothstep(0.0, 0.25, uWet.y - s + 0.12 * chance(floor(at / 0.03)).x);
       if (grown > 0.0) {
-        vec4 a = px < 0.007 ? bead(at, coatN, 0.048, 0.0, grown) : vec4(9.0), b = px < 0.004 ? bead(at, coatN, 0.026, 3.3, grown) : vec4(9.0), c = px < 0.002 ? bead(at, coatN, 0.0135, 5.7, grown) : vec4(9.0);
+        vec4 a = px < 0.0055 ? bead(at, coatN, 0.034, 0.0, grown) : vec4(9.0), b = px < 0.0032 ? bead(at, coatN, 0.019, 3.3, grown) : vec4(9.0), c = px < 0.0017 ? bead(at, coatN, 0.0105, 5.7, grown) : vec4(9.0);
         drop = a.w < 1.3 ? a : b.w < 1.3 ? b : c;
       }
     }
@@ -79,9 +80,9 @@ export const PAINT_LIT = `
     float f = fresnel(i, coatN), bare = layered() ? passed(vHome).x * (1.0 - coated) : 0.0, black = 1.0 - max(coated, bare);
     // (and a panel's folded edge lies in the gap to the next one: dark, not a bright line)
     float open = hollow() * (1.0 - 0.85 * smoothstep(0.3, 0.9, length(fwidth(vNormal))));
-    outgoingLight *= open * tile;
+    outgoingLight = (outgoingLight + diffuseColor.rgb * 0.16 * shown) * open * tile;
     // the lights overhead: in black, in the hard clear coat; in the flakes, spread; in blue, both
-    vec3 hard = shine(coatN, 0.2) * f;
+    vec3 hard = shine(coatN, layered() ? mix(0.2, 0.08, gloss) : 0.2) * f;
     vec3 spread = (black < 1.0) ? shine(n, mix(0.42, 0.24, max(shown, bare))) * diffuseColor.rgb * 0.62 : vec3(0.0);
     outgoingLight += (hard * max(black, gloss) + spread * (1.0 - black) * tile) * open * hollow();
     #ifdef USE_ENVMAP
