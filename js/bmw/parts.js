@@ -29,7 +29,8 @@ const PLAN = [
 ];
 // The needles of the speedometer and the rev counter: their hubs, and the face's own axis.
 const FACE = new THREE.Vector3(0, Math.sin(0.275), -Math.cos(0.275));
-const NEEDLE = [[24, [0.419, 0.961, 0.423], 3.5], [25, [0.292, 0.961, 0.423], 3.9]];
+// (the speedometer's needle: where it turns, and by how much for a speed, as the figures on it stand)
+const NEEDLE = [24, [0.419, 0.961, 0.423]], shows = (speed) => -(4.6 * Math.min(1, speed / 6) + 0.741 * speed) * Math.PI / 180;
 
 export const PARTS = 29;
 export function makeParts() {
@@ -44,15 +45,15 @@ export function makeParts() {
   const set = (i) => { turns[i].set(q.x, q.y, q.z, q.w); moves[i].copy(d); };
   return {
     turns, moves,
-    // open: 0 closed .. 1 apart; sweep: how far up their scales the needles are
-    pose(open, sweep) {
+    // open: 0 closed .. 1 apart; speed: what the needle shows, in km/h
+    pose(open, speed) {
       for (const [i, [[from, to], way, spin = []]] of PLAN) {
         const k = open <= 0 ? 0 : ease((open - from) / (to - from));
         q.identity(); d.set(0, 0, 0);
         if (k) { for (const [axis, angle, at] of spin) about(axis, angle * k, at); d.x += way[0] * k; d.y += way[1] * k; d.z += way[2] * k; }
         set(i);
       }
-      for (const [i, hub, far] of NEEDLE) { q.identity(); d.set(0, 0, 0); if (sweep) about(FACE, far * sweep, hub); set(i); }
+      q.identity(); d.set(0, 0, 0); if (speed) about(FACE, shows(speed), NEEDLE[1]); set(NEEDLE[0]);
     },
   };
 }

@@ -651,10 +651,10 @@
 
       // The lines about the work, one after the other.
       $$('.moment').forEach((moment, i) => {
-        const at = 0.5 + i * 0.068, words = [...moment.children];
+        const at = 0.5 + i * 0.057, words = [...moment.children];
         gsap.set(words, { opacity: 0, y: 22 });
         tl.to(words, { opacity: 1, y: 0, duration: 0.014, stagger: 0.003, ease: 'power2.out' }, at)
-          .to(words, { opacity: 0, y: -14, duration: 0.012, ease: 'power1.in' }, at + 0.054);
+          .to(words, { opacity: 0, y: -14, duration: 0.012, ease: 'power1.in' }, at + 0.044);
       });
       tl.to(dock, { opacity: 0, duration: 0.02, ease: 'power1.in' }, 0.85);
     },
@@ -711,7 +711,7 @@
    */
   // The way round the car and in to this display (js/bmw/drive.js) needs room of its own: this
   // many extra screens of scroll. None where it cannot play; the crane below is what it was.
-  const DRIVE = window.BMWDriveLength = window.WebGL2RenderingContext && location.protocol !== 'file:' ? 1.3 : 0;
+  const DRIVE = window.BMWDriveLength = window.WebGL2RenderingContext && location.protocol !== 'file:' ? 2.3 : 0;
   document.getElementById('chapter-bosch')?.style.setProperty('--drive', DRIVE);
   const BOSCH_SCENE = {
     id: 'chapter-bosch',

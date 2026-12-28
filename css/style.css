@@ -954,11 +954,25 @@ p { margin: 0; }
   .moment-note { font-size: clamp(0.95rem, 2.2vw, 1.2rem); margin-top: 10px; }
   .moment .moment-kicker { margin-bottom: 10px; }
 }
+/* (the layers in the order they have on the car; the two lines on its display; a live figure) */
+.moment-steps { display: flex !important; flex-wrap: wrap; gap: 6px 1.15em; margin-top: 20px; font-size: clamp(0.8rem, 0.95vw, 0.92rem); line-height: 1.4; color: var(--text); }
+.moment-steps i { font-style: normal; white-space: nowrap; }
+.moment-steps--lines i::before { content: ''; display: inline-block; width: 1.9em; height: 2px; margin-right: 0.6em; vertical-align: 0.24em; border-radius: 1px; background: #d3d8e0; }
+.moment-steps--lines i + i::before { background: #3c86ff; }
+.moment-live { margin-top: 20px; font-size: clamp(0.8rem, 0.95vw, 0.92rem); line-height: 1.4; color: var(--text); font-variant-numeric: tabular-nums; }
+.moment-live:empty { display: none !important; }
+.moment-live b { font-size: 1.9em; font-weight: 600; letter-spacing: -0.02em; }
+@media (max-aspect-ratio: 1/1) { .moment-steps, .moment-live { margin-top: 14px; font-size: clamp(0.8rem, 2vw, 1.05rem); } }
+@media (max-width: 420px) { .moment-steps { gap: 4px 0.95em; font-size: 0.78rem; } }
+@media (max-aspect-ratio: 1/1) and (max-height: 700px) { .moment-steps, .moment-live { margin-top: 9px; } .moment-live b { font-size: 1.5em; } }
+@media (max-aspect-ratio: 1/1) and (max-height: 600px) { .moment-live { display: none !important; } }
 /* (where there is no 3D, the car stands in the middle: clear above its lamp) */
 @media (min-aspect-ratio: 1/1) { #bmw-chapter .moment { top: clamp(114px, 18vh, 230px); } }
 @media (max-height: 500px) and (min-aspect-ratio: 1/1) {
   .moment { top: 118px; width: 31vw; }
   .moment-text { font-size: clamp(1.15rem, 2.6vw, 1.5rem); }
+  .moment-steps, .moment-live { margin-top: 8px; font-size: 0.7rem; }
+  .moment-steps { gap: 4px 0.8em; width: max-content; }
   .moment-note { margin-top: 8px; font-size: 0.84rem; line-height: 1.4; }
   .moment .moment-kicker { margin-bottom: 6px; font-size: 0.66rem; }
 }

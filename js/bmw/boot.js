@@ -9,7 +9,7 @@
   const bosch = document.getElementById('chapter-bosch');
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   if (!bmw || !bosch || motion.matches || !window.BMWDriveLength) return;
-  const carURL = new URL('../../assets/bmw-drive/car.glb?v=5', document.currentScript.src).href;
+  const carURL = new URL('../../assets/bmw-drive/car.glb?v=6', document.currentScript.src).href;
   const displayURL = new URL('../../assets/bmw-drive/display.webp?v=1', document.currentScript.src).href;
   const clamp = (x) => Math.min(1, Math.max(0, x));
   const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -154,7 +154,7 @@
 
   // The lines about the work: each comes, stays and goes in its own stretch of the way
   // (`moments`, js/bmw/drive.js), its words a little after one another.
-  let lines = null, dock = null;
+  let lines = null, dock = null, live = null, many = 0;
   function makeWords(holder) {
     dock = bmw.querySelector('.slate-dock').cloneNode(true);
     const moments = bmw.querySelector('.moments').cloneNode(true);
@@ -162,7 +162,9 @@
     dock.style.opacity = '1';
     holder.append(dock, moments);
     lines = [...moments.querySelectorAll('.moment')].map((el) => ({ el, words: [...el.children] }));
+    live = { wind: moments.querySelector('[data-live="wind"]'), pace: moments.querySelector('[data-live="pace"]') };
   }
+  const say = (node, words) => { if (node && node.textContent !== words) node.textContent = words; };
   function speak(u) {
     lines.forEach(({ el, words }, i) => {
       const [from, to] = experience.moments[i], long = to - from, shown = u > from && u < to;
@@ -174,6 +176,11 @@
         style(word, 'transform', `translate3d(0, ${((1 - come) * 26 - go * 16).toFixed(2)}px, 0)`);
       });
     });
+    // (how fast the wind is just now; and what this very device draws, as it was timed)
+    say(live.wind, String(Math.round(experience.wind(u))));
+    const { triangles, rate } = experience.stats();
+    if (u > .93) many = Math.max(many, Math.round(triangles / 1000));
+    if (many) say(live.pace, `${many},000 triangles${rate ? ` at ${rate} frames a second,` : ', drawn live'} on your device`);
     style(dock, 'opacity', (1 - smooth(.985, .994, u)).toFixed(3));
   }
   // Where each line is fully up, in pixels of the page (js/stops.js).
