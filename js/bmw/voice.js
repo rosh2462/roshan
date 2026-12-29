@@ -17,7 +17,8 @@ export function words() {
   const ends = SAID.map((pair, page) => pair.map((line, k) => {
     x.font = `${k ? 600 : 500} ${k ? 104 : 70}px 'Space Grotesk', 'Inter', sans-serif`; x.fillStyle = k ? '#0f0' : '#f00';
     const from = (W - x.measureText(line).width) / 2; x.fillText(line, from, page * H + (k ? 352 : 196));
-    return [from, ...line.split(' ').map((_, i, all) => from + x.measureText(all.slice(0, i + 1).join(' ')).width + 12)].map((v) => v / W);
+    return [from, ...line.split(' ').map((_, i, all) => from + x.measureText(all.slice(0, i + 1).join(' ')).width + (i < all.length - 1 ? 12 : 42))]   // (past its last letter by as much as the edge below is soft)
+     .map((v) => v / W);
   }));
   const map = new THREE.CanvasTexture(c); map.anisotropy = 4;
   // how far across the display a line is written, once this much of it is said
@@ -45,11 +46,12 @@ vec3 shown_(vec2 uv) {
     c += pale * (stroke(uv.y, y, slope, k == 0 ? 0.004 : 0.0026) + exp(-d / 0.014) * 0.34 * smoothstep(0.0, 0.2, uVoice.x)) * there;
     if (k == 0) c += vec3(0.75, 0.62, 0.62) * stroke(uv.y, y, slope, 0.0022) * smoothstep(0.05, 0.4, uVoice.x);
   }
+  vec2 dx = dFdx(uv) * vec2(0.7, ${(0.7 / SAID.length).toFixed(3)}), dy = dFdy(uv) * vec2(0.7, ${(0.7 / SAID.length).toFixed(3)});   // (a little sharper than usual)
   for (int k = 0; k < ${SAID.length}; k++) {
     vec4 s = uSaid[k]; if (s.x < 0.0 || s.z > 0.999) continue;
     float y = uv.y - 0.72 * s.z; if (y < 0.36) continue;
     vec2 at = vec2(uv.x, (y + float(${SAID.length - 1} - k)) / ${SAID.length}.0);
-    vec2 w = textureGrad(uWords, at, dFdx(uv) / vec2(1.0, ${SAID.length}.0) * 0.7, dFdy(uv) / vec2(1.0, ${SAID.length}.0) * 0.7).rg;
+    vec2 w = textureGrad(uWords, at, dx, dy).rg;
     w *= vec2(smoothstep(s.x, s.x - 0.03, uv.x), smoothstep(s.y, s.y - 0.03, uv.x)) * smoothstep(0.985, 0.955, uv.y);
     c += vec3(0.66, 0.70, 0.78) * w.x + vec3(0.95, 0.96, 1.0) * w.y;
   }

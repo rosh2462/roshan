@@ -1,8 +1,8 @@
 /* Chapter 01 -> 02 · from the BMW to the Bosch display in one camera move.
  *
  * One car, in 3D. The camera starts exactly where the BMW chapter's picture was taken from, goes
- * round the car's left side in the dark, enters through the rear side window, stops behind the
- * driver's seat and comes forward between the seats to the dashboard, where the Bosch display is on.
+ * round the car's left side in the dark, enters through the rear side window and comes forward
+ * between the seats to the dashboard, where the car's display speaks and then is Bosch's.
  *
  * There is one cabin, the car's own, lit the same from the first sight of it to the last. The
  * Bosch chapter's picture is of this cabin, taken from where the camera stops (js/bmw/README.md:
@@ -323,7 +323,7 @@ export function startBMWDrive({ canvas, state, model, display, low = false, onFr
   // How fast the wind is, in km/h: from 50 to 120. The car's own needle, inside, still shows that, and
   // falls once the AI character has said so
   const wind = (t) => 50 + 70 * smooth(0.698, 0.742, t);
-  const speed = (t) => (t < 0.79 ? 0 : 120 * (1 - smooth(0.92, 0.936, t)));
+  const speed = (t) => (50 * smooth(0.665, 0.698, t) + wind(t) - 50) * (1 - smooth(0.92, 0.936, t));
   const M = {
     carbon: std(0x080808, 0.28, 0.3, { side: THREE.DoubleSide }),
     trim: std(0x070707, 0.5, 0.1, { side: THREE.DoubleSide }),
@@ -467,7 +467,7 @@ export function startBMWDrive({ canvas, state, model, display, low = false, onFr
       own += smooth(b, c, t) * (i === TALK.length - 1 ? 1 : 1 - smooth(e, f, t));
     });
     // (it is never quite still while it listens; and at the end it is)
-    const heard_ = smooth(0.775, 0.86, t) * (1 - smooth(0.968, 0.98, t)), beat = 0.78 + 0.22 * Math.sin(clock * 3.1) * Math.sin(clock * 1.3 + 1);
+    const heard_ = smooth(0.835, 0.87, t) * (1 - smooth(0.968, 0.98, t)), beat = 0.78 + 0.22 * Math.sin(clock * 3.1) * Math.sin(clock * 1.3 + 1);
     voice = heard_ * (0.10 + (0.5 * Math.min(1, asked) + 0.88 * Math.min(1, answered)) * beat);
     shared.uVoice.value.set(voice, clock, own, smooth(0.968, 0.98, t));
     for (const [l, power] of strips) l.intensity = power * (1 + 1.1 * voice * own);

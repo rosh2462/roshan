@@ -964,7 +964,7 @@ p { margin: 0; }
 #bmw-chapter :is(.moment-steps, .moment-live) { display: none !important; }
 @media (max-aspect-ratio: 1/1) { .moment-steps, .moment-live { margin-top: 14px; font-size: clamp(0.8rem, 2vw, 1.05rem); } }
 @media (max-width: 420px) { .moment-steps { gap: 4px 0.95em; font-size: 0.78rem; } }
-@media (max-aspect-ratio: 1/1) and (max-height: 700px) { .moment-steps, .moment-live { margin-top: 9px; } .moment-live b { font-size: 2em; } }
+@media (max-aspect-ratio: 1/1) and (max-height: 700px) { .moment-steps, .moment-live { margin-top: 9px; } }
 @media (max-aspect-ratio: 1/1) and (max-height: 600px) { .moment-live { display: none !important; } }
 /* (where there is no 3D, the car stands in the middle: clear above its lamp) */
 @media (min-aspect-ratio: 1/1) { #bmw-chapter .moment { top: clamp(114px, 18vh, 230px); } }

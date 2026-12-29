@@ -250,6 +250,15 @@
     experience.setActive(state.visible);
   }
 
+  // The car's display and its number plate are written once, in the page's own letters: they come
+  // with the car. (A connection that doesn't bring them isn't waited for.)
+  const letters = () => {
+    const sheet = document.getElementById('portfolioFonts');
+    const listed = sheet && sheet.media !== 'all' ? new Promise((done) => sheet.addEventListener('load', done, { once: true })) : null;
+    const come = Promise.resolve(listed).then(() => Promise.all([500, 600].map((weight) => document.fonts.load(`${weight} 100px "Space Grotesk"`))));
+    return Promise.race([come.catch(() => {}), new Promise((done) => setTimeout(done, 1500))]);
+  };
+
   async function load() {
     if (loading || failed || motion.matches || !window.loadScene3D) return;
     loading = true;
@@ -261,7 +270,7 @@
       // just the next gap between two frames, so no two steps ever share one.
       const pause = () => idle?.pauseUntil(near, 300, 1000);
       let bundle, model, shown;
-      try { [bundle, model, shown] = await Promise.all([window.loadScene3D(), loadCar(), loadDisplay()]); } catch (error) {
+      try { [bundle, model, shown] = await Promise.all([window.loadScene3D(), loadCar(), loadDisplay(), letters()]); } catch (error) {
         // (a phone going through a tunnel: ask again in a moment)
         if (++misses > 2) throw error;
         setTimeout(() => { loading = false; load(); }, 3000);
