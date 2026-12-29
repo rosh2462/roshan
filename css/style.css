@@ -1401,7 +1401,9 @@ p { margin: 0; }
 html.has-soft-stop { scroll-snap-type: y mandatory; }
 .soft-stop { position: absolute; left: 0; width: 1px; height: 1px; pointer-events: none; visibility: hidden; scroll-snap-align: start; scroll-snap-stop: always; }
 .has-story .story { margin-top: calc(-1 * var(--stage-h)); pointer-events: none; }
-.has-story .story--beyond { --portrait-stretch: 1.6; height: calc((6 + var(--portrait-stretch) + var(--reads, 0)) * var(--stage-h)); }
+/* (--tail: its stage stands still that much longer than its story runs, dark by then, so that in a fast
+   swipe, which the story follows a moment later, the lab never slides away while it can be seen) */
+.has-story .story--beyond { --portrait-stretch: 1.6; --tail: 0.3; height: calc((6 + var(--portrait-stretch) + var(--reads, 0) + var(--tail)) * var(--stage-h)); }
 .has-story .story--beyond .story-stage { background: #000; }
 .has-story .story--works { height: calc((3.2 + var(--reads, 0)) * var(--stage-h)); }
 .has-story .story--education { height: calc((2.6 + var(--reads, 0)) * var(--stage-h)); }
@@ -2758,7 +2760,7 @@ a:focus-visible, button:focus-visible {
 @media (max-width: 720px), (max-height: 600px) {
   .chapter-container--handoff { height: calc((4.2 + var(--reads, 0)) * var(--stage-h)); }
   .chapter-container--continues { height: calc((4.8 + var(--reads, 0)) * var(--stage-h)); }
-  .has-story .story--beyond { --portrait-stretch: 1.8; height: calc((5.4 + var(--portrait-stretch) + var(--reads, 0)) * var(--stage-h)); }
+  .has-story .story--beyond { --portrait-stretch: 1.8; height: calc((5.4 + var(--portrait-stretch) + var(--reads, 0) + var(--tail)) * var(--stage-h)); }
   .has-story .story--works,
   .has-story .story--education,
   .has-story .story--contact { height: auto; margin-top: 0; }
@@ -3230,11 +3232,14 @@ a:focus-visible, button:focus-visible {
 @media (max-width: 720px), (max-height: 600px) {
   /* each chapter that follows a dark stage starts in that stage's own black and comes up into
      the page's dark over most of a screen, so there is never a line where one ends */
-  /* (it comes up over the lab's faded floor: there was nearly half a screen of nothing between) */
-  .has-story .story--works { margin-top: calc(-0.24 * var(--stage-h)); background: none; }
+  /* (Creative works rises over the lab while that still stands and its lights go down, js/story.js:
+     the title is there before the monitor has gone out. The lab can be tapped through it.) */
+  .has-story .story--works { margin-top: calc(-0.8 * var(--stage-h)); background: none; }
   .has-story .story--works .story-stage {
-    background: linear-gradient(to bottom, transparent 0, #000 calc(0.24 * var(--stage-h)), #000 calc(0.3 * var(--stage-h)), var(--bg) var(--stage-h));
+    pointer-events: none;
+    background: linear-gradient(to bottom, transparent 0, rgba(0, 0, 0, 0.8) calc(0.1 * var(--stage-h)), #000 calc(0.2 * var(--stage-h)), #000 calc(0.3 * var(--stage-h)), var(--bg) var(--stage-h));
   }
+  .has-story .story--works .story-stage > :is(.slate, .shelf) { pointer-events: auto; }
   .has-story .story--contact .story-stage {
     background: linear-gradient(to bottom, #030304 0, #030304 8vh, var(--bg) calc(0.9 * var(--stage-h)));
   }
@@ -3243,13 +3248,20 @@ a:focus-visible, button:focus-visible {
   .poster + .poster { border-top: 0; }
   /* chapter 06's black is there before its stage fades up, so Education ends into it */
   .has-story .story--now { background: #030304; }
-  /* the lab's picture ends softly as the chapter leaves, never on a line */
-  .has-story .story--beyond .lab-scene {
-    -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 72%, transparent 100%);
-    mask-image: linear-gradient(to bottom, #000 0, #000 72%, transparent 100%);
+  /* the lab's picture goes dark toward its foot, under the words there (a shade over it: a mask
+     on a picture drawn anew every frame costs a pass of its own) */
+  .has-story .story--beyond .labspace::before {
+    content: '';
+    position: absolute;
+    inset: 72% 0 0;
+    z-index: 1;
+    pointer-events: none;
+    background: linear-gradient(to bottom, transparent, #000);
   }
-
 }
+
+/* A phone on its side: the lab's caption stood on the little bars under it. */
+@media (max-height: 600px) and (min-width: 721px) { .has-story .console-beats { bottom: 15%; } }
 
 /* On the narrowest phones (360 px) the address and its button ran 4 px past the screen. */
 @media (max-width: 374px) { .reach-mail .reach-address { font-size: 1rem; padding-left: 18px; padding-right: 12px; } .reach-mail .reach-copy { padding: 0 12px 0 12px; } }

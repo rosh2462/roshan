@@ -29,6 +29,10 @@
    * as before. (HOLD_AT: where the lab fades up.) */
   const HOLD_AT = 0.446;
   const FACE_T = 0.12;
+  /* Where the lab begins to leave: from here to the chapter's end its lights go down, while
+   * chapter 04 comes up over it. Chapter 04 starts this much early (its negative margin,
+   * css/works.css, css/style.css): the last half screen, which is 0.1 of this timeline (a little more on phones). */
+  const LEAVE_AT = 0.9;
   function stretchScene(section, stage, range) {
     let extra = 0;
     const measure = () => {
@@ -73,11 +77,13 @@
     measure();
     ScrollTrigger.addEventListener('refreshInit', measure);
 
-    const shared = scene.id === 'chapter-beyond';
+    // (chapter 04 begins while the lab is still on screen: one clock for both, or they drift apart)
+    const shared = scene.id === 'chapter-beyond' || (scene.id === 'chapter-work' && !compact);
     const scrollConfig = {
         trigger: section,
         start: 'top top',
-        end: () => `bottom ${stage.clientHeight}px`,
+        // (--tail: chapter 03 is over that much before its stage lets go, css/style.css)
+        end: () => `bottom ${stage.clientHeight * (1 + (parseFloat(getComputedStyle(section).getPropertyValue('--tail')) || 0))}px`,
         scrub: shared ? false : compact ? 0.28 : 0.45,
         invalidateOnRefresh: true,
         onUpdate: (self) => trackTransitions(scene, self),
@@ -117,9 +123,8 @@
       tl.set(portraitHandoff.layer, { autoAlpha: 0 }, 0.016);
     } else if (!(compact && scene.id === 'chapter-now')) {   // (on phones chapter 06 arrives already lit: its build)
       gsap.set(stage, { autoAlpha: 0 });
-      // (Creative works takes a little longer, so the lab dims under its
-      // spotlight coming up: a crossfade, never a cut)
-      tl.to(stage, { autoAlpha: 1, duration: scene.id === 'chapter-work' ? 0.05 : 0.012, ease: scene.id === 'chapter-work' ? 'sine.inOut' : 'none' }, 0);
+      // (Creative works comes up slowly, over the lab that has gone dark: its own build)
+      if (scene.id !== 'chapter-work') tl.to(stage, { autoAlpha: 1, duration: 0.012, ease: 'none' }, 0);
     }
 
     scene.build(tl, { $, $$, geo, compact });
@@ -133,7 +138,7 @@
       if (scene.id === 'chapter-beyond' && window.HiWiLabState) {
         const p = section._sceneProgress;
         // Drawing starts just before the lab fades up, so its first frame exists.
-        HiWiLabState.visible = p > 0.435 && (compact || p < 1);
+        HiWiLabState.visible = p > 0.435 && p < 0.996;
         // In the chapter, the lab is next: finish preparing it without
         // waiting for the visitor to pause (js/lab/boot.js).
         HiWiLabState.soon = p > 0.12 && p < 1;
@@ -143,7 +148,7 @@
     tl.eventCallback('onUpdate', render);
     ScrollTrigger.addEventListener('refresh', render);
     render();
-    const stopHold = shared ? stretchScene(section, stage, range) : null;
+    const stopHold = scene.id === 'chapter-beyond' ? stretchScene(section, stage, range) : null;
     const stopReads = reads ? addReads(section, stage, range, reads) : null;
     section._stops = scene.stops;
     const stopShared = shared ? driveSharedScene(section, tl, range) : null;
@@ -179,17 +184,18 @@
    * lit and switched on (Unity), then walked into and used: the camera moves
    * to a workstation and selects its monitor (XR interaction). Each contribution arrives as its own
    * oversized statement while the lab answers it, and scrolling back takes
-   * the lab apart again. The lab's end is a gate (js/works.js): the selected
-   * monitor previews NeuroMaze, and scrolling waits until it is tapped,
-   * which opens chapter 04's player. Past it, the stage dims to black and
-   * hands straight to the game shelf.
+   * the lab apart again. At its end the selected monitor previews NeuroMaze
+   * (a tap on it goes on to the shelf, js/works.js); then the room's lights go
+   * down until only that monitor is left, the camera leaning on toward it, and
+   * chapter 04 comes up in the dark. All of it while the stage stands still.
    */
   const BEYOND = {
     id: 'chapter-beyond',
     transitions: [[0, 0.24], [0.40, 0.48], [0.88, 1]],
-    // the introduction; the lab brought into Unity (its other two captions are up for long enough)
-    reads: [[0.32, 0.405, 0.5], [0.72, 0.762, 0.5]],
-    stops: [[0.312, 0.405], [0.53, 0.675], [0.715, 0.762], [0.81, 0.93]],
+    // the introduction; the lab brought into Unity; the monitor picked out, before the lights go
+    // down (its other caption is up for long enough)
+    reads: [[0.32, 0.405, 0.5], [0.72, 0.762, 0.5], [0.889, LEAVE_AT, 0.2]],
+    stops: [[0.312, 0.405], [0.53, 0.675], [0.715, 0.762], [0.81, LEAVE_AT]],
     build(tl, { $, $$, geo, compact }) {
       // Scene A holds a single, sharp portrait while the introduction
       // settles in. The particles arrive through the dashboard display;
@@ -264,7 +270,7 @@
       const at = (l) => LAB_FROM + l * (LAB_TO - LAB_FROM);
       const span = (a, b) => (b - a) * (LAB_TO - LAB_FROM);
       const lab = (window.HiWiLabState = window.HiWiLabState || { progress: 0 });
-      lab.progress = 0;
+      lab.progress = lab.leave = 0;
 
       gsap.set([kicker, role], { opacity: 0, y: 12 });
       gsap.set(beats, { opacity: 0, y: 14 });
@@ -297,15 +303,15 @@
         tl.to(steps[i], { '--f': 1, duration: span(a, b), ease: 'none' }, at(a));
       });
 
-      // (to 0.92: held on the finished lab, with the gate at .905.) The stage
-      // dims — straight into the game shelf.
-      const consoleAll = [consoleRoot, kicker, role, $('.console-beats'), stepRail];
-      if (compact) {
-        // Clear the labels before the stage starts travelling past the nav.
-        tl.to([kicker, role, $('.console-beats'), stepRail], { opacity: 0, duration: 0.08, ease: 'sine.inOut' }, 0.91);
-      } else {
-        tl.to(consoleAll, { opacity: 0, duration: 0.055, ease: 'power1.in' }, 0.945);
-      }
+      // (to LEAVE_AT: held on the finished lab.) The words go; the room's lights go down and the
+      // camera leans on toward the one monitor left on (js/lab, `leave`). No scaling and no fading
+      // of the picture itself, so nothing moves but the camera.
+      tl.to([kicker, role, $('.console-beats'), stepRail], { opacity: 0, duration: 0.02, ease: 'sine.inOut' }, LEAVE_AT)
+        .fromTo(lab, { leave: 0 }, { leave: 1, duration: compact ? 0.085 : 0.1, ease: 'none', immediateRender: false }, LEAVE_AT);
+      // On large screens chapter 04's stage comes up over the monitor. On phones chapter 04 is a page
+      // that rises over it, so here the monitor goes out by itself, before the stage lets go.
+      if (compact) tl.to(consoleRoot, { opacity: 0, duration: 0.028, ease: 'sine.inOut' }, 0.968);
+      tl.set(consoleRoot, { visibility: 'hidden' }, 0.998);   // (dark or covered by now)
       if (prevDock) tl.set(prevDock, { display: 'none' }, 0.92);
     },
   };
@@ -323,10 +329,10 @@
   const WORKS = {
     id: 'chapter-work',
     transitions: [[0, 0.16], [0.9, 1]],
-    reads: [[0.105, 0.14, 0.5]],
+    // its first quarter of a screen is the lab's: the room goes dark before anything comes up here; the title
+    reads: [[0, 0.004, 0.25], [0.105, 0.14, 0.5]],
     stops: [[0.1, 0.14], [0.36, 0.9]],
     build(tl, { $, $$, geo }) {
-      const section = document.getElementById('chapter-work');
       const stage = $('.story-stage');
       const shelf = $('.shelf');
       const row = $('.shelf-cards');
@@ -334,24 +340,38 @@
       const hint = $('.shelf-hint');
       const ambient = $('.shelf-ambient');
       const floor = $('.shelf-floor');
-      const spot = $('.shelf-spot');
       const turn = [-5, 0, 5];
       const swing = [-26, 0, 26];
       const drift = [0.03, 0.055, 0.04];
-      // each game's colour, for the light on the floor under it
-      const rgb = cards.map((c) => (c.style.getPropertyValue('--card-glow') || '244, 207, 142').split(',').map(Number));
-      // a card's centre across the stage, in % (layout only: the camera's own
+      // a card's centre across the stage, 0 to 1 (layout only: the camera's own
       // transforms are left out, so the light lands where the card settles)
       const xOf = (i) => {
         const card = cards[i];
-        if (!card || !stage.clientWidth) return '50%';
+        if (!card || !stage.clientWidth) return 0.5;
         let x = card.offsetWidth / 2;
         for (let n = card; n && n !== stage; n = n.offsetParent) x += n.offsetLeft;
-        return `${Math.max(0, Math.min(100, (x / stage.clientWidth) * 100)).toFixed(2)}%`;
+        return Math.max(0, Math.min(1, x / stage.clientWidth));
       };
+      /* The light is three ready-made pictures: the beam, its pool on the floor and the glint along
+       * the floor's edge, each once in every colour it takes (warm, then each game's). They only
+       * slide, widen and fade. (Moving the centre of a gradient meant painting the whole screen
+       * again for every step of the scroll: css/works.css.) */
+      const spot = $('.shelf-spot');
+      const colours = ['244, 207, 142', ...cards.map((c) => c.style.getPropertyValue('--card-glow'))];
+      if (!spot.firstElementChild) {
+        spot.innerHTML = ['beam', 'pool', 'glint'].map((kind) => `<div class="light light--${kind}">${
+          colours.map((c) => `<i style="--c: ${c}"></i>`).join('')}</div>`).join('');
+      }
+      const [beam, pool, glint] = spot.children;
+      const inColour = (n) => [beam, pool, glint].map((light) => light.children[n]);
+      // (the floor's light falls off toward the sides of the stage)
+      const reach = (x) => Math.min(1, 1.43 - 2.3 * Math.abs(x - 0.5));
 
-      gsap.set([ambient, floor, spot], { opacity: 0 });
-      gsap.set(section, { '--spot-x': '50%', '--spot-w': 1.6, '--sr': 244, '--sg': 207, '--sb': 142 });
+      gsap.set(stage, { autoAlpha: 0, pointerEvents: 'none' });
+      gsap.set([ambient, floor, beam, pool, glint], { opacity: 0 });
+      gsap.set(spot.querySelectorAll('i'), { opacity: 0 });
+      gsap.set(inColour(0), { opacity: 1 });
+      gsap.set([beam, pool, glint], { x: 0, scaleX: 1.6 });
       // the camera: a little above the shelf, looking down at it, further back
       gsap.set(row, { transformPerspective: 1600, transformOrigin: '50% 100%', rotationX: 16, scale: 0.86, y: () => geo.ch * 0.05 });
       // the cards come out of the depth, turned toward the middle
@@ -361,10 +381,12 @@
       });
       gsap.set(hint, { opacity: 0, y: 10 });
 
-      // the light comes up on the title first
-      // (straight away, as the lab dims: never a black frame between them)
-      tl.to(spot, { opacity: 1, duration: 0.06, ease: 'sine.inOut' }, 0)
-        .to(floor, { opacity: 1, duration: 0.1, ease: 'sine.out' }, 0.02);
+      // The stage comes up over the dark room, and the light on its floor out of the monitor's glow,
+      // which was in the same place; then the title. (The monitor can be tapped until it is covered.)
+      tl.to(stage, { autoAlpha: 1, duration: 0.055, ease: 'sine.inOut' }, 0.004)
+        .set(stage, { pointerEvents: 'auto' }, 0.05)
+        .to(beam, { opacity: 1, duration: 0.07, ease: 'sine.inOut' }, 0.004)
+        .to([floor, pool, glint], { opacity: 1, duration: 0.1, ease: 'sine.out' }, 0.01);
       const dock = slateBeats(tl, $, { at: 0.02, dockAt: 0.16 });
       tl.to(ambient, { opacity: 1, duration: 0.1, ease: 'power1.out' }, 0.1)
         .to(row, { rotationX: 0, scale: 1, y: 0, duration: 0.3, ease: 'power2.inOut' }, 0.12)
@@ -374,20 +396,25 @@
         // and on, slowly, while the light moves along the shelf
         .to(row, { scale: 1.045, duration: 0.5, ease: 'none' }, 0.42);
 
-      // the light narrows and finds each game in turn
+      // the light goes to a place on the stage, as wide as asked, in one of its colours
+      const shine = (at, { x, wide, colour, from, duration }) => {
+        const ease = 'sine.inOut';
+        tl.to([beam, pool, glint], { x: () => (x() - 0.5) * geo.cw, scaleX: wide, duration, ease }, at)
+          .to([pool, glint], { opacity: () => reach(x()), duration, ease }, at)
+          .to(inColour(from), { opacity: 0, duration, ease }, at)
+          .to(inColour(colour), { opacity: 1, duration, ease }, at);
+      };
+      // it narrows and finds each game in turn
       const visits = [0.3, 0.46, 0.6];
       visits.forEach((at, i) => {
-        tl.to(section, {
-          '--spot-x': () => xOf(i), '--spot-w': 1, '--sr': rgb[i][0], '--sg': rgb[i][1], '--sb': rgb[i][2],
-          duration: 0.08, ease: 'sine.inOut',
-        }, at)
-          .to(cards[i], { '--lit': 1, duration: 0.06, ease: 'sine.out' }, at + 0.03);
+        shine(at, { x: () => xOf(i), wide: 1, colour: i + 1, from: i, duration: 0.08 });
+        tl.to(cards[i], { '--lit': 1, duration: 0.06, ease: 'sine.out' }, at + 0.03);
         if (i > 0) tl.to(cards[i - 1], { '--lit': 0.5, duration: 0.06, ease: 'sine.inOut' }, at + 0.01);
       });
       // then opens out over all three
-      tl.to(section, { '--spot-x': '50%', '--spot-w': 3.4, '--sr': 244, '--sg': 207, '--sb': 142, duration: 0.1, ease: 'sine.inOut' }, 0.75)
-        .to(cards, { '--lit': 1, duration: 0.08, ease: 'sine.out' }, 0.77)
-        .to([shelf, ambient, dock, floor, spot], { opacity: 0, duration: 0.06, ease: 'power1.in' }, 0.92);
+      shine(0.75, { x: () => 0.5, wide: 3.4, colour: 0, from: cards.length, duration: 0.1 });
+      tl.to(cards, { '--lit': 1, duration: 0.08, ease: 'sine.out' }, 0.77)
+        .to([shelf, ambient, dock, floor, beam, pool, glint], { opacity: 0, duration: 0.06, ease: 'power1.in' }, 0.92);
     },
   };
 
@@ -605,42 +632,14 @@
     return () => { layer.remove(); rise?.remove(); };
   }
 
-  function setupCompactLabExit() {
-    const section = document.getElementById('chapter-beyond');
-    const next = document.getElementById('chapter-work');
-    const stage = section?.querySelector('.story-stage');
-    const lab = section?.querySelector('.lab-scene');
-    const captions = section?.querySelector('.console-beats');
-    const nav = document.querySelector('.site-mark');
-    if (!stage || !lab || !captions || !next) return;
-    const exitEnd = () => Math.max(
-      stage.clientHeight * 0.3,
-      stage.clientHeight - captions.offsetTop + (nav?.getBoundingClientRect().bottom ?? 58) + 24,
-    );
-    // Once the lab unpins, its final caption travels toward the fixed nav.
-    // Clear the lab before that caption reaches the nav, while the next
-    // chapter's heading enters in ordinary document flow.
-    // Fade a separate wrapper so reversing scroll preserves the reveal
-    // timeline's visibility settings for the lab and its labels.
-    gsap.fromTo(lab,
-      { opacity: 1, scale: 1, transformOrigin: '50% 44%' },
-      { opacity: 0, scale: 1.9, ease: 'power1.in', immediateRender: false, scrollTrigger: {
-        trigger: next,
-        start: () => `top ${Math.max(stage.clientHeight * 0.45, exitEnd() + stage.clientHeight * 0.1)}px`,
-        end: () => `top ${exitEnd()}px`,
-        scrub: 0.16,
-        invalidateOnRefresh: true,
-      } });
-  }
-
-  /* ---------- Phones · the camera through the flowing chapters ----------
-   * Works, Education and Contact are ordinary pages on a phone. So that
-   * they still feel shot rather than scrolled, each block comes up out of
-   * the depth (tilted back, small, in the dark) and settles as it reaches
-   * the middle; as it leaves, the camera flies on past it. All from the
-   * scroll position (no layout reads while scrolling).
+  /* ---------- Phones · the flowing chapters ----------
+   * Works, Education and Contact are ordinary pages on a phone, and the finger moves them:
+   * the browser scrolls a page by itself, a picture ahead of any script, so whatever a script
+   * moved or scaled on the way shook against it. Each block only comes up out of the dark as
+   * it enters and goes back into it as it leaves. All from the scroll position (no layout
+   * reads while scrolling).
    */
-  function setupCompactCamera() {
+  function setupCompactLight() {
     const sel = [
       '#chapter-work .slate', '#chapter-work .shelf',
       '#chapter-education .slate',
@@ -648,38 +647,26 @@
       '#chapter-contact .finale-index', '#chapter-contact .reach',
     ];
     const smoothstep = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
-    const triggers = [];
     const els = sel.flatMap((q) => [...document.querySelectorAll(q)]);
-    // measure the blocks where they really are, not where the camera has them
-    const unset = () => gsap.set(els, { clearProps: 'transform' });
-    ScrollTrigger.addEventListener('refreshInit', unset);
-    els.forEach((el) => {
+    const triggers = els.map((el) => {
       const apply = (self) => {
         const vh = innerHeight || 1;
         const travelled = self.scroll() - self.start;    // px since the block's top met the screen's bottom
         const height = Math.max(0, self.end - self.start - vh);
-        const top = vh - travelled;                      // the block's top, on screen
-        const bottom = top + height;
-        const enter = smoothstep((vh - top) / (vh * 0.5));
+        const bottom = vh - travelled + height;          // the block's bottom, on screen
+        const enter = smoothstep(travelled / (vh * 0.34));
         const exit = smoothstep((vh * 0.26 - bottom) / (vh * 0.32));
-        gsap.set(el, {
-          transformPerspective: 900,
-          transformOrigin: '50% 100%',
-          rotationX: 24 * (1 - enter) - 10 * exit,
-          scale: (0.8 + 0.2 * enter) * (1 + 0.16 * exit),
-          y: 70 * (1 - enter) - 40 * exit,
-          opacity: enter * (1 - exit),
-        });
+        gsap.set(el, { opacity: enter * (1 - exit) });
+        el.style.willChange = self.isActive ? 'opacity' : '';
       };
-      triggers.push(ScrollTrigger.create({
+      return ScrollTrigger.create({
         trigger: el, start: 'top bottom', end: 'bottom top', invalidateOnRefresh: true,
         onUpdate: apply, onRefresh: apply, onToggle: apply,
-      }));
+      });
     });
     return () => {
-      ScrollTrigger.removeEventListener('refreshInit', unset);
       triggers.forEach((t) => t.kill());
-      gsap.set(els, { clearProps: 'transform,opacity' });
+      gsap.set(els, { clearProps: 'opacity,willChange' });
     };
   }
 
@@ -715,8 +702,7 @@
       const cleanup = scenes.map((scene) => setupStory(scene, compact));
       cleanup.push(setupHandoffs(compact));
       if (compact) {
-        setupCompactLabExit();
-        cleanup.push(setupCompactCamera());
+        cleanup.push(setupCompactLight());
         cleanup.push(setupCompactDegree());
       }
       ScrollTrigger.refresh();

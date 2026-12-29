@@ -611,16 +611,17 @@ html.is-player-covered body > :not(.player, .court) { visibility: hidden; }
 /* ---- the stage (large screens, staged by js/story.js) ----
    The shelf stands on a dark floor under one spotlight. The light comes up
    on the title, then finds each game in turn, its own colour pooling on the
-   floor, and finally opens out over all three. --spot-x / --spot-w and the
-   colour (--sr --sg --sb) are on the section; each card's --lit is how
-   much of the light is on it. */
+   floor, and finally opens out over all three. Each card's --lit is how
+   much of the light is on it.
+   The light is pictures that are painted once and then only slide, widen and
+   fade (js/story.js makes them, one <i> a colour): nothing here is painted
+   again while the page scrolls. */
 .shelf-floor, .shelf-spot { display: none; }
 @media (min-width: 721px) and (min-height: 601px) {
-  .has-story .story--works {
-    --spot-x: 50%;
-    --spot-w: 1.6;
-    --sr: 244; --sg: 207; --sb: 142;
-  }
+  /* It comes up over the end of chapter 03, half a screen of its story and its --tail, which
+     stands still underneath (js/story.js, LEAVE_AT), and leaves its first quarter of a screen to it (--lead: for #work, the link target). */
+  .has-story .story--works { --lead: 0.25; margin-top: calc(-1.8 * var(--stage-h)); }
+  .has-story .story--works .shelf-ambient { will-change: opacity; }
   .has-story .story--works .shelf-floor {
     display: block;
     position: absolute;
@@ -630,35 +631,67 @@ html.is-player-covered body > :not(.player, .court) { visibility: hidden; }
     height: 44%;
     opacity: 0;
     pointer-events: none;
-    background:
-      radial-gradient(ellipse calc(var(--spot-w) * 14%) 34% at var(--spot-x) 4%, rgba(var(--sr), var(--sg), var(--sb), 0.26), transparent 72%),
-      linear-gradient(to bottom, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.022) 6%, rgba(255, 255, 255, 0.007) 32%, transparent 70%);
+    will-change: opacity;
+    background: linear-gradient(to bottom, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.022) 6%, rgba(255, 255, 255, 0.007) 32%, transparent 70%);
     /* no hard edges: the floor fades out to the sides and into the dark */
     -webkit-mask-image: radial-gradient(ellipse 62% 100% at 50% 0%, #000 30%, transparent 100%);
     mask-image: radial-gradient(ellipse 62% 100% at 50% 0%, #000 30%, transparent 100%);
-  }
-  .has-story .story--works .shelf-floor::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 4%;
-    right: 4%;
-    height: 1px;
-    background: radial-gradient(ellipse calc(var(--spot-w) * 26%) 100% at var(--spot-x) 50%, rgba(var(--sr), var(--sg), var(--sb), 0.5), rgba(255, 255, 255, 0.06) 60%, transparent);
   }
   .has-story .story--works .shelf-spot {
     display: block;
     position: absolute;
     inset: 0;
-    opacity: 0;
     pointer-events: none;
-    mix-blend-mode: screen;
-    background:
-      radial-gradient(ellipse calc(var(--spot-w) * 21%) 96% at var(--spot-x) -16%, rgba(255, 240, 216, 0.17), rgba(var(--sr), var(--sg), var(--sb), 0.07) 48%, transparent 74%),
-      radial-gradient(ellipse calc(var(--spot-w) * 8%) 70% at var(--spot-x) -8%, rgba(255, 247, 232, 0.12), transparent 70%);
   }
-  .has-story .story--works .game-card__art {
-    filter: brightness(calc(0.42 + 0.58 * var(--lit, 1))) saturate(calc(0.55 + 0.45 * var(--lit, 1)));
+  .light {
+    position: absolute;
+    left: 50%;
+    will-change: transform, opacity;
+  }
+  /* (soft as they are, a quarter of the size is enough: a sixteenth of the memory) */
+  .light > i {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 25%;
+    height: 25%;
+    transform: scale(4);
+    transform-origin: 0 0;
+    will-change: opacity;
+  }
+  .light--beam { top: 0; width: 42%; height: 100%; margin-left: -21%; }
+  .light--beam > i { background: radial-gradient(ellipse 50% 96% at 50% -16%, rgba(var(--c), 0), rgba(var(--c), 0.07) 48%, rgba(var(--c), 0) 74%); }
+  /* (the white of the beam is the same in every colour) */
+  .light--beam::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 25%;
+    height: 25%;
+    transform: scale(4);
+    transform-origin: 0 0;
+    background:
+      radial-gradient(ellipse 50% 96% at 50% -16%, rgba(255, 240, 216, 0.17), rgba(255, 240, 216, 0) 48%),
+      radial-gradient(ellipse 19% 70% at 50% -8%, rgba(255, 247, 232, 0.12), rgba(255, 247, 232, 0) 70%);
+  }
+  .light--pool { bottom: 0; width: 28%; height: 44%; margin-left: -14%; }
+  .light--pool > i { background: radial-gradient(ellipse 50% 34% at 50% 4%, rgba(var(--c), 0.26), rgba(var(--c), 0) 72%); }
+  .light--glint { bottom: calc(44% - 1px); width: 48%; height: 1px; margin-left: -24%; }
+  .light--glint > i {
+    width: 100%;
+    height: 100%;
+    transform: none;
+    background: radial-gradient(ellipse 50% 100% at 50% 50%, rgba(var(--c), 0.5), rgba(255, 255, 255, 0.06) 60%, transparent);
+  }
+  /* a card out of the light: a shade over its picture, not a filter on it */
+  .has-story .story--works .game-card__art::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: #07070a;
+    opacity: calc(0.6 * (1 - var(--lit, 1)));
+    will-change: opacity;
   }
   .has-story .story--works .game-card::after { opacity: calc(0.12 + 0.8 * var(--lit, 1)); }
   .has-story .story--works .game-card.is-hover,
