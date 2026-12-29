@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { CAMERA, SCHEDULE } from './config.js';
-import { track, seg, smooth } from './timeline.js';
+import { CAMERA, SCHEDULE, LEAVE } from './config.js';
+import { track, seg, smooth, lerp } from './timeline.js';
 
 /* The camera is a pure function of L: it orbits, dollies, changes its lens
  * and re-aims along keyframed tracks, so it too runs backwards when the
@@ -31,7 +31,8 @@ const tracks = {
 
 const RAD = Math.PI / 180;
 
-export function createCameraRig() {
+// (`monitor`: the point the camera leans toward as the chapter ends)
+export function createCameraRig(monitor = null) {
   const camera = new THREE.PerspectiveCamera(BASE_FOV, 1, 0.5, 160);
   let fitDistance = 40;
   let portrait = false;
@@ -56,11 +57,13 @@ export function createCameraRig() {
   const target = new THREE.Vector3();
   let lastFov = -1;
 
-  function update(L) {
-    const az = tracks.az(L) * RAD;
-    const el = tracks.el(L) * RAD;
-    const dist = Math.exp(tracks.logDist(L)) * fitDistance;
+  function update(L, leave = 0) {
+    const lean = smooth(leave);
+    const az = lerp(tracks.az(L), LEAVE.az, lean) * RAD;
+    const el = lerp(tracks.el(L), LEAVE.el, lean) * RAD;
+    const dist = Math.exp(tracks.logDist(L) + Math.log(LEAVE.closer) * lean) * fitDistance;
     target.set(tracks.tx(L), tracks.ty(L), tracks.tz(L));
+    if (monitor && lean) target.lerp(monitor, lean);
     camera.position.set(
       target.x + dist * Math.cos(el) * Math.sin(az),
       target.y + dist * Math.sin(el),

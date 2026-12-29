@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { SCHEDULE } from '../config.js';
+import { SCHEDULE, LEAVE } from '../config.js';
 import { seg, smooth, easeOutCubic } from '../timeline.js';
 
 /* Object selection, shown on a real object.
@@ -18,7 +18,8 @@ import { seg, smooth, easeOutCubic } from '../timeline.js';
  * it — a flash — and `onOpen` takes the page on to chapter 04's shelf, where
  * NeuroMaze waits. The label says so: the game is up next, not a second door.
  *
- * Every value is a function of L, so scrolling back un-selects it. */
+ * Every value is a function of L (and of `leave`, as the room's lights go down at the
+ * chapter's end), so scrolling back un-selects it. */
 export function createInteraction({ workstation, stage, onChange = () => {}, onOpen = () => {}, isAvailable = () => true }) {
   const t = workstation.target;
   const b = t.bezel;
@@ -82,7 +83,9 @@ export function createInteraction({ workstation, stage, onChange = () => {}, onO
   const fwd = new THREE.Vector3();
   let lastFocus = -1;
   let labelVisible = false;
+  let above = false;
   let lastProgress = NaN;
+  let lastLeave = 0;
   let realProgress = NaN;
   let lastWidth = -1;
   let lastHeight = -1;
@@ -194,7 +197,7 @@ export function createInteraction({ workstation, stage, onChange = () => {}, onO
     tag.addEventListener('pointercancel', cancelPointer, { passive: true });
   }
 
-  function update(L, camera, size, preview = false) {
+  function update(L, camera, size, preview = false, leave = 0) {
     currentCamera = camera;
     const inputAvailable = isAvailable();
     if (!preview && L !== realProgress) {
@@ -210,9 +213,11 @@ export function createInteraction({ workstation, stage, onChange = () => {}, onO
         inputRevision++;
       }
     }
-    if (L === lastProgress && size.w === lastWidth && size.h === lastHeight &&
+    if (L === lastProgress && leave === lastLeave && size.w === lastWidth && size.h === lastHeight &&
         labelWidth === lastLabelWidth && inputAvailable === lastAvailable && inputRevision === posedInputRevision) return false;
     lastProgress = L;
+    lastLeave = leave;
+    const resized = size.w !== lastWidth;
     lastWidth = size.w;
     lastHeight = size.h;
     lastLabelWidth = labelWidth;
@@ -227,7 +232,8 @@ export function createInteraction({ workstation, stage, onChange = () => {}, onO
     const th = 0.0035 + 0.0015 * select;
     hull.visible = hover > 0.001;
     hull.scale.set(1 + (2 * th) / b.w, 1 + (2 * th) / b.h, 1 + (2 * th) / b.d);
-    hullMat.opacity = 0.55 * hover - 0.15 * select;
+    const staying = 1 - smooth(seg(leave, ...LEAVE.label));
+    hullMat.opacity = (0.55 * hover - 0.15 * select) * staying;
 
     // the monitor is picked up a hair, and its screen answers
     t.group.position.y = 0.045 * select;
@@ -255,7 +261,7 @@ export function createInteraction({ workstation, stage, onChange = () => {}, onO
     dot.scale.setScalar(1 - 0.35 * select);
 
     // label, pinned beside the monitor's upper-right corner
-    const labelOpacity = select;
+    const labelOpacity = select * staying;
     tag.style.opacity = String(labelOpacity);
     const controlAvailable = inputAvailable && activeInput && labelOpacity > 0.001;
     tag.disabled = !controlAvailable;
@@ -268,8 +274,10 @@ export function createInteraction({ workstation, stage, onChange = () => {}, onO
       let y = (-anchor.y * 0.5 + 0.5) * size.h;
       // On a narrow screen there is no room beside the monitor: the label then
       // stands centred just above it, clear of the screen, on a short stem.
-      const above = size.w - x - 30 - labelWidth - 12 < 0;
-      if (above) {
+      // (Where it stood when the camera began to lean on is where it stays while it fades.)
+      if (!leave || !labelVisible || resized) above = size.w - x - 30 - labelWidth - 12 < 0;
+      if (!above) x = Math.min(x, size.w - 42 - labelWidth);
+      else {
         anchor.set(t.x, b.cy + b.h / 2 + t.group.position.y, b.z).project(camera);
         x = Math.min(size.w - labelWidth / 2 - 12, Math.max(labelWidth / 2 + 12, (anchor.x * 0.5 + 0.5) * size.w));
         y = (-anchor.y * 0.5 + 0.5) * size.h;

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { PALETTE, SCHEDULE } from './config.js';
+import { PALETTE, SCHEDULE, LEAVE } from './config.js';
 import { seg, smooth } from './timeline.js';
 import { createMaterials, createEnvironment, createEnvironmentNow, applyEnvironment, paintTexture, paintAll } from './materials.js';
 import { createLighting } from './lighting.js';
@@ -23,7 +23,9 @@ import { releaseChair } from './shapes.js';
 /* The HiWi laboratory: a real-time three.js scene, drawn only while it is
  * on screen, whose entire state is a function of `state.progress` (0 → 1).
  * js/story.js owns that number — it is the scrubbed GSAP timeline — so
- * scrolling forward builds the lab and scrolling back takes it apart.
+ * scrolling forward builds the lab and scrolling back takes it apart. (Its
+ * last word is a second number, `state.leave`: the lights going down as the
+ * chapter ends, config.js LEAVE.)
  *
  * With no scroll driver (reduced motion, or GSAP unavailable) the finished
  * lab is drawn once, still, at progress 1. */
@@ -141,7 +143,8 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
   await piece('renderer');
   // The reflection map is made later, in a pause of its own (see below).
   const materials = createMaterials();
-  const cameraRig = createCameraRig();
+  const monitorAt = new THREE.Vector3(); // (known once the workstation is built)
+  const cameraRig = createCameraRig(monitorAt);
   const { camera } = cameraRig;
   const lighting = createLighting(scene, quality);
   const shadowLight = lighting.group.children.find((light) => light.castShadow && light.shadow);
@@ -186,6 +189,8 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
 
   // Where the lamps are, and the glow of the monitors, for the Unity lighting.
   lighting.setPractical(desks.lampPositions[0], workstation.lampPosition);
+  monitorAt.copy(workstation.target.center);
+  const glowAt = monitorAt.clone().add(new THREE.Vector3(0, -0.12, 0.42)); // just in front of its screen
   const bulbs = [...desks.bulbs, workstation.bulb];
   // Post-processing (bloom on the lit parts, FXAA) on capable devices;
   // phones draw straight to the screen.
@@ -294,6 +299,7 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
   let time = 0;
   let posedProgress = NaN;
   let posedRevision = -1;
+  let posedLeave = 0;
   let shadowDue = false;
   let shadowHeld = false;
   let shadowUpdates = 0;
@@ -316,8 +322,26 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
     return moved;
   }
 
+  // What shines or reflects by itself goes down with the lamps: the pictures (window, whiteboard,
+  // the other screens) and the room's reflection in metal and plastic.
+  let shining = null, dimmed = 0;
+  function dim(out) {
+    if (out === dimmed) return;
+    dimmed = out;
+    if (!shining) {
+      const found = new Set();
+      scene.traverse((o) => { if (o.material && !Array.isArray(o.material)) found.add(o.material); });
+      shining = [...found].filter((m) => m.userData.picture || m.userData.reflects);
+    }
+    for (const m of shining) {
+      if (m.userData.picture) m.color.setScalar(m.userData.picture * (1 - out));
+      else m.envMapIntensity = 0.55 * (1 - 0.9 * out);
+    }
+  }
+
   function pose(progress, t, preview = false) {
-    const changed = progress !== posedProgress || posedRevision !== poseRevision;
+    const leave = state.leave || 0;
+    const changed = progress !== posedProgress || posedRevision !== poseRevision || leave !== posedLeave;
     // 0 while the lab is being modelled; 1 once it is a lit Unity scene.
     const unity = smooth(seg(progress, ...SCHEDULE.unity));
     if (changed) grid.update(progress);
@@ -332,12 +356,15 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
       workstation.update(progress);
       props.update(progress);
       // These poses, materials and lights depend only on progress/size.
-      bulbs.forEach((b) => (b.mat.emissiveIntensity = 0.2 + 2.4 * unity));
-      cameraRig.update(progress);
+      const out = smooth(seg(leave, ...LEAVE.lights));
+      bulbs.forEach((b) => (b.mat.emissiveIntensity = (0.2 + 2.4 * unity) * (1 - out)));
+      dim(out);
+      cameraRig.update(progress, leave);
+      lighting.update({ unity, out, glow: smooth(seg(leave, ...LEAVE.glow)), glowAt });
+      posedLeave = leave;
     }
-    const interactionChanged = interaction.update(progress, camera, size, preview);
+    const interactionChanged = interaction.update(progress, camera, size, preview, leave);
     if (changed) {
-      lighting.update({ unity });
       post?.setGrade(unity);
       posedProgress = progress;
       posedRevision = poseRevision;

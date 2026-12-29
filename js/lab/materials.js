@@ -165,5 +165,5 @@ export function mappedMaterial(map, roughness = 0.55, metalness = 0.1) {
 // An unlit material for anything that emits its own picture (screens,
 // whiteboard, window) — exactly as bright as it was painted.
 export function pictureMaterial(tex, gain = 1) {
-  return new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color().setScalar(gain) });
+  return new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color().setScalar(gain), userData: { picture: gain } });
 }

@@ -89,3 +89,14 @@ export const CAMERA = {
   ty: [[0, 0.4], [0.3, 1.1], [0.5, 1.3], [0.7, 1.3], [0.9, 1.3], [1, 1.3]],
   tz: [[0, 0], [0.5, 0], [0.7, 0], [0.82, 0.4], [0.9, 0.35], [1, 0.35]],
 };
+
+// Leaving the lab, in its own number (0 → 1, `state.leave` from js/story.js), after L has
+// reached 1 and stands still: the room's lights go down until only the monitor with
+// NeuroMaze is left, lighting the desk in front of it, and the camera leans on toward it.
+export const LEAVE = {
+  label: [0, 0.3], // the label and the outline go first
+  lights: [0, 0.55], // lamps, windows, whiteboard, the other screens
+  glow: [0.3, 0.75], // the monitor's own red light on the desk
+  // where the camera ends: looking straight at the monitor, this much of the way closer
+  az: 2, el: 7, closer: 0.62,
+};
