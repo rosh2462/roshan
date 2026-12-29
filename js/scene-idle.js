@@ -28,7 +28,7 @@
   window.canScene3D.yes = () => { can = true; };
 
   /* ---- the 3D bundle (three.js and every scene), once ---- */
-  const bundleUrl = new URL('lab/lab.bundle.js?v=134', base).href;
+  const bundleUrl = new URL('lab/lab.bundle.js?v=135', base).href;
   let bundle;
   window.loadScene3D = () => {
     if (window.HiWiLabBundle?.startPortrait) return Promise.resolve(window.HiWiLabBundle);

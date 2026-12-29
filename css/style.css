@@ -947,31 +947,23 @@ p { margin: 0; }
   letter-spacing: -0.015em;
   text-wrap: balance;
 }
-.moment-note { max-width: 25em; margin-top: 14px; font-size: clamp(0.92rem, 1.15vw, 1.08rem); line-height: 1.5; color: var(--text-dim); text-wrap: balance; }
+.moment-note { max-width: 24em; margin-top: 14px; font-size: clamp(1rem, 1.27vw, 1.22rem); line-height: 1.45; color: #bcc2cf; text-wrap: balance; }
 @media (max-aspect-ratio: 1/1) {
   .moment { top: clamp(128px, 16.5vh, 210px); width: min(87vw, 620px); }
   .moment-text { font-size: clamp(1.6rem, 7.3vw, 3.2rem); }
-  .moment-note { font-size: clamp(0.95rem, 2.2vw, 1.2rem); margin-top: 10px; }
+  .moment-note { font-size: clamp(1.02rem, 2.4vw, 1.32rem); margin-top: 10px; }
   .moment .moment-kicker { margin-bottom: 10px; }
 }
-/* (the layers in the order they have on the car; the two lines on its display; a live figure) */
+/* (the layers in the order they have on the car; the wind's speed) */
 .moment-steps { display: flex !important; flex-wrap: wrap; gap: 6px 1.15em; margin-top: 20px; font-size: clamp(0.8rem, 0.95vw, 0.92rem); line-height: 1.4; color: var(--text); }
 .moment-steps i { font-style: normal; white-space: nowrap; }
-.moment-steps--lines i::before { content: ''; display: inline-block; width: 1.9em; height: 7px; margin-right: 0.6em; vertical-align: 0.06em; border-radius: 4px; background: #69707c; }
-.moment-steps--lines i + i::before { height: 2px; vertical-align: 0.24em; border-radius: 1px; background: #3c86ff; }
 .moment-live { margin-top: 20px; font-size: clamp(0.8rem, 0.95vw, 0.92rem); line-height: 1.4; color: var(--text); font-variant-numeric: tabular-nums; }
-.moment-live:empty { display: none !important; }
-.moment-live b { font-size: 1.9em; font-weight: 600; letter-spacing: -0.02em; }
-/* (from its slowest to its fastest, and how far it is) */
-.moment-track { display: flex; align-items: center; gap: 0.8em; margin-top: 6px; color: var(--text-dim); }
-.moment-track i { font-style: normal; }
-.moment-track i:nth-child(2) { width: clamp(110px, 11vw, 200px); height: 2px; border-radius: 1px; background: rgba(255, 255, 255, 0.16); }
-.moment-track i i { display: block; width: 100% !important; height: 2px; border-radius: 1px; background: #3c86ff !important; transform: scaleX(0); transform-origin: 0 50%; }
+.moment-live b { margin-right: 0.08em; font-size: 2.6em; font-weight: 600; letter-spacing: -0.03em; }
 /* (what belongs to the 3D car is only said where that plays) */
-#bmw-chapter :is(.moment-steps, .moment-track) { display: none !important; }
+#bmw-chapter :is(.moment-steps, .moment-live) { display: none !important; }
 @media (max-aspect-ratio: 1/1) { .moment-steps, .moment-live { margin-top: 14px; font-size: clamp(0.8rem, 2vw, 1.05rem); } }
 @media (max-width: 420px) { .moment-steps { gap: 4px 0.95em; font-size: 0.78rem; } }
-@media (max-aspect-ratio: 1/1) and (max-height: 700px) { .moment-steps, .moment-live { margin-top: 9px; } .moment-live b { font-size: 1.5em; } }
+@media (max-aspect-ratio: 1/1) and (max-height: 700px) { .moment-steps, .moment-live { margin-top: 9px; } .moment-live b { font-size: 2em; } }
 @media (max-aspect-ratio: 1/1) and (max-height: 600px) { .moment-live { display: none !important; } }
 /* (where there is no 3D, the car stands in the middle: clear above its lamp) */
 @media (min-aspect-ratio: 1/1) { #bmw-chapter .moment { top: clamp(114px, 18vh, 230px); } }
@@ -984,7 +976,7 @@ p { margin: 0; }
   .moment .moment-kicker { margin-bottom: 6px; font-size: 0.66rem; }
 }
 /* (small phones, lying down and standing up) */
-@media (max-height: 500px) and (max-width: 800px) and (min-aspect-ratio: 1/1) { .moment-steps:not(.moment-steps--lines) { width: 150px; } }
+@media (max-height: 500px) and (max-width: 800px) and (min-aspect-ratio: 1/1) { .moment-steps { width: 150px; } }
 @media (max-width: 340px) { .moment-text { font-size: 1.44rem; } .moment-note { font-size: 0.86rem; } .moment-steps { font-size: 0.72rem; gap: 4px 0.7em; } }
 
 /* ---- Bosch: the display, and the data in the cabin's light strips ---- */

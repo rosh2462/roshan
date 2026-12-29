@@ -21,11 +21,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { LOW, MOVED, makeParts } from './parts.js';
+import { MOVED, makeParts } from './parts.js';
 import { PAINT_BASE, PAINT_HEAD, PAINT_LIT } from './paint.js';
 import { BARE, PASS_HEAD, passes } from './passes.js';
-import { GRAPH, MIC_BASE, microphone, signs } from './sound.js';
-import { relief } from './road.js';
+import { VOICE, words } from './voice.js';
 import { threads } from './wind.js';
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -68,20 +67,18 @@ const KEYS = [
   [0.77, V(2.2, 1.6, -5.0), V(0.0, 0.42, -1.5), [1.1, 0.18, 0.06], [1.56, 0.03, 0.135]],
   [0.822, V(2.7, 1.22, -2.5), V(0.1, 0.95, -0.1), [1, 0, 0], [1, 0, 0]],
   [0.856, V(1.02, 1.2, -1.28), V(0.18, 1.05, 0.2), [1, 0, 0], [1.1, 0, 0]],
-  [0.888, V(0.275, 1.2, -1.19), V(0.155, 1.085, 0.1), [1.25, 0.255, 0.1], [1.95, 0, 0.13]],
-  [0.929, V(0.27, 1.198, -1.17), V(0.152, 1.084, 0.1), [1.25, 0.255, 0.1], [1.95, 0, 0.13]],
-  [0.947, V(0.07, 1.13, -0.6), V(0.015, 1.07, 0.44), [1.36, 0.14, 0.14], [2.1, 0.0, 0.25]],
-  [0.965, V(0.065, 1.128, -0.59), V(0.015, 1.07, 0.44), [1.36, 0.14, 0.14], [2.1, 0.0, 0.25]],
+  [0.882, V(0.25, 1.19, -1.05), V(0.06, 1.08, 0.4), [1.3, 0.1, 0.07], [1.9, 0, 0.12]],
+  [0.905, V(0.07, 1.14, -0.64), V(0.0, 1.075, 0.44), [1.42, 0.18, 0.1], [2.25, 0.0, 0.14]],
+  [0.968, V(0.06, 1.135, -0.61), V(0.0, 1.075, 0.44), [1.45, 0.18, 0.1], [2.3, 0.0, 0.14]],
   [0.984, COCKPIT.at, COCKPIT.to, [1, 0, 0], [1, 0, 0]],
   [1.0, COCKPIT.at, COCKPIT.to, [1, 0, 0], [1, 0, 0]],
 ];
 // What is told on the way, each in its own stretch of it: [from, to, how much of the scroll it gets
-// on top of what the camera's move there takes]. In turn: what the work is for, the shaders, the
-// parts, the sound in the wind tunnel, the same at the driver's ear, and the car's own display.
+// on top of what the camera's move there takes]. In turn: the shaders, the parts, the sound
+// in the wind tunnel, and the AI character on the car's own display.
 // (and where a hard swipe comes to rest, where that is not simply its middle: once the wind blows at
-// its strongest, once both lines lie on each other. The last one waits until the seat and the
-// microphone have gone by: on a wide screen they pass where its words stand)
-export const MOMENTS = [[0.055, 0.155, 0.035], [0.185, 0.365, 0.15], [0.4, 0.6, 0.1], [0.655, 0.785, 0.12, [0.738, 0.755]], [0.868, 0.922, 0.11, [0.9055, 0.9115]], [0.947, 0.974, 0.1]];
+// its strongest, once the last answer is given)
+export const MOMENTS = [[0.185, 0.365, 0.165], [0.4, 0.6, 0.11], [0.655, 0.785, 0.13, [0.738, 0.755]], [0.886, 0.974, 0.21, [0.945, 0.957]]];
 const LAID = [0.212, 0.24];
 // ... and one without words: the camera has arrived, and the red line opens into the Bosch picture.
 const RESTS = [...MOMENTS, [0.976, 0.9935, 0.035]];
@@ -135,7 +132,9 @@ float grain() { return (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) *
    surface's own shader. */
 const HEAD = `
 uniform vec4 uBeam; uniform vec2 uFlank; uniform float uFrame;
-uniform vec4 uWindow; uniform vec2 uFoot; uniform vec3 uTint; varying vec3 vSpot; uniform float uOpen, uTail, uEar; uniform vec2 uOn;
+uniform vec4 uWindow; uniform vec2 uFoot; uniform vec3 uTint; varying vec3 vSpot; uniform float uOpen, uTail; uniform vec2 uOn;
+// (the voice of the AI character: how loud, its time, how much it is its own and not the asker's, how far it has fallen silent)
+uniform vec4 uVoice;
 // How far the light has come: from the car's nose, where it waits, to its tail. (uBeam: where the
 // bar of light overhead is, its power, how far the long lights behind it are on, and how far back
 // the car is out of the dark.)
@@ -179,14 +178,6 @@ vec3 cabined(vec3 c) {
   c *= mix(0.3, 1.0, smoothstep(0.12, 0.6, distance(vSpot, cameraPosition)));
   return c * 1.75 * pow(max(dot(c, vec3(0.2126, 0.7152, 0.0722)), 0.002), 0.16);
 }
-// The driver's seat from behind: two tall soft lights to the left and right of whoever looks, in its shell
-// and along its edges, and the display's own light round its rim.
-vec3 seen_(vec3 n) {
-  vec3 i = normalize(vSpot - cameraPosition), r = reflect(i, n); float a = atan(r.x, -r.z), up = smoothstep(-0.75, 0.35, r.y);
-  float lights_ = 1.3 * exp(-pow((a - 0.95) / 0.26, 2.0)) + exp(-pow((a + 1.05) / 0.22, 2.0)) + 0.16;
-  float rim = pow(1.0 - min(1.0, abs(dot(i, n))), 3.0) * smoothstep(-0.2, 0.7, dot(n, normalize(vec3(-0.0085, 1.084, 0.437) - vSpot)));
-  return (vec3(0.80, 0.89, 1.0) * lights_ * up * (0.13 + 1.1 * fresnel(i, n)) + vec3(0.30, 0.50, 1.0) * rim * 0.8) * smoothstep(0.55, 0.95, vSpot.y);
-}
 ${FRAME}
 ${PASS_HEAD}`;
 // Carbon fibre: two sets of threads, each over two of the other and under two, under clear lacquer.
@@ -219,16 +210,15 @@ const LOOK = {
       #ifdef STANDARD
         gl_FragColor.rgb += vec3(0.05, 0.055, 0.066) * smoothstep(1.17, 1.27, vSpot.y) * smoothstep(-0.75, 0.25, vSpot.z)
           * (0.3 + 0.7 * max(0.0, -inverseTransformDirection(normal, viewMatrix).y));
-        if (vSeat > 0.5 && uEar > 0.001) gl_FragColor.rgb += (0.85 * seen_(inverseTransformDirection(nonPerturbedNormal, viewMatrix)) + 0.4 * seen_(inverseTransformDirection(normal, viewMatrix))) * uEar * hollow();
       #endif
       gl_FragColor.rgb *= arrived();`,
   light: 'gl_FragColor.rgb *= reach() * arrived();',
-  mic: 'gl_FragColor.rgb *= arrived();',
-  // (a light guide: whitest where one looks straight into it)
+  // (a light guide: whitest where one looks straight into it. As the car speaks, its voice runs along it)
   strip: `{ vec3 side = normalize(cross(dFdx(vSpot), dFdy(vSpot))); float face = abs(dot(side, normalize(vSpot - cameraPosition)));
-        gl_FragColor.rgb = (gl_FragColor.rgb * mix(0.6, 1.0, face) + vec3(0.0, 0.06, 0.05) * pow(face, 6.0)) * reach() * arrived(); }`,
+        gl_FragColor.rgb = (gl_FragColor.rgb * mix(0.6, 1.0, face) + vec3(0.0, 0.06, 0.05) * pow(face, 6.0)) * reach() * arrived()
+          * (1.0 + 1.5 * uVoice.x * uVoice.z * (0.45 + 0.55 * sin(abs(vSpot.x) * 9.0 - uVoice.y * 6.0))); }`,
   lamp: '',
-  // (the display: what the microphone hears; then the picture it has in the Bosch chapter)
+  // (the display: the AI character; then the picture it has in the Bosch chapter)
   screen: `gl_FragColor.rgb = gl_FragColor.rgb * uOn.x + (uOn.y > 0.002 ? shown_(vMapUv) * uOn.y : vec3(0.0));
       gl_FragColor.rgb *= reach() * arrived();`,
   // (the tail lights: thin tilted blades of light, each brighter towards its edge)
@@ -257,9 +247,9 @@ function dress(material, shared, kind = 'body') {
         #ifdef STANDARD
           vNormal = normalize(mat3(viewMatrix) * turned(uTurn[int(_part.x + 0.5)], transpose(mat3(viewMatrix)) * vNormal));
         #endif`);
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vHome; varying float vDark, vSeat;' + HEAD + (kind === 'paint' ? PAINT_HEAD : kind === 'screen' ? GRAPH : ''))
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vHome; varying float vDark, vSeat;' + HEAD + (kind === 'paint' ? PAINT_HEAD : kind === 'screen' ? VOICE : ''))
       .replace('#include <envmap_physical_pars_fragment>', STUDIO)
-      .replace('#include <normal_fragment_maps>', kind === 'weave' ? WEAVE : '#include <normal_fragment_maps>' + (kind === 'paint' ? BARE + PAINT_BASE : kind === 'mic' ? MIC_BASE : kind === 'body' && material.isMeshStandardMaterial ? BARE : ''))
+      .replace('#include <normal_fragment_maps>', kind === 'weave' ? WEAVE : '#include <normal_fragment_maps>' + (kind === 'paint' ? BARE + PAINT_BASE : kind === 'body' && material.isMeshStandardMaterial ? BARE : ''))
       // (the dials' figures and the buttons' signs are small: kept crisp)
       .replace('#include <map_fragment>', kind === 'light' || kind === 'screen' ? THREE.ShaderChunk.map_fragment.replace('vMapUv )', 'vMapUv, -0.8 )') : kind === 'sign' ? `vec4 sign = texture2D(map, vMapUv, -0.7); float half_ = 0.6 * fwidth(sign.a);
         diffuseColor *= vec4(sign.rgb, smoothstep(0.42 - half_ - 0.02, 0.42 + half_ + 0.02, sign.a));` : '#include <map_fragment>')
@@ -322,18 +312,18 @@ export function startBMWDrive({ canvas, state, model, display, low = false, onFr
   const std = (color, roughness, metalness = 0, more = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...more });
   const glow = (color, power) => new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(power), toneMapped: false });
   const picture = (c) => { const t = new THREE.CanvasTexture(c); t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t; };
+  const said = words();       // (what is asked and answered on the display)
   const shared = { uBeam: { value: new THREE.Vector4(3, 1, 9, 1.8) }, uFlank: { value: new THREE.Vector2(7, 0) }, uFrame: { value: 0 }, uEven: { value: 0 },
     uWindow: { value: new THREE.Vector4(0, 0, 1, 1) }, uFoot: { value: new THREE.Vector2(-1e5, 1) }, uTint: { value: new THREE.Vector3(1, 1, 1) },
-    uFlake: { value: 0.008 }, uLayer: { value: new THREE.Vector4(9, 9, 9, 9) }, uWet: { value: new THREE.Vector3(9, 9, 0) }, uBar: { value: new THREE.Vector2(0, 0) }, uOpen: { value: 0 }, uTail: { value: 0 }, uTurn: { value: null }, uMove: { value: null }, uSeat: { value: LOW }, uEar: { value: 0 },
-    uOn: { value: new THREE.Vector2(1, 0) }, uRun: { value: new THREE.Vector4(0, 1, 0, 0) }, uLand: { value: new THREE.Vector4(0, 0, 0, 0) }, uRelief: { value: relief() }, uAir: { value: new THREE.Vector4(9, 9, 0, 0) }, uSigns: { value: signs() } };
+    uFlake: { value: 0.008 }, uLayer: { value: new THREE.Vector4(9, 9, 9, 9) }, uWet: { value: new THREE.Vector3(9, 9, 0) }, uBar: { value: new THREE.Vector2(0, 0) }, uOpen: { value: 0 }, uTail: { value: 0 }, uTurn: { value: null }, uMove: { value: null }, 
+    uOn: { value: new THREE.Vector2(1, 0) }, uVoice: { value: new THREE.Vector4(0, 0, 0, 0) }, uSaid: { value: [new THREE.Vector4(-1, -1, 0, 0), new THREE.Vector4(-1, -1, 0, 0)] }, uWords: { value: said.map }, uAir: { value: new THREE.Vector4(9, 9, 0, 0) } };
   const parts = makeParts(); parts.pose(0, 0); shared.uTurn.value = parts.turns; shared.uMove.value = parts.moves;
-  let ear = null;             // (the microphone at the driver's ear)
   const indoors = [];         // (what the floor never mirrors)
-  let sound = 0, sweep = 0, clock = 0, travelled = 3, blown = 0;
-  // How fast it goes, in km/h: in the wind tunnel from 50 to 120; the same once more inside, where the
-  // car's own needle shows it; then on at that speed, until the end
+  let sound = 0, sweep = 0, voice = 0, clock = 0, blown = 0;   // (how strong the wind's note is, the light over the paint, the voice; and their time)
+  // How fast the wind is, in km/h: from 50 to 120. The car's own needle, inside, still shows that, and
+  // falls once the AI character has said so
   const wind = (t) => 50 + 70 * smooth(0.698, 0.742, t);
-  const speed = (t) => (50 * smooth(0.862, 0.882, t) + 70 * smooth(0.886, 0.905, t)) * (1 - smooth(0.966, 0.982, t));   // (how strong the exhaust's note is, and its time)
+  const speed = (t) => (t < 0.79 ? 0 : 120 * (1 - smooth(0.92, 0.936, t)));
   const M = {
     carbon: std(0x080808, 0.28, 0.3, { side: THREE.DoubleSide }),
     trim: std(0x070707, 0.5, 0.1, { side: THREE.DoubleSide }),
@@ -362,7 +352,8 @@ export function startBMWDrive({ canvas, state, model, display, low = false, onFr
   // the cabin's own light, always on: the display's, and the red strip's along the dashboard
   const inside = [[0xff6a5c, 0.022, 0.42, -0.012, 0.99, 0.2], [0xd42121, 0.05, 0.9, -0.05, 0.5, 0.1]];
   for (const x of [-0.5, -0.28, 0.42]) inside.push([0xe01f1a, 0.012, 0.42, x, 0.88, 0.24]);
-  for (const [color, power, reach, x, y, z] of inside) { const l = new THREE.PointLight(color, power, reach, 2); l.position.set(x, y, z); scene.add(l); }
+  const strips = [];         // (the strip's: they swell with the voice)
+  for (const [color, power, reach, x, y, z] of inside) { const l = new THREE.PointLight(color, power, reach, 2); l.position.set(x, y, z); scene.add(l); if (color !== 0xff6a5c) strips.push([l, power]); }
   scene.add(lamp);
 
   const at = V(0, 0, 0), to = V(0, 0, 0), framed = V(1, 0, 0);
@@ -465,6 +456,22 @@ export function startBMWDrive({ canvas, state, model, display, low = false, onFr
     const pass = (clock % 4.6) / 3.1;
     shared.uBar.value.set(mix(3.1, -1.3, pass), pass < 1 ? 1.1 * sweep * smooth(0, 0.12, pass) * (1 - smooth(0.85, 1, pass)) : 0);
   }
+  /* What is said on the display: each question, then its answer; and how loud the voice is with it. */
+  const TALK = [[0.887, 0.898, 0.902, 0.913, 0.921, 0.926], [0.926, 0.934, 0.938, 0.944, 0.963, 0.971]];   // (question from .. to, answer from .. to, gone from .. to)
+  function talk(t) {
+    let asked = 0, answered = 0, own = 0;
+    TALK.forEach(([a, b, c, d, e, f], i) => {
+      const leave = smooth(e - (f - e), f, t) ** 2;   // (it gathers speed)
+      shared.uSaid.value[i].set(said.written(i, 0, (t - a) / (b - a)), said.written(i, 1, (t - c) / (d - c)), t < a ? 1 : leave, 0);
+      asked += smooth(a - 0.003, a + 0.003, t) * (1 - smooth(b - 0.001, c, t)); answered += smooth(c - 0.002, c + 0.003, t) * (1 - smooth(d, e + 0.002, t) * 0.55) * (1 - leave);
+      own += smooth(b, c, t) * (i === TALK.length - 1 ? 1 : 1 - smooth(e, f, t));
+    });
+    // (it is never quite still while it listens; and at the end it is)
+    const heard_ = smooth(0.775, 0.86, t) * (1 - smooth(0.968, 0.98, t)), beat = 0.78 + 0.22 * Math.sin(clock * 3.1) * Math.sin(clock * 1.3 + 1);
+    voice = heard_ * (0.10 + (0.5 * Math.min(1, asked) + 0.88 * Math.min(1, answered)) * beat);
+    shared.uVoice.value.set(voice, clock, own, smooth(0.968, 0.98, t));
+    for (const [l, power] of strips) l.intensity = power * (1 + 1.1 * voice * own);
+  }
   function light(t) {
     const within = smooth(0.78, 0.87, t);
     scene.environmentIntensity = mix(mix(0.6, 3.6, smooth(0.04, 0.2, t)), 1.1, within);
@@ -483,13 +490,8 @@ export function startBMWDrive({ canvas, state, model, display, low = false, onFr
     // the car comes apart and together; behind it the tail lights come on, and the sound
     const open = smooth(0.375, 0.5, t) * (1 - smooth(0.52, 0.64, t));
     shared.uOpen.value = open;
-    // (the driver's seat gets its height while the car is seen from behind, and loses it again out of sight)
-    shared.uEar.value = smooth(0.85, 0.88, t) * (1 - smooth(0.932, 0.95, t));
-    shared.uSeat.value = mix(LOW, 1, smooth(0.7, 0.76, t) * (1 - smooth(0.938, 0.96, t)));
     parts.pose(mix(0, 1, smooth(0.365, 0.49, t)) * (t < 0.52 ? 1 : 1 - smooth(0.525, 0.645, t)), speed(t));
-    // the display: the run is measured; its line becomes the land's farthest ridge; that lies down again
-    shared.uRun.value.set(smooth(0.886, 0.905, t), 1 - smooth(0.927, 0.937, t), smooth(0.975, 0.982, t), 0);
-    shared.uLand.value.set(smooth(0.93, 0.944, t), 2.5 + 40 * smooth(0.944, 0.974, t) ** 1.5, travelled, smooth(0.968, 0.981, t));
+    talk(t);
     shared.uTail.value = smooth(0.6, 0.665, t) * (1 - smooth(0.785, 0.83, t));
     shared.uOn.value.set(smooth(0.982, 0.99, t), smooth(0.785, 0.815, t) * (1 - smooth(0.982, 0.99, t)));
     sound = smooth(0.665, 0.7, t) * (1 - smooth(0.765, 0.8, t));
@@ -519,7 +521,7 @@ export function startBMWDrive({ canvas, state, model, display, low = false, onFr
     const wet = ground.material.uniforms;
     wet.uLight.value = smooth(0.04, 0.2, t);
     wet.uClear.value = 1 - smooth(0.785, 0.82, t); wet.uSound.value = sound; wet.uTime.value = clock; wet.uTail.value = shared.uTail.value;
-    ground.visible = t < 0.82; if (ear) ear.visible = t > 0.66;
+    ground.visible = t < 0.82;
     night.material.uniforms.uLight.value = smooth(0.79, 0.875, t); night.visible = t > 0.79;
   }
 
@@ -632,23 +634,16 @@ export function startBMWDrive({ canvas, state, model, display, low = false, onFr
         ${FRAME}
         ${OVERHEAD}
         float dot2(vec2 v) { return dot(v, v); }
-        // The sound of the wind, in the water the car stands in: a wave from either side of its tail, where the
-        // air tears off, in breaths, weaker the farther it gets; where the two meet, they add up or cancel
-        // out. One from either mirror, above the water: wide at first, and narrower farther out.
-        // The faster the wind, the higher they are and the closer together, and the more a finer one shows
-        // on them, as wind sounds louder and brighter then. (Their slope, and their height.)
+        // The sound of the wind, in the water the car stands in: one wave all round it, as the whole car
+        // sounds, in breaths, weaker the farther it gets. The faster the wind, the higher it is and the
+        // closer together, and the more a finer one shows on it, as wind sounds louder and brighter then.
+        // (Its slope, and its height.)
         vec3 waves(vec2 g) {
-          vec3 sum = vec3(0.0);
-          for (int k = 0; k < 4; k++) {
-            bool tail = k < 2; float side = k == 0 || k == 2 ? 1.0 : -1.0, h = tail ? 0.0 : 0.4;
-            vec2 d = g - vec2(side * (tail ? 0.36 : 0.98), tail ? -2.5 : 0.3); float r = length(d), l = sqrt(r * r + h * h);
-            float breath = 0.6 + 0.4 * sin(l * 2.4 - uTime * 1.9), far = exp(-l * 0.24) / sqrt(0.3 + l) * (tail ? 0.9 : 0.8), seen = fwidth(l) * 19.0 / 6.283;
-            float on = breath * far * (tail ? smoothstep(0.02, 0.3, r) : 1.0) * smoothstep(0.4, 0.15, seen), fine = 0.42 * smoothstep(0.25, 1.0, uAir.w) * smoothstep(0.22, 0.08, seen);
-            float p = l * 19.0 - uTime * 6.0, p2 = l * 41.0 - uTime * 11.0, p0 = l * 10.0 - uTime * 3.6, quick = smoothstep(0.0, 0.75, uAir.w);
-            sum.xy += d / max(l, 0.05) * (mix(0.62 * cos(p0), cos(p), quick) + fine * cos(p2)) * on;
-            sum.z += (mix(sin(p0), sin(p), quick) + 0.46 * fine * sin(p2)) * on;
-          }
-          return sum * uSound * mix(0.6, 1.12, uAir.w);
+          vec2 p = g - vec2(0.0, -0.05), q = abs(p) - vec2(0.35, 1.70), o = max(q, 0.0); float l = length(o) + min(max(q.x, q.y), 0.0) - 0.45;
+          vec2 out_ = o.x + o.y > 0.0 ? normalize(o) * sign(p) : vec2(0.0); float seen = fwidth(l) * 15.0 / 6.283;
+          float on = (0.62 + 0.38 * sin(l * 2.1 - uTime * 1.9)) * exp(-max(l, 0.0) * 0.42) * smoothstep(-0.1, 0.35, l) * smoothstep(0.4, 0.15, seen), fine = 0.30 * smoothstep(0.25, 1.0, uAir.w) * smoothstep(0.22, 0.08, seen);
+          float a = l * 15.0 - uTime * 6.0, a2 = l * 34.0 - uTime * 11.0, a0 = l * 8.5 - uTime * 3.6, quick = smoothstep(0.0, 0.75, uAir.w);
+          return vec3(out_ * (mix(0.62 * cos(a0), cos(a), quick) + fine * cos(a2)), mix(sin(a0), sin(a), quick) + 0.46 * fine * sin(a2)) * on * uSound * mix(0.6, 1.12, uAir.w);
         }
         void main() {
           vec2 g = vSpot.xz; vec3 i = vSpot - cameraPosition; float away = length(i); i /= away;
@@ -665,7 +660,7 @@ export function startBMWDrive({ canvas, state, model, display, low = false, onFr
           at.y += (ripple - 0.5) * blur * 0.55 / uSize.y * 2.0;
           vec3 wave = uSound > 0.0 ? waves(g) : vec3(0.0); vec2 w = wave.xy, ahead = normalize(i.xz);
           // (a slope of the water turns what is mirrored there by twice as much)
-          at += vec2(-dot(w, vec2(-ahead.y, ahead.x)), dot(w, ahead)) * 0.2 * uFocal * 2.0 * min(1.2, 0.25 + rise) / away / uSize;
+          at += vec2(-dot(w, vec2(-ahead.y, ahead.x)), dot(w, ahead)) * 0.1 * uFocal * 2.0 * min(1.2, 0.25 + rise) / away / uSize;
           vec4 c = vec4(0.0); float sum = 0.0, lod = log2(max(1.0, blur * 0.55));
           for (int k = -2; k <= 2; k++) { float w = exp(-0.4 * float(k * k)); c += w * textureLod(uPool, at + vec2(0.0, float(k) * blur * 0.8 / uSize.y * 2.0), lod); sum += w; }
           c /= sum;
@@ -675,22 +670,21 @@ export function startBMWDrive({ canvas, state, model, display, low = false, onFr
           // (and the crests catch the light: white from overhead, red close to the tail lights)
           if (uSound > 0.0) {
             float crest = max(0.0, dot(w, ahead)), d = length(g - vec2(0.0, -2.5)); crest *= mix(0.75, 1.15, smoothstep(0.1, 0.9, crest));
-            up += crest * crest * (0.6 + 0.4 * wet) * (vec3(0.13, 0.155, 0.2) * exp(-d * 0.3) * 1.25 + vec3(0.5, 0.02, 0.012) * uTail * exp(-d * 0.75) * 0.62) * smoothstep(-1.4, -2.6, g.y + 0.35 * abs(g.x));
+            up += crest * crest * (0.6 + 0.4 * wet) * (vec3(0.13, 0.155, 0.2) * exp(-d * 0.3) * 1.25 + vec3(0.5, 0.02, 0.012) * uTail * exp(-d * 0.75) * 0.2) * smoothstep(-1.4, -2.6, g.y + 0.35 * abs(g.x));
           }
-          // What is under the water: the wind tunnel's turntable, dark steel, its rim and its marks. One looks
+          // What is under the water: the wind tunnel's turntable, dark steel, and its rim. One looks
           // at it through the waves, so it wavers; and they gather the light on it, in bright lines.
           vec3 below = vec3(0.0);
           if (uSound > 0.0) {
             vec3 r = refract(i, normalize(vec3(-w.x * 0.2, 1.0, -w.y * 0.2)), 0.75); vec2 b = g + r.xz / max(0.2, -r.y) * 0.13;
-            float R = length(b), a = atan(b.x, b.y) / 6.2831853, e = fwidth(R) + 0.002, turn = fwidth(a * 72.0);
-            float groove = smoothstep(0.012 + e, 0.012, abs(R - 2.72)) * min(1.0, 0.024 / e) + 0.5 * smoothstep(0.004 + e, 0.004, abs(R - 2.50)) * min(1.0, 0.012 / e);
-            float mark = smoothstep(0.03 + turn, 0.03, abs(fract(a * 72.0) - 0.5)) * step(turn, 0.6) * smoothstep(2.50, 2.50 + e, R) * smoothstep(2.72, 2.72 - e, R);
+            float R = length(b), a = atan(b.x, b.y) / 6.2831853, e = fwidth(R) + 0.002;
+            float groove = smoothstep(0.012 + e, 0.012, abs(R - 2.72)) * min(1.0, 0.024 / e);
             float brushed = 0.75 + 0.5 * texture2D(uClouds, vec2(R * 2.3, a * 3.0)).g;
             float gather = pow(clamp(0.52 + 0.62 * wave.z, 0.0, 1.3), 3.0) * 3.4;
             float near = exp(-dot2((b - vec2(0.0, -1.4)) * vec2(0.24, 0.24)));
             float plate = mix(0.42, 1.0, smoothstep(2.72 + e, 2.72 - e, R));
             vec3 here = 2.6 * vec3(0.0036, 0.0044, 0.0058) + vec3(0.0105, 0.0006, 0.0004) * uTail * exp(-dot2((b - vec2(0.0, -2.9)) * vec2(0.8, 1.1)));
-            below = here * (plate * brushed * (0.3 + 0.7 * gather) + (groove + mark * 0.35) * 1.3) * near * uSound * (1.0 - f);
+            below = here * (plate * brushed * (0.3 + 0.7 * gather) + groove * 0.7) * near * uSound * (1.0 - f);
           }
           // and each lamp's long streak towards whoever looks
           float streak = 0.0;
@@ -857,7 +851,7 @@ export function startBMWDrive({ canvas, state, model, display, low = false, onFr
     };
     requestAnimationFrame(tick);
   }
-  const alive = () => sound > 0.004 || sweep > 0.004 || (shared.uOn.value.y > 0.004 && shared.uLand.value.x > 0.001 && shared.uLand.value.w < 0.999);
+  const alive = () => sound > 0.004 || sweep > 0.004 || voice > 0.004;
   function frame(now) {
     raf = 0;
     if (!active || !built || disposed) return;
@@ -880,9 +874,9 @@ export function startBMWDrive({ canvas, state, model, display, low = false, onFr
     if (Math.abs(x) > 0.5 || (next - goal) * x <= 0 || (Math.abs(next - goal) < 0.0004 && Math.abs(pace) < 0.02)) { next = goal; pace = 0; }
     const moved = next !== q; q = next;
     approach(q);
-    // (what moves by itself goes on while the page rests: the light over the paint, the water, the wind, the land)
+    // (what moves by itself goes on while the page rests: the light over the paint, the water, the wind, the voice)
     const heard = alive();
-    if (heard) { clock += dt / 1000; blown += dt / 1000 * wind(moment(q)) / 34; travelled += dt / 1000 * speed(moment(q)) / 72; }
+    if (heard) { clock += dt / 1000; blown += dt / 1000 * wind(moment(q)) / 34; }
     if (moved || dirty || heard) {
       if (dirty || heard || !still(q) || !still(drawn)) { dirty = false; draw(q); drawn = q; }
       onFrame?.(q);
@@ -928,8 +922,6 @@ export function startBMWDrive({ canvas, state, model, display, low = false, onFr
     }
     indoors.push(screen);
     screenPanel();
-    const mic = all('mic', { steel: std(0xa9adb2, 0.24, 1), black: std(0x0a0a0b, 0.5) }); mic.steel.envMap = mic.black.envMap = room; mic.steel.envMapIntensity = 2.2;
-    ear = microphone(mic.steel, mic.black); indoors.push(ear); scene.add(ear);
     scene.traverse((o) => { const m = o.material; if (m?.isMeshStandardMaterial && (Object.values(cabin).includes(m) || o.parent === screen)) { m.envMap = room; m.envMapIntensity = 1.45; } });
     await settle();
     resize();
@@ -960,7 +952,7 @@ export function startBMWDrive({ canvas, state, model, display, low = false, onFr
       if (disposed) return; disposed = true;
       if (raf) cancelAnimationFrame(raf);
       scene.traverse((o) => { o.geometry?.dispose(); for (const m of [].concat(o.material || [])) { m.map?.dispose(); m.dispose(); } });
-      pool.dispose(); shared.uSigns.value.dispose(); shared.uRelief.value.dispose(); clouds.dispose(); scene.environment?.dispose(); renderer.dispose(); renderer.forceContextLoss();
+      pool.dispose(); said.map.dispose(); clouds.dispose(); scene.environment?.dispose(); renderer.dispose(); renderer.forceContextLoss();
     },
   };
 }

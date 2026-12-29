@@ -1,26 +1,21 @@
 # BMW to Bosch: the drive
 
 One camera move, on the scroll, from the front of the BMW to the Bosch display. On the way it rests
-six times (`MOMENTS`), each time showing on the car itself what the words beside it say:
+four times (`MOMENTS`), each time showing on the car itself what the words beside it say:
 
-1. the car in the light bar: real-time VR visuals;
-2. custom shaders: close to the nose, one surface built up in five bands that stand on the car side
+1. how it looks, custom shaders: close to the nose, one surface built up in five bands that stand on the car side
    by side, under one light that passes over them: its triangles, its normals, metal flakes, clear
    coat, beads of water (`passes.js`, `paint.js`; `layers` in `drive.js`: when each arrives, and with
    it its name beside the car, `laid`). The flakes are shown much larger than they are (`uFlake`);
-3. optimized assets: the car opens into its parts and shows what is inside (`parts.js`);
-4. acoustics: the car in the wind tunnel, from 50 to 120 km/h (`wind`). Threads of smoke show the
+2. how it runs, optimized assets: the car opens into its parts and shows what is inside (`parts.js`);
+3. how it sounds: the car in the wind tunnel, from 50 to 120 km/h (`wind`). Threads of smoke show the
    air (`wind.js`); its sound spreads as waves in the water the car stands in, higher and closer
    together the faster the wind is, over the steel of the turntable (`waves`, `below` in `drive.js`);
-5. the virtual microphone, seen from behind the driver's seat: a measuring microphone on an arm from
-   the headrest, where the driver's ear is (`EAR`), the needle going from 50 to 120 once more, and on
-   the display how loud it is: a wide pale track as recorded, a fine blue line as measured in VR
-   (`sound.js`). The lines are drawn, not measured: they carry no figures but the two speeds. The seat
-   has its real height only there, and changes it where nobody sees it (`uSeat`, `LOW` in `parts.js`):
-   in the Bosch chapter's picture it would stand before the dashboard;
-6. embedded rendering: a land with one road, drawn live on the car's own display (`road.js`): large
-   flat triangles far off, and the detail running ahead along the road as one scrolls. The line of
-   the sound becomes its farthest ridge, and at the end the red line of the Bosch picture (`LINE`).
+4. how it talks, the AI character on the car's own display (`voice.js`): a question is asked, word by
+   word, and it answers; below, the voice itself, pale while it listens, red while it speaks, when the
+   light along the dashboard swells with it (`talk` in `drive.js`: when what is said). What is said is
+   an example, not a recording, and gives no figures but the wind's speed just before. When it falls
+   silent its line is the red line of the Bosch picture (`LINE`).
 
 - `boot.js`: when it is prepared and shown, and exchanged for the chapters' own pictures at the
   very ends. Both pictures are taken of this same 3D car, so nothing is seen to change.
@@ -29,9 +24,7 @@ six times (`MOMENTS`), each time showing on the car itself what the words beside
 - `drive.js`: the car, its light and the camera's way (`KEYS`), evened out in `survey`. Part of
   `js/lab/lab.bundle.js`: after a change run `node js/build-scenes.mjs` and raise the bundle's
   `?v=` in `index.html` and `js/scene-idle.js`.
-- What the words say in figures is live (`data-live` in `index.html`, `speak`): the wind's speed at
-  that place of the scroll; how many triangles are drawn, and how often a second this very device
-  does it, as timed (`rate`; only said where that is one of a screen's usual speeds, 60 or more).
+- The wind's speed beside the car is live (`data-live` in `index.html`, `speak`).
 - Its start: the car stands in the dark, and is not faded in. Seen from the front, both sides of it
   mirror the same side of the studio (`uEven`), so the two lamps' surroundings match. A bar of light overhead travels from
   its nose to its tail (`uBeam`), long lights come on behind it and, as the camera passes, one along

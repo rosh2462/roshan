@@ -577,8 +577,8 @@
   const BMW_SCENE = {
     id: 'bmw-chapter',
     // the title card; the lines about the work
-    reads: [[0.385, 0.42, 0.8], [0.5, 0.84, 2.2]],
-    stops: [[0.375, 0.42], ...[0, 1, 2, 3, 4, 5].map((i) => [0.524 + i * 0.057, 0.543 + i * 0.057])],
+    reads: [[0.385, 0.42, 0.8], [0.5, 0.84, 1.6]],
+    stops: [[0.375, 0.42], ...[0, 1, 2, 3].map((i) => [0.526 + i * 0.084, 0.56 + i * 0.084])],
     // Where the lamps are in assets/m4-front.webp, in its own pixel space:
     // their centre and size (js/bmw/shoot-front.mjs prints them).
     image: { w: 2160, h: 3840 },
@@ -652,10 +652,10 @@
 
       // The lines about the work, one after the other.
       $$('.moment').forEach((moment, i) => {
-        const at = 0.5 + i * 0.057, words = [...moment.children];
+        const at = 0.5 + i * 0.084, words = [...moment.children];
         gsap.set(words, { opacity: 0, y: 22 });
         tl.to(words, { opacity: 1, y: 0, duration: 0.014, stagger: 0.003, ease: 'power2.out' }, at)
-          .to(words, { opacity: 0, y: -14, duration: 0.012, ease: 'power1.in' }, at + 0.044);
+          .to(words, { opacity: 0, y: -14, duration: 0.012, ease: 'power1.in' }, at + 0.07);
       });
       tl.to(dock, { opacity: 0, duration: 0.02, ease: 'power1.in' }, 0.85);
     },
@@ -712,7 +712,7 @@
    */
   // The way round the car and in to this display (js/bmw/drive.js) needs room of its own: this
   // many extra screens of scroll. None where it cannot play; the crane below is what it was.
-  const DRIVE = window.BMWDriveLength = window.WebGL2RenderingContext && location.protocol !== 'file:' ? 2.3 : 0;
+  const DRIVE = window.BMWDriveLength = window.WebGL2RenderingContext && location.protocol !== 'file:' ? 2.2 : 0;
   document.getElementById('chapter-bosch')?.style.setProperty('--drive', DRIVE);
   const BOSCH_SCENE = {
     id: 'chapter-bosch',

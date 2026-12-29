@@ -73,7 +73,7 @@
       window.OpeningActive = true; window.HeroHold = true; window.HeroFromOpening = true;
       // what it needs, fetched from the start; the headset is handed to js/scene-idle.js
       // (as a preload link Safari downloaded it twice, and it then came too late to play)
-      const pre = document.createElement('link'); pre.rel = 'preload'; pre.as = 'script'; pre.href = 'js/lab/lab.bundle.js?v=134';
+      const pre = document.createElement('link'); pre.rel = 'preload'; pre.as = 'script'; pre.href = 'js/lab/lab.bundle.js?v=135';
       document.head.appendChild(pre);
       if (location.protocol !== 'file:') window.QuestFetch = fetch('assets/now/quest3-packed.glb?v=1').catch(() => null);
       // If its script never comes, the page must not stay dark behind it.
@@ -131,7 +131,7 @@
   }
 </script>
 <link id="portfolioFonts" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="css/style.css?v=201" />
+<link rel="stylesheet" href="css/style.css?v=202" />
 <link rel="stylesheet" href="css/portrait-mask.css?v=8" />
 <link rel="stylesheet" href="css/bmw-drive.css?v=5" />
 <link rel="stylesheet" href="css/hero-particles.css?v=18" />
@@ -245,9 +245,9 @@
     <!-- CHAPTER 01: BMW — VR Developer. The car is revealed in darkness and the
          chapter slate names the company and role; then the camera sets off round
          it, and the car itself shows what each line of the work means: new paint
-         runs over it (shaders), it opens into its parts (assets), its exhaust
-         note spreads over the wet floor (acoustics), and inside, its own display
-         draws it live (performance). That is one 3D scene (js/bmw/drive.js) which
+         runs over it (shaders), it opens into its parts (assets), it stands in the
+         wind (sound), and inside, on its own display, the AI character answers
+         (voice). That is one 3D scene (js/bmw/drive.js) which
          ends in the next chapter. Driven by js/chapters.js (BMW_SCENE). -->
 <section class="chapter-container chapter-container--handoff chapter-container--opening" id="bmw-chapter">
   <!-- Where "the journey" starts for links: the car lit, the hero gone.
@@ -302,43 +302,36 @@
       <p class="slate-index">Chapter 01</p>
       <h2 class="slate-org">BMW</h2>
       <p class="slate-role">VR Developer</p>
-      <p class="slate-lede">Real-time 3D visuals built to help engineers make decisions inside the vehicle before it exists.</p>
+      <p class="slate-lede">I helped build a virtual car you can see, hear and talk to.</p>
     </header>
     <p class="slate-dock" aria-hidden="true"><b>01</b>BMW<span>VR Developer</span></p>
 
     <!-- What the work was, a line at a time, while the camera goes round the car and the car
          shows it (js/bmw/drive.js; where that can't play, over the chapter's own picture). -->
     <div class="moments">
-      <p class="moment"><span class="moment-text">Real-time VR visuals for decision-making</span></p>
       <ol>
         <li class="moment">
-          <span class="moment-kicker">Shading</span>
-          <span class="moment-text">Custom shaders</span>
-          <span class="moment-note">From bare triangles to wet paint: code decides how each surface meets the light.</span>
-          <span class="moment-steps" data-live="layers"><i>Water</i> <i>Clear coat</i> <i>Flakes</i> <i>Normals</i> <i>Triangles</i></span>
+          <span class="moment-kicker">3D graphics</span>
+          <span class="moment-text">I developed custom shaders</span>
+          <span class="moment-note">The code that makes a 3D car look real in VR.</span>
+          <span class="moment-steps" data-live="layers"><i>Water</i> <i>Gloss</i> <i>Metallic</i> <i>Surface</i> <i>3D model</i></span>
         </li>
         <li class="moment">
-          <span class="moment-kicker">Assets</span>
+          <span class="moment-kicker">3D models</span>
           <span class="moment-text">Optimized Blender assets</span>
           <span class="moment-note">Every part in detail, and still light enough for VR.</span>
         </li>
         <li class="moment">
-          <span class="moment-kicker">Acoustics</span>
-          <span class="moment-text">Realistic in-VR acoustic behavior</span>
-          <span class="moment-note">The sound inside the car, measured in the wind tunnel and played back in VR.</span>
-          <span class="moment-live"><b data-live="wind">50–120</b> km/h wind <span class="moment-track"><i>50</i><i><i data-live="track"></i></i><i>120</i></span></span>
+          <span class="moment-kicker">Acoustics · Master thesis</span>
+          <span class="moment-text">I made sure VR sounds like the real car</span>
+          <span class="moment-note">I compared it with the sound recorded inside the real car, in the wind tunnel.</span>
+          <span class="moment-live"><b data-live="wind">120</b> km/h wind</span>
         </li>
         <li class="moment">
-          <span class="moment-kicker">Virtual microphone</span>
-          <span class="moment-text">Placed at the driver’s ear</span>
-          <span class="moment-note">It checks that the sound level in VR matches the real recording, from 50 to 120 km/h.</span>
-          <span class="moment-steps moment-steps--lines"><i>Recorded</i> <i>Virtual</i></span>
-        </li>
-        <li class="moment">
-          <span class="moment-kicker">Performance</span>
-          <span class="moment-text">Embedded automotive rendering performance</span>
-          <span class="moment-note">Models, shaders and materials, tuned to look better and still run smoothly.</span>
-          <span class="moment-live" data-live="pace"></span>
+          <span class="moment-kicker">Voice AI</span>
+          <span class="moment-text">I built an AI you can talk to</span>
+          <span class="moment-note">It answers spoken questions about the car and its sound.</span>
+          <span class="visually-hidden">“What am I hearing?” “The wind, at 120 km/h.” “Who built you?” “Roshan did.”</span>
         </li>
       </ol>
     </div>
@@ -981,7 +974,7 @@
               </li>
               <li class="quick__job">
                 <p class="quick__org">BMW</p>
-                <p class="quick__what"><b>VR Developer</b><span>Real-time 3D visuals that help engineers make decisions inside the vehicle before it exists.</span><em>Custom shaders · Optimized Blender assets · In-VR acoustics · Embedded automotive rendering performance</em></p>
+                <p class="quick__what"><b>VR Developer</b><span>I helped build a virtual car you can see, hear and talk to.</span><em>Custom shaders · Optimized Blender assets · Realistic sound in VR · Voice-controlled AI character</em></p>
               </li>
               <li class="quick__job">
                 <p class="quick__org">Bosch</p>
@@ -1021,7 +1014,7 @@
   </section>
 
   <!-- First, so the opening never waits for the rest: deferred scripts run in order. -->
-  <script src="js/scene-idle.js?v=18" defer fetchpriority="high"></script>
+  <script src="js/scene-idle.js?v=19" defer fetchpriority="high"></script>
   <script src="js/opening.js?v=52" defer fetchpriority="high"></script>
   <!-- Local particles initialize independently of the chapter animation library. -->
   <script src="assets/hero-bmw-points.js?v=1" defer></script>
@@ -1030,7 +1023,7 @@
   <!-- GSAP 3.12.5, unmodified, served from here so the chapters depend on no other site. -->
   <script src="js/vendor/gsap-3.12.5.min.js" defer></script>
   <script src="js/vendor/ScrollTrigger-3.12.5.min.js" defer></script>
-  <script src="js/chapters.js?v=99" defer></script>
+  <script src="js/chapters.js?v=100" defer></script>
   <script src="js/story.js?v=88" defer></script>
   <script src="js/contact-light.js?v=6" defer></script>
   <script src="js/works.js?v=10" defer></script>
@@ -1040,7 +1033,7 @@
   <script src="js/dial.js?v=15" defer></script>
   <script src="js/stops.js?v=2" defer></script>
   <script src="js/face/boot.js?v=102" defer></script>
-  <script src="js/bmw/boot.js?v=24" defer></script>
+  <script src="js/bmw/boot.js?v=25" defer></script>
   <script src="js/bmw/goggles.js?v=25" defer></script>
   <script src="js/bmw-smoke.js?v=59" defer></script>
   <script src="js/main.js?v=14" defer></script>

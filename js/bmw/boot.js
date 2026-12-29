@@ -154,16 +154,17 @@
 
   // The lines about the work: each comes, stays and goes in its own stretch of the way
   // (`moments`, js/bmw/drive.js), its words a little after one another.
-  let lines = null, dock = null, live = null, many = 0;
+  let lines = null, dock = null, live = null;
   function makeWords(holder) {
     dock = bmw.querySelector('.slate-dock').cloneNode(true);
     const moments = bmw.querySelector('.moments').cloneNode(true);
+    moments.querySelectorAll('.visually-hidden').forEach((el) => el.remove());   // (its display shows that)
     for (const el of [dock, ...moments.querySelectorAll('.moment > *')]) el.removeAttribute('style');
     dock.style.opacity = '1';
     holder.append(dock, moments);
     lines = [...moments.querySelectorAll('.moment')].map((el) => ({ el, words: [...el.children] }));
     const find = (name) => moments.querySelector(`[data-live="${name}"]`);
-    live = { wind: find('wind'), track: find('track'), pace: find('pace'), layers: [...find('layers').children].reverse() };
+    live = { wind: find('wind'), layers: [...find('layers').children].reverse() };
   }
   const say = (node, words) => { if (node && node.textContent !== words) node.textContent = words; };
   function speak(u) {
@@ -179,18 +180,8 @@
     });
     // (each layer's name lights up as that layer comes over the car)
     if (u > .18 && u < .37) experience.laid(u).forEach((k, i) => style(live.layers[i], 'opacity', (.42 + .58 * k).toFixed(3)));
-    // (how fast the wind is just now; and what this very device draws, counted in that scene, as it was timed)
-    if (u > .65 && u < .79) {
-      const wind = experience.wind(u);
-      say(live.wind, String(Math.round(wind)));
-      style(live.track, 'transform', `scaleX(${((wind - 50) / 70).toFixed(3)})`);
-    }
-    if (u < .93) many = 0;
-    else if (u > .942) {
-      const { triangles, rate } = experience.stats();
-      many ||= Math.round(triangles / 1000);
-      say(live.pace, `${many},000 triangles${rate ? ` at ${rate} frames a second` : ''}, live on your device`);
-    }
+    // (how fast the wind is just now)
+    if (u > .65 && u < .79) say(live.wind, String(Math.round(experience.wind(u))));
     style(dock, 'opacity', (1 - smooth(.985, .994, u)).toFixed(3));
   }
   // Where each line is fully up, in pixels of the page (js/stops.js).
