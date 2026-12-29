@@ -1408,7 +1408,9 @@ p { margin: 0; }
 html.has-soft-stop { scroll-snap-type: y mandatory; }
 .soft-stop { position: absolute; left: 0; width: 1px; height: 1px; pointer-events: none; visibility: hidden; scroll-snap-align: start; scroll-snap-stop: always; }
 .has-story .story { margin-top: calc(-1 * var(--stage-h)); pointer-events: none; }
-.has-story .story--beyond { --portrait-stretch: 1.6; height: calc((6 + var(--portrait-stretch) + var(--reads, 0)) * var(--stage-h)); }
+/* (--tail: its stage stands still that much longer than its story runs, dark by then, so that in a fast
+   swipe, which the story follows a moment later, the lab never slides away while it can be seen) */
+.has-story .story--beyond { --portrait-stretch: 1.6; --tail: 0.3; height: calc((6 + var(--portrait-stretch) + var(--reads, 0) + var(--tail)) * var(--stage-h)); }
 .has-story .story--beyond .story-stage { background: #000; }
 .has-story .story--works { height: calc((3.2 + var(--reads, 0)) * var(--stage-h)); }
 .has-story .story--education { height: calc((2.6 + var(--reads, 0)) * var(--stage-h)); }
@@ -2765,7 +2767,7 @@ a:focus-visible, button:focus-visible {
 @media (max-width: 720px), (max-height: 600px) {
   .chapter-container--handoff { height: calc((4.2 + var(--reads, 0)) * var(--stage-h)); }
   .chapter-container--continues { height: calc((4.8 + var(--reads, 0)) * var(--stage-h)); }
-  .has-story .story--beyond { --portrait-stretch: 1.8; height: calc((5.4 + var(--portrait-stretch) + var(--reads, 0)) * var(--stage-h)); }
+  .has-story .story--beyond { --portrait-stretch: 1.8; height: calc((5.4 + var(--portrait-stretch) + var(--reads, 0) + var(--tail)) * var(--stage-h)); }
   .has-story .story--works,
   .has-story .story--education,
   .has-story .story--contact { height: auto; margin-top: 0; }
@@ -3239,7 +3241,7 @@ a:focus-visible, button:focus-visible {
      the page's dark over most of a screen, so there is never a line where one ends */
   /* (Creative works rises over the lab while that still stands and its lights go down, js/story.js:
      the title is there before the monitor has gone out. The lab can be tapped through it.) */
-  .has-story .story--works { margin-top: calc(-0.5 * var(--stage-h)); background: none; }
+  .has-story .story--works { margin-top: calc(-0.8 * var(--stage-h)); background: none; }
   .has-story .story--works .story-stage {
     pointer-events: none;
     background: linear-gradient(to bottom, transparent 0, rgba(0, 0, 0, 0.8) calc(0.1 * var(--stage-h)), #000 calc(0.2 * var(--stage-h)), #000 calc(0.3 * var(--stage-h)), var(--bg) var(--stage-h));

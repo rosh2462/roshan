@@ -618,8 +618,9 @@ html.is-player-covered body > :not(.player, .court) { visibility: hidden; }
    again while the page scrolls. */
 .shelf-floor, .shelf-spot { display: none; }
 @media (min-width: 721px) and (min-height: 601px) {
-  /* It comes up over the end of chapter 03, which stands still underneath (js/story.js, LEAVE_AT). */
-  .has-story .story--works { margin-top: calc(-1.5 * var(--stage-h)); }
+  /* It comes up over the end of chapter 03, half a screen of its story and its --tail, which
+     stands still underneath (js/story.js, LEAVE_AT), and leaves its first quarter of a screen to it (--lead: for #work, the link target). */
+  .has-story .story--works { --lead: 0.25; margin-top: calc(-1.8 * var(--stage-h)); }
   .has-story .story--works .shelf-ambient { will-change: opacity; }
   .has-story .story--works .shelf-floor {
     display: block;

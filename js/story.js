@@ -31,7 +31,7 @@
   const FACE_T = 0.12;
   /* Where the lab begins to leave: from here to the chapter's end its lights go down, while
    * chapter 04 comes up over it. Chapter 04 starts this much early (its negative margin,
-   * css/style.css): the last half screen, which is 0.1 of this timeline (a little more on phones). */
+   * css/works.css, css/style.css): the last half screen, which is 0.1 of this timeline (a little more on phones). */
   const LEAVE_AT = 0.9;
   function stretchScene(section, stage, range) {
     let extra = 0;
@@ -82,7 +82,8 @@
     const scrollConfig = {
         trigger: section,
         start: 'top top',
-        end: () => `bottom ${stage.clientHeight}px`,
+        // (--tail: chapter 03 is over that much before its stage lets go, css/style.css)
+        end: () => `bottom ${stage.clientHeight * (1 + (parseFloat(getComputedStyle(section).getPropertyValue('--tail')) || 0))}px`,
         scrub: shared ? false : compact ? 0.28 : 0.45,
         invalidateOnRefresh: true,
         onUpdate: (self) => trackTransitions(scene, self),
@@ -310,6 +311,7 @@
       // On large screens chapter 04's stage comes up over the monitor. On phones chapter 04 is a page
       // that rises over it, so here the monitor goes out by itself, before the stage lets go.
       if (compact) tl.to(consoleRoot, { opacity: 0, duration: 0.028, ease: 'sine.inOut' }, 0.968);
+      tl.set(consoleRoot, { visibility: 'hidden' }, 0.998);   // (dark or covered by now)
       if (prevDock) tl.set(prevDock, { display: 'none' }, 0.92);
     },
   };
