@@ -77,8 +77,9 @@
     measure();
     ScrollTrigger.addEventListener('refreshInit', measure);
 
-    // (chapter 04 begins while the lab is still on screen: one clock for both, or they drift apart)
-    const shared = scene.id === 'chapter-beyond' || (scene.id === 'chapter-work' && !compact);
+    // (chapter 04 begins while the lab is still on screen, and 05 where 04's cards go out: one clock
+    // for all three, or they drift apart)
+    const shared = scene.id === 'chapter-beyond' || (!compact && (scene.id === 'chapter-work' || scene.id === 'chapter-education'));
     const scrollConfig = {
         trigger: section,
         start: 'top top',
@@ -373,7 +374,7 @@
       gsap.set(inColour(0), { opacity: 1 });
       gsap.set([beam, pool, glint], { x: 0, scaleX: 1.6 });
       // the camera: a little above the shelf, looking down at it, further back
-      gsap.set(row, { transformPerspective: 1600, transformOrigin: '50% 100%', rotationX: 16, scale: 0.86, y: () => geo.ch * 0.05 });
+      gsap.set(row, { pointerEvents: 'none', transformPerspective: 1600, transformOrigin: '50% 100%', rotationX: 16, scale: 0.86, y: () => geo.ch * 0.05 });
       // the cards come out of the depth, turned toward the middle
       gsap.set(cards, {
         opacity: 0, y: () => geo.ch * 0.1, z: -320, rotationY: (i) => swing[i] || 0, rotation: (i) => turn[i] || 0,
@@ -391,6 +392,7 @@
       tl.to(ambient, { opacity: 1, duration: 0.1, ease: 'power1.out' }, 0.1)
         .to(row, { rotationX: 0, scale: 1, y: 0, duration: 0.3, ease: 'power2.inOut' }, 0.12)
         .to(cards, { opacity: 1, y: 0, z: 0, rotationY: 0, rotation: 0, duration: 0.13, stagger: 0.035, ease: 'power3.out' }, 0.17)
+        .set(row, { pointerEvents: 'auto' }, 0.2)   // (no card can be opened before it is seen)
         .to(hint, { opacity: 1, y: 0, duration: 0.04, ease: 'power2.out' }, 0.3)
         .to(cards, { y: (i) => -geo.ch * drift[i], duration: 0.5, ease: 'none' }, 0.4)
         // and on, slowly, while the light moves along the shelf

@@ -58,9 +58,8 @@
    * wake, and a slate names the company and the role before docking into
    * the corner — and then shows the job in the medium it was done in:
    *
-   *   BMW (VR Developer): a render sweep turns the real car into its
-   *   virtual prototype inside a VR viewport, and each contribution is
-   *   pinned to the part of that scene it shaped.
+   *   BMW (VR Developer): the car itself, in 3D; see BMW_SCENE below and
+   *   js/bmw/README.md.
    *   Bosch (UI/UX Developer): the camera leans into the car's own display,
    *   which pages through the work as interface screens, while the cabin's
    *   light strips carry data between the screen and the car.

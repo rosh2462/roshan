@@ -86,9 +86,8 @@ npm install --no-save three@0.170.0 esbuild
 node js/build-scenes.mjs
 ```
 
-Then bump the `?v=` on both `js/face/boot.js` and `js/lab/boot.js` in
-`index.html`, and use the same new `lab.bundle.js` version inside both boot
-scripts, so browsers fetch the new files.
+Then raise the bundle's `?v=` in `index.html` (the preload in the head) and, to the
+same number, in `js/scene-idle.js`, so browsers fetch the new file.
 
 ## Where things are
 

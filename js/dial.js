@@ -574,7 +574,12 @@
   function chapterFor(t) {
     // Hysteresis: the number changes three quarters of the way to the next
     // chapter, and back again only below seventy percent.
-    const u = t / STEP;
+    let u = t / STEP;
+    // (the lab is chapter 03 until its lights start to go down: LEAVE_AT, js/story.js)
+    if (u > 3 && u < 4) {
+      const l = landings(), from = rangeY(SECTIONS[3], 0.9), e = from === null ? 0 : (from - l[3]) / (l[4] - l[3]);
+      if (e > 0.7) u = 3 + (u - 3 < e ? (u - 3) / e * 0.7 : 0.7 + (u - 3 - e) / (1 - e) * 0.3);
+    }
     let k = current < 0 ? clamp(Math.floor(u + 0.25), 0, LAST) : current;
     if (u - k >= 0.75) k = clamp(Math.floor(u + 0.25), 0, LAST);
     else if (u < k - 0.3) k = clamp(Math.floor(u + 0.3), 0, LAST);

@@ -326,7 +326,7 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
   // the other screens) and the room's reflection in metal and plastic.
   let shining = null, dimmed = 0;
   function dim(out) {
-    if (out === dimmed) return;
+    if (out === dimmed && !out) return;   // (the window sets its own daylight with every pose)
     dimmed = out;
     if (!shining) {
       const found = new Set();
@@ -359,6 +359,7 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
       const out = smooth(seg(leave, ...LEAVE.lights));
       bulbs.forEach((b) => (b.mat.emissiveIntensity = (0.2 + 2.4 * unity) * (1 - out)));
       dim(out);
+      scene.background.setHex(PALETTE.bg).multiplyScalar(1 - out);
       cameraRig.update(progress, leave);
       lighting.update({ unity, out, glow: smooth(seg(leave, ...LEAVE.glow)), glowAt });
       posedLeave = leave;

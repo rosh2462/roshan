@@ -101,7 +101,7 @@ export function createWalls({ materials }) {
 
       // Daylight brightens a little as the scene goes from viewport to engine.
       const unity = smooth(seg(L, ...SCHEDULE.unity));
-      skyPane.mat.color.setScalar(lerp(0.8, 1.15, unity));
+      skyPane.mat.color.setScalar(skyPane.mat.userData.picture = lerp(0.8, 1.15, unity));
     },
   };
 }

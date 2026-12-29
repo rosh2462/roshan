@@ -148,8 +148,48 @@
     addEventListener(type, () => { if (frame) cancel(); byHand = false; }, { passive: true });
   }
 
+  /* ---- the screen turned, or a window made another shape ----
+   * Every chapter is so many screens long, so the same pixel of the page is another place then (a
+   * phone turned in the lab stood at Contact). Where the visitor is, as a chapter and how far
+   * through it, is noted before the page is measured again, and found again after. */
+  const CHAPTERS = [...PINNED, 'chapter-contact'];
+  const stage = document.querySelector('.chapter-zoom-bg');
+  const shape = () => `${root.clientWidth} ${stage.clientHeight}`;
+  let parts = [], shaped = '', seenY = 0, place = null, forget = 0;
+  const bounds = ({ section, top, height }) => {
+    const r = section._sceneRange;
+    return r && r.end > r.start ? [r.start, r.end, r] : [top, top + height, null];
+  };
+  function note() {
+    if (place || !parts.length || shape() === shaped) return;
+    // (if nothing is measured again after all, the place is only good for now)
+    forget = setTimeout(() => { place = null; shaped = shape(); seenY = scrollY; }, 2500);
+    const part = parts.filter((p) => bounds(p)[0] <= seenY).pop();
+    if (!part) { place = {}; return; }
+    const [a, b, r] = bounds(part), p = Math.min(1, (seenY - a) / (b - a));
+    place = { section: part.section, t: r?._remap ? r._remap(p) : p };
+  }
+  function find() {
+    parts = CHAPTERS.map((id) => document.getElementById(id)).filter(Boolean)
+      .map((section) => ({ section, top: pageTop(section), height: section.offsetHeight }));
+    shaped = shape();
+    const was = place;
+    place = null;
+    clearTimeout(forget);
+    if (was?.section) {
+      const [a, b, r] = bounds(parts.find((p) => p.section === was.section));
+      scrollTo({ top: Math.round(a + (r?._unmap ? r._unmap(was.t) : was.t) * (b - a)), behavior: 'instant' });
+      window.SceneKit?.settle();
+    }
+    seenY = scrollY;
+  }
+  // (turned back, a shorter page can say it has moved before it says it has turned)
+  addEventListener('resize', note, { passive: true });
+  addEventListener('scroll', () => { note(); if (!place) seenY = scrollY; }, { passive: true });
+  ScrollTrigger.addEventListener('refresh', find);
+
   ScrollTrigger.addEventListener('refresh', refresh);
   touch.addEventListener('change', refresh);
-  if (ScrollTrigger.getAll().length) refresh();
+  if (ScrollTrigger.getAll().length) { refresh(); find(); }
   window.SoftStops = { pause, refresh, get zones() { return zones; }, spot };
 })();
