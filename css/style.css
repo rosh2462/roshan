@@ -863,6 +863,7 @@ p { margin: 0; }
   font-size: clamp(0.92rem, 1.1vw, 1.02rem);
   line-height: 1.55;
   color: var(--text-dim);
+  text-wrap: balance;
 }
 
 /* On a wide screen Bosch's stands in the windscreen, left of the car's mirror: where the drive's
@@ -958,7 +959,7 @@ p { margin: 0; }
 .moment-steps { display: flex !important; flex-wrap: wrap; gap: 6px 1.15em; margin-top: 20px; font-size: clamp(0.8rem, 0.95vw, 0.92rem); line-height: 1.4; color: var(--text); }
 .moment-steps i { font-style: normal; white-space: nowrap; }
 .moment-live { margin-top: 20px; font-size: clamp(0.8rem, 0.95vw, 0.92rem); line-height: 1.4; color: var(--text); font-variant-numeric: tabular-nums; }
-.moment-live b { margin-right: 0.08em; font-size: 2.6em; font-weight: 600; letter-spacing: -0.03em; }
+.moment-live b { margin: 0 0.1em; font-size: 1.7em; font-weight: 600; letter-spacing: -0.02em; }
 /* (what belongs to the 3D car is only said where that plays) */
 #bmw-chapter :is(.moment-steps, .moment-live) { display: none !important; }
 @media (max-aspect-ratio: 1/1) { .moment-steps, .moment-live { margin-top: 14px; font-size: clamp(0.8rem, 2vw, 1.05rem); } }
