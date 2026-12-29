@@ -130,8 +130,8 @@ async function wiped(image) {
   return sharp(all, { raw: { width: W, height: H, channels: 4 } }).png().toBuffer();
 }
 // The model's racing buckets stand between the Bosch chapter's camera and the dashboard: lower ones
-// here. Only the driver's keeps its height, for its headrest carries the microphone: js/bmw/parts.js
-// lowers that one the same way, while it is out of sight.
+// here. The driver's keeps its own in the file, and is lowered the same way as it is drawn
+// (js/bmw/parts.js).
 const SEAT = [0.35, 0.7];
 // the pictures the surfaces carry: [colour, relief, size]
 const PICTURES = { logo: ['base', null, 512], symbols: ['base', null, 2048], stitch: ['base', null, 256], weave: [null, 'normal', 128], leather: [null, 'normal', 256] };

@@ -3,16 +3,17 @@
 One camera move, on the scroll, from the front of the BMW to the Bosch display. On the way it rests
 four times (`MOMENTS`), each time showing on the car itself what the words beside it say:
 
-1. how it looks, custom shaders: close to the nose, one surface built up in five bands that stand on the car side
-   by side, under one light that passes over them: its triangles, its normals, metal flakes, clear
+1. how it looks, custom shaders: close to the nose, one surface built up in five bands that stand on
+   the car side by side, under one light that passes over them: its triangles, its normals, metal flakes, clear
    coat, beads of water (`passes.js`, `paint.js`; `layers` in `drive.js`: when each arrives, and with
    it its name beside the car, `laid`). The flakes are shown much larger than they are (`uFlake`);
 2. how it runs, optimized assets: the car opens into its parts and shows what is inside (`parts.js`);
 3. how it sounds: the car in the wind tunnel, from 50 to 120 km/h (`wind`). Threads of smoke show the
-   air (`wind.js`); its sound spreads as waves in the water the car stands in, higher and closer
-   together the faster the wind is, over the steel of the turntable (`waves`, `below` in `drive.js`);
+   air (`wind.js`); its sound spreads as one wave all round the car in the water it stands in,
+   higher and closer together the faster the wind is, over the steel of the turntable (`waves`,
+   `below` in `drive.js`);
 4. how it talks, the AI character on the car's own display (`voice.js`): a question is asked, word by
-   word, and it answers; below, the voice itself, pale while it listens, red while it speaks, when the
+   word, and it answers; below, the voice itself, white while it listens, red while it speaks, when the
    light along the dashboard swells with it (`talk` in `drive.js`: when what is said). What is said is
    an example, not a recording, and gives no figures but the wind's speed just before. When it falls
    silent its line is the red line of the Bosch picture (`LINE`).

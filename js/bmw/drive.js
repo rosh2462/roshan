@@ -830,8 +830,7 @@ export function startBMWDrive({ canvas, state, model, display, low = false, onFr
 
   // The camera follows the scroll with a little weight, so a mouse wheel's steps don't show.
   // A jump (a link, the dial) is not followed: it is simply there.
-  let late = 0, frames = 0, span = 0, pace = 0, doubt = '', judging = false, saving = -1e9, drawn = 0, rate = 0, timed = 0;
-  const gaps = [];
+  let late = 0, frames = 0, span = 0, pace = 0, doubt = '', judging = false, saving = -1e9, drawn = 0;
   // A device that can't keep up draws fewer pixels, once and for good. But a phone saving its
   // battery shows 30 pictures a second whatever is drawn, and keeps its sharpness. So when the
   // pictures came late, a few with nothing drawn are timed at the next rest: late as well, it is
@@ -856,15 +855,6 @@ export function startBMWDrive({ canvas, state, model, display, low = false, onFr
     raf = 0;
     if (!active || !built || disposed) return;
     const was = last, gap = was ? now - was : 16, dt = Math.min(64, gap || 16); last = now;
-    // (how many pictures a second this device draws, in the middle of the last ones; said only where
-    // it is one of a screen's usual speeds, and where hardly one was missed)
-    if (was && gap > 2) {
-      gaps.push(gap); if (gaps.length > 90) gaps.shift();
-      if (gaps.length > 45 && now - timed > 1000) {
-        timed = now; const r = 1000 / [...gaps].sort((a, b) => a - b)[gaps.length >> 1], mean = gaps.length * 1000 / gaps.reduce((a, b) => a + b);
-        rate = [60, 75, 80, 90, 120, 144].find((x) => Math.abs(r / x - 1) < 0.05 && mean > 0.95 * x) || 0;
-      }
-    }
     // (over some time, not some number of pictures: the slowest device shows the fewest)
     if (!slow) { frames++; span += gap; if (gap > 30) late++; if (span > 700 && frames > 5) { if (late > frames / 2) doubt ||= dpr > Math.min(devicePixelRatio || 1, low ? 1.75 : 2) + 0.01 ? 'close' : 'all'; frames = late = span = 0; } }
     // a spring that never swings: it gathers speed and lets it go again, with no jerk at either
@@ -947,7 +937,7 @@ export function startBMWDrive({ canvas, state, model, display, low = false, onFr
     setActive(on) { if (on === active) { if (on) wake(); return; } active = on; if (on) { if (released) resize(); dirty = true; last = 0; wake(); } else if (raf) { cancelAnimationFrame(raf); raf = 0; } },
     // its screen-size buffers given back while another scene needs the room (js/scene-idle.js)
     release() { if (active || released) return; released = true; renderer.setSize(1, 1, false); },
-    draw, stand(u) { if (!way) survey(); pose(u); light(u); }, scene, camera, screen, indoors, uniforms: shared, stats: () => ({ q, dpr, slow, rate, triangles: renderer.info.render.triangles, calls: renderer.info.render.calls }),
+    draw, stand(u) { if (!way) survey(); pose(u); light(u); }, scene, camera, screen, indoors, uniforms: shared, stats: () => ({ q, dpr, slow, triangles: renderer.info.render.triangles, calls: renderer.info.render.calls }),
     dispose() {
       if (disposed) return; disposed = true;
       if (raf) cancelAnimationFrame(raf);
