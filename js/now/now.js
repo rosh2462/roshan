@@ -197,7 +197,9 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     // (a tall one to the right of the headset, where the lamp went; one behind its left that draws its edge; a long one over its brow)
     [0.90, [[from(S, -1.05, 0.40, -0.45), s, 0.35, 1.5, 4.0], [from(S, 1.05, 0.35, 0.50), s, 0.40, 1.5, 4.6], [from(S, 0.0, 1.0, -0.05), s, 1.5, 0.30, 2.2]]],
     [1.42, [HERO[0], [from(S, 0.55, 0.35, 1.1), s, 0.5, 1.4, 2.2], HERO[2]]],
-    [1.72, HERO], [2.62, HERO],
+    // (so near the chip the lights stand large and close round the camera, so it is full of colour from edge to edge)
+    [1.74, [HERO[0], [from(S, 0.35, 0.42, 1.0), s, 1.9, 0.9, 1.5], HERO[2]]], [1.86, [HERO[0], [from(S, 0.35, 0.42, 1.0), s, 1.9, 0.9, 1.5], HERO[2]]],
+    [2.26, HERO], [2.62, HERO],
     [2.90, [[from(LAND, -1.0, 0.9, 0.2), l, 0.4, 1.8, 2.2], [from(LAND, 0.9, 0.9, 0.9), l, 1.6, 0.12, 2.0], [from(LAND, 1.3, 0.2, -0.3), l, 0.2, 1.4, 2.0]]],
     [3.36, [[from(LAND, -1.0, 0.9, 0.2), l, 0.4, 1.8, 2.2], [from(LAND, 0.9, 0.9, 0.9), l, 1.6, 0.12, 2.0], [from(LAND, 1.3, 0.2, -0.3), l, 0.2, 1.4, 2.0]]],
     [3.80, [[from(HANG, -1.0, 0.8, 0.35), h, 0.4, 1.8, 2.2], [from(HANG, 0.9, 0.9, 0.9), h, 1.6, 0.12, 2.0], [from(HANG, 1.3, 0.2, -0.3), h, 0.2, 1.4, 2.0]]],
@@ -267,7 +269,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     // (while the page draws the line itself there is nothing behind it to draw twice)
     if (c < LINE && drawn === 0) return;
     // without the headset the wafer has the first part to itself
-    const p = xr || c > 2.34 ? c : 2.34 - (2.34 - c) * 0.12;
+    const p = xr || c > 2.34 ? c : 2.34 - (2.34 - c) * 0.04;
     run(p); placeWafer(p); placeCamera(p); placeLights(p, T, dt);
     const inside = p < DIVE[1], on = c < LINE ? 0 : 1, wake = xr ? 1 : ramp(c, LINE, 0.45);
     const lamp = placeLamp(c);

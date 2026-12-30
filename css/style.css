@@ -3075,7 +3075,9 @@ a:focus-visible, button:focus-visible {
    same dark, which comes up out of Education's and goes back into Contact's. */
 html:not(.has-story) .story--now .moments, .has-story .story--now.is-plain .moments { position: static; display: grid; gap: 30px; width: min(100%, 560px); margin: 0 auto; }
 html:not(.has-story) .story--now .moments { padding: 0 24px 64px; box-sizing: border-box; }
-html:not(.has-story) .story--now .moment, .has-story .story--now.is-plain .moment { position: static; width: auto; }
+html:not(.has-story) .story--now .slate { padding-top: 88px; }
+html:not(.has-story) .story--now .moment, .has-story .story--now.is-plain .moment { position: static; width: auto; text-align: center; }
+html:not(.has-story) .story--now .moment > *, .has-story .story--now.is-plain .moment > * { max-width: none; margin-inline: auto; }
 .has-story .story--now.is-plain { height: auto; margin-top: 0; background: none; }
 .has-story .story--now.is-plain .story-stage {
   position: relative; height: auto; min-height: var(--stage-h); box-sizing: border-box;
