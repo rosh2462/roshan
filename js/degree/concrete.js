@@ -35,8 +35,8 @@ const BROAD = /* glsl */ `
   }`;
 const FINE = /* glsl */ `
   vec2 relief(vec2 p) {   // (repeats every SIDE centimetres)
-    float h = 0.0048 * wave(p / (SIDE / 90.0), 90.0) + 0.0040 * wave(p / (SIDE / 210.0) + 0.5, 210.0) + 0.0030 * wave(p / (SIDE / 420.0) + 0.2, 420.0);
-    float tone = 0.16 * wave(p / (SIDE / 230.0) + 0.7, 230.0) + 0.16 * wave(p / (SIDE / 460.0) + 0.1, 460.0);
+    float h = 0.016 * wave(p / (SIDE / 90.0), 90.0) + 0.016 * wave(p / (SIDE / 210.0) + 0.5, 210.0) + 0.015 * wave(p / (SIDE / 420.0) + 0.2, 420.0);
+    float tone = 0.34 * wave(p / (SIDE / 230.0) + 0.7, 230.0) + 0.60 * wave(p / (SIDE / 460.0) + 0.1, 460.0);
     // pores, where air stood against the form: many like pinpricks, a few larger, gathered here and there
     float airy = smoothstep(-0.25, 0.5, wave(p / (SIDE / 5.0), 5.0) + 0.5 * wave(p / (SIDE / 14.0) + 3.0, 14.0));
     for (int k = 0; k < 2; k++) {

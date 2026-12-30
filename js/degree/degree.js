@@ -63,7 +63,7 @@ vec2 outward(vec2 p, float e) {
 // how much sun comes through the window to a point of the wall
 float window(vec2 p) {
   float x = smoothstep(uGap.x - uGap.z, uGap.x + uGap.z, p.x) * (1.0 - smoothstep(uGap.y - uGap.w, uGap.y + uGap.w, p.x));
-  float y = p.y - uPane.z * p.x, s = uPane.w * (1.0 + 0.0009 * max(0.0, p.x - uGap.x));
+  float y = p.y - uPane.z * p.x, s = uPane.w * (1.0 + 0.0007 * max(0.0, p.x - uGap.x));
   float pane = smoothstep(uPane.y - s, uPane.y + s, y) * (1.0 - smoothstep(uPane.x - s, uPane.x + s, y));
   return x * pane * smoothstep(uBar.y - uBar.z, uBar.y + uBar.z, abs(p.x - uBar.x));
 }
@@ -98,9 +98,9 @@ void main() {
   float face = near ? letters(f) : 1e3, faced = 1.0 - smoothstep(-aa, aa, face);
   vec2 corner = s / uStage.xy;
   // the light in the room: a little of the sky, and what the lit floor in front of the wall sends back
-  vec3 around = vec3(0.132, 0.137, 0.146) * (1.0 - 1.1 * dot(corner, corner));
+  vec3 around = vec3(0.104, 0.110, 0.121) * (1.0 - 1.1 * dot(corner, corner));
   vec2 floor_ = (corner - vec2(0.12, -0.70)) * vec2(1.3, 2.2);
-  around += vec3(0.190, 0.130, 0.080) * exp(-dot(floor_, floor_) * 1.9);
+  around += vec3(0.160, 0.112, 0.072) * exp(-dot(floor_, floor_) * 1.9);
   around *= uLight.y;
   vec3 c = vec3(0.0);
 
@@ -114,7 +114,7 @@ void main() {
     float shade = 1.0, close = 1.0, thrown = 0.0;
     // the panels: each a shade of its own; a joint is a narrow groove, the sun's side of it in shadow
     vec2 to = (p - uPanel.xy) / uPanel.zw, id = floor(to), at = (to - id) * uPanel.zw / uCm, size = uPanel.zw / uCm;
-    float tone = (broad.w - 0.5) * 1.5 + (fine.w - 0.5) * 0.9 + (hash(id + 11.3) - 0.5) * 0.20;
+    float tone = (broad.w - 0.5) * 1.9 + (fine.w - 0.5) * 1.3 + (hash(id + 11.3) - 0.5) * 0.20;
     const float WIDE = 0.55, DEEP = 0.75;
     vec2 across = min(at, size - at) - WIDE, out2 = smoothstep(-cmPx, cmPx, across);      // (0 in the groove)
     vec2 u = mix(at + WIDE, at - size + WIDE, step(size * 0.5, at));                      // (0 .. 2 WIDE, from left and from below)
@@ -150,7 +150,7 @@ void main() {
     if (near) {
       // the letters' shadow: the way to the sun leads through them; the farther off, the softer
       if (beam > 0.0) for (int k = 0; k < 9; k++) {
-        float z = mix(back, front, float(k) / 8.0), w = 0.35 + 0.075 * z / uSun.z + px;
+        float z = mix(back, front, float(k) / 8.0), w = 0.30 + 0.055 * z / uSun.z + px;
         shade = min(shade, smoothstep(-w, w, letters(p + along * z)));
       }
       float d = letters(p + along * back * 0.4), stands = mix(uDeep.y, uDeep.w, smoothstep(uDeep.z + uCm, uDeep.z - uCm, p.y));
@@ -160,8 +160,8 @@ void main() {
     }
     vec3 stone = vec3(0.145, 0.149, 0.156) * (1.0 + clamp(tone, -0.8, 0.9) * vec3(0.64));
     float falls = max(0.0, dot(n, uSun.xyz)) / uSun.z;
-    c = stone * SUNLIGHT * 1.02 * beam * ground * (falls * shade + 0.55 * thrown);
-    c += stone * SUNLIGHT * 0.075 * beam * (1.0 - 0.55 * shade) * close * open;   // (the bright wall lights its own shadows)
+    c = stone * SUNLIGHT * vec3(1.12, 1.16, 1.25) * beam * ground * (falls * shade + 0.55 * thrown);
+    c += stone * SUNLIGHT * 0.060 * beam * (1.0 - 0.55 * shade) * close * open;   // (the bright wall lights its own shadows)
     c += stone * around * 2.4 * (0.72 + 0.28 * n.z + 0.55 * dot(n.xy, vec2(-0.4, 0.5))) * close * open;
 
     /* ---- the letters' sides: bare metal, turned to the sun or away from it; near the wall they mirror it ---- */
@@ -194,13 +194,13 @@ void main() {
     float cut = smoothstep(-bevel - aa, -bevel + aa, face) * min(1.0, 2.2 * bevel / (bevel + aa)) * (small ? 0.55 : 1.0);
     vec2 g = f / uCm, out_ = cut > 0.0 ? outward(f, (small ? 0.8 : uCm * 0.4) + px * 0.5) : vec2(0.0);
     // (brushed upright, which draws the sun out sideways; and no plate is quite flat, so what it mirrors flows from letter to letter)
-    float grain = (noise(g * vec2(46.0, 1.4)) + noise(g * vec2(97.0, 3.0) + 9.0) - 1.0) * smoothstep(0.35, 0.06, px / uCm);
-    vec2 warp = (vec2(noise(g * 0.052 + 3.7), noise(g * 0.045 + 41.0)) - 0.5) * vec2(0.17, 0.16);
-    vec3 m = normalize(vec3(out_ * 0.8 * cut + warp + vec2(grain * 0.03, 0.0), 1.0)), r = reflect(-v, m);
+    float grain = (noise(g * vec2(7.0, 0.16)) + noise(g * vec2(13.0, 0.4) + 9.0) - 1.0) * smoothstep(0.35, 0.10, px / uCm);
+    vec2 warp = (vec2(noise(g * 0.052 + 3.7), noise(g * 0.045 + 41.0)) - 0.5) * vec2(0.26, 0.24);
+    vec3 m = normalize(vec3(out_ * 0.8 * cut + warp + vec2(grain * 0.055, 0.0), 1.0)), r = reflect(-v, m);
     float b = window(f - along * front), glad = max(0.0, dot(m, uSun.xyz));
     vec3 off_ = vec3(h.xy / h.z - m.xy / m.z, 1.0) / vec3(0.62, 0.115, 1.0); float drawn = 1.0 / (dot(off_, off_) * dot(off_, off_));
     vec3 e = BRASS * room(r, uLight.y) * (1.0 + 0.14 * grain) * (1.0 - 0.45 * cut) + BRASS * around * 0.35 * (1.0 - 0.6 * cut);
-    e += BRASS * SUNLIGHT * b * glad * mix(0.42 + 2.2 * drawn * (1.0 + 0.2 * grain), 0.06 + 1.3 * sheen(m, h, 0.34), cut);
+    e += BRASS * SUNLIGHT * b * glad * mix((0.30 + 2.3 * drawn) * (1.0 + 0.30 * grain), 0.06 + 1.3 * sheen(m, h, 0.34), cut);
     c = mix(c, e, faced);
   }
 
@@ -276,10 +276,10 @@ export function startDegree({ canvas, state, pause = () => Promise.resolve(), on
     const left = mix(from - core, to - core, soft(0, 1, close));
     const right = mix(mix(from + core, W * 0.75, soft(0, 0.94, open) ** 1.25), to + core, soft(0, 0.8, close));
     const gap = right - left;
-    set(view.gap, left, right, clamp(gap * 0.25, 0.4, 4.5), clamp(gap * 0.25, 0.4, 11));
+    set(view.gap, left, right, clamp(gap * 0.25, 0.4, 2.8), clamp(gap * 0.25, 0.4, 7));
     // how high it stands: as the line at first, then as the window it is; the sun being where it is, it slopes
     const line = H * 0.28 / scale, tallNow = soft(0, 0.42, open) * (1 - soft(0.6, 1, close)), slope = plan.low ? -0.05 : -0.085;
-    set(view.pane, mix(y + line, box.y1 + size * 0.60 - slope * box.x1, tallNow), mix(y - line, box.y0 - size * 0.5 - slope * box.x0, tallNow), slope * tallNow, clamp(gap * 0.2, 1, 6));
+    set(view.pane, mix(y + line, box.y1 + size * 0.60 - slope * box.x1, tallNow), mix(y - line, box.y0 - size * 0.5 - slope * box.x0, tallNow), slope * tallNow, clamp(gap * 0.2, 1, 3.6));
     set(view.bar, box.x1 + wide * (tall ? 0.3 : 0.058), size * 0.085, 4);
     // the eye gets used to the light: a thin line glares, a sunny wall does not
     const lit = clamp(gap / (wide * 0.55));
