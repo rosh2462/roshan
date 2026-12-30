@@ -671,12 +671,11 @@
       if (wall.drawing) {
         if (lineOn !== false) window.SceneIdle?.claim('degree');
         if (!wall.scene.draw(now, still)) setPlain(true);        // (the graphics card has let it go)
-      }
+      } else if (window.SceneIdle?.leaving('degree')) wall.scene?.release();
       const on = !lit;
       if (on !== lineOn) { lineOn = on; line.style.visibility = on ? 'visible' : 'hidden'; }
       const there = smooth(seg(now.open, 0.25, 0.7)) * (1 - smooth(seg(now.close, 0.3, 0.75)));
       if (plain) words.style.opacity = there.toFixed(3);
-      if (plain) section.style.setProperty('--lit', there.toFixed(3));
       rows.forEach((row, i) => {
         const up = smooth(seg(now.open, 0.7 + i * 0.05, 0.86 + i * 0.05)), v = up * (1 - smooth(seg(now.close, 0, 0.26)));
         row.style.opacity = v.toFixed(3);
@@ -691,7 +690,7 @@
       plain = on;
       wall.drawing = false;
       section.classList.toggle('is-plain', on);
-      if (!on) { words.style.opacity = ''; }
+      if (!on) words.style.opacity = '';
       place();
     }
 
@@ -703,8 +702,8 @@
       last = time;
       const y = window.scrollY - range.start, before = goal;
       goal = Math.min(end, Math.max(0, y / S));
-      // (chapter 04 has closed to its line first; and once the page is well past it, in any case)
-      const closed = window.HiWiLabState?.over !== false || y > 0.06 * S;
+      // (chapter 04 has closed to its line first; and once its own stage scrolls away, in any case)
+      const closed = window.HiWiLabState?.over !== false || y > 0.004 * S;
       const on = y >= 0 && y < (end + 1) * S && closed;
       if (on !== shown) {
         shown = wall.shown = on;
