@@ -205,16 +205,15 @@ void main() {
   }
 
   /* ---- the picture ---- */
-  // (a little dust in the air shows the sun's way through the room: how much of the look goes through it)
-  vec2 goes = lean - along; float slope = goes.y - uPane.z * goes.x, level = p.y - uPane.z * p.x;
-  goes.x = abs(goes.x) < 1e-3 ? 1e-3 : goes.x; slope = abs(slope) < 1e-3 ? 1e-3 : slope;
-  vec2 zx = (uGap.xy - p.x) / goes.x, thin = vec2(uPane.x - uPane.y) * vec2(0.05, -0.05); float through = 0.0;
-  for (int k = -2; k < 3; k++) {   // (its edges are soft, and it is thinner towards the camera)
-    vec2 zy = (uPane.yx + thin * float(k) - level) / slope;
-    vec2 part = clamp(vec2(max(min(zx.x, zx.y), min(zy.x, zy.y)), min(max(zx.x, zx.y), max(zy.x, zy.y))) / uEye.z, 0.0, 1.0);
-    part = (1.0 - part) * (1.0 - part) * (1.0 - part); through += max(0.0, part.x - part.y);
+  // (a little dust in the air shows the sun's way through the room, less towards the camera)
+  vec2 goes = lean - along; goes.x = abs(goes.x) < 1e-3 ? 1e-3 : goes.x;
+  vec2 enter = (uGap.xy - p.x) / (goes.x * uEye.z), part = clamp(vec2(min(enter.x, enter.y), max(enter.x, enter.y)), 0.0, 1.0);
+  float level = p.y - uPane.z * p.x, climbs = (goes.y - uPane.z * goes.x) * uEye.z, mist = 0.14 * (uPane.x - uPane.y), through = 0.0;
+  if (part.y > part.x) for (int k = 0; k < 6; k++) {
+    float z = mix(part.x, part.y, (float(k) + 0.5) / 6.0), y = level + climbs * z;
+    through += (1.0 - z) * (1.0 - z) * smoothstep(uPane.y - mist, uPane.y + mist, y) * smoothstep(uPane.x + mist, uPane.x - mist, y);
   }
-  c += SUNLIGHT * uAir.x * through / 5.0;
+  c += SUNLIGHT * uAir.x * through * (part.y - part.x) * 0.5;
   // (so much light spreads a little in the lens, over what lies in the dark beside it)
   float beside = max(max(uGap.x - p.x, p.x - uGap.y), 0.0), over = max(max(uPane.y - level, level - uPane.x), 0.0);
   float off = length(vec2(beside, over)) / t;
@@ -347,7 +346,7 @@ export function startDegree({ canvas, state, pause = () => Promise.resolve(), on
     const e = SUN.height; gl.uniform4f(u.at('uSun'), toSun[0] * Math.cos(e), toSun[1] * Math.cos(e), Math.sin(e), Math.tan(e));
     gl.uniform4fv(u.at('uGap'), view.gap); gl.uniform4fv(u.at('uPane'), view.pane); gl.uniform3fv(u.at('uBar'), view.bar);
     gl.uniform3f(u.at('uLight'), view.exposure, view.room, view.line);
-    gl.uniform2f(u.at('uAir'), 0.046, p.open * 0.05 + p.rest * 0.16 + p.close * 0.05); gl.uniform2fv(u.at('uGlow'), view.glow); gl.uniform2fv(u.at('uFocus'), view.focus);
+    gl.uniform2f(u.at('uAir'), 0.038, p.open * 0.05 + p.rest * 0.16 + p.close * 0.05); gl.uniform2fv(u.at('uGlow'), view.glow); gl.uniform2fv(u.at('uFocus'), view.focus);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     return true;
   }

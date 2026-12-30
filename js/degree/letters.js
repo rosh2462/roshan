@@ -22,7 +22,7 @@ export function arrange(W, H, lip = 0) {
   const step = tall ? 0.98 : 1.06;
   let size, left, top;
   if (tall) {
-    size = Math.min(W * (see < 560 ? 0.78 : 0.82) / widest, (see * 0.5) / (step * lines.length));
+    size = Math.min(W * (see < 560 ? 0.78 : 0.82) / widest, (see * (H < 900 ? 0.5 : 0.56)) / (step * lines.length));
     left = (W - size * widest) / 2;
     top = Math.max(see < 560 ? 48 : 62, see * (H < 900 ? 0.118 : 0.15));
   } else {
