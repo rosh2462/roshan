@@ -111,15 +111,15 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   // (and in the last picture it stands, in the middle of printing one)
   const count = (c) => Math.min(9.3, Math.max(0, (c - WORK[0] - 0.02) / STEP));
   const middle = (i) => (i * FIELD + (FIELD - 1) / 2) * TILE;   // (of a field; the wafer's own middle is a chip's)
-  const chipX = (n) => { const i = n % ROW, j = Math.floor(n / ROW); return middle((j % 2 ? ROW - 1 - i : i) + FROM[0]); };
-  const chipY = (n) => middle(Math.floor(n / ROW) + FROM[1]);
-  let stageX = 0, stageZ = 0, lit = 0, work = 0, chip = -1;
+  const fieldX = (n) => { const i = n % ROW, j = Math.floor(n / ROW); return middle((j % 2 ? ROW - 1 - i : i) + FROM[0]); };
+  const fieldY = (n) => middle(Math.floor(n / ROW) + FROM[1]);
+  let stageX = 0, stageZ = 0, lit = 0, work = 0, field = -1;
   function run(c) {
     const n = count(c), k = Math.floor(n), f = n - k, go = smooth(seg(f, 0.76, 1));   // (it stands while it prints, then steps)
-    const x = lerp(chipX(k), chipX(k + 1), go), y = lerp(chipY(k), chipY(k + 1), go), out = 1 - ramp(c, ...GLIDE);
+    const x = lerp(fieldX(k), fieldX(k + 1), go), y = lerp(fieldY(k), fieldY(k + 1), go), out = 1 - ramp(c, ...GLIDE);
     stageX = -x; stageZ = lerp(y, LOAD, out);
     work = ramp(c, ...WORK); lit = work * (1 - smooth(seg(f, 0.70, 0.78)) + smooth(seg(f, 0.94, 1)));   // (the lamp stays on: only the wafer's share of it is shut off)
-    chip = f > 0.86 ? k + 1 : k;
+    field = f > 0.86 ? k + 1 : k;
   }
   function placeWafer(c) {
     let broke = 0;
@@ -307,7 +307,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
       v.uEdge.value = p < EDGE[1] ? lerp(0.80, 0.005, 1 - (1 - seg(p, EDGE[0], EDGE[1])) ** 2) : p < EDGE[2] ? lerp(0.005, -0.045, seg(p, EDGE[1], EDGE[2])) : lerp(-0.045, -0.95, seg(p, EDGE[2], EDGE[3]) ** 1.6);
       v.uWork.value = work * (0.7 + 0.3 * lit);
     }
-    wafer.U.uWork.value = stood ? lit : 0; wafer.U.uStep.value = stood && p > WORK[0] ? chip : -1;
+    wafer.U.uWork.value = stood ? lit : 0; wafer.U.uStep.value = stood && p > WORK[0] ? field : -1;
     wafer.U.uLens.value.set(M.y + LENS, GLASS, p > GLIDE[0] ? 1 : 0);
     pu.uVig.value = on * ramp(c, LINE, 0.4); pu.uGrain.value = on * ramp(c, LINE, 0.3);
     if (exit > 0 && rest) { rest.update(exit, T); rest.cameraAt(exit, camera, fov, VW / VH); }

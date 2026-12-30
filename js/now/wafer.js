@@ -275,7 +275,7 @@ void main() {
     vec3 seen = mirrored(vP, r, vec2(0.03)) * uGloss;
     if (uLens.z > 0.0) {
       seen *= 1.0 - 0.96 * barred(vP, r, 0.03);
-      // (the lens' last glass, full of light, is mirrored round the chip it prints)
+      // (the lens' last glass, full of light, is mirrored round the chips it prints)
       float t = (uLens.x - vP.y) / max(r.y, 1e-3); float q = length(vP.xz + r.xz * t - uAxis) / uLens.y;
       seen += PRINT * uWork * 0.8 * (0.3 + 1.2 * exp(-q * q * 4.0)) * smoothstep(1.12, 0.92, q);
     }
@@ -317,8 +317,8 @@ void main() {
 export async function buildWafer({ studio, coarse, pause, hit, off }) {
   const chip = await paintChip(coarse ? 1024 : 2048, pause);
   const U = { ...studio.U, tChip: { value: chip }, uFloor: { value: -9 }, uFlat: { value: 0 }, uBow: { value: 0.035 }, uPrism: { value: 1.12 }, uLit: { value: 1 }, uGloss: { value: 1 },
-    uOff: { value: off }, uBreak: { value: 0 }, uHit: { value: new THREE.Vector2(Math.cos(hit) * R, Math.sin(hit) * R) }, 
-    // the machine at work on it: how bright, which chip it is at, where the row begins, how much of the last ones still glows
+    uOff: { value: off }, uBreak: { value: 0 }, uHit: { value: new THREE.Vector2(Math.cos(hit) * R, Math.sin(hit) * R) },
+    // the machine at work on it: how bright, which field of chips it is at, where the first one is, how much of the last ones still glows
     uWork: { value: 0 }, uStep: { value: -1 }, uFrom: { value: new THREE.Vector2() }, uStay: { value: 1 }, uAxis: { value: new THREE.Vector2() }, uLens: { value: new THREE.Vector3() } };
   const make = (flip) => new THREE.ShaderMaterial({
     uniforms: { ...U, uFlip: { value: flip } }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide,

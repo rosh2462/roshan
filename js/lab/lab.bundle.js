@@ -4905,7 +4905,7 @@ void main() {
     vec3 seen = mirrored(vP, r, vec2(0.03)) * uGloss;
     if (uLens.z > 0.0) {
       seen *= 1.0 - 0.96 * barred(vP, r, 0.03);
-      // (the lens' last glass, full of light, is mirrored round the chip it prints)
+      // (the lens' last glass, full of light, is mirrored round the chips it prints)
       float t = (uLens.x - vP.y) / max(r.y, 1e-3); float q = length(vP.xz + r.xz * t - uAxis) / uLens.y;
       seen += PRINT * uWork * 0.8 * (0.3 + 1.2 * exp(-q * q * 4.0)) * smoothstep(1.12, 0.92, q);
     }
