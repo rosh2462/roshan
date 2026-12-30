@@ -194,6 +194,8 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
       // (at the end of the dive the chip reaches past every edge of the picture; at the end of all, the machine does)
       : c < 3 ? 0.455 * TILE / Math.max(halfV, halfH) : Math.min(0.72, 0.215 / halfH + 0.12)));
     const cs = keys.map((k) => k[0]), one = (f) => through(cs, keys.map(f));
+    // (the print's layers: three millimetres high, and more where that would be too few pixels to be seen)
+    machine.U.uLayer.value = Math.max(0.003, 9 * halfV * far[KEYS.findIndex((k) => k[0] === 5.34)] / (VH * baseDpr));
     path = { x: one((k) => k[1][0]), y: one((k) => k[1][1]), z: one((k) => k[1][2]), az: one((k) => k[2]), el: one((k) => k[3]), d: one((k, i) => Math.log(far[i])), put: one((k) => k[6]), lean: one((k) => k[7]), far, low: narrow ? [5, 6, 7].map((n) => words.low(`:nth-child(${n})`)) : null };
   }
   const look = V(0, 0, 0);

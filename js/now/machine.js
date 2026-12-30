@@ -33,7 +33,7 @@ function stillParts() {
   slab(0.232, 0.150, 0.022, [...wall(STONE - 0.001, STONE + 0.011), ...over(0.003, STONE + 0.014)], 1, 0, BACK);
   for (const x of [-0.098, 0.098]) for (const z of [-0.055, 0.055]) screw(x, BACK + z, STONE + 0.0165, 0.0058);
   slab(0.156, 0.098, 0.016, [...wall(STONE + 0.013, 0.452), ...over(0.005, 0.457)], 1, 0, BACK);
-  for (const x of [-0.046, 0.046]) slab(0.010, 0.008, 0.0015, [...wall(STONE + 0.02, 0.44), ...over(0.001, 0.441)], 3, x, BACK + 0.051);
+  for (const x of [-0.046, 0.046]) slab(0.012, 0.008, 0.0038, [...wall(STONE + 0.02, 0.44), ...over(0.001, 0.441)], 3, x, BACK + 0.051);
   slab(0.120, 0.140, 0.012, [...below(0.003, 0.1500), ...wall(0.153, 0.1715), ...over(0.003, 0.1745)], 2, 0, BACK + 0.110);
   slab(0.070, 0.120, 0.010, [...below(0.003, 0.2740), ...wall(0.277, 0.2850), ...over(0.003, 0.2880)], 2, 0, BACK + 0.095);
   slab(0.074, 0.160, 0.012, [...below(0.003, 0.3900), ...wall(0.393, 0.4200), ...over(0.003, 0.4230)], 2, 0, BACK + 0.115);
@@ -83,7 +83,7 @@ void main() {
 }`;
 const HEAD = /* glsl */ `
 ${STUDIO}
-uniform float uFlip, uFloor, uEdge, uLit, uWork, uGrown; uniform vec3 uAt, uStage, uField;
+uniform float uFlip, uFloor, uEdge, uLit, uWork, uGrown, uLayer; uniform vec3 uAt, uStage, uField;
 varying vec3 vP, vN, vL; varying float vKind, vIn;
 float grain(vec2 p) { vec2 i = floor(p), f = p - i; f *= f * (3.0 - 2.0 * f); float n = i.x + i.y * 57.0; return mix(mix(hash1(n), hash1(n + 1.0), f.x), mix(hash1(n + 57.0), hash1(n + 58.0), f.x), f.y); }
 // (on a tall screen the words stand over it: its light ends under them. uTop: how high up the screen, and how soon)
@@ -192,12 +192,13 @@ void main() {
     // printed: a thread of plastic, laid down layer by layer. On the walls the layers lie on each other
     // like cords, on a slope they show as steps; on top the thread goes three times round the edge and
     // then to and fro between
-    float up = abs(n.y), k = at.y / LAYER, px = fwidth(k), a = fract(k) - 0.5, fa = smoothstep(0.40, 0.15, px) * (1.0 - smoothstep(0.93, 0.995, up));
+    float up = abs(n.y), k = at.y / uLayer, px = fwidth(k), a = fract(k) - 0.5, fa = smoothstep(0.40, 0.15, px) * (1.0 - smoothstep(0.93, 0.995, up));
     vec3 dx = dFdx(vP), dy = dFdy(vP), ex = cross(dy, n), ey = cross(n, dx), in_ = dFdx(vIn) * ex + dFdy(vIn) * ey; in_ *= sign(dot(dx, ex)) / max(length(in_), 1e-9);
     float round_ = step(vIn, 3.0 * THREAD), row = mix((at.x + at.z) * 0.7071, vIn, round_) / THREAD, pr = length(vec2(dot(dx, vec3(0.7071, 0.0, 0.7071)), dot(dy, vec3(0.7071, 0.0, 0.7071)))) / THREAD;
     float b = fract(row) - 0.5, flat_ = smoothstep(0.97, 0.999, up), fb = smoothstep(0.42, 0.16, pr) * flat_;
     vec3 across_ = mix(vec3(0.7071, 0.0, 0.7071), in_, round_), g = mix(vec3(0.0, 1.0, 0.0), across_, flat_);
-    vec3 m = normalize(n + vec3(0.0, 1.0, 0.0) * a * 1.7 * fa + across_ * b * 0.9 * fb);
+    // (round again to flat over the last pixel of each, or its edge would run in steps on a coarse screen)
+    vec3 m = normalize(n + vec3(0.0, 1.0, 0.0) * a * smoothstep(0.5, 0.5 - 1.5 * px, abs(a)) * 1.7 * fa + across_ * b * smoothstep(0.5, 0.5 - 1.5 * pr, abs(b)) * 0.9 * fb);
     float seam = 1.0 - 0.55 * fa * smoothstep(0.24 - 0.5 * px, 0.5 + 0.5 * px, abs(a)) - 0.38 * fb * smoothstep(0.28 - 0.5 * pr, 0.5 + 0.5 * pr, abs(b));
     vec3 l = vec3(0.0); for (int i = 0; i < 3; i++) l += falls(i, vP, m) * lE[i] * keep[i] * (i == 1 ? 1.25 : i == 2 ? 0.55 : 1.0);
     l = (l + room(n) * 1.2) * open_;
@@ -254,10 +255,10 @@ void main() {
 
 export function buildMachine({ studio, coarse, chip }) {
   const v3 = () => new THREE.Vector3();
-  const U = { ...studio.U, ...studio.wall, uFloor: { value: 0 }, uEdge: { value: -9 }, uLit: { value: 1 }, uWork: { value: 0 }, uGrown: { value: 1e3 }, uAt: { value: v3() }, uStage: { value: v3() }, uField: { value: v3() },
+  const U = { ...studio.U, ...studio.wall, uFloor: { value: 0 }, uEdge: { value: -9 }, uLit: { value: 1 }, uWork: { value: 0 }, uGrown: { value: 1e3 }, uLayer: { value: 0.003 }, uAt: { value: v3() }, uStage: { value: v3() }, uField: { value: v3() },
     uSpot: { value: v3() }, uDim: { value: 5 }, uTop: { value: new THREE.Vector2(1e6, 1) }, uDisc: { value: new THREE.Vector4(0, 9, 0, 0.15) }, uDiscN: { value: new THREE.Vector3(0, 1, 0) } };
   const make = (stage, flip) => new THREE.ShaderMaterial({ uniforms: { ...U, uFlip: { value: flip } }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide,
-    defines: { TAPS: coarse ? 4 : 6, STAGE: stage ? '1.0' : '0.0', PLATE_R: PLATE.toFixed(4), GLASS_R: GLASS.toFixed(4), BACK_Z: BACK.toFixed(4), RAIL_X: RAIL.toFixed(4), LAYER: '0.0030', THREAD: '0.0034' } });
+    defines: { TAPS: coarse ? 4 : 6, STAGE: stage ? '1.0' : '0.0', PLATE_R: PLATE.toFixed(4), GLASS_R: GLASS.toFixed(4), BACK_Z: BACK.toFixed(4), RAIL_X: RAIL.toFixed(4), THREAD: '0.0034' } });
   const group = new THREE.Group(), under = new THREE.Group(), body = stillParts(), stage = stageParts(), still = [], moving = [];
   for (const [geo, list, s] of [[body, still, false], [stage, moving, true]]) for (const flip of [0, 1]) {
     const m = new THREE.Mesh(geo, make(s, flip)); m.frustumCulled = false; (flip ? under : group).add(m); list.push(m);
