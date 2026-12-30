@@ -68,11 +68,11 @@ html:not(.identity-fonts-ready) .dial { font-family: system-ui, -apple-system, s
   #hero .hero-sub { font-size: .96rem; max-width: 310px; min-height: 5.1em; line-height: 1.7; }
 }
 @media (max-height: 520px) and (min-width: 480px) {
-  #hero { padding: 106px 24px 64px; }
+  #hero { padding: 106px 24px calc(64px + var(--lip)); }
   #hero .hero-title { font-size: clamp(2.6rem, 6vw, 3.2rem); line-height: 1.35; }
   #hero .hero-role { font-size: 1.1rem; margin-bottom: 12px; }
   #hero .hero-sub { font-size: .92rem; }
-  #hero .scroll-hint { bottom: 20px; }
+  #hero .scroll-hint { bottom: calc(20px + var(--lip)); }
 }
 @media (prefers-reduced-motion: reduce) {
   .hero-particle-journey, .hero-particles, .hero-energy-darkness { display: none; }

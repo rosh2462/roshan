@@ -20,10 +20,14 @@
   --radius: 18px;
   --ease-fluid: cubic-bezier(0.22, 1, 0.36, 1);
   --container: 1080px;
+  /* How high a pinned stage is: the whole screen, as it is while a phone's or tablet's browser bar is
+     folded away, so its picture always reaches the bottom. While that bar shows, it covers the lowest
+     --lip of a stage: words and buttons keep clear of that. */
   --stage-h: 100vh;
+  --lip: 0px;
 }
 @supports (height: 100svh) {
-  :root { --stage-h: 100svh; }
+  :root { --stage-h: 100lvh; --lip: calc(100lvh - 100svh); }
 }
 
 * { box-sizing: border-box; }
@@ -190,7 +194,7 @@ p { margin: 0; }
   align-items: center;
   justify-content: center;
   text-align: center;
-  padding: 140px 24px 100px;
+  padding: 140px 24px calc(100px + var(--lip));
   overflow: hidden;
 }
 
@@ -379,7 +383,7 @@ p { margin: 0; }
 .scroll-hint {
   position: absolute;
   z-index: 3;
-  bottom: 44px;
+  bottom: calc(44px + var(--lip));
   left: 50%;
   transform: translateX(-50%);
   display: inline-flex;
@@ -1540,7 +1544,7 @@ html.has-soft-stop { scroll-snap-type: y mandatory; }
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 0;
+  bottom: var(--lip);
   margin: 0;
 }
 .toolkit-track {
@@ -1681,7 +1685,7 @@ html.has-soft-stop { scroll-snap-type: y mandatory; }
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 11.5%;
+  bottom: calc(11.5% + var(--lip));
   max-width: 820px;
   margin: 0 auto;
 }
@@ -1775,7 +1779,7 @@ html.has-soft-stop { scroll-snap-type: y mandatory; }
   position: absolute;
   z-index: 1;
   left: 50%;
-  bottom: 5%;
+  bottom: calc(5% + var(--lip));
   display: flex;
   gap: 8px;
   margin: 0;
@@ -2442,7 +2446,7 @@ a:focus-visible, button:focus-visible {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: clamp(28px, 6vh, 64px);
+  bottom: calc(clamp(28px, 6vh, 64px) + var(--lip));
   max-width: 720px;
   margin: 0 auto;
 }
@@ -2666,7 +2670,7 @@ a:focus-visible, button:focus-visible {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 18px;
+  bottom: calc(18px + var(--lip));
   margin: 0;
 }
 
@@ -2710,8 +2714,8 @@ a:focus-visible, button:focus-visible {
 
   .has-story .console-kicker { top: 10.5%; }
   .has-story .console-role { top: calc(10.5% + 26px); font-size: 1.5rem; }
-  .has-story .console-beats { bottom: 8.5%; height: 4.7rem; padding: 0 20px; }
-  .has-story .lab-steps { bottom: 4.5%; }
+  .has-story .console-beats { bottom: calc(8.5% + var(--lip)); height: 4.7rem; padding: 0 20px; }
+  .has-story .lab-steps { bottom: calc(4.5% + var(--lip)); }
   .lab-steps li { width: 34px; }
   .console-beat { font-size: 1.05rem; }
 
@@ -3049,7 +3053,7 @@ a:focus-visible, button:focus-visible {
 .now-card small { display: block; margin-top: .45em; font-size: .55em; font-weight: 500; letter-spacing: .01em; color: var(--accent); }
 
 /* one short line at a time, in the same place */
-.has-story .now-cards { position: absolute; left: 0; right: 0; bottom: clamp(36px, 10vh, 110px); padding: 0 20px; pointer-events: none; }
+.has-story .now-cards { position: absolute; left: 0; right: 0; bottom: calc(clamp(36px, 10vh, 110px) + var(--lip)); padding: 0 20px; pointer-events: none; }
 .has-story .now-card { position: absolute; left: 20px; right: 20px; bottom: 0; margin: 0; opacity: 0; text-wrap: balance;
   font-size: clamp(1.7rem, 3.2vw, 2.7rem); line-height: 1.15; letter-spacing: -.015em; text-shadow: 0 2px 22px rgba(5,5,7,.95); }
 .now-scene.is-failed ~ .now-hint { display: none; }
@@ -3063,7 +3067,7 @@ a:focus-visible, button:focus-visible {
 @keyframes nowPing { from { transform: scale(.7); opacity: 1; } to { transform: scale(1.5); opacity: 0; } }
 
 /* how to handle it: a small pill under the headset */
-.has-story .now-hint { display: flex; justify-content: center; position: absolute; left: 0; right: 0; bottom: clamp(30px, 8vh, 84px); margin: 0; opacity: 0; pointer-events: none; }
+.has-story .now-hint { display: flex; justify-content: center; position: absolute; left: 0; right: 0; bottom: calc(clamp(30px, 8vh, 84px) + var(--lip)); margin: 0; opacity: 0; pointer-events: none; }
 .now-hint > span { display: none; align-items: center; gap: 10px; padding: 10px 18px; border-radius: 999px; font-size: .86rem; font-weight: 500; color: var(--text);
   background: rgba(14,14,18,.55); border: 1px solid rgba(255,255,255,.1); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
 .now-hint__mouse { display: inline-flex !important; }
@@ -3083,7 +3087,7 @@ a:focus-visible, button:focus-visible {
   /* Phones keep this chapter pinned (it is handled by touch); it follows Education's ordinary flow. */
   .has-story .story--now { height: calc((10.5 + var(--reads, 0)) * var(--stage-h)); margin-top: 0; }
   .has-story .now-card { font-size: 1.6rem; }
-  .has-story .now-cards { bottom: max(40px, 7vh); }
+  .has-story .now-cards { bottom: calc(max(40px, 7vh) + var(--lip)); }
 }
 
 /* on a short screen the note goes under the words: at mid-height it printed over the slate */
@@ -3264,17 +3268,10 @@ a:focus-visible, button:focus-visible {
 
 /* A phone on its side: the lab's caption stood on the little bars under it. */
 @media (max-height: 600px) and (min-width: 721px) {
-  .has-story .console-beats { bottom: 15%; }
+  .has-story .console-beats { bottom: calc(15% + var(--lip)); }
   /* (and two headings ran over the whiteboard and the display) */
   #chapter-bosch .slate-dock { top: 40px; }
   .has-story .story--beyond .labspace::before { inset: 0; background: linear-gradient(to bottom, rgba(0, 0, 0, 0.8) 0, rgba(0, 0, 0, 0.72) 32%, transparent 56%, transparent 72%, #000); }
-}
-
-/* An iPhone's toolbar folds away while scrolling, and the screen grows below the stages, which stay
-   as they are: their pictures go over into the page's own dark there, instead of ending at an edge. */
-@media (hover: none) and (pointer: coarse) {
-  .bmw-drive::after, .chapter-zoom-bg::after { content: ''; position: absolute; inset: auto 0 0; height: 96px; z-index: 3; pointer-events: none; background: linear-gradient(to bottom, transparent, var(--bg)); }
-  .has-story .story--beyond .story-stage, .face-portrait { box-shadow: 0 120px 0 #000; }
 }
 
 /* On the narrowest phones (360 px) the address and its button ran 4 px past the screen. */
