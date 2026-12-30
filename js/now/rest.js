@@ -17,7 +17,7 @@
  */
 import * as THREE from 'three';
 import { STUDIO } from './studio.js';
-import { TAU, Q, flat, round } from './shapes.js';
+import { TAU, Q, round } from './shapes.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -236,7 +236,7 @@ export async function buildRest({ xr, renderer, pause, coarse, studio, through }
   const FINE = coarse ? 768 : 1024, depth = new THREE.DepthTexture(FINE, FINE, THREE.UnsignedIntType); depth.compareFunction = THREE.LessEqualCompare; depth.minFilter = depth.magFilter = THREE.LinearFilter;
   const keyRT = new THREE.WebGLRenderTarget(FINE, FINE, { depthTexture: depth, generateMipmaps: false });
   const headMat = new THREE.ShaderMaterial({ uniforms: { ...U, tMap: { value: src.map }, tOrm: { value: src.roughnessMap }, tNor: { value: src.normalMap }, uNor: { value: src.normalScale }, uOwn: { value: own }, tKey: { value: depth } }, vertexShader: HEAD_VERT, fragmentShader: HEAD, side: THREE.DoubleSide, defines: { EX: EYE[0].toFixed(5), EY: `(${EYE[1].toFixed(5)})`, LZ: LZ.toFixed(5) } });
-  const body = hold(new THREE.Mesh(geo, headMat), own);
+  hold(new THREE.Mesh(geo, headMat), own);
   const pane = xr.panes.children[0].material, glassy = new THREE.ShaderMaterial({ uniforms: { ...pane.uniforms, uScan: { value: -9 }, uLamp: { value: 0 }, uBoxes: { value: 1 } }, vertexShader: pane.vertexShader, fragmentShader: pane.fragmentShader, defines: pane.defines, side: pane.side });
   for (const m of xr.panes.children) { m.updateMatrixWorld(true); hold(new THREE.Mesh(m.geometry, glassy), m.matrixWorld); }
   await pause();
@@ -268,9 +268,9 @@ export async function buildRest({ xr, renderer, pause, coarse, studio, through }
   }
   const picture = new THREE.WebGLRenderTarget(coarse ? 704 : 896, coarse ? 704 : 896, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
   picture.texture.anisotropy = 4;
-  const ringMesh = hold(new THREE.Mesh(rings, new THREE.ShaderMaterial({ uniforms: { ...U, tPicture: { value: picture.texture } }, defines: { KEEP_: (0.42 / KEEP).toFixed(3) }, vertexShader: RING_VERT, fragmentShader: RING, side: THREE.DoubleSide })), one);
+  hold(new THREE.Mesh(rings, new THREE.ShaderMaterial({ uniforms: { ...U, tPicture: { value: picture.texture } }, defines: { KEEP_: (0.42 / KEEP).toFixed(3) }, vertexShader: RING_VERT, fragmentShader: RING, side: THREE.DoubleSide })), one);
   const glassU = { ...U, tPicture: { value: picture.texture }, uCam: { value: V(0, 0, 0) }, uLive: { value: 0 }, uSoft: { value: 0.2 }, uBend: { value: 0 } };
-  const lens = hold(new THREE.Mesh(glass, new THREE.ShaderMaterial({ uniforms: glassU, vertexShader: GLASS_VERT, fragmentShader: GLASS, side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor })), one);
+  hold(new THREE.Mesh(glass, new THREE.ShaderMaterial({ uniforms: glassU, vertexShader: GLASS_VERT, fragmentShader: GLASS, side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor })), one);
   // (while the picture in the first lens is the live one, nothing that is behind that lens may be drawn over it)
   const first = new THREE.BufferGeometry(); first.setAttribute('position', glass.attributes.position); first.setIndex([...glass.index.array.slice(0, glass.index.count / 2)]);
   const hole = hold(new THREE.Mesh(first, new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide })), new THREE.Matrix4().makeTranslation(0, 0, 0.0002)); hole.renderOrder = -10;
@@ -380,7 +380,7 @@ export async function buildRest({ xr, renderer, pause, coarse, studio, through }
 
   /* ---- a frame of it ---- */
   const S = { live: false, k: 1, x: 0, y: 0, u: 0 }, look = V(0, 0, 0), pose = new THREE.Matrix4(), turn = new THREE.Matrix4(), back = new THREE.Matrix4();
-  let stood = '', posed = '';
+  const posed = new THREE.Matrix4(), camWas = V(0, 0, 0); let fresh = true;
   function pose_(u) {
     const k = ramp(u, 0.44, 0.71), lean = Math.pow(k, 1.25), gap = 0.0397 * (1 - ramp(u, 0.40, 0.645));
     turn.makeRotationX(LEAN * lean); pose.makeTranslation(0, TABLE - lowest(lean) + gap, 0).multiply(turn);
@@ -423,10 +423,9 @@ export async function buildRest({ xr, renderer, pause, coarse, studio, through }
   const v4 = new THREE.Vector4(), V0 = V(0, TABLE + 0.05, 0);
   // what the picture needs drawn first: the shadows when the headset has moved, and its mirror image
   function before() {
-    const key = pose.elements.map((x) => x.toFixed(5)).join();
     renderer.setClearColor(0x000000, 0);
-    if (key !== posed) {
-      posed = key;
+    if (fresh || !posed.equals(pose)) {
+      fresh = false; posed.copy(pose);
       layMesh.matrix.multiplyMatrices(pose, own); keyMesh.matrix.copy(layMesh.matrix);
       renderer.setRenderTarget(laidRT); renderer.render(layScene, camera);
       renderer.setRenderTarget(keyRT); renderer.render(keyScene, keyCam);
@@ -437,12 +436,12 @@ export async function buildRest({ xr, renderer, pause, coarse, studio, through }
     mirrorCam.projectionMatrixInverse.copy(mirrorCam.projectionMatrix).invert(); mirrorCam.updateMatrixWorld();
     fitted();
     tableU.uMirrorM.value.multiplyMatrices(mirrorCam.projectionMatrix, mirrorCam.matrixWorldInverse); mirrorI.copy(tableU.uMirrorM.value).invert();
-    const was = [hole.visible, glassU.uLive.value, glassU.uCam.value.clone()]; table.visible = dark.visible = hole.visible = false; glassU.uLive.value = 0;
+    const holed = hole.visible, alive = glassU.uLive.value; camWas.copy(glassU.uCam.value); table.visible = dark.visible = hole.visible = false; glassU.uLive.value = 0;
     glassU.uCam.value.copy(mirrorCam.position).applyMatrix4(back);
     renderer.setRenderTarget(mirrorRT); renderer.render(scene, mirrorCam); renderer.setRenderTarget(highRT); renderer.render(highScene, mirrorCam);
-    table.visible = dark.visible = true; hole.visible = was[0]; glassU.uLive.value = was[1]; glassU.uCam.value.copy(was[2]);
+    table.visible = dark.visible = true; hole.visible = holed; glassU.uLive.value = alive; glassU.uCam.value.copy(camWas);
   }
   // what it holds on the graphics card, given back while the visitor is far away
-  function letGo() { posed = ''; for (const t of [picture, keyRT, laidRT, mirrorRT, highRT]) t.dispose(); }
-  return { scene, camera, share, place, letGo, update, light, before, picture, mirrorRT, laidRT, tableU, headMat, glassU, U, scenes: [scene, layScene, keyScene, highScene] };
+  function letGo() { fresh = true; for (const t of [picture, keyRT, laidRT, mirrorRT, highRT]) t.dispose(); }
+  return { scene, camera, share, place, letGo, update, light, before, picture, scenes: [scene, layScene, keyScene, highScene] };
 }

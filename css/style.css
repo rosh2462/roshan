@@ -3204,5 +3204,7 @@ html:not(.has-story) .story--now .moment > *, .has-story .story--now.is-plain .m
 
 /* On the narrowest phones (360 px) the address and its button ran 4 px past the screen. */
 @media (max-width: 374px) { .reach-mail .reach-address { font-size: 1rem; padding-left: 18px; padding-right: 12px; } .reach-mail .reach-copy { padding: 0 12px 0 12px; } }
-@media (max-width: 374px) { .has-story .story--contact .finale-footer { padding: 0 58px; } }
+@media (max-width: 480px) { /* (the credit stands clear of the dial, and under its label) */
+  .has-story .story--contact .finale-footer { bottom: calc(7px + var(--lip)); padding: 0 62px; font-size: 0.74rem; line-height: 1.38; text-wrap: balance; }
+}
 @media (max-width: 340px) { .finale { padding: 0 16px; } .reach-mail .reach-address { font-size: 0.94rem; padding-inline: 14px 10px; } .reach-mail .reach-copy { padding: 0 6px 0 10px; letter-spacing: 0.14em; } .reach-copy span { min-width: 5em; } .reach-more { font-size: 0.82rem; } .has-story .story--contact .reach-more { font-size: 0.8rem; } .reach-more li + li::before { margin: 0 6px; } }
