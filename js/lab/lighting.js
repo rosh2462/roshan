@@ -46,7 +46,7 @@ export function createLighting(scene, quality) {
   const lampWarm = lampB.color.clone();
   const cool = new THREE.Color(0xf3f6ff);
   const warm = new THREE.Color(0xffd3a0);
-  const red = new THREE.Color(0xff3a48);
+  const red = new THREE.Color(0xff2f62);
   const sky = hemi.color.clone(), ground = hemi.groundColor.clone();
   const skyRed = new THREE.Color(0xa8303c), groundRed = new THREE.Color(0x4a0c14);
   const hasShadowIntensity = 'intensity' in key.shadow;
@@ -79,7 +79,7 @@ export function createLighting(scene, quality) {
       lampB.position.copy(moved ? glowAt[0] : lampB0);
       lampB.color.copy(moved ? red : lampWarm);
       lampB.distance = moved ? 6 : 3.5;
-      lampB.intensity = moved ? 1.3 * up * glow : 5 * unity * (1 - lamps * 2);
+      lampB.intensity = moved ? 1.7 * up * glow : 5 * unity * (1 - lamps * 2);
     },
   };
 }

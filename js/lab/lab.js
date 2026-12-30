@@ -193,7 +193,7 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
   // Where the lamps are, and the glow of the monitors, for the Unity lighting.
   lighting.setPractical(desks.lampPositions[0], workstation.lampPosition);
   monitorAt.copy(workstation.target.center);
-  const glowAt = [new THREE.Vector3(0, -0.12, 0.42), new THREE.Vector3(0.3, 0.75, -4.1)].map((v) => v.add(monitorAt)); // just in front of its screen; at the back wall
+  const glowAt = [new THREE.Vector3(0, 0.02, 0.5), new THREE.Vector3(0.3, 0.75, -4.1)].map((v) => v.add(monitorAt)); // just in front of its screen; at the back wall
   const bulbs = [...desks.bulbs, workstation.bulb];
   // Post-processing (bloom on the lit parts, FXAA) on capable devices;
   // phones draw straight to the screen.

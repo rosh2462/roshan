@@ -95,7 +95,7 @@ export const CAMERA = {
 export const LEAVE = {
   over: 0.22,         // this much of the flight
   label: [0, 0.35],   // the label and the outline go first
-  lights: [0.1, 0.85], // the daylight, and with it the windows, the whiteboard, the other screens
-  lamps: [0.35, 1],
-  glow: [0.1, 1],     // the game's own red light on the desk and in the room
+  lamps: [0.05, 0.55], // the desk lamps
+  lights: [0.25, 0.95], // the daylight, and with it the windows, the whiteboard, the other screens
+  glow: [0.1, 0.9],   // the game's own red light on the desk and in the room
 };

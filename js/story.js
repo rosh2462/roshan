@@ -389,7 +389,7 @@
     }
 
     // ---- what a moment of the flight looks like
-    let drawn = NaN, words = NaN, lineOn = null, withHall = null, here = null, arrive = null;
+    let drawn = NaN, words = NaN, shaded = '', lineOn = null, withHall = null, here = null, arrive = null;
     const lit = cards.map(() => 0.75), over = cards.map(() => 0), told = [];
     function show(s) {
       pose.fly = clamp01(s / plan.fly);
@@ -442,11 +442,16 @@
       if (arrive && s === goal && reach) { arrive(); arrive = null; }
 
       // chapter 03's own words, and the shade under them, go as the camera leaves
-      const left = smooth(seg(s, 0, 0.42));
+      const left = smooth(seg(s, 0, 0.2));
       if (left !== words) {
         words = left;
         scene.classList.toggle('is-leaving', left > 0);
         scene.style.setProperty('--words', (1 - left).toFixed(3));
+      }
+      const shade = (1 - smooth(seg(s, 0, 0.5))).toFixed(3);
+      if (shade !== shaded) {
+        shaded = shade;
+        scene.style.setProperty('--shade', shade);
       }
 
       // the end: the page's own line takes over from the last picture, and holds until a sharp one is

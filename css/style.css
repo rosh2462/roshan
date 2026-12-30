@@ -1699,9 +1699,9 @@ html.has-soft-stop { scroll-snap-type: y mandatory; }
 }
 .has-story .console-beat { position: absolute; inset: 0; }
 .has-story :is(.console-kicker, .console-role, .console-beat, .lab-steps) { will-change: transform, opacity; }
-/* The camera leaves into the monitor (js/story.js, WALK): the words and the shade under them go. */
+/* The camera leaves into the monitor (js/story.js, WALK): the words go, then the shade under them. */
 .has-story .is-leaving :is(.console-kicker, .console-role, .console-beats, .lab-steps) { filter: opacity(var(--words)); }
-.has-story .is-leaving .lab-vignette { opacity: var(--words); }
+.has-story .is-leaving .lab-vignette { opacity: var(--shade); }
 /* The tools' own marks, beside the stage they belong to. */
 .beat-logo {
   width: 1.15em;
@@ -3251,13 +3251,14 @@ a:focus-visible, button:focus-visible {
     z-index: 1;
     pointer-events: none;
     background: linear-gradient(to bottom, transparent, #000);
-    opacity: var(--words, 1);
+    opacity: var(--shade, 1);
   }
 }
 
 /* A phone on its side: the lab's caption stood on the little bars under it. */
 @media (max-height: 600px) and (min-width: 721px) {
   .has-story .console-beats { bottom: calc(15% + var(--lip)); }
+  .has-story .console-role { font-size: 1.3rem; }   /* (clear of the clock on the wall) */
   /* (and two headings ran over the whiteboard and the display) */
   #chapter-bosch .slate-dock { top: 40px; }
   .has-story .story--beyond .labspace::before { inset: 0; background: linear-gradient(to bottom, rgba(0, 0, 0, 0.8) 0, rgba(0, 0, 0, 0.72) 32%, transparent 56%, transparent 72%, #000); }

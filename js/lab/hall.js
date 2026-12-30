@@ -78,6 +78,9 @@ const HALL = /* glsl */ `
   uniform sampler2D uNoise;
   uniform vec4 uBall;
   uniform mat3 uTurn;
+  uniform vec4 uWall;      // the curve the wall stands on: its middle (x, z), half its width, its depth
+  uniform vec3 uBend;      // how far along the wall an angle of that curve is
+  uniform vec2 uFoot;      // the lamps at its foot: how far out from the middle they are on; how bright
   const vec2 HALF = vec2(${PANEL.w / 2}, ${PANEL.h / 2});
   const float MID = ${(BASE + PANEL.h / 2).toFixed(4)};
   float outside(vec2 p, float x) { vec2 q = abs(p - vec2(x, MID)) - HALF; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0); }
@@ -100,6 +103,15 @@ const HALL = /* glsl */ `
       c += uCol[i] * max(-v.z / r, 0.0) * max(dot(n, v) / r, 0.0) * 0.1 / r2;
     }
     return c;
+  }
+  const float RIB = 0.062;
+  float along(float a) { float q = a * a; return a * (uBend.x + q * (uBend.y + q * uBend.z)); }
+  // one lamp at the foot of every rib, in the colours of the games beside it
+  vec3 footlight(float s, float y) {
+    s = (floor(s / RIB) + 0.5) * RIB;
+    float gone = uFoot.x - abs(s), on = smoothstep(0.0, 0.55, gone), first = exp(-pow((gone - 0.35) * 3.4, 2.0));
+    vec3 tint = mix(mix(vec3(0.95, 0.32, 0.27), vec3(1.0, 0.06, 0.15), smoothstep(-0.1, -1.4, s)), vec3(0.32, 0.19, 1.0), smoothstep(0.1, 1.4, s));
+    return tint * uFoot.y * (on + 0.9 * first) * (0.20 * exp(-y * 2.8) + 0.055 * exp(-y * 0.8));
   }
   // the ball, lit: the lamp above, the third game beside it, the dark floor below
   vec3 ballLight(vec3 p, vec3 n, vec3 view, float grain, float w) {
@@ -124,12 +136,12 @@ const WALL = {
     varying vec3 vP; varying vec3 vN; varying float vAlong;
     void main() {
       portal(vP + uShift);
-      float u = vAlong / 0.062, w = fwidth(u);
+      float u = vAlong / RIB, w = fwidth(u);
       float f = fract(u) * 2.0 - 1.0, clear = 1.0 - smoothstep(0.25, 0.8, w);
       vec3 n = normalize(vN), along = normalize(cross(vec3(0.0, 1.0, 0.0), n));
       float bend = f * 0.93;
       vec3 rib = normalize(n * sqrt(1.0 - bend * bend) + along * bend);
-      float groove = mix(0.72, pow(max(1.0 - f * f, 0.0), 0.42), clear);
+      float groove = mix(0.72, pow(max(1.0 - f * f, 0.0) + w * 0.9, 0.42), clear);
       vec3 nn = normalize(mix(n, rib, clear));
       float grain = texture2D(uNoise, vec2(vAlong * 3.1, vP.y * 0.35)).r;
       // (light from the backs of the panels reaches a rib from the side they are on)
@@ -143,6 +155,7 @@ const WALL = {
         c += uCol[i] * (exp(-d * 6.5) * 0.34 + exp(-d * 1.9) * 0.06 + exp(-up * 3.4) * 0.105) * facing * step(vP.z, 0.0);
       }
       c += front(vP, nn) * step(0.0, vP.z) * 2.0;
+      c += footlight(vAlong, vP.y) * (0.6 + 0.4 * max(dot(nn, n), 0.0));
       // the lamp above washes down it
       c += uWarm * (0.25 + 0.75 * max(dot(nn, normalize(vec3(0.35, 0.55, 0.75))), 0.0)) * 0.15 * exp(-pow((vP.y - 1.75) * 1.15, 2.0)) * exp(-pow(vP.x - uHome.x, 2.0) * 0.45 * uHome.y);
       c += uRed * (0.25 + 0.75 * max(nn.z, 0.0)) * (0.012 + 0.05 * exp(-pow(vP.x - uHome.x, 2.0) * 0.35 * uHome.y - vP.y * vP.y * 0.5));
@@ -164,18 +177,22 @@ const FLOOR = {
   fragment: /* glsl */ `
     uniform sampler2D uGames;
     uniform vec3 uLit;
+    uniform float uEdge;
+    uniform vec2 uEnd;   // the row's end (x), and how much of the line of light there is mirrored
     varying vec3 vP;
-    vec3 game(vec2 q, float blur) {   // the pictures, mirrored: at most two are near enough to count
+    const float SOFT[5] = float[5](0.055, 0.12, 0.15, 0.12, 0.055);
+    vec3 game(vec2 q, float blur) {   // the pictures, mirrored: softer up and down than across, as polished stone does it
       vec3 c = vec3(0.0);
+      float lod = max(blur - 0.35, 0.0), size = exp2(lod);
+      vec2 way = vec2(size * 0.6 / 2688.0, size * 1.1 / 1024.0);
       for (int i = 0; i < 3; i++) {
         vec2 u = (q - vec2(uX[i], MID)) / (2.0 * HALF) + 0.5;
-        if (abs(u.x - 0.5) > 0.72 || abs(u.y - 0.5) > 0.72) continue;
+        if (abs(u.x - 0.5) > 0.72 || abs(u.y - 0.5) > 0.72) continue;   // (at most two are near enough to count)
         vec2 at = vec2((float(i) + 0.5 + (u.x - 0.5) * ${(720 / 896).toFixed(5)}) / 3.0, 0.5 + (u.y - 0.5) * ${(900 / 1024).toFixed(5)});
-        vec2 far = vec2(0.0, 0.00075 * exp2(blur));
-        vec3 s = textureLod(uGames, at, blur).rgb * 0.34;
-        s += (textureLod(uGames, at + far, blur).rgb + textureLod(uGames, at - far, blur).rgb) * 0.23;
-        s += (textureLod(uGames, at + far * 2.0, blur).rgb + textureLod(uGames, at - far * 2.0, blur).rgb) * 0.10;
-        c += s * uLit[i];
+        for (int k = 0; k < 5; k++) {
+          vec2 to = at + vec2(0.0, (float(k) - 2.0) * way.y);
+          c += (textureLod(uGames, to - vec2(way.x, 0.0), lod).rgb + textureLod(uGames, to + vec2(way.x, 0.0), lod).rgb) * SOFT[k] * uLit[i];
+        }
       }
       return c;
     }
@@ -185,7 +202,7 @@ const FLOOR = {
       vec3 view = normalize(pf - uEye);
       float far = length(pf - uEye);
       vec4 n1 = texture2D(uNoise, vP.xz * 0.53), n2 = texture2D(uNoise, vP.xz * 2.3 + 0.37);
-      vec2 lean = ((n1.gb - 0.5) * 0.010 + (n2.gb - 0.5) * 0.006);
+      vec2 lean = ((n1.gb - 0.5) * 0.010 + (n2.gb - 0.5) * 0.006) / (1.0 + far * 0.45);
       vec3 n = normalize(vec3(lean.x, 1.0, lean.y));
       vec3 r = reflect(view, n);
       r.y = max(r.y, 0.002);
@@ -193,11 +210,17 @@ const FLOOR = {
       float mirror = 0.15 + 0.85 * pow(1.0 - facing, 5.0);
       mirror *= 0.86 + 0.28 * n1.r;
       vec3 c = vec3(0.0);
-      // the wall in it
-      float tw = (-0.95 - vP.z) / min(r.z, -0.05);
+      // the wall in it: its ribs, and the lamps at its foot
+      vec2 o = (vP.xz - uWall.xy) / uWall.zw, w = r.xz / uWall.zw;
+      float ww = dot(w, w), ow = dot(o, w), tw = (-ow + sqrt(max(ow * ow - ww * (dot(o, o) - 1.0), 0.0))) / ww;
+      vec2 hit = o + w * tw;
       vec3 pw = vP + r * tw;
-      vec3 wall = halo(vec3(pw.xy, -0.95)) * 0.22 + uWarm * 0.09 * exp(-pow((pw.y - 1.75) * 1.15, 2.0)) * exp(-pow(pw.x - uHome.x, 2.0) * 0.45 * uHome.y);
-      c += wall * mirror * (0.6 + 0.4 * smoothstep(0.0, 0.1, pw.y));
+      float s = along(atan(hit.x, -hit.y)), f = fract(s / RIB) * 2.0 - 1.0;
+      float fine = fwidth(s) / RIB, clear = (1.0 - smoothstep(0.25, 0.8, fine)) * exp(-tw * 0.35);
+      vec3 wall = (pw.z < 0.0 ? halo(vec3(pw.xy, pw.z)) * 0.22 : vec3(0.0)) + uWarm * 0.09 * exp(-pow((pw.y - 1.75) * 1.15, 2.0)) * exp(-pow(pw.x - uHome.x, 2.0) * 0.45 * uHome.y);
+      wall += footlight(s, pw.y) * 0.85;
+      wall *= mix(0.72, pow(max(1.0 - f * f, 0.0) + fine * 0.9, 0.42), clear) * smoothstep(0.55, 0.0, hit.y);
+      c += wall * mirror * (0.4 + 0.6 * smoothstep(0.0, 0.1, pw.y));
       if (r.z < -0.02 && vP.z > 0.0) {
         float t = -vP.z / r.z;
         vec3 q = vP + r * t;
@@ -205,6 +228,18 @@ const FLOOR = {
         float in3 = 0.0;
         for (int i = 0; i < 3; i++) in3 = max(in3, 1.0 - smoothstep(-0.006, 0.006 + t * 0.03, outside(q.xy, uX[i])));
         c = mix(c, vec3(0.0), in3) + game(q.xy, blur) * mirror * 1.15;
+      }
+      // the line of light at the row's end
+      if (uEnd.y > 0.0 && r.x < -0.005 && vP.x > uEnd.x) {
+        float t = (uEnd.x - vP.x) / r.x;
+        vec3 q = vP + r * t;
+        float side = abs(q.z + ${(PANEL.d / 2).toFixed(4)}), up = q.y - ${BASE.toFixed(3)}, wide = 0.0018 + t * 0.012 + fwidth(q.z) * 0.6;
+        float body = (1.0 - smoothstep(${(PANEL.d / 2).toFixed(4)} - wide, ${(PANEL.d / 2).toFixed(4)} + wide, side)) * smoothstep(-0.004, 0.004, up) * (1.0 - smoothstep(-0.05 * t, 0.05 * t + 0.002, up - ${PANEL.h.toFixed(3)}));
+        c = mix(c, vec3(1.0, 0.895, 0.716) * uEdge * (2.2 * 0.0018 / wide * exp(-pow(side / wide, 2.0)) + 0.05) * mirror * uEnd.y, body);
+      }
+      if (uEnd.y > 0.0) {   // (and its light on the stone)
+        vec2 to = vP.xz - vec2(uEnd.x, ${(-PANEL.d / 2).toFixed(4)});
+        c += vec3(1.0, 0.84, 0.63) * 0.011 * uEdge * uEnd.y * smoothstep(-0.02, 0.06, to.x) * exp(-length(to) * 2.6) * (0.7 + 0.6 * n2.r);
       }
       // the ball in it
       vec3 bc = uBall.xyz - vP;
@@ -217,7 +252,7 @@ const FLOOR = {
       // light that the stone itself takes
       vec3 stone = vec3(0.0085, 0.0080, 0.0085) * (0.7 + 0.6 * n2.r);
       c += stone * (front(vP, vec3(0.0, 1.0, 0.0)) * 9.0 + halo(vec3(vP.x, 0.0, 0.0)) * exp(-abs(vP.z) * 4.0) * 1.2 + uWarm * 0.7 * exp(-(pow(vP.x - uHome.x, 2.0) * uHome.y + vP.z * vP.z) * 0.25));
-      c += uRed * mirror * 0.05 * exp(-abs(vP.x - uHome.x) * 0.9);
+      c += uRed * (mirror * 0.05 * exp(-abs(vP.x - uHome.x) * 0.9) + 0.034 * (0.7 + 0.6 * n2.r) * exp(-length((vP - uEye + uShift).xz) * 0.8));
       c *= mix(1.0, smoothstep(0.1, 1.5, touch), step(touch, 1.5) * 0.85);
       c *= exp(-max(far - 3.0, 0.0) * 0.05);
       gl_FragColor = shown(c + veil(pf));
@@ -445,19 +480,19 @@ const geometry = (parts, index) => {
   return g;
 };
 
+const WALL_DEEP = 2.6;
 function wallGeometry(middle, wide) {
-  const pos = [], nor = [], along = [], index = [], N = 72, deep = 2.6, top = 7;
-  let s = 0, was = null;
+  const pos = [], nor = [], along = [], index = [], N = 72, deep = WALL_DEEP, top = 7;
+  // (how far along it an angle is: near enough, and the floor's shader can work it out too)
+  const c = [wide, (deep * deep / wide - wide) / 6, 0], length = (a) => { let l = 0; for (let k = 0; k < 200; k++) { const b = a * (k + 0.5) / 200; l += Math.hypot(wide * Math.cos(b), deep * Math.sin(b)) * a / 200; } return l; };
+  c[2] = (length(1.9) - 1.9 * (c[0] + c[1] * 1.9 * 1.9)) / 1.9 ** 5;
   for (let i = 0; i <= N; i++) {
-    const a = lerp(-2.0, 2.0, i / N), x = wide * Math.sin(a), z = -0.95 + deep * (1 - Math.cos(a));
-    if (was) s += Math.hypot(x - was[0], z - was[1]);
-    was = [x, z];
+    const a = lerp(-2.0, 2.0, i / N), q = a * a, s = a * (c[0] + q * (c[1] + q * c[2])), x = wide * Math.sin(a), z = -0.95 + deep * (1 - Math.cos(a));
     const n = new THREE.Vector3(-deep * Math.sin(a), 0, wide * Math.cos(a)).normalize();
     for (const y of [0, top]) { pos.push(middle + x, y, z); nor.push(n.x, 0, n.z); along.push(s); }
     if (i) { const k = i * 2; index.push(k - 2, k, k - 1, k - 1, k, k + 1); }
   }
-  // (the middle of a rib stands behind the middle of the row)
-  return geometry({ position: [pos, 3], normal: [nor, 3], aAlong: [along.map((v) => v - s / 2 + 0.031), 1] }, index);
+  return Object.assign(geometry({ position: [pos, 3], normal: [nor, 3], aAlong: [along, 1] }, index), { bend: c });
 }
 
 function gamesGeometry() {
@@ -579,7 +614,8 @@ export function createHall({ renderer, glass, coarse = false, pictures, games = 
     uNoise: { value: noiseTexture() }, uX: { value: new THREE.Vector3(-0.56, 0, 0.56) },
     uCol: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] }, uLit: { value: new THREE.Vector3(1, 1, 1) },
     uWarm: { value: new THREE.Vector3() }, uRed: { value: new THREE.Vector3() }, uEdge: { value: 0.6 }, uWords: { value: 1 }, 
-    uBall: { value: new THREE.Vector4(1, 0.05, 0.3, 0.05) }, uHome: { value: new THREE.Vector3(0, 1, 0) }, uTurn: { value: new THREE.Matrix3() }, uView: { value: new THREE.Vector2(1, 1) },
+    uBall: { value: new THREE.Vector4(1, 0.05, 0.3, 0.05) }, uHome: { value: new THREE.Vector3(0, 1, 0) }, uTurn: { value: new THREE.Matrix3() }, uWall: { value: new THREE.Vector4(0, 1.65, 3.2, 2.6) }, uBend: { value: new THREE.Vector3(3, 0, 0) },
+    uFoot: { value: new THREE.Vector2(0, 1) }, uEnd: { value: new THREE.Vector2(1, 0) }, uView: { value: new THREE.Vector2(1, 1) },
     uStage: { value: new THREE.Vector3(1, 1, 1) }, uLine: { value: 0 },
   };
   const material = ({ vertex, fragment }, lit = false, more = {}) => new THREE.ShaderMaterial({ uniforms, vertexShader: vertex, fragmentShader: COMMON + (lit ? HALL : '') + fragment, toneMapped: false, ...more });
@@ -637,7 +673,11 @@ export function createHall({ renderer, glass, coarse = false, pictures, games = 
     };
     uniforms.uX.value.set(...place.x);
     wall.geometry.dispose();
-    wall.geometry = wallGeometry(middle, Math.max(3.2, half + place.line + 1.3));
+    const wide = Math.max(3.2, half + place.line + 1.3);
+    wall.geometry = wallGeometry(middle, wide);
+    uniforms.uBend.value.set(...wall.geometry.bend);
+    uniforms.uWall.value.set(middle, WALL_DEEP - 0.95, wide, WALL_DEEP);
+    uniforms.uEnd.value.x = place.end;
     uniforms.uHome.value.set(middle, 1 / Math.max(1, half / 0.8) ** 2, 0);
     // the ball: beside the last game; on an upright screen, where there is no room beside it, nearer
     // to us (on a phone under the line of words that stands below the games)
@@ -661,7 +701,7 @@ export function createHall({ renderer, glass, coarse = false, pictures, games = 
     const x = lerp(place.middle, lerp(place.x[0], place.x[2], side / 2), place.one ? smooth(seg(fly, 0.62, 0.98)) : 0);
     cam.z = way.z(fly);
     cam.d = d;
-    cam.lean = smooth(seg(fly, 0, 0.2));
+    cam.lean = smooth(seg(fly, 0.02, 0.21));   // (the words go first)
     cam.near = lerp(0.5, 0.02, smooth(seg(fly, 0.05, 0.3)));
     // round the end of the row: the camera turns about a point that goes to the row's end
     const t = fold * fold * fold * (fold * (6 * fold - 15) + 10), a = t * Math.PI / 2;
@@ -719,6 +759,9 @@ export function createHall({ renderer, glass, coarse = false, pictures, games = 
     u.uRed.value.set(1.0, 0.03, 0.10).multiplyScalar((1 - smooth(seg(fly, 0.6, 0.98))) * 1.4);
     u.uWords.value = smooth(seg(fly, 0.72, 0.95)) * (1 - smooth(seg(fold, 0.02, 0.25)));
     u.uEdge.value = lerp(0.5, 1, smooth(seg(fold, 0.1, 0.6)));
+    u.uEnd.value.y = smooth(seg(fold, 0.1, 0.5)) * (1 - smooth(seg(fold, 0.78, 0.97)));
+    // (we are through the ring: the lamps along the wall come on, from the games outward)
+    u.uFoot.value.set(7 * seg(fly, 0.47, 0.86) ** 1.15, dark);
     u.uLine.value = smooth(seg(fold, 0.9, 1));
     last.visible = u.uLine.value > 0;
     scene.updateMatrixWorld();
