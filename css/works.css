@@ -64,6 +64,8 @@ html.is-player-open body { overflow: hidden; }
   background: var(--accent);
   animation: works-ping-dot 2.4s ease-out infinite;
 }
+.shelf-hint .shelf-ball { align-items: baseline; }   /* (the words in one line, not lifted by the little ball) */
+.shelf-hint .shelf-ball__ball { top: 3px; }
 @keyframes works-ping-dot {
   0% { box-shadow: 0 0 0 0 rgba(var(--accent-rgb), 0.55); }
   70%, 100% { box-shadow: 0 0 0 9px rgba(var(--accent-rgb), 0); }
