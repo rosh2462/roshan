@@ -73,7 +73,7 @@ float height(int k, vec2 q) { float s = dot(uBend[k].xy, q); return uFoil[k].x +
 vec2 slope(int k, vec2 q) { return uFoil[k].yz + uBend[k].xy * (2.0 * uBend[k].z * dot(uBend[k].xy, q)) + 2.0 * uBend[k].w * q; }
 float own(int k, vec2 q) { return smoothstep(0.0003, 0.0030, height(k, q)); }
 float ink(int k, vec4 s) { return k == 3 ? s.r : k == 2 ? s.g : k == 1 ? s.b : 0.22 + 0.66 * s.a; }
-vec3 metal(int k) { return k == 3 ? vec3(1.20, 0.68, 0.19) : k == 2 ? vec3(0.95, 0.47, 0.27) : k == 1 ? vec3(0.72, 0.30, 0.18) : vec3(0.17, 0.12, 0.30); }
+vec3 metal(int k) { return k == 3 ? vec3(1.22, 0.60, 0.13) : k == 2 ? vec3(0.95, 0.40, 0.20) : k == 1 ? vec3(0.74, 0.25, 0.13) : vec3(0.17, 0.12, 0.30); }
 float inside(vec2 q) { return min(RADIUS - length(q), length(q + vec2(0.0, RADIUS)) - NOTCH); }
 // from p along r (and the same in the world), past the foils over number k, to the lights: \`low\` is what lights the foils from below, \`shine\` how much of the lights is seen
 vec3 beyond(vec3 p, vec3 r, vec3 pw, vec3 rw, int k, float rough, vec2 gx, vec2 gy, float far, vec3 low, float shine) {
@@ -133,7 +133,7 @@ void main() {
     vec3 chip = textureGrad(tChip, g, gx, gy).rgb; tone = 0.25 + 1.5 * chip.r;
     tint = mix(vec3(0.21, 0.21, 0.25), vec3(0.19, 0.11, 0.36), smoothstep(0.35, 0.85, chip.b)) * mix(vec3(1.0), vec3(0.8, 0.95, 1.25), chip.g);
   }
-  c = seen * mix(tint, vec3(1.0), graze * 0.4) * tone + lit * tint * (uK == 0 ? 0.40 : 0.16) * tone;
+  c = seen * mix(tint, vec3(1.0), graze * 0.15) * tone + lit * tint * (uK == 0 ? 0.40 : 0.16) * tone;
   if (uK == 0) {
     vec3 tx = uTurn * vec3(1.0, 0.0, 0.0), ty = uTurn * vec3(0.0, 1.0, 0.0), wv = uTurn * v, wf = uTurn * n, pr = vec3(0.0);
     for (int i = 0; i < 2; i++) pr += rainbow(i, vP, wf, wv, tx, ty, 1.15) + rainbow(i, vP, wf, wv, ty, tx, 1.45);

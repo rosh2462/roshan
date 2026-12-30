@@ -141,7 +141,7 @@ export async function startNow({ canvas, stage, state, words, quest, hands: buil
      [c, what it looks at, how far round it stands and how high, how much must fit beside the words
       (half its width and height), how far that sticks out towards it, how far aside it is put (0: the
       middle of the picture, 1: beside or under the words), a lean, and what of this is another on a tall
-      screen: few words leave it more room] */
+      screen: few words leave it more room, and there the layers hang further apart] */
   const KEYS = [
     [0, [0, -0.004, 0], -0.47, 0.07, [0.112, 0.092], 0.10, 1, 0],
     [0.95, [0, -0.004, 0], -0.40, 0.08, [0.110, 0.090], 0.10, 1, 0],
@@ -155,10 +155,10 @@ export async function startNow({ canvas, stage, state, words, quest, hands: buil
     [3.72, [S.x, S.y - 0.005, S.z], 0.04, 0.14, [0.196, 0.150], 0.08, 1, 0, { put: 0.86 }],
     [4.10, [S.x, S.y - 0.005, S.z], 0.10, 0.20, [0.196, 0.140], 0.09, 1, 0, { put: 0.92 }],
     [4.40, [S.x, S.y + 0.030, S.z], 0.14, 0.42, [0.200, 0.130], 0.12, 1, 0],
-    [4.70, [S.x, S.y + 0.080, S.z], 0.02, 0.40, [0.200, 0.165], 0.13, 1, 0],
-    [4.98, [S.x, S.y + 0.112, S.z], -0.20, 0.20, [0.170, 0.160], 0.13, 1, 0],
-    [5.22, [S.x, S.y + 0.112, S.z], -0.34, 0.13, [0.168, 0.158], 0.13, 1, 0],
-    [5.52, [S.x, S.y + 0.070, S.z], -0.26, 0.29, [0.192, 0.150], 0.13, 1, 0],
+    [4.70, [S.x, S.y + 0.080, S.z], 0.02, 0.40, [0.200, 0.165], 0.13, 1, 0, { put: 0.76, up: 0.105 }],
+    [4.98, [S.x, S.y + 0.112, S.z], -0.20, 0.20, [0.170, 0.160], 0.13, 1, 0, { put: 0.76, up: 0.150 }],
+    [5.22, [S.x, S.y + 0.112, S.z], -0.34, 0.13, [0.168, 0.158], 0.13, 1, 0, { put: 0.76, up: 0.150 }],
+    [5.52, [S.x, S.y + 0.070, S.z], -0.26, 0.29, [0.192, 0.150], 0.13, 1, 0, { put: 0.76, up: 0.088 }],
     [5.80, [S.x, S.y + 0.010, S.z], -0.12, 0.38, [0.190, 0.130], 0.12, 1, 0],
     [END, [S.x, S.y - 0.004, S.z], -0.04, 0.36, null, 0, 0, 0],
   ];
@@ -170,8 +170,8 @@ export async function startNow({ canvas, stage, state, words, quest, hands: buil
     // the part of the picture the words leave free, and its middle
     // (on a tall screen under them, wherever they end there)
     const w = narrow ? 0.96 : 0.60, h = narrow ? clamp((1.93 - 2 * words.low()) / 2, 0.36, 0.60) : 0.88; putX = narrow ? 0 : 0.37; putY = narrow ? h - 0.96 : -0.01;
-    const keys = narrow ? KEYS.map((k) => { const o = k[8] || {}; return [...k.slice(0, 6), o.put ?? k[6], k[7]]; }) : KEYS;
-    gap = narrow ? 0.066 : 0.060;
+    const keys = narrow ? KEYS.map((k) => { const o = k[8] || {}; return [k[0], o.up ? [S.x, S.y + o.up, S.z] : k[1], ...k.slice(2, 6), o.put ?? k[6], k[7]]; }) : KEYS;
+    gap = narrow ? 0.080 : 0.060;
     const far = keys.map(([c, , , , fit, deep]) => (fit ? Math.max(fit[0] / (halfH * w), fit[1] / (halfV * h)) + deep
       // (at the end of the dive the chip reaches past every edge of the picture; at the end of all, the hands do)
       : c < 3 ? 0.455 * TILE / Math.max(halfV, halfH) : Math.max((narrow ? 0.152 : 0.176) / halfH, 0.112 / halfV) + 0.09));
@@ -208,13 +208,18 @@ export async function startNow({ canvas, stage, state, words, quest, hands: buil
   const CHIP = [HERO[0], [from(S, 0.35, 0.42, 1.0), s, 1.9, 0.9, 1.5], HERO[2]];
   // (in the hands: one long narrow one, whose light the wafer takes apart into its colours, a wide soft one overhead that it mirrors, one at the side)
   const HELD = [[from(S, -0.9, 1.0, 0.7), s, 0.12, 1.8, 6.0], [from(S, 0.3, 1.4, -0.5), s, 1.6, 0.7, 1.2], [from(S, 1.3, 0.2, 0.2), s, 0.3, 1.6, 2.2]];
+  // (as it is turned to lie flat: a band of light across it, and its colours beside that)
+  const TURNED = [[from(S, -0.60, 1.50, -1.00), s, 0.5, 1.4, 2.0], [from(S, -1.15, -0.10, 0.45), s, 0.6, 1.5, 2.0], [from(S, 1.1, 0.5, -0.55), s, 0.3, 1.5, 2.0]];
   // (the layers: a wide one low behind them, that each mirrors, and the ones above it are seen against; one at the left for their edges)
-  const LOW = [[from(S, -0.75, 0.95, -1.30), s, 3.0, 1.4, 1.7], [from(S, -1.15, -0.10, 0.45), s, 0.6, 1.5, 3.2], [from(S, 1.1, 0.5, -0.55), s, 0.3, 1.5, 3.0]];
-  const SWEPT = [[from(S, 0.75, 0.92, -1.30), s, 2.6, 1.4, 1.5], LOW[1], LOW[2]];   // (and it goes across, from one side to the other)
-  const HIGH = [[from(S, -0.60, 1.50, -1.00), s, 2.8, 1.6, 1.35], LOW[1], LOW[2]];   // (higher while the camera looks down on them)
+  const LOW = [[from(S, 0.20, 0.95, -1.30), s, 1.35, 1.2, 1.35], [from(S, -1.15, -0.10, 0.45), s, 0.6, 1.5, 3.2], [from(S, 1.1, 0.5, -0.55), s, 0.3, 1.5, 3.0]];
+  const SWEPT = [[from(S, 0.62, 0.92, -1.30), s, 1.2, 1.2, 1.4], LOW[1], LOW[2]];   // (and it goes across, from one side to the other)
+  const HIGH = [[from(S, -0.50, 1.50, -1.00), s, 1.9, 1.5, 1.4], LOW[1], LOW[2]];   // (higher while the camera looks down on them)
+  const DOWN = [[from(S, 0.62, 1.20, -1.20), s, 1.2, 1.4, 1.5], TURNED[1], TURNED[2]], WHOLE = [[from(S, 0.30, 1.50, -0.70), s, 0.5, 1.4, 2.2], TURNED[1], TURNED[2]];   // (as they come down, and as it is whole again)
+  // (while they change places they are dim, or the whole disc would be white with them)
+  const PASS = [[from(S, -0.75, 1.25, -0.15), s, 0.14, 1.7, 2.4], [from(S, -0.42, 0.65, 0.0), s, 1.1, 1.1, 0.2], [from(S, 1.2, 0.35, -0.17), s, 0.3, 1.55, 1.8]];
   const LIGHTS = [
     [0.90, SLATE], [1.20, SLATE], [1.42, [HERO[0], [from(S, 0.55, 0.35, 1.1), s, 0.5, 1.4, 2.2], HERO[2]]], [1.74, CHIP], [1.86, CHIP], [2.26, HERO], [2.62, HERO],
-    [3.20, HELD], [4.05, HELD], [4.40, HIGH], [4.70, HIGH], [4.96, LOW], [5.30, SWEPT], [5.62, HIGH], [5.98, HELD], [END, HELD],
+    [3.20, HELD], [4.02, HELD], [4.13, PASS], [4.24, TURNED], [4.36, TURNED], [4.62, HIGH], [4.72, HIGH], [4.96, LOW], [5.30, SWEPT], [5.50, DOWN], [5.62, DOWN], [5.76, WHOLE], [5.84, WHOLE], [5.96, PASS], [END, HELD],
   ];
   const TINTS = [[1, 0.95, 0.88], [1, 0.97, 0.93], [0.92, 0.96, 1]], la = V(0, 0, 0), lt = V(0, 0, 0);
   function placeLights(c, T, dt) {
