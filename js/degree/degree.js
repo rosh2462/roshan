@@ -282,7 +282,7 @@ export function startDegree({ canvas, state, pause = () => Promise.resolve(), on
     // (a device that can't keep up gets fewer pixels while the picture moves, and all of them when it stands)
     const now = performance.now(), took = now - last; last = now;
     if (took < 250) slow = Math.max(0, slow + (took > 27 ? 1 : -1));
-    if (slow > 12 && less > 0.7) { less -= 0.15; slow = 0; }
+    if (slow > 12 && less > (took > 40 ? 0.75 : 0.9)) { less -= 0.15; slow = 0; }   // (30 pictures a second may be the phone saving its battery)
     const dpr = Math.min(devicePixelRatio || 1, 2, Math.sqrt(MOST / (W * H))) * (still ? 1 : less);
     const w = Math.round(W * dpr), h = Math.round(H * dpr);
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
@@ -306,7 +306,7 @@ export function startDegree({ canvas, state, pause = () => Promise.resolve(), on
     return true;
   }
   function texture(i, t, name) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(picture.at(name), i); }
-  function release() { if (canvas.width > 1) canvas.width = canvas.height = 1; }
+  function release() { if (canvas.width > 1) canvas.width = canvas.height = 1; less = 1; slow = 0; }
 
   canvas.addEventListener('webglcontextlost', (event) => { event.preventDefault(); picture = wall = null; if (!disposed) onLost?.(); });
   canvas.addEventListener('webglcontextrestored', () => { if (disposed) return; none = gl.createVertexArray(); fit().then(() => right() && onFound?.()); });
