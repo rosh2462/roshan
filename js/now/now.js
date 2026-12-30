@@ -16,7 +16,7 @@ import * as THREE from 'three';
 import { createNowPost } from './post.js';
 import { compileInTurn, cardDone } from '../lab/compile.js';
 import { buildXray } from './xray.js';
-import { makeStudio } from './studio.js';
+import { WALL, makeStudio } from './studio.js';
 import { buildWafer, R, THICK, TILE, FIELD, ROW } from './wafer.js';
 import { buildMachine, FLOOR, LENS, GLASS, LOAD } from './machine.js';
 
@@ -86,12 +86,11 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   // (what is mirrored in the floor first, then the floor's own shine over it, then what stands on it)
   machine.under.renderOrder = -3; wafer.under.renderOrder = -2; machine.ground.renderOrder = -1;
   scene.add(machine.under, wafer.under, machine.ground, machine.group, wafer.group);
-  // the wall far behind it all, with a breath of light on it: what is black stands out against it
-  const wall = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-    uniforms: { uMid: { value: new THREE.Vector4(0, 0, 1, 1) }, uWall: { value: 0 } }, depthTest: false, depthWrite: false,
-    vertexShader: 'varying vec2 vQ; void main() { vQ = position.xy; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-    fragmentShader: 'uniform vec4 uMid; uniform float uWall; varying vec2 vQ; void main() { vec2 d = (vQ - uMid.xy) * uMid.zw; gl_FragColor = vec4(vec3(0.0160, 0.0172, 0.0205) * uWall * exp(-dot(d, d)), 1.0); }',
-  }));
+  // (what is under the floor is behind all that stands on it, whatever its depth says: a wall seen edge-on
+  // has none to speak of, and sparks of it came through)
+  machine.ground.onBeforeRender = () => renderer.clearDepth();
+  const wall = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: studio.wall, depthTest: false, depthWrite: false,
+    vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: `${WALL} void main() { gl_FragColor = vec4(wall(), 1.0); }` }));
   const first = new THREE.Group(); first.renderOrder = -10; first.add(wall); wall.frustumCulled = false; scene.add(first);
   mark('machine'); await pause();
 
@@ -194,7 +193,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     camera.position.set(look.x + Math.sin(az) * Math.cos(el) * d, look.y + Math.sin(el) * d, look.z + Math.cos(az) * Math.cos(el) * d);
     camera.up.set(0, 1, 0); camera.lookAt(look); camera.rotateZ(path.lean(c));
     const x = putX * path.put(c), y = putY * path.put(c), wide = Math.min(1, VW / VH);
-    aim(x, y); wall.material.uniforms.uMid.value.set(x, y + 0.12, 1.15 * Math.max(1, wide), 1.0 / Math.max(0.62, wide));
+    aim(x, y); studio.wall.uMid.value.set(x, y + 0.12, 1.15 * Math.max(1, wide), 1.0 / Math.max(0.62, wide));
   }
   // moves the middle of the picture aside, as a view camera's sliding back does: nothing in it leans
   function aim(x, y) {
@@ -207,22 +206,18 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
      Three soft boxes: [c, for each: where it hangs, what it looks at, how wide and high, how bright].
      Between two keys they glide. Colours stay: the first warm, the second nearly white, the third cool. */
   const from = (p, x, y, z) => [p.x + x, p.y + y, p.z + z], s = [S.x, S.y, S.z], h = [HANG.x, HANG.y, HANG.z], l = [LAND.x, LAND.y, LAND.z], m = [M.x, M.y + 0.12, M.z], q = from(M, 0, 0, LOAD);
+  // (the headset's: a tall one to its right, where the lamp went; one behind its left that draws its edge; a long one over its brow)
+  const SLATE = [[from(S, -1.05, 0.40, -0.30), s, 0.45, 1.5, 5.0], [from(S, 0.90, 0.45, 0.80), s, 0.75, 1.5, 3.6], [from(S, 0.0, 1.0, 0.10), s, 1.5, 0.45, 2.8]];
+  // (so near the chip the lights stand large and close round the camera, so it is full of colour from edge to edge)
   const HERO = [[from(S, -1.0, 0.9, 0.2), s, 0.4, 1.8, 2.2], [from(S, 0.9, 0.9, 0.9), s, 1.6, 0.12, 2.0], [from(S, 1.3, 0.2, -0.3), s, 0.2, 1.4, 2.0]];
+  const CHIP = [HERO[0], [from(S, 0.35, 0.42, 1.0), s, 1.9, 0.9, 1.5], HERO[2]];
+  const BROKEN = [[from(LAND, -1.0, 0.9, 0.2), l, 0.4, 1.8, 2.2], [from(LAND, 0.9, 0.9, 0.9), l, 1.6, 0.12, 2.0], [from(LAND, 1.3, 0.2, -0.3), l, 0.2, 1.4, 2.0]];
+  const AGAIN = [[from(HANG, -1.0, 0.8, 0.35), h, 0.4, 1.8, 2.2], [from(HANG, 0.9, 0.9, 0.9), h, 1.6, 0.12, 2.0], [from(HANG, 1.3, 0.2, -0.3), h, 0.2, 1.4, 2.0]];
+  const PLATE = [[from(M, 0.1, 1.3, LOAD - 0.9), q, 1.7, 0.7, 2.7], [from(M, -1.1, 0.3, LOAD + 0.75), q, 0.4, 2.2, 3.0], [from(M, 1.1, 0.3, LOAD - 0.35), q, 0.3, 2.2, 3.6]];
+  const WORKING = [[from(M, 0.1, 1.3, -0.9), m, 1.7, 0.7, 3.3], [from(M, -1.1, 0.2, 0.75), m, 0.4, 2.4, 3.0], [from(M, 1.1, 0.2, -0.35), m, 0.3, 2.4, 4.0]];
   const LIGHTS = [
-    // (a tall one to the right of the headset, where the lamp went; one behind its left that draws its edge; a long one over its brow)
-    [0.90, [[from(S, -1.05, 0.40, -0.30), s, 0.45, 1.5, 5.0], [from(S, 0.90, 0.45, 0.80), s, 0.75, 1.5, 3.6], [from(S, 0.0, 1.0, 0.10), s, 1.5, 0.45, 2.8]]],
-    [1.42, [HERO[0], [from(S, 0.55, 0.35, 1.1), s, 0.5, 1.4, 2.2], HERO[2]]],
-    // (so near the chip the lights stand large and close round the camera, so it is full of colour from edge to edge)
-    [1.74, [HERO[0], [from(S, 0.35, 0.42, 1.0), s, 1.9, 0.9, 1.5], HERO[2]]], [1.86, [HERO[0], [from(S, 0.35, 0.42, 1.0), s, 1.9, 0.9, 1.5], HERO[2]]],
-    [2.26, HERO], [2.62, HERO],
-    [2.90, [[from(LAND, -1.0, 0.9, 0.2), l, 0.4, 1.8, 2.2], [from(LAND, 0.9, 0.9, 0.9), l, 1.6, 0.12, 2.0], [from(LAND, 1.3, 0.2, -0.3), l, 0.2, 1.4, 2.0]]],
-    [3.36, [[from(LAND, -1.0, 0.9, 0.2), l, 0.4, 1.8, 2.2], [from(LAND, 0.9, 0.9, 0.9), l, 1.6, 0.12, 2.0], [from(LAND, 1.3, 0.2, -0.3), l, 0.2, 1.4, 2.0]]],
-    [3.80, [[from(HANG, -1.0, 0.8, 0.35), h, 0.4, 1.8, 2.2], [from(HANG, 0.9, 0.9, 0.9), h, 1.6, 0.12, 2.0], [from(HANG, 1.3, 0.2, -0.3), h, 0.2, 1.4, 2.0]]],
-    [4.08, [[from(HANG, -1.0, 0.8, 0.35), h, 0.4, 1.8, 2.2], [from(HANG, 0.9, 0.9, 0.9), h, 1.6, 0.12, 2.0], [from(HANG, 1.3, 0.2, -0.3), h, 0.2, 1.4, 2.0]]],
-    [4.52, [[from(M, 0.1, 1.3, LOAD - 0.9), q, 1.7, 0.7, 2.7], [from(M, -1.1, 0.3, LOAD + 0.75), q, 0.4, 2.2, 3.0], [from(M, 1.1, 0.3, LOAD - 0.35), q, 0.3, 2.2, 3.6]]],
-    [4.98, [[from(M, 0.1, 1.3, LOAD - 0.9), q, 1.7, 0.7, 2.7], [from(M, -1.1, 0.3, LOAD + 0.75), q, 0.4, 2.2, 3.0], [from(M, 1.1, 0.3, LOAD - 0.35), q, 0.3, 2.2, 3.6]]],
-    [5.36, [[from(M, 0.1, 1.3, -0.9), m, 1.7, 0.7, 3.3], [from(M, -1.1, 0.2, 0.75), m, 0.4, 2.4, 3.0], [from(M, 1.1, 0.2, -0.35), m, 0.3, 2.4, 4.0]]],
-    [END, [[from(M, 0.1, 1.3, -0.9), m, 1.7, 0.7, 3.3], [from(M, -1.1, 0.2, 0.75), m, 0.4, 2.4, 3.0], [from(M, 1.1, 0.2, -0.35), m, 0.3, 2.4, 4.0]]],
+    [0.90, SLATE], [1.20, SLATE], [1.42, [HERO[0], [from(S, 0.55, 0.35, 1.1), s, 0.5, 1.4, 2.2], HERO[2]]], [1.74, CHIP], [1.86, CHIP], [2.26, HERO], [2.62, HERO],
+    [2.90, BROKEN], [3.36, BROKEN], [3.80, AGAIN], [4.08, AGAIN], [4.52, PLATE], [4.98, PLATE], [5.36, WORKING], [END, WORKING],
   ];
   const TINTS = [[1, 0.95, 0.88], [1, 0.97, 0.93], [0.92, 0.96, 1]], la = V(0, 0, 0), lt = V(0, 0, 0);
   /* Where the visitor points: a finger while it is down (it is, to scroll), or the mouse. The lights
@@ -293,7 +288,10 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
       if (inside) xr.update(ramp(p, 0.94, 1.22), 1 - ramp(p, DIVE[0] + 0.02, DIVE[0] + 0.17), ramp(c, 0.18, 0.48), lamp);
     }
     wafer.group.visible = on > 0 && (!inside || !xr);
-    wafer.U.uLit.value = wake; wall.material.uniforms.uWall.value = on * ramp(c, 0.10, 0.60);
+    wafer.U.uLit.value = wake;
+    // (as it turns to lie down it would mirror each light over half its face: less of them then, so its colours stay)
+    wafer.U.uGloss.value = 1 - 0.66 * ramp(p, 4.08, 4.17) * (1 - ramp(p, 4.40, 4.52));
+    studio.wall.uWall.value = on * ramp(c, 0.10, 0.60);
     const low = p > FALL[0] - 0.1, stood = p > OVER[0] - 0.02;
     wafer.under.visible = low && p < OVER[1];
     machine.ground.visible = low; machine.groundU.uPool.value = ramp(p, FALL[0] - 0.1, FALL[1]) * lerp(1.5, 1, ramp(p, RISE[0], OVER[1]));
@@ -302,7 +300,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     if (!stood) machine.groundU.uFoot.value.set(LAND.x, LAND.z, 0, 0);
     if (stood) {
       const v = machine.U; v.uLit.value = ramp(p, OVER[0], 4.46);
-      v.uDisc.value.set(at.x, at.y, at.z, p > 4.44 ? R : 0.0001);
+      v.uDisc.value.set(at.x, at.y, at.z, Math.max(0.0001, R * ramp(p, 4.16, 4.36)));   // (its shadow on the plate grows with the light)
       v.uSpot.value.set(M.x + stageX * 0.6, M.y + 0.05, M.z + stageZ * 0.8); v.uDim.value = lerp(11, 3.2, ramp(p, GLIDE[0], EDGE[1]));
       // (on a tall screen the tower goes up behind the words: its light ends under them until they have gone)
       if (VW < VH) { const px = renderer.domElement.height; v.uTop.value.set(px * lerp(1 - path.low, 1.25, ramp(p, 5.02, 5.24)), 1 / (0.16 * px)); } else v.uTop.value.set(1e6, 1);
@@ -349,7 +347,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     const sizeKey = `${w}x${h}@${d}`;
     if (sizeKey === sized) return;
     sized = sizeKey; drawn = -1;
-    renderer.setDrawingBufferSize(w, h, d); post.setSize(w, h, d);
+    renderer.setDrawingBufferSize(w, h, d); post.setSize(w, h, d); studio.wall.uPx.value.set(renderer.domElement.width, renderer.domElement.height);
   }
   function letGo() {
     if (state.visible || state.soon || parked) return;

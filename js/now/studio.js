@@ -19,9 +19,10 @@ export function makeStudio() {
     bA: { value: list() }, bB: { value: list() }, bR: { value: V(0, 0, 0) },
     uRoom: { value: 1 },
   };
+  const wall = { uMid: { value: new THREE.Vector4(0, 0, 1, 1) }, uWall: { value: 0 }, uPx: { value: new THREE.Vector2(1, 1) } };
   const x = V(0, 0, 0), y = V(0, 0, 0), up = V(0, 1, 0), alt = V(0, 0, 1);
   return {
-    U,
+    U, wall,
     // light number i, at `at`, looking at `to`, w by h, turned by `roll`
     set(i, at, to, w, h, color, power, roll = 0) {
       const n = U.lC.value[i].copy(at), d = x.copy(to).sub(n).normalize();
@@ -37,6 +38,11 @@ export function makeStudio() {
   };
 }
 
+// the wall far behind it all, with a breath of light on it: what is black stands out against it
+export const WALL = /* glsl */ `
+uniform vec4 uMid; uniform float uWall; uniform vec2 uPx;
+vec3 wall() { vec2 d = (gl_FragCoord.xy / uPx * 2.0 - 1.0 - uMid.xy) * uMid.zw; return vec3(0.0160, 0.0172, 0.0205) * uWall * exp(-dot(d, d)); }
+`;
 export const STUDIO = /* glsl */ `
 uniform vec3 lC[3], lU[3], lV[3], lE[3], bA[3], bB[3], bR;
 uniform float uRoom;

@@ -227,7 +227,7 @@ void main() {
 const FRAG = /* glsl */ `
 #define ORDERS 2
 ${STUDIO}
-uniform sampler2D tChip; uniform float uFloor, uFlip, uFlat, uBow, uPrism, uLit, uWork, uStep; uniform vec2 uOff, uFrom; uniform vec3 uLens;   // (uLens: the last glass over it, its height and its half-width)
+uniform sampler2D tChip; uniform float uFloor, uFlip, uFlat, uBow, uPrism, uLit, uGloss, uWork, uStep; uniform vec2 uOff, uFrom; uniform vec3 uLens;   // (uLens: the last glass over it, its height and its half-width)
 uniform vec2 uAxis; uniform float uStay;
 const vec3 PRINT = vec3(0.88, 0.84, 1.0);
 varying vec3 vP, vN, vT; varying vec3 vH;
@@ -272,7 +272,7 @@ void main() {
     float tone = mix(0.62, chip.r, rim);
     vec3 film = 0.5 + 0.5 * cos(6.2832 * (chip.g * 1.7 * (0.75 + 0.25 * cosv) + vec3(0.02, 0.36, 0.70)));
     vec3 tint = mix(vec3(1.0), 0.55 + 0.75 * film, 0.62 * rim);
-    vec3 seen = mirrored(vP, r, vec2(0.03));
+    vec3 seen = mirrored(vP, r, vec2(0.03)) * uGloss;
     if (uLens.z > 0.0) {
       seen *= 1.0 - 0.96 * barred(vP, r, 0.03);
       // (the lens' last glass, full of light, is mirrored round the chip it prints)
@@ -310,13 +310,13 @@ void main() {
     if (kind == 3) c = min(c + 0.02, vec3(0.30));
     c *= uLit;
   }
-  if (uFlip > 0.5) c *= 0.34 * exp(-(vP.y - uFloor) * 7.0);
+  if (uFlip > 0.5) c *= 0.34 * exp(-max(0.0, vP.y - uFloor) * 7.0);
   gl_FragColor = vec4(c, 1.0);
 }`;
 
 export async function buildWafer({ studio, coarse, pause, hit, off }) {
   const chip = await paintChip(coarse ? 1024 : 2048, pause);
-  const U = { ...studio.U, tChip: { value: chip }, uFloor: { value: -9 }, uFlat: { value: 0 }, uBow: { value: 0.035 }, uPrism: { value: 1.12 }, uLit: { value: 1 },
+  const U = { ...studio.U, tChip: { value: chip }, uFloor: { value: -9 }, uFlat: { value: 0 }, uBow: { value: 0.035 }, uPrism: { value: 1.12 }, uLit: { value: 1 }, uGloss: { value: 1 },
     uOff: { value: off }, uBreak: { value: 0 }, uHit: { value: new THREE.Vector2(Math.cos(hit) * R, Math.sin(hit) * R) }, 
     // the machine at work on it: how bright, which chip it is at, where the row begins, how much of the last ones still glows
     uWork: { value: 0 }, uStep: { value: -1 }, uFrom: { value: new THREE.Vector2() }, uStay: { value: 1 }, uAxis: { value: new THREE.Vector2() }, uLens: { value: new THREE.Vector3() } };

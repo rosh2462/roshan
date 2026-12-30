@@ -1,8 +1,8 @@
 /* The machine the wafer is put on in chapter 06: a photolithography machine, in its idea and not after
  * any maker's. On a block of polished granite a stage glides, with the turned steel plate that holds the
- * wafer. Over it stands one tall lens; above the lens lies the mask, a small clear plate with a chip's
- * pattern on it, and above that the lamp. Light falls through mask and lens and prints one chip on the
- * wafer; the stage steps on, and it prints the next (js/now/wafer.js draws that light on the wafer).
+ * wafer. Over it stands one tall lens; above the lens lies the mask, a small clear plate with the chips'
+ * pattern on it, and above that the lamp. Light falls through mask and lens and prints a few chips on the
+ * wafer; the stage steps on, and it prints the next few (js/now/wafer.js draws that light on the wafer).
  *
  * An edge of light goes across it (uEdge). On one side of it the thing is a grey 3D print, with the
  * layers it was printed in; on the other it is the real one: what you touch, and what you see in the
@@ -11,7 +11,7 @@
  * Measured from where the light meets the wafer. FLOOR: how far under that it stands.
  */
 import * as THREE from 'three';
-import { STUDIO } from './studio.js';
+import { STUDIO, WALL } from './studio.js';
 import { FIELD } from './wafer.js';
 import { Q, TAU, flat, round, wall, over, below, shapes } from './shapes.js';
 
@@ -83,6 +83,7 @@ float edge(vec3 q) { return q.x + 0.13 * q.y + 0.10 * q.z - uEdge; }
 `;
 const FRAG = /* glsl */ `
 ${HEAD}
+${WALL}
 uniform vec4 uDisc; uniform vec3 uDiscN, uSpot; uniform float uDim; uniform vec2 uTop;   // (uTop: how high up the screen its tower is lit, and how soon that goes)
 // how much of a look the wafer covers (o, d; the look opens by k)
 float wafer(vec3 o, vec3 d, float k) {
@@ -190,12 +191,14 @@ void main() {
   }
   c = mix(p, c, real) * shade;
   // it stands in a pool of light, round where the wafer is; the rest of it goes off into the dark
-  c *= mix(0.10, 1.0, exp(-dot(vP - uSpot, vP - uSpot) * uDim)); if (!low) { float k = clamp((uTop.x - gl_FragCoord.y) * uTop.y, 0.0, 1.0); c *= k * k * (3.0 - 2.0 * k); }
+  c *= mix(0.10, 1.0, exp(-dot(vP - uSpot, vP - uSpot) * uDim));
   // where one gives way to the other: an edge as of a cut, which catches the light
   float px = fwidth(s_), lip = smoothstep(0.0011 + px, 0.0, abs(s_ - 0.0008)), under = exp(-max(0.0, -s_) / 0.006) * step(s_, 0.0);
   c *= 1.0 - 0.45 * under; c += vec3(1.0, 0.93, 0.82) * lip * 0.34 * (0.25 + 0.75 * shade);
-  c *= uLit;
-  if (uFlip > 0.5) c *= 0.26 * exp(-(vP.y - uFloor) * 9.0);
+  // (where it is not lit it is no black shape before the wall either: it isn't there yet)
+  float there = uLit; if (!low) { float k = clamp((uTop.x - gl_FragCoord.y) * uTop.y, 0.0, 1.0); there *= k * k * (3.0 - 2.0 * k); }
+  if (uFlip > 0.5) c *= there * 0.26 * exp(-max(0.0, vP.y - uFloor) * 9.0);
+  else c = mix(wall(), c, there);
   gl_FragColor = vec4(c, 1.0);
 }`;
 /* The mask: a clear plate, so it adds its shine and its pattern to what is seen through it. The pattern
@@ -231,7 +234,7 @@ void main() {
 
 export function buildMachine({ studio, coarse, chip }) {
   const v3 = () => new THREE.Vector3();
-  const U = { ...studio.U, uFloor: { value: 0 }, uEdge: { value: -9 }, uLit: { value: 1 }, uWork: { value: 0 }, uAt: { value: v3() }, uStage: { value: v3() }, uField: { value: v3() },
+  const U = { ...studio.U, ...studio.wall, uFloor: { value: 0 }, uEdge: { value: -9 }, uLit: { value: 1 }, uWork: { value: 0 }, uAt: { value: v3() }, uStage: { value: v3() }, uField: { value: v3() },
     uSpot: { value: v3() }, uDim: { value: 5 }, uTop: { value: new THREE.Vector2(1e6, 1) }, uDisc: { value: new THREE.Vector4(0, 9, 0, 0.15) }, uDiscN: { value: new THREE.Vector3(0, 1, 0) } };
   const make = (stage, flip) => new THREE.ShaderMaterial({ uniforms: { ...U, uFlip: { value: flip } }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide,
     defines: { TAPS: coarse ? 4 : 6, STAGE: stage ? '1.0' : '0.0', PLATE_R: PLATE.toFixed(4), GLASS_R: GLASS.toFixed(4), BACK_Z: BACK.toFixed(4) } });
