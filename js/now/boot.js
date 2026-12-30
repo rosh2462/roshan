@@ -31,7 +31,7 @@
        tenth less, css/style.css). It follows the scroll as js/bmw/drive.js does, like a camera on a
        spring: a jerky or hard scroll still reads as one smooth move, and a still page is still. After a
        jump (the dial, a link) it is simply there. */
-    const END = 6.1, W = 15;
+    const END = 6.3, W = 15;
     let c = null, pace = 0;
     /* Then chapter 07's way out of the headset (js/now/rest.js): u, how far through it, 0..1. It begins
        once this chapter has come to its last picture, and on the way back this chapter waits for it.
