@@ -11,7 +11,7 @@ import * as THREE from 'three';
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const smooth = (t) => t * t * (3 - 2 * t);
 
-export const JOINT = [-0.0195, 0.0855];   // where the strap turns: how high, how far forward
+const JOINT = [-0.0195, 0.0855];   // where the strap turns: how high, how far forward
 /* How much of that turn a corner takes: the strap and its buckles all of it, the band over the head
    from nothing where it is held to all of it behind, the rest of the headset none.
    (x, y, z in metres from the headset's middle; u, v: its place on the model's picture) */

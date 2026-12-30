@@ -2,7 +2,8 @@
  *
  *   chapter 06's last picture, the machine at work, is what the headset shows: a soft dark rim closes in
  *   round it, and it is a picture in a lens; the camera backs out of it, a second lens comes up beside
- *   the first, and it goes round to the front while the headset is put down on a table
+ *   the first, and it goes round to the front while the headset is put down on a table, flat on its
+ *   underside, and its strap sinks on to the wood behind it (js/now/headset.js)
  *
  * All of it is worked out from one number, u: how far the visitor is through it (0..1, `exit` in
  * js/now/boot.js). At 0 the picture is chapter 06's own, to the pixel.
@@ -48,15 +49,15 @@ vec3 eyes(vec3 p, vec3 n) {
   return uGlow * s * 0.0055;
 }
 // the room it stands in, out of focus: dark, the lamp's warmth on the wall behind, and a window with the last of the day in it
-uniform vec3 uWarm; uniform float uRoomLit;
+uniform vec3 uWarm;
 float bar1(float x, float w, float soft) { return smoothstep(w + soft, w - soft, abs(x)); }
 vec3 around(vec3 d) {
   float k = max(0.0, dot(normalize(vec3(d.x, d.y * 1.5 - 0.06, d.z)), uWarm)); k *= k * k;
-  vec3 c = vec3(0.0110, 0.0096, 0.0090) + vec3(0.115, 0.066, 0.036) * k * k * (0.4 + 0.6 * k);
+  vec3 c = vec3(0.0110, 0.0096, 0.0090) + vec3(0.092, 0.053, 0.029) * k * k * (0.35 + 0.65 * k);
   vec2 q = vec2(d.z, d.y) / max(0.05, -d.x) - vec2(0.78, 0.46);
   float pane = bar1(q.x, 0.34, 0.09) * bar1(q.y, 0.40, 0.09) * (1.0 - 0.75 * bar1(q.x, 0.0, 0.09)) * (1.0 - 0.75 * bar1(q.y - 0.06, 0.0, 0.09)) * smoothstep(0.05, 0.30, -d.x);
   c += vec3(0.105, 0.135, 0.185) * pane;
-  return c * uRoomLit * smoothstep(-0.25, 0.25, d.y + 0.12);
+  return c * smoothstep(-0.25, 0.25, d.y + 0.12);
 }`;
 const HEAD_VERT = `${LOOSE} attribute float aLoose; centroid varying vec3 vP, vN, vL; centroid varying vec2 vUv2;
 void main() { vUv2 = uv; vL = position; vec4 w = modelMatrix * vec4(let_(position, aLoose, true), 1.0); vP = w.xyz; vN = mat3(modelMatrix) * let_(normal, aLoose, false); gl_Position = projectionMatrix * viewMatrix * w; }`;
@@ -78,7 +79,7 @@ void main() {
   // the fine relief of its picture (three's way: from how the place and the picture change over the screen)
   vec3 q0 = dFdx(vP), q1 = dFdy(vP), q1p = cross(q1, n), q0p = cross(n, q0); vec2 s0 = dFdx(vUv2), s1 = dFdy(vUv2);
   vec3 T = q1p * s0.x + q0p * s1.x, B = q1p * s0.y + q0p * s1.y; float det = max(dot(T, T), dot(B, B)), k0 = det == 0.0 ? 0.0 : inversesqrt(det);
-    vec3 orm = texture2D(tOrm, vUv2, 3.0).rgb, base = texture2D(tMap, vUv2).rgb; orm.r = texture2D(tOrm, vUv2).r;
+  vec3 orm = texture2D(tOrm, vUv2, 3.0).rgb, base = texture2D(tMap, vUv2).rgb; orm.r = texture2D(tOrm, vUv2).r;
   // (the straps lie at the left of its picture: soft woven stuff, the rest is plastic)
   float strap = max(step(vUv2.x, 0.372) * step(0.53, vUv2.y), step(vUv2.x, 0.172) * step(vUv2.y, 0.36)) * step(0.3, base.g), rough = orm.g;
   vec3 nm = texture2D(tNor, vUv2).xyz * 2.0 - 1.0; nm.xy *= uNor;
@@ -102,7 +103,8 @@ void main() {
   // (inside, the picture in the lenses lights what is round them)
   float in2 = exp(-max(0.0, length(off) - 0.026) / 0.016) * smoothstep(-0.2, 0.5, dot(n, uEyeN)) * step(0.03, vL.z) * step(vL.z, 0.10);
   matt += uGlow * 0.34 * in2;
-  matt += (around(n) * 1.6 + vec3(0.020, 0.012, 0.007) * uRoomLit * max(0.0, 0.5 - 0.5 * n.y)) * open_ * near + eyes(vP, n);
+  // (and what the room and the wood throw back, so that no side of it goes black)
+  matt += (around(n) * 1.6 + (vec3(0.034, 0.028, 0.024) + vec3(0.020, 0.012, 0.007) * max(0.0, 0.5 - 0.5 * n.y))) * open_ * near + eyes(vP, n);
   float F = pow(1.0 - max(0.0, dot(n, v)), 5.0); vec3 f0 = mix(vec3(0.04), base, metal), f = f0 + (vec3(1.0) - f0) * F * (1.0 - 0.72 * rough);
   vec2 wide = vec2(rough * rough * 0.9 + 0.04);
   vec3 seen = lamp(0, vP, r, wide) * key + lamp(1, vP, r, wide) + lamp(2, vP, r, wide) * open_ + around(r) * open_;
@@ -118,7 +120,8 @@ uniform sampler2D tPicture; uniform float uNear; varying vec3 vP, vN; varying ve
 void main() {
   vec3 v = normalize(cameraPosition - vP), n = normalize(vN); if (dot(n, v) < 0.0) n = -n; vec3 r = reflect(-v, n);
   float F = 0.05 + 0.95 * pow(1.0 - max(0.0, dot(n, v)), 5.0);
-  vec3 c = (lamp(0, vP, r, vec2(0.16)) + lamp(1, vP, r, vec2(0.16)) + lamp(2, vP, r, vec2(0.16)) + room(r) * 0.4) * (0.04 + 0.5 * F) + (lE[0] * falls(0, vP, n) + lE[1] * falls(1, vP, n)) * 0.007; c = min(c, vec3(0.5)) / (1.0 + 14.0 * length(fwidth(n)));   // (where its lip turns within a point of the picture, a glint would be a row of dots)
+  vec3 c = (lamp(0, vP, r, vec2(0.16)) + lamp(1, vP, r, vec2(0.16)) + lamp(2, vP, r, vec2(0.16)) + room(r) * 0.4) * (0.04 + 0.5 * F) + (lE[0] * falls(0, vP, n) + lE[1] * falls(1, vP, n)) * 0.007;
+  c = min(c, vec3(0.5)) / (1.0 + 14.0 * length(fwidth(n)));   // (where its lip turns within a point of the picture, a glint would be a row of dots)
   c += (textureLod(tPicture, vec2(-vO.x, vO.y) * KEEP_ + 0.5, 4.6).rgb * 0.55 + 0.004) * vK * vK;   // (its inner side stands in the light of the picture)
   gl_FragColor = vec4(c * uNear, 1.0);
 }`;
@@ -190,7 +193,7 @@ void main() {
   vec2 e = abs(at - 0.5); float in_ = smoothstep(0.5, 0.46, max(e.x, e.y));
   for (int i = 0; i < 5; i++) { float a = float(i) * 1.2566 + 0.4; kept += texture2D(tLaid, at + vec2(cos(a), sin(a)) * 0.0020).rgb; } kept *= 0.2 * in_;
   float key = 1.0 - kept.r, sky = 1.0 - kept.g; sky *= sky * 0.35 + 0.65;
-  vec3 matt = lE[0] * falls(0, vP, n) * key + (lE[1] * falls(1, vP, n) * 0.28 + lE[2] * falls(2, vP, n)) * sky + vec3(0.016, 0.0125, 0.0105) * uRoomLit * sky + eyes(vP, n) * (1.0 - kept.b);
+  vec3 matt = lE[0] * falls(0, vP, n) * key + (lE[1] * falls(1, vP, n) * 0.28 + lE[2] * falls(2, vP, n)) * sky + vec3(0.016, 0.0125, 0.0105) * sky + eyes(vP, n) * (1.0 - kept.b);
   // varnish: a soft shine, broken by the grain, in which the headset stands once more
   vec3 m = normalize(vec3((fibre - 0.5) * 0.020 + (late - 0.36) * 0.006, 1.0, (fibre - 0.5) * 0.050)), r = reflect(-v, m); float F = 0.040 + 0.96 * pow(1.0 - max(0.0, dot(m, v)), 5.0);
   // (the light on the headset's face is for the headset: on the wood it would lie like fog)
@@ -228,7 +231,7 @@ function grains(N = 256) {
 
 export async function buildRest({ xr, renderer, pause, tick, coarse, studio, through }) {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(34, 1, 0.004, 12), head = new THREE.Group(); scene.add(head); head.matrixAutoUpdate = false;
-  const U = { ...studio.U, uEyeA: { value: V(0, 0, 0) }, uEyeB: { value: V(0, 0, 0) }, uEyeN: { value: V(0, 0, -1) }, uGlow: { value: V(0, 0, 0) }, uWarm: { value: V(-0.42, 0.10, -0.90).normalize() }, uRoomLit: { value: 1 },
+  const U = { ...studio.U, uEyeA: { value: V(0, 0, 0) }, uEyeB: { value: V(0, 0, 0) }, uEyeN: { value: V(0, 0, -1) }, uGlow: { value: V(0, 0, 0) }, uWarm: { value: V(-0.42, 0.10, -0.90).normalize() },
     uTable: { value: TABLE }, uLoose: { value: 0 }, uNear: { value: 0 }, uKeyM: { value: new THREE.Matrix4() }, uKeyV: { value: new THREE.Matrix4() } };
 
   /* ---- the headset: chapter 06's own model, in this light ---- */
@@ -280,7 +283,7 @@ export async function buildRest({ xr, renderer, pause, tick, coarse, studio, thr
   await pause();
 
   /* ---- the shadows on the table ---- */
-  const p = V(0, 0, 0);
+  const p = V(0, 0, 0);   // (for sums)
   const laidRT = new THREE.WebGLRenderTarget(coarse ? 512 : 768, coarse ? 512 : 768, { type: THREE.HalfFloatType });
   const laidU = { uTable: U.uTable, uLoose: U.uLoose, uCount: { value: 1 } }, lay = new THREE.InstancedBufferGeometry(); lay.setAttribute('position', new THREE.Float32BufferAttribute(LX, 3)); lay.setAttribute('aLoose', new THREE.Float32BufferAttribute(LK, 1)); lay.setIndex(LI);
   // (from outside in, so any first part of them is an even picture of its light)
@@ -315,7 +318,7 @@ export async function buildRest({ xr, renderer, pause, tick, coarse, studio, thr
   dark.renderOrder = 5; dark.frustumCulled = false; scene.add(dark);
   await pause();
 
-  /* ---- the light: a low warm lamp to one side and behind it, a wide soft one before it, a narrow one over its back ---- */
+  /* ---- the light: a low warm lamp to one side and behind it, a window before it, a narrow one over its back ---- */
   const LAMP = [V(0.62, 0.36, -0.62), V(0, -0.05, 0)], WARM = [1, 0.87, 0.70], DAY = [0.90, 0.95, 1];
   const keyCam = new THREE.OrthographicCamera(-0.19, 0.19, 0.19, -0.19, 0.5, 1.7); keyCam.position.copy(LAMP[0]); keyCam.lookAt(LAMP[1]); keyCam.updateMatrixWorld();
   U.uKeyM.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(keyCam.projectionMatrix).multiply(keyCam.matrixWorldInverse);
@@ -375,12 +378,12 @@ export async function buildRest({ xr, renderer, pause, tick, coarse, studio, thr
   function share(fov, aspect) { layCamera(fov, aspect); const h = Math.tan(THREE.MathUtils.degToRad(fov) / 2) * (d0 + DEEP) / KEEP; return [h * aspect, h]; }
 
   /* ---- a frame of it ---- */
-  const S = { live: false, k: 1, x: 0, y: 0, u: 0 }, look = V(0, 0, 0), pose = new THREE.Matrix4(), turn = new THREE.Matrix4(), back = new THREE.Matrix4();
+  const S = { live: false, k: 1, x: 0, y: 0 }, look = V(0, 0, 0), pose = new THREE.Matrix4(), turn = new THREE.Matrix4(), back = new THREE.Matrix4();
   const posed = new THREE.Matrix4(), camWas = V(0, 0, 0); let fresh = true, slack = 0;
   function pose_(u) {
     // (lowered a little leant back, set down flat, and then the strap sinks on to the table)
     const lean = -0.09 * ramp(u, 0.34, 0.50) * (1 - ramp(u, 0.50, 0.625));
-    pose.makeRotationX(lean).setPosition(0, TABLE - foot + (foot - TABLE) * (1 - ramp(u, 0.36, 0.62)), 0);
+    pose.makeRotationX(lean).setPosition(0, (TABLE - foot) * ramp(u, 0.36, 0.62), 0);
     U.uLoose.value = drop * ramp(u, 0.59, 0.71);
     head.matrix.copy(pose); head.matrixWorldNeedsUpdate = true;
   }
@@ -396,7 +399,7 @@ export async function buildRest({ xr, renderer, pause, tick, coarse, studio, thr
     const e = camera.projectionMatrix.elements; e[8] = -way.put[0] * at[6]; e[9] = -way.put[1] * at[6];
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert(); camera.updateMatrixWorld();
     // the picture in the lens: as large as this against the whole of the camera's own
-    const away = LZ - camera.position.z; S.live = u < 0.20; S.u = u; S.k = (d0 + DEEP) / (away + DEEP);
+    const away = LZ - camera.position.z; S.live = u < 0.20; S.k = (d0 + DEEP) / (away + DEEP);
     S.x = (camera.position.x + EYE[0]) / ((away + DEEP) * halfV * aspect); S.y = (EYE[1] - camera.position.y) / ((away + DEEP) * halfV);
     const hx = 0.0225 / (away * halfV * aspect), hy = 0.0235 / (away * halfV), mx = (camera.position.x + EYE[0]) / (away * halfV * aspect), my = (EYE[1] - camera.position.y) / (away * halfV);
     const x0 = clamp((mx - hx + 1) / 2), x1 = clamp((mx + hx + 1) / 2), y0 = clamp((my - hy + 1) / 2), y1 = clamp((my + hy + 1) / 2); S.box = [x0, y0, x1 - x0, y1 - y0];
@@ -423,8 +426,8 @@ export async function buildRest({ xr, renderer, pause, tick, coarse, studio, thr
   function before() {
     renderer.setClearColor(0x000000, 0);
     if (fresh || !posed.equals(pose) || slack !== U.uLoose.value) {
-      fresh = false; posed.copy(pose);
-      layMesh.matrix.copy(pose); keyMesh.matrix.copy(pose); slack = U.uLoose.value;
+      fresh = false; posed.copy(pose); slack = U.uLoose.value;
+      layMesh.matrix.copy(pose); keyMesh.matrix.copy(pose);
       renderer.setRenderTarget(laidRT); renderer.render(layScene, camera);
       renderer.setRenderTarget(keyRT); renderer.render(keyScene, keyCam);
     }
