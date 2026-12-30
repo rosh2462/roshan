@@ -96,6 +96,8 @@ void main() {
   vec3 nm = texture2D(tNor, vUv2).xyz * 2.0 - 1.0; nm.xy *= uNor;
   if (strap > 0.5) { orm.r = texture2D(tOrm, vUv2, 4.0).r; rough = 0.62; nm = texture2D(tNor, vUv2, 3.0).xyz * 2.0 - 1.0; nm.xy *= 0.3; }
   n = normalize(T * nm.x * k0 + B * nm.y * k0 + n * nm.z) * side;
+  // (where it turns within a point of the picture, a glint would only be a row of white dots)
+  vec3 nx = dFdx(n), ny = dFdy(n); rough = min(1.0, sqrt(rough * rough + min(0.6, 1.2 * (dot(nx, nx) + dot(ny, ny)))));
   // (and what shows between that and a lens is black, as all of it is in there)
   float behind = smoothstep(0.1, 0.4, dot(v, uEyeN)) * step(0.0, vL.z), inside = smoothstep(0.046, 0.040, length(off)) * behind; base *= 1.0 - 0.96 * inside * smoothstep(0.1, 0.2, base.g);
   float open_ = mix(0.35, 1.0, orm.r), metal = orm.b * (1.0 - strap); vec3 r = reflect(-v, n);
@@ -107,7 +109,7 @@ void main() {
   vec2 wide = vec2(rough * rough * 0.9 + 0.04);
   vec3 seen = lamp(0, vP, r, wide) * key + lamp(1, vP, r, wide) + lamp(2, vP, r, wide) * open_ + around(r) * open_;
   if (r.y < 0.0) seen = mix(seen, vec3(0.030, 0.018, 0.010) * lE[0] * 0.10, smoothstep(0.0, -0.3, r.y));
-  vec3 c = base * (1.0 - metal) * matt + seen * f;
+  vec3 c = min(vec3(3.0), base * (1.0 - metal) * matt + seen * f);
   gl_FragColor = vec4(c * (1.0 - 0.85 * behind * smoothstep(0.0325, 0.0300, length(off))), 1.0);
 }`;
 const RING_VERT = 'attribute float aKind; attribute vec2 aOff; varying vec3 vP, vN; varying vec2 vO; varying float vK; void main() { vK = aKind; vO = aOff; vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }';
@@ -189,7 +191,7 @@ void main() {
   vec2 e = abs(at - 0.5); float in_ = smoothstep(0.5, 0.46, max(e.x, e.y));
   for (int i = 0; i < 5; i++) { float a = float(i) * 1.2566 + 0.4; kept += texture2D(tLaid, at + vec2(cos(a), sin(a)) * 0.0020).rgb; } kept *= 0.2 * in_;
   float key = 1.0 - kept.r, sky = 1.0 - kept.g; sky *= sky * 0.35 + 0.65;
-  vec3 matt = lE[0] * falls(0, vP, n) * key + (lE[1] * falls(1, vP, n) + lE[2] * falls(2, vP, n)) * sky + vec3(0.016, 0.0125, 0.0105) * uRoomLit * sky + eyes(vP, n) * (1.0 - kept.b);
+  vec3 matt = lE[0] * falls(0, vP, n) * key + (lE[1] * falls(1, vP, n) * 0.28 + lE[2] * falls(2, vP, n)) * sky + vec3(0.016, 0.0125, 0.0105) * uRoomLit * sky + eyes(vP, n) * (1.0 - kept.b);
   // varnish: a soft shine, broken by the grain, in which the headset stands once more
   vec3 m = normalize(vec3((fibre - 0.5) * 0.020 + (late - 0.36) * 0.006, 1.0, (fibre - 0.5) * 0.050)), r = reflect(-v, m); float F = 0.040 + 0.96 * pow(1.0 - max(0.0, dot(m, v)), 5.0);
   vec3 seen = mirrored(vP, r, vec2(0.24, 0.24)) + around(r);
@@ -330,7 +332,7 @@ export async function buildRest({ xr, renderer, pause, coarse, studio, through }
   function light(u, glow) {
     const up = lerp(0.55, 1, ramp(u, 0.12, 0.55));
     studio.set(0, LAMP[0], LAMP[1], 0.40, 0.40, WARM, 19 * up);
-    studio.set(1, p.set(-0.75, 0.70, 0.95), LAMP[1], 0.9, 0.5, [1, 0.94, 0.88], 0.95 * ramp(u, 0.30, 0.66));
+    studio.set(1, p.set(-0.75, 0.70, 0.95), LAMP[1], 0.9, 0.5, [1, 0.94, 0.87], 4.2 * ramp(u, 0.30, 0.66));
     studio.set(2, p.set(-0.95, 0.55, -1.55), LAMP[1], 1.7, 0.42, [1, 0.80, 0.62], 1.7 * up);
     U.uGlow.value.set(0.84, 0.91, 1).multiplyScalar(glow);
   }

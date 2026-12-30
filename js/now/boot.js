@@ -137,7 +137,8 @@
     function room() {
       const box = (q) => contact.querySelector(q).getBoundingClientRect(), s = box('.story-stage'), a = box('.finale'), b = box('.finale-footer');
       const w = Math.max(1, s.width), h = Math.max(1, s.height), end = (a.right - s.left) / w, tall = w < h;
-      return tall ? [0.05, 0.95, (box('.reach').bottom - s.top + 14) / h, (b.top - s.top - 10) / h] : [end, 1, 0, 1];
+      // (on a phone the dial's hint comes up just over the last lines)
+      return tall ? [0.05, 0.95, (box('.reach').bottom - s.top + 14) / h, (b.top - s.top - (w > 480 ? 10 : 36)) / h] : [end, 1, 0, 1];
     }
     return { clock, draw, noHeadset, line, low, room, still: () => pace === 0 && run === 0 };
   })();
