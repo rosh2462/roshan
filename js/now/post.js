@@ -147,6 +147,7 @@ export function createNowPost(renderer) {
   });
   composite.defines = { ACES_FILMIC_TONE_MAPPING: '' };
   if (THREE.ColorManagement.getTransfer(renderer.outputColorSpace) === THREE.SRGBTransfer) composite.defines.SRGB_TRANSFER = '';
+  const copy = mat('uniform sampler2D tDiffuse; varying vec2 vUv; void main() { gl_FragColor = texture2D(tDiffuse, vUv); }', { tDiffuse: { value: null } });
   const fxaa = mat(FXAA, { tDiffuse: { value: ldr.texture }, uTexel: { value: new THREE.Vector2() } });
   const quad = new FullScreenQuad(bright);
   let useFxaa = true, glow = true, samples = 0;
@@ -172,8 +173,17 @@ export function createNowPost(renderer) {
       u.uFar.value = strength * (f(0.6) + f(0.4) + f(0.2));
       glow = strength > 0.001;
     },
-    render(scene, camera) {
-      renderer.setRenderTarget(sceneRT); renderer.render(scene, camera);
+    // `over`: a second scene, with a camera of its own, drawn over the first; of that only `box` is seen (x, y, w, h: shares of the picture)
+    render(scene, camera, over = null) {
+      renderer.setRenderTarget(sceneRT);
+      if (over) {
+        const [W, H] = size, [x, y, w, h] = over.box;
+        renderer.clear(); renderer.autoClear = false;
+        sceneRT.scissor.set(Math.floor(x * W), Math.floor(y * H), Math.ceil(w * W) + 1, Math.ceil(h * H) + 1); sceneRT.scissorTest = true; renderer.setRenderTarget(sceneRT);
+        renderer.render(scene, camera);
+        sceneRT.scissor.set(0, 0, W, H); sceneRT.scissorTest = false; renderer.setRenderTarget(sceneRT);
+        renderer.clearDepth(); over.first(); renderer.render(over.scene, over.camera); renderer.autoClear = true;
+      } else renderer.render(scene, camera);
       if (glow) {
         bright.uniforms.uTexel.value.set(1 / sceneRT.width, 1 / sceneRT.height); run(bright, near[0]); blurPair(near);
         down.uniforms.tDiffuse.value = near[0].texture; down.uniforms.uTexel.value.set(1 / near[0].width, 1 / near[0].height); run(down, far[0]);
@@ -181,6 +191,11 @@ export function createNowPost(renderer) {
       } else { u.uNear.value = u.uFar.value = 0; }
       run(composite, useFxaa ? ldr : null);
       if (useFxaa) run(fxaa, null);
+    },
+    // the scene kept as a picture, for as long as it is needed
+    keep(scene, camera, target) {
+      renderer.setRenderTarget(sceneRT); renderer.render(scene, camera);
+      copy.uniforms.tDiffuse.value = sceneRT.texture; run(copy, target);
     },
     setSize(w, h, dpr) {
       const W = Math.max(1, Math.round(w * dpr)), H = Math.max(1, Math.round(h * dpr));
@@ -194,7 +209,7 @@ export function createNowPost(renderer) {
     },
     // every program, with whether it draws to the screen, so they can be compiled ahead of time
     // (the composite both ways: the resolution may change which one is last)
-    programs: () => [[bright, false], [down, false], [blur, false], [composite, false], [composite, true], [fxaa, true]],
+    programs: () => [[bright, false], [down, false], [blur, false], [copy, false], [composite, false], [composite, true], [fxaa, true]],
     // multisampling: 4, 2 or off (0)
     setSamples(n) {
       if (n === samples) return;
@@ -208,7 +223,7 @@ export function createNowPost(renderer) {
     dispose() {
       targets.forEach((t) => t.dispose()); targets.clear();
       [...near, ...far, ldr].forEach((t) => t.dispose());
-      [bright, down, blur, composite, fxaa].forEach((m) => m.dispose());
+      [bright, down, blur, copy, composite, fxaa].forEach((m) => m.dispose());
       quad.dispose();
     },
   };

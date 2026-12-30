@@ -287,17 +287,6 @@ export async function buildXray({ quest, renderer, pause, coarse, studio, wafer 
   const add = (l, power) => { dim.push([l, power]); lights.add(l); };
   add(new THREE.HemisphereLight(0xe9edf2, 0x1a1813, 1), 0.035);
 
-  /* the lenses, from the face side: plain dark glass (they are first seen in the next chapter) */
-  await pause(true);
-  const LY = VC.y - 0.022, ray = new THREE.Raycaster(), lensPins = [];
-  for (const x of [-0.032, 0.032]) {   // (a frame each: every ray is tried on the whole model)
-    ray.set(V(VC.x + x, LY, -1), V(0, 0, 1));
-    lensPins.push(ray.intersectObjects(meshes, false).map((h) => h.point).filter((q) => q.z > 0)[0] || V(VC.x + x, LY, zFront - 0.06));
-    await pause();
-  }
-  const lensMat = new THREE.MeshBasicMaterial({ color: 0x050506 }), lenses = new THREE.Group(); group.add(lenses);
-  for (const pin of lensPins) { const d = new THREE.Mesh(new THREE.CircleGeometry(0.02, 64), lensMat); d.position.copy(pin); d.position.z -= 0.004; d.rotation.y = Math.PI; lenses.add(d); }
-
   /* ---------------- the inside ---------------- */
   const inside = new THREE.Group(); inside.position.set(VC.x, VC.y, zFront - 0.0225); group.add(inside);
   const tBoard = await paintBoard(coarse ? 2048 : 3072, pause); await pause();
@@ -317,11 +306,11 @@ export async function buildXray({ quest, renderer, pause, coarse, studio, wafer 
   const from = -size.x * 0.62, to = size.x * 0.62;
   function update(scan, clear, studioLight, lamp) {
     U.uScan.value = scan <= 0 ? -1 : from + (to - from) * scan; U.uClear.value = clear; U.uLamp.value = lamp; U.uBoxes.value = studioLight;
-    q3.visible = panes.visible = lenses.visible = scan < 1;
+    q3.visible = panes.visible = scan < 1;
     shell.visible = scan > 0 && clear > 0.002; inside.visible = die.visible = scan > 0;
     for (const [l, k] of dim) l.intensity = k * studioLight;
     for (const m of seen) m.envMapIntensity = 0.12 * studioLight;
   }
-  function showAll() { q3.visible = panes.visible = lenses.visible = shell.visible = inside.visible = die.visible = true; }
-  return { group, update, showAll, U, SOCW, q3, lights, lenses, lensPins, VC, LY, size, shell, inside, die };
+  function showAll() { q3.visible = panes.visible = shell.visible = inside.visible = die.visible = true; }
+  return { group, update, showAll, U, SOCW, q3, panes };
 }

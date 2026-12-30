@@ -20,6 +20,7 @@ import { buildXray } from './xray.js';
 import { WALL, makeStudio } from './studio.js';
 import { buildWafer, R, THICK, TILE, FIELD, ROW } from './wafer.js';
 import { buildMachine, FLOOR, LENS, GLASS, LOAD } from './machine.js';
+import { buildRest } from './rest.js';
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const seg = (p, a, b) => clamp((p - a) / (b - a));
@@ -94,6 +95,9 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: `${WALL} void main() { gl_FragColor = vec4(wall(), 1.0); }` }));
   const first = new THREE.Group(); first.renderOrder = -10; first.add(wall); wall.frustumCulled = false; scene.add(first);
   mark('machine'); await pause();
+  // what comes after this chapter's last picture: out of the headset's lens, and it is put down (chapter 07)
+  const rest = xr ? await buildRest({ xr, renderer, pause, coarse, studio, through }) : null;
+  mark('rest'); await pause();
 
   // S: the chip in the headset, which is where the wafer hangs. M: where the machine's light meets the
   // wafer. All of it stands on one floor.
@@ -274,25 +278,53 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     return smooth(seg(c, LINE, 0.20)) * (1 - ramp(c, 0.42, 0.60));
   }
 
-  /* What comes after this chapter's last picture, out through the headset's own lens, is chapter 07's.
-     It puts itself here ({ update(exit, T), cameraAt(exit, camera, fov, aspect) }) and leads from NowState.exit = 0 on,
-     from exactly the picture that is up at END. */
-  const rest = null;
+  /* ---------------- out of the lens (js/now/rest.js) ---------------- */
+  // this chapter's own picture made smaller and put aside, as the lens it is seen in goes away
+  const mid = new THREE.Vector4();
+  function shrink(kx, ky, x, y) {
+    const e = camera.projectionMatrix.elements;
+    for (let i = 0; i < 16; i += 4) { e[i] = e[i] * kx + e[i + 3] * x; e[i + 1] = e[i + 1] * ky + e[i + 3] * y; }
+    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+    const m = studio.wall.uMid.value; mid.copy(m); m.set(m.x * kx + x, m.y * ky + y, m.z / kx, m.w / ky);
+  }
+  function whole() { camera.projectionMatrix.copy(plain); camera.projectionMatrixInverse.copy(plain).invert(); studio.wall.uMid.value.copy(mid); }
+  const plain = new THREE.Matrix4();
+  let kept = false;
+  function leave(u, lights) {
+    plain.copy(camera.projectionMatrix);
+    if (!kept && u > 0.004 && u < 0.76) {
+      // the picture both lenses show from where the second one comes up
+      kept = true;
+      const [x, y] = rest.share(fov, VW / VH); shrink(x, y, 0, 0); post.keep(scene, camera, rest.picture); whole();
+    }
+    const s = rest.update(u, fov, VW / VH, glow.now);
+    rest.before();
+    if (s.live) {
+      lights(); shrink(s.k, s.k, s.x, s.y);
+      post.render(scene, camera, { scene: rest.scene, camera: rest.camera, box: s.box, first: () => rest.light(u, glow.now) }); whole();
+    } else post.render(rest.scene, rest.camera);
+  }
+  // (the lenses' light on the table swells once when the address has been copied: js/main.js)
+  const glow = { now: 1 };
 
   /* ---------------- render ---------------- */
   const view = { t: 0 };
-  let lastT = -1, drawn = -1;
+  let lastT = -1, drawn = -1, paused = 0, gone = -1, shone = 1;
   function render(paint = true) {
     const T = view.t, dt = lastT < 0 ? 1 : Math.min(0.1, Math.max(0, T - lastT)); lastT = T;
-    const c = words.clock(dt), exit = state.exit || 0;
+    const c = words.clock(dt), exit = rest ? state.exit || 0 : 0;
     words.draw(c);
     words.line(c < LINE);
     if (!paint) return;
     // (while the page draws the line itself there is nothing behind it to draw twice)
     if (c < LINE && drawn === 0) return;
+    // (put down, it lies there: nothing is drawn again until something changes)
+    const to = state.reached ? 2.4 : 1; glow.now += (to - glow.now) * (1 - Math.exp(-dt * (state.reached ? 7 : 2.2))); if (Math.abs(glow.now - to) < 0.004) glow.now = to;
+    if (exit > 0) { paused += dt; if (exit === gone && glow.now === shone) return; }
+    gone = exit; shone = glow.now;
     // without the headset the wafer has the first part to itself
     const p = xr || c > 2.34 ? c : 2.34 - (2.34 - c) * 0.04;
-    run(p); placeWafer(p); placeCamera(p); placeLights(p, T, dt);
+    run(p); placeWafer(p); placeCamera(p); placeLights(p, T - paused, exit > 0 ? 0 : dt);
     const inside = p < DIVE[1], on = c < LINE ? 0 : 1, wake = xr ? 1 : ramp(c, LINE, 0.45);
     const lamp = placeLamp(c);
     if (xr) {
@@ -327,9 +359,8 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     wafer.U.uWork.value = stood ? lit : 0; wafer.U.uStep.value = stood && p > WORK[0] ? field : -1;
     wafer.U.uLens.value.set(M.y + LENS, GLASS, p > GLIDE[0] ? 1 : 0);
     pu.uVig.value = on * ramp(c, LINE, 0.4); pu.uGrain.value = on * ramp(c, LINE, 0.3);
-    if (exit > 0 && rest) { rest.update(exit, T); rest.cameraAt(exit, camera, fov, VW / VH); }
     drawn = on;
-    post.render(scene, camera);
+    if (exit > 0) leave(exit, () => placeLights(p, T - paused, 0)); else { kept = false; post.render(scene, camera); }
   }
 
   /* Quality levels. It starts at full quality: 4x multisampled edges. Only if frames really drop (well
@@ -363,7 +394,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     pu.uSize.value.set(VW, VH);
     const sizeKey = `${w}x${h}@${d}`;
     if (sizeKey === sized) return;
-    sized = sizeKey; drawn = -1;
+    sized = sizeKey; drawn = gone = -1; kept = false;
     renderer.setDrawingBufferSize(w, h, d); post.setSize(w, h, d); studio.wall.uPx.value.set(renderer.domElement.width, renderer.domElement.height);
   }
   function letGo() {
@@ -488,6 +519,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     ...(xr ? [['xray', () => compileFor(xr.group, camera, false, scene)]] : []),
     ['wafer', () => compileFor(wafer.group, camera, false, scene)],
     ['machine', () => compileFor(machine.group, camera, false, scene)],
+    ...(rest ? rest.scenes.map((x) => ['rest', () => compileFor(x, rest.camera)]) : []),
     ['floor', () => compileFor(machine.ground, camera, false, scene)], ['wall', () => compileFor(wall, camera, false, scene)],
     ['post', () => compileFor(postGroup(false), camera).then(() => compileFor(postGroup(true), camera, true))],
   ];
