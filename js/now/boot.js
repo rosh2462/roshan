@@ -50,14 +50,14 @@
       [2.92, 3.00, 3.27, 3.33],   // Drop one, and it's gone.
       [3.56, 3.66, 4.03, 4.09],   // In VR, you just try again.
       [4.42, 4.52, 4.98, 5.04],   // Hand tracking
-      [5.18, 5.28, 5.66, 5.72],   // Mixed reality
-      [5.80, 5.88, 6.08, 6.14],   // User studies
+      [5.18, 5.28, 5.64, 5.70],   // Mixed reality
+      [5.76, 5.83, 5.97, 6.03],   // User studies
     ];
     let lines = [
       { parts: $$('.slate > *'), at: [0.28, 0.42, 0.90, 0.96] },
       ...$$('.moment').map((m, i) => ({ parts: [...m.children], at: TIMES[i] })),
       // (the small one in the corner comes once the large one has gone: on a phone it stands in the same place)
-      { parts: $$('.slate-dock'), at: [0.98, 1.06, 6.08, 6.14], dock: true },
+      { parts: $$('.slate-dock'), at: [0.98, 1.06, 5.97, 6.03], dock: true },
     ];
 
     // One part after another, by opacity and place alone.

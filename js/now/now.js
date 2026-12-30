@@ -156,7 +156,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     [4.96, [M.x, M.y + 0.005, M.z + LOAD], -0.34, 0.60, [0.196, 0.140], 0.13, 1, 0],
     [5.34, [M.x, M.y + 0.165, M.z + 0.02], -0.52, 0.26, [0.215, 0.285], 0.16, 1, 0],
     [5.62, [M.x, M.y + 0.160, M.z + 0.02], -0.47, 0.27, [0.210, 0.272], 0.16, 1, 0],
-    [6.00, [M.x, M.y + 0.122, M.z + 0.02], -0.44, 0.32, [0.190, 0.232], 0.16, 1, 0],
+    [5.98, [M.x, M.y + 0.122, M.z + 0.02], -0.44, 0.32, [0.190, 0.232], 0.16, 1, 0],
     [6.20, [M.x, M.y + 0.078, M.z + 0.02], -0.42, 0.34, null, 0, 0, 0],
   ];
   let VW = 1, VH = 1, halfV = 0.3, halfH = 0.4, fov = 34, path = null, putX = 0, putY = 0;
@@ -168,8 +168,9 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     const far = KEYS.map(([c, , , , fit, deep]) => (fit ? Math.max(fit[0] / (halfH * w), fit[1] / (halfV * h)) + deep
       // (at the end of the dive the chip reaches past every edge of the picture; at the end of all, the machine does)
       : c < 3 ? 0.455 * TILE / Math.max(halfV, halfH) : Math.min(0.72, 0.215 / halfH + 0.12)));
+    // (on a tall screen the last picture sits a little low, or its lower third would be bare stone)
     const cs = KEYS.map((k) => k[0]), one = (f) => through(cs, KEYS.map(f));
-    path = { x: one((k) => k[1][0]), y: one((k) => k[1][1]), z: one((k) => k[1][2]), az: one((k) => k[2]), el: one((k) => k[3]), d: one((k, i) => Math.log(far[i])), put: one((k) => k[6]), lean: one((k) => k[7]), far };
+    path = { x: one((k) => k[1][0]), y: one((k) => k[1][1]), z: one((k) => k[1][2]), az: one((k) => k[2]), el: one((k) => k[3]), d: one((k, i) => Math.log(far[i])), put: one((k, i) => (narrow && i === KEYS.length - 1 ? 0.42 : k[6])), lean: one((k) => k[7]), far };
   }
   const look = V(0, 0, 0);
   function placeCamera(c) {
