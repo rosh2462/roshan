@@ -47,8 +47,8 @@ function through(xs, ys) {
 const LINE = 0.05;                       // until here the line of light stands still
 const DIVE = [1.42, 1.80];               // into the chip; from its end on the picture is the wafer
 const FALL = [2.62, 2.86], BURST = [2.86, 3.06], MEND = [3.32, 3.58], RISE = [3.46, 3.80];
-const OVER = [4.08, 4.56], TURN = [4.40, 4.80], DOWN = [4.30, 4.72], SETTLE = [4.84, 4.92];
-const GLIDE = [5.00, 5.24], EDGE = [5.06, 5.38, 5.58, 5.84], WORK = [5.32, 5.42];
+const OVER = [4.08, 4.56], DOWN = [4.30, 4.74], SETTLE = [4.85, 4.94];
+const GROW = [4.02, 4.60], GLIDE = [5.00, 5.24], EDGE = [5.06, 5.38, 5.58, 5.84], WORK = [5.32, 5.42];
 const STEP = 0.088;                      // the stage steps on this often
 export const END = 6.3;
 
@@ -104,9 +104,10 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
 
   /* ---------------- where the wafer is ---------------- */
   const at = V(0, 0, 0), turned = new THREE.Euler(0, 0, 0, 'YXZ'), pose = new THREE.Matrix4(), spot = V(0, 0, 0);
-  const wrx = through([1.80, 2.32, 2.62, 2.86, 3.32, 3.80, 4.08, 4.50, END], [0, -0.20, -0.21, -0.22, -0.22, -0.16, -0.18, -Math.PI / 2, -Math.PI / 2]);
+  // (at the end as a hand does it: a little too far and back to the mark, and set down one edge first)
+  const wrx = through([1.80, 2.32, 2.62, 2.86, 3.32, 3.80, 4.08, 4.50, 4.72, SETTLE[1], END], [0, -0.20, -0.21, -0.22, -0.22, -0.16, -0.18, -Math.PI / 2 + 0.13, -Math.PI / 2 + 0.05, -Math.PI / 2, -Math.PI / 2]);
   const wry = through([1.80, 2.32, 2.62, 2.86, 3.32, 3.80, 4.08, 4.50, END], [0, 0.50, 0.60, 0.50, 0.50, 0.42, 0.66, 0, 0]);
-  const wrz = through([1.80, 2.32, 2.62, 2.86, 3.32, 3.80, 4.08, 4.40], [0, 0.10, 0.12, -Math.PI / 2 - HIT, -Math.PI / 2 - HIT, 0.62, 0.66, 0.92]);
+  const wrz = through([1.80, 2.32, 2.62, 2.86, 3.32, 3.80, 4.08, 4.40, 4.74, 4.84], [0, 0.10, 0.12, -Math.PI / 2 - HIT, -Math.PI / 2 - HIT, 0.62, 0.66, 0.92, -0.075, 0]);
   // the stage's own place while it prints: field after field, a row to the right and the next one back
   // (and in the last picture it stands, in the middle of printing one)
   const count = (c) => Math.min(9.3, Math.max(0, (c - WORK[0] - 0.02) / STEP));
@@ -133,10 +134,10 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     if (c > RISE[0]) at.lerp(HANG, ramp(c, ...RISE));
     if (c > OVER[0]) {
       const k = ramp(c, ...OVER);
-      spot.set(M.x + stageX, M.y + lerp(0.150, 0.016, ramp(c, ...DOWN)) * (1 - ramp(c, ...SETTLE)), M.z + stageZ);
+      spot.set(M.x + stageX, M.y + lerp(0.150, 0.018, ramp(c, ...DOWN)) * (1 - ramp(c, ...SETTLE)), M.z + stageZ);
       at.lerp(spot, k); at.y += Math.sin(k * Math.PI) * 0.03;
     }
-    turned.set(wrx(c), wry(c), c < TURN[0] ? wrz(c) : wrz(TURN[0]) * (1 - ramp(c, ...TURN)));
+    turned.set(wrx(c), wry(c), wrz(c));
     pose.makeRotationFromEuler(turned).setPosition(at.x, at.y + (c > OVER[0] ? THICK * ramp(c, ...OVER) : 0), at.z);
     wafer.place(pose, broke);
   }
@@ -144,31 +145,31 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   /* ---------------- the camera ----------------
      [c, what it looks at, how far round it stands and how high, how much must fit beside the words
       (half its width and height), how far that sticks out towards it, how far aside it is put (0: the
-      middle of the picture, 1: beside or under the words), a lean, and how far under them on a tall screen, if
-      that is another: few words leave it more room, and the last picture would show too much bare stone] */
+      middle of the picture, 1: beside or under the words), a lean, and what of this is another on a tall
+      screen: few words leave it more room, and it goes nearer to the machine, which would be small there] */
   const KEYS = [
     [0, [0, -0.004, 0], -0.47, 0.07, [0.112, 0.092], 0.10, 1, 0],
     [0.95, [0, -0.004, 0], -0.40, 0.08, [0.110, 0.090], 0.10, 1, 0],
-    [1.20, [0, -0.012, 0.02], -0.30, 0.10, [0.106, 0.078], 0.10, 1, 0, 0.60],
-    [DIVE[0], [0, -0.018, 0.04], -0.20, 0.10, [0.100, 0.070], 0.09, 1, 0.004, 0.55],
+    [1.20, [0, -0.012, 0.02], -0.30, 0.10, [0.106, 0.078], 0.10, 1, 0, { put: 0.60 }],
+    [DIVE[0], [0, -0.018, 0.04], -0.20, 0.10, [0.100, 0.070], 0.09, 1, 0.004, { put: 0.55 }],
     [DIVE[1], [S.x, S.y, S.z], 0, 0, null, 0, 0, 0],
-    [2.31, [S.x, S.y, S.z], -0.06, 0.02, [0.144, 0.156], 0.02, 1, 0, 0.56],
-    [2.62, [S.x, S.y, S.z], -0.02, 0.03, [0.142, 0.153], 0.02, 1, 0, 0.56],
+    [2.31, [S.x, S.y, S.z], -0.06, 0.02, [0.144, 0.156], 0.02, 1, 0, { put: 0.56 }],
+    [2.62, [S.x, S.y, S.z], -0.02, 0.03, [0.142, 0.153], 0.02, 1, 0, { put: 0.56 }],
     // (falling, the wafer leaves first, and the camera is there a moment after it)
-    [2.74, [S.x, S.y - 0.095, S.z], 0.01, 0.05, [0.165, 0.165], 0.03, 1, 0, 0.56],
-    [2.86, [S.x, floor + 0.175, S.z], 0.03, 0.09, [0.190, 0.180], 0.03, 1, 0, 0.58],
-    [3.02, [S.x, floor + 0.128, S.z], 0.05, 0.11, [0.215, 0.186], 0.05, 1, 0, 0.60],
-    [3.32, [S.x, floor + 0.132, S.z], 0.10, 0.11, [0.205, 0.180], 0.05, 1, 0, 0.60],
-    [3.48, [S.x, floor + 0.148, S.z], 0.08, 0.10, [0.186, 0.174], 0.04, 1, 0, 0.58],
-    [3.64, [S.x, floor + 0.302, S.z], 0.05, 0.07, [0.172, 0.166], 0.03, 1, 0, 0.56],
-    [3.80, [HANG.x, HANG.y, HANG.z], 0.02, 0.05, [0.146, 0.157], 0.02, 1, 0, 0.56],
-    [4.08, [HANG.x, HANG.y, HANG.z], -0.04, 0.05, [0.143, 0.153], 0.02, 1, 0, 0.62],
-    [4.52, [M.x, M.y + 0.015, M.z + LOAD], -0.40, 0.56, [0.226, 0.150], 0.13, 1.22, 0, 1.12],
-    [4.96, [M.x, M.y + 0.005, M.z + LOAD], -0.34, 0.60, [0.211, 0.140], 0.13, 1.23, 0, 1.12],
-    [5.34, [M.x, M.y + 0.165, M.z + 0.02], -0.52, 0.26, [0.215, 0.285], 0.16, 1, 0],
-    [5.62, [M.x, M.y + 0.160, M.z + 0.02], -0.47, 0.27, [0.210, 0.272], 0.16, 1, 0],
-    [5.98, [M.x, M.y + 0.122, M.z + 0.02], -0.44, 0.32, [0.190, 0.232], 0.16, 1, 0],
-    [6.20, [M.x, M.y + 0.078, M.z + 0.02], -0.42, 0.34, null, 0, 0, 0, 0.42],
+    [2.74, [S.x, S.y - 0.095, S.z], 0.01, 0.05, [0.165, 0.165], 0.03, 1, 0, { put: 0.56 }],
+    [2.86, [S.x, floor + 0.175, S.z], 0.03, 0.09, [0.190, 0.180], 0.03, 1, 0, { put: 0.58 }],
+    [3.02, [S.x, floor + 0.128, S.z], 0.05, 0.11, [0.215, 0.186], 0.05, 1, 0, { put: 0.60 }],
+    [3.32, [S.x, floor + 0.132, S.z], 0.10, 0.11, [0.205, 0.180], 0.05, 1, 0, { put: 0.60 }],
+    [3.48, [S.x, floor + 0.148, S.z], 0.08, 0.10, [0.186, 0.174], 0.04, 1, 0, { put: 0.58 }],
+    [3.64, [S.x, floor + 0.302, S.z], 0.05, 0.07, [0.172, 0.166], 0.03, 1, 0, { put: 0.56 }],
+    [3.80, [HANG.x, HANG.y, HANG.z], 0.02, 0.05, [0.146, 0.157], 0.02, 1, 0, { put: 0.56 }],
+    [4.08, [HANG.x, HANG.y, HANG.z], -0.04, 0.05, [0.143, 0.153], 0.02, 1, 0, { put: 0.62 }],
+    [4.52, [M.x + 0.03, M.y + 0.015, M.z + LOAD], 0.26, 0.50, [0.180, 0.150], 0.13, 1, 0, { put: 1.12 }],
+    [4.96, [M.x + 0.03, M.y, M.z + LOAD], 0.32, 0.56, [0.162, 0.130], 0.13, 1, 0, { put: 1.12 }],
+    [5.34, [M.x, M.y + 0.165, M.z + 0.02], -0.52, 0.26, [0.215, 0.285], 0.16, 1, 0, { at: [M.x, M.y + 0.115, M.z + 0.02], az: -0.46, el: 0.25, fit: [0.150, 0.145] }],
+    [5.62, [M.x, M.y + 0.160, M.z + 0.02], -0.47, 0.27, [0.210, 0.272], 0.16, 1, 0, { at: [M.x, M.y + 0.115, M.z + 0.02], az: -0.42, el: 0.26, fit: [0.146, 0.141] }],
+    [5.98, [M.x, M.y + 0.122, M.z + 0.02], -0.44, 0.32, [0.190, 0.232], 0.16, 1, 0, { at: [M.x, M.y + 0.120, M.z + 0.02], az: -0.42, el: 0.29, fit: [0.143, 0.140], put: 0.86 }],
+    [6.20, [M.x, M.y + 0.078, M.z + 0.02], -0.42, 0.34, null, 0, 0, 0, { put: 0.42 }],
   ];
   let VW = 1, VH = 1, halfV = 0.3, halfH = 0.4, fov = 34, path = null, putX = 0, putY = 0;
   function layCamera() {
@@ -177,11 +178,12 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     // the part of the picture the words leave free, and its middle
     // (on a tall screen under them, wherever they end there; the tower stands a fifth over what is asked to fit)
     const w = narrow ? 0.96 : 0.60, h = narrow ? clamp((1.93 - 2 * words.low()) / 2.21, 0.36, 0.56) : 0.88; putX = narrow ? 0 : 0.37; putY = narrow ? h - 0.96 : -0.01;
-    const far = KEYS.map(([c, , , , fit, deep]) => (fit ? Math.max(fit[0] / (halfH * w), fit[1] / (halfV * h)) + deep
+    const keys = narrow ? KEYS.map((k) => { const o = k[8] || {}; return [k[0], o.at || k[1], o.az ?? k[2], o.el ?? k[3], o.fit || k[4], k[5], o.put ?? k[6], k[7]]; }) : KEYS;
+    const far = keys.map(([c, , , , fit, deep]) => (fit ? Math.max(fit[0] / (halfH * w), fit[1] / (halfV * h)) + deep
       // (at the end of the dive the chip reaches past every edge of the picture; at the end of all, the machine does)
       : c < 3 ? 0.455 * TILE / Math.max(halfV, halfH) : Math.min(0.72, 0.215 / halfH + 0.12)));
-    const cs = KEYS.map((k) => k[0]), one = (f) => through(cs, KEYS.map(f));
-    path = { x: one((k) => k[1][0]), y: one((k) => k[1][1]), z: one((k) => k[1][2]), az: one((k) => k[2]), el: one((k) => k[3]), d: one((k, i) => Math.log(far[i])), put: one((k) => (narrow ? k[8] ?? k[6] : k[6])), lean: one((k) => k[7]), far, low: narrow ? words.low(':nth-child(5)') : 0 };
+    const cs = keys.map((k) => k[0]), one = (f) => through(cs, keys.map(f));
+    path = { x: one((k) => k[1][0]), y: one((k) => k[1][1]), z: one((k) => k[1][2]), az: one((k) => k[2]), el: one((k) => k[3]), d: one((k, i) => Math.log(far[i])), put: one((k) => k[6]), lean: one((k) => k[7]), far, low: narrow ? [5, 6, 7].map((n) => words.low(`:nth-child(${n})`)) : null };
   }
   const look = V(0, 0, 0);
   function placeCamera(c) {
@@ -213,11 +215,12 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   const CHIP = [HERO[0], [from(S, 0.35, 0.42, 1.0), s, 1.9, 0.9, 1.5], HERO[2]];
   const BROKEN = [[from(LAND, -1.0, 0.9, 0.2), l, 0.4, 1.8, 2.2], [from(LAND, 0.9, 0.9, 0.9), l, 1.6, 0.12, 2.0], [from(LAND, 1.3, 0.2, -0.3), l, 0.2, 1.4, 2.0]];
   const AGAIN = [[from(HANG, -1.0, 0.8, 0.35), h, 0.4, 1.8, 2.2], [from(HANG, 0.9, 0.9, 0.9), h, 1.6, 0.12, 2.0], [from(HANG, 1.3, 0.2, -0.3), h, 0.2, 1.4, 2.0]];
-  const PLATE = [[from(M, 0.1, 1.3, LOAD - 0.9), q, 1.7, 0.7, 2.7], [from(M, -1.1, 0.3, LOAD + 0.75), q, 0.4, 2.2, 3.0], [from(M, 1.1, 0.3, LOAD - 0.35), q, 0.3, 2.2, 3.6]];
+  const PLATE = [[from(M, 0.0, 1.3, LOAD - 0.9), q, 2.2, 0.6, 2.7], [from(M, -1.2, 0.55, LOAD - 0.05), q, 0.5, 2.0, 4.6], [from(M, 1.1, 0.3, LOAD - 0.35), q, 0.3, 2.2, 3.0]];
+  const SWING = PLATE.map(([at_, to, w, h, e]) => [at_, to, w, h, e * 0.68]);   // (less, while the wafer turns by and would mirror them all at once)
   const WORKING = [[from(M, 0.1, 1.3, -0.9), m, 1.7, 0.7, 3.3], [from(M, -1.1, 0.2, 0.75), m, 0.4, 2.4, 3.0], [from(M, 1.1, 0.2, -0.35), m, 0.3, 2.4, 4.0]];
   const LIGHTS = [
     [0.90, SLATE], [1.20, SLATE], [1.42, [HERO[0], [from(S, 0.55, 0.35, 1.1), s, 0.5, 1.4, 2.2], HERO[2]]], [1.74, CHIP], [1.86, CHIP], [2.26, HERO], [2.62, HERO],
-    [2.90, BROKEN], [3.36, BROKEN], [3.80, AGAIN], [4.08, AGAIN], [4.52, PLATE], [4.98, PLATE], [5.36, WORKING], [END, WORKING],
+    [2.90, BROKEN], [3.36, BROKEN], [3.80, AGAIN], [4.20, AGAIN], [4.46, SWING], [4.62, PLATE], [4.98, PLATE], [5.36, WORKING], [END, WORKING],
   ];
   const TINTS = [[1, 0.95, 0.88], [1, 0.97, 0.93], [0.92, 0.96, 1]], la = V(0, 0, 0), lt = V(0, 0, 0);
   /* Where the visitor points: a finger while it is down (it is, to scroll), or the mouse. The lights
@@ -290,7 +293,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     wafer.group.visible = on > 0 && (!inside || !xr);
     wafer.U.uLit.value = wake;
     // (as it turns to lie down it would mirror each light over half its face: less of them then, so its colours stay)
-    wafer.U.uGloss.value = 1 - 0.66 * ramp(p, 4.08, 4.17) * (1 - ramp(p, 4.40, 4.52));
+    wafer.U.uGloss.value = 1 - 0.70 * ramp(p, 4.08, 4.17) * (1 - ramp(p, 5.04, 5.30));
     studio.wall.uWall.value = on * ramp(c, 0.10, 0.60);
     const low = p > FALL[0] - 0.1, stood = p > OVER[0] - 0.02;
     wafer.under.visible = low && p < OVER[1];
@@ -299,11 +302,15 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     if (low) machine.place(M, stageX, stageZ);
     if (!stood) machine.groundU.uFoot.value.set(LAND.x, LAND.z, 0, 0);
     if (stood) {
-      const v = machine.U; v.uLit.value = ramp(p, OVER[0], 4.46);
+      const v = machine.U, g = seg(p, ...GROW); v.uLit.value = ramp(p, OVER[0], 4.30);
+      v.uGrown.value = g < 1 ? floor + (FLOOR + 0.458) * g : 1e3;
       v.uDisc.value.set(at.x, at.y, at.z, Math.max(0.0001, R * ramp(p, 4.16, 4.36)));   // (its shadow on the plate grows with the light)
-      v.uSpot.value.set(M.x + stageX * 0.6, M.y + 0.05, M.z + stageZ * 0.8); v.uDim.value = lerp(9, 3.2, ramp(p, GLIDE[0], EDGE[1]));
+      v.uSpot.value.set(M.x + stageX * 0.6, M.y + 0.05, M.z + stageZ * 0.8); v.uDim.value = lerp(5, 3.2, ramp(p, GLIDE[0], EDGE[1]));
       // (on a tall screen the tower goes up behind the words: its light ends under them until they have gone)
-      if (VW < VH) { const px = renderer.domElement.height; v.uTop.value.set(px * lerp(1 - path.low, 1.25, ramp(p, 5.02, 5.24)), 1 / (0.16 * px)); } else v.uTop.value.set(1e6, 1);
+      if (path.low) {
+        const px = renderer.domElement.height, [a, b, d] = path.low, low = lerp(lerp(lerp(a, b, ramp(p, 5.02, 5.16)), Math.min(b, d + 0.05), ramp(p, 5.62, 5.76)), -0.2, ramp(p, 5.99, 6.16));
+        v.uTop.value.set(px * (1 - low), 1 / (0.07 * px));
+      } else v.uTop.value.set(1e6, 1);
       v.uEdge.value = p < EDGE[1] ? lerp(0.80, 0.005, 1 - (1 - seg(p, EDGE[0], EDGE[1])) ** 2) : p < EDGE[2] ? lerp(0.005, -0.045, seg(p, EDGE[1], EDGE[2])) : lerp(-0.045, -0.95, seg(p, EDGE[2], EDGE[3]) ** 1.6);
       v.uWork.value = work * (0.7 + 0.3 * lit);
     }

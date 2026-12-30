@@ -19,7 +19,7 @@ export const FLOOR = 0.186;
 export const LENS = 0.027;        // the lens' last glass is this far over the wafer, and this wide:
 export const GLASS = 0.0195;
 export const LOAD = 0.300;        // how far the stage comes out to the front to be given a wafer
-const PLATE = 0.166, STONE = -0.058, BACK = -0.205;
+const PLATE = 0.166, STONE = -0.058, BACK = -0.205, RAIL = 0.224;
 
 // what it is made of: 0 the turned plate, 1 satin steel, 2 black anodised, 3 bright turned steel,
 // 5 the glasses the light passes, 6 granite, 7 the mask (as it is printed; the clear one is its own)
@@ -27,6 +27,8 @@ function stillParts() {
   const s = shapes(), { lathe, slab, screw } = s;
   slab(0.540, 0.800, 0.034, [...below(0.004, STONE - 0.112), ...wall(STONE - 0.108, STONE - 0.005), ...over(0.005, STONE)], 6, 0, 0.115);
   for (const x of [-0.20, 0.20]) for (const z of [-0.22, 0.45]) lathe(flat([0.030, -FLOOR], [0.030, STONE - 0.110]), 2, x, z, 32);
+  // the two rails the stage glides on, from under the lens out to the front
+  for (const x of [-RAIL, RAIL]) slab(0.022, 0.760, 0.0025, [...wall(STONE - 0.001, STONE + 0.0065), [0.0035, STONE + 0.0085, 1, 0], [0.0035, STONE + 0.0105, 1, 0], ...wall(STONE + 0.0125, STONE + 0.0155), ...over(0.0012, STONE + 0.0170)], 3, x, 0.112, 3);
   // the tower behind, on its foot, with the three arms that hold lens, mask and lamp
   slab(0.232, 0.150, 0.022, [...wall(STONE - 0.001, STONE + 0.011), ...over(0.003, STONE + 0.014)], 1, 0, BACK);
   for (const x of [-0.098, 0.098]) for (const z of [-0.055, 0.055]) screw(x, BACK + z, STONE + 0.0165, 0.0058);
@@ -61,30 +63,37 @@ function stageParts() {
   lathe([...flat([0.06, -0.026], [0.06, -0.0140]), ...flat([0.06, -0.0140], [PLATE - 0.003, -0.0140]), ...round(PLATE - 0.003, -0.0110, 0.003, -Q, 0), ...round(PLATE - 0.0022, -0.0022, 0.0022, 0, Q), ...flat([PLATE - 0.0022, 0], [0, 0])], 0, 0, 0, 160);
   slab(0.392, 0.372, 0.030, [...below(0.003, -0.0562), ...wall(-0.0532, -0.0400), [0.0015, -0.0392, 0.5, 0.86], [0.0015, -0.0374, 0.5, -0.86], ...wall(-0.0366, -0.0260), ...over(0.004, -0.0220)], 1);
   for (const x of [-0.176, 0.176]) for (const z of [-0.166, 0.166]) screw(x, z, -0.0195, 0.0062);
+  // its four shoes, on the rails
+  for (const x of [-RAIL + 0.004, RAIL - 0.004]) for (const z of [-0.122, 0.122]) {
+    slab(0.052, 0.084, 0.005, [...below(0.002, STONE + 0.0040), ...wall(STONE + 0.0060, -0.0290), ...over(0.0025, -0.0262)], 2, x, z);
+    for (const d of [-0.028, 0.028]) screw(x + Math.sign(x) * 0.010, z + d, -0.0240, 0.0040);
+  }
   // two polished bars along its sides, which it is measured by
   for (const x of [-0.1855, 0.1855]) slab(0.013, 0.262, 0.0012, [...wall(-0.0222, -0.0085), ...over(0.0010, -0.0075)], 3, x, 0, 3);
   return s.done();
 }
 
 const VERT = /* glsl */ `
-attribute float aKind; uniform float uFlip, uFloor;
-varying vec3 vP, vN, vL; varying float vKind;
+attribute float aKind, aIn; uniform float uFlip, uFloor;
+varying vec3 vP, vN, vL; varying float vKind, vIn;
 void main() {
-  vec4 w = modelMatrix * vec4(position, 1.0); vL = position; vP = w.xyz; vN = normal; vKind = aKind;
+  vec4 w = modelMatrix * vec4(position, 1.0); vL = position; vP = w.xyz; vN = normal; vKind = aKind; vIn = aIn;
   if (uFlip > 0.5) w.y = 2.0 * uFloor - w.y;
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 const HEAD = /* glsl */ `
 ${STUDIO}
-uniform float uFlip, uFloor, uEdge, uLit, uWork; uniform vec3 uAt, uStage, uField;
-varying vec3 vP, vN, vL; varying float vKind;
+uniform float uFlip, uFloor, uEdge, uLit, uWork, uGrown; uniform vec3 uAt, uStage, uField;
+varying vec3 vP, vN, vL; varying float vKind, vIn;
 float grain(vec2 p) { vec2 i = floor(p), f = p - i; f *= f * (3.0 - 2.0 * f); float n = i.x + i.y * 57.0; return mix(mix(hash1(n), hash1(n + 1.0), f.x), mix(hash1(n + 57.0), hash1(n + 58.0), f.x), f.y); }
+// (on a tall screen the words stand over it: its light ends under them. uTop: how high up the screen, and how soon)
+uniform vec2 uTop; float clear() { float k = clamp((uTop.x - gl_FragCoord.y) * uTop.y, 0.0, 1.0); return k * k * (3.0 - 2.0 * k); }
 float edge(vec3 q) { return q.x + 0.13 * q.y + 0.10 * q.z - uEdge; }
 `;
 const FRAG = /* glsl */ `
 ${HEAD}
 ${WALL}
-uniform vec4 uDisc; uniform vec3 uDiscN, uSpot; uniform float uDim; uniform vec2 uTop;   // (uTop: how high up the screen its tower is lit, and how soon that goes)
+uniform vec4 uDisc; uniform vec3 uDiscN, uSpot; uniform float uDim;
 // how much of a look the wafer covers (o, d; the look opens by k)
 float wafer(vec3 o, vec3 d, float k) {
   float e = dot(d, uDiscN); if (abs(e) < 1e-3) return 0.0;
@@ -107,8 +116,10 @@ vec3 brushed(vec3 p, vec3 v, vec3 n, vec3 g, float wide, float rough, float bars
   }
   return c / (float(TAPS) * 0.92);
 }
-float mark(vec3 at, float r) { float px = fwidth(r); return smoothstep(0.0010 + px, 0.0010 - px, abs(at.x)) * smoothstep(0.1525 - px, 0.1525 + px, r) * smoothstep(0.1628 + px, 0.1628 - px, r) * step(0.0, at.z); }
+// the mark: a small arrow let into the rim, which the wafer's notch has to meet
+float mark(vec3 at, float r) { float px = 0.7 * fwidth(r), w = (r - 0.1528) * 0.42; return smoothstep(w + px, w - px, abs(at.x)) * smoothstep(0.1628 + px, 0.1628 - px, r) * step(0.1528, r) * step(0.0, at.z); }
 void main() {
+  if (vP.y > uGrown) discard;   // (not printed yet)
   vec3 v = normalize((uFlip > 0.5 ? vec3(cameraPosition.x, 2.0 * uFloor - cameraPosition.y, cameraPosition.z) : cameraPosition) - vP);
   vec3 n = normalize(vN), at = vL, big = vP - uAt; int kind = int(vKind + 0.5);
   bend = min(0.7, length(fwidth(n)) * 0.9);
@@ -125,6 +136,7 @@ void main() {
       vec2 q = abs(big.xz - uStage.xz) - vec2(0.166, 0.156); float d = length(max(q, 0.0)) - 0.030, far = max(0.0, d);
       shade = (1.0 - 0.80 * exp(-far / 0.010)) * (1.0 - 0.42 * exp(-far / 0.060)) * step(-0.004, d);
       q = abs(big.xz - vec2(0.0, BACK_Z)) - vec2(0.094, 0.053); shade *= 1.0 - 0.7 * exp(-max(0.0, length(max(q, 0.0)) - 0.022) / 0.014);
+      q = abs(vec2(abs(big.x) - RAIL_X, big.z - 0.112)) - vec2(0.011, 0.380); shade *= 1.0 - 0.6 * exp(-max(0.0, length(max(q, 0.0))) / 0.007);
     } else shade = mix(0.35, 1.0, smoothstep(-0.170, -0.070, y));
   }
   if (!stage && kind != 6 && y < 0.0) shade = mix(0.5, 1.0, smoothstep(-0.058, 0.0, y));
@@ -144,7 +156,6 @@ void main() {
         // turned: fine rings, each cut a hair differently; and a few deeper ones that hold a wafer down
         float px = fwidth(r), k = r / 0.00042, f = smoothstep(0.9, 0.25, px / 0.00042), lean = (hash1(floor(k)) - 0.5) * 0.05 * f + (hash1(floor(r / 0.0045) + 9.0) - 0.5) * 0.012;
         float deep = 0.0; for (int i = 0; i < 4; i++) { float q = abs(r - (0.026 + 0.0375 * float(i))); deep = max(deep, smoothstep(0.0011 + px, 0.0011 - px * 0.5, q)); }
-        // the mark: a line let into the rim, which the wafer's notch has to meet
         float mk = mark(at, r);
         c = brushed(vP, v, normalize(n + e * lean), e, 0.17, 0.035, 1.0, 1.0) * vec3(0.63, 0.615, 0.59) * (1.0 - 0.8 * deep) + matt * 0.10;
         c = mix(c, vec3(1.0, 0.70, 0.26) * (0.035 + 0.95 * dot(matt, vec3(0.33))), mk);
@@ -176,18 +187,25 @@ void main() {
   }
   vec3 p = vec3(0.0);
   if (real < 1.0) {
-    // printed: a thread of plastic laid down layer by layer. On the walls the layers lie on each
-    // other, on a slope they show as steps, on the top as rows
-    const float H = 0.0021; float k = at.y / H, px = fwidth(k), up = abs(n.y), row = (at.x + at.z) * 0.7071 / 0.0019, pr = fwidth(row);
-    float a = fract(k) - 0.5, b = fract(row) - 0.5, fa = smoothstep(0.55, 0.22, px) * (1.0 - smoothstep(0.93, 0.995, up)), fb = smoothstep(0.55, 0.22, pr) * smoothstep(0.97, 0.999, up);
-    vec3 m = normalize(n + vec3(0.0, 1.0, 0.0) * a * 1.25 * fa + vec3(0.7071, 0.0, 0.7071) * b * 0.55 * fb);
-    float seam = 1.0 - 0.50 * fa * smoothstep(0.28, 0.5, abs(a)) - 0.26 * fb * smoothstep(0.30, 0.5, abs(b));
+    // printed: a thread of plastic, laid down layer by layer. On the walls the layers lie on each other
+    // like cords, on a slope they show as steps; on top the thread goes three times round the edge and
+    // then to and fro between
+    float up = abs(n.y), k = at.y / LAYER, px = fwidth(k), a = fract(k) - 0.5, fa = smoothstep(0.46, 0.18, px) * (1.0 - smoothstep(0.93, 0.995, up));
+    vec3 dx = dFdx(vP), dy = dFdy(vP), ex = cross(dy, n), ey = cross(n, dx), in_ = dFdx(vIn) * ex + dFdy(vIn) * ey; in_ *= sign(dot(dx, ex)) / max(length(in_), 1e-9);
+    float round_ = step(vIn, 3.0 * THREAD), row = mix((at.x + at.z) * 0.7071, vIn, round_) / THREAD, pr = length(vec2(dot(dx, vec3(0.7071, 0.0, 0.7071)), dot(dy, vec3(0.7071, 0.0, 0.7071)))) / THREAD;
+    float b = fract(row) - 0.5, flat_ = smoothstep(0.97, 0.999, up), fb = smoothstep(0.46, 0.18, pr) * flat_;
+    vec3 across_ = mix(vec3(0.7071, 0.0, 0.7071), in_, round_), g = mix(vec3(0.0, 1.0, 0.0), across_, flat_);
+    vec3 m = normalize(n + vec3(0.0, 1.0, 0.0) * a * 1.7 * fa + across_ * b * 0.9 * fb);
+    float seam = 1.0 - 0.55 * fa * smoothstep(0.24, 0.5, abs(a)) - 0.38 * fb * smoothstep(0.28, 0.5, abs(b));
     vec3 l = vec3(0.0); for (int i = 0; i < 3; i++) l += falls(i, vP, m) * lE[i] * (i == 0 ? 1.0 - hid : i == 1 ? 1.25 : 0.55);
     l = (l + room(n) * 1.2) * (1.0 - 0.75 * roof);
-    float own = 1.0 + 0.09 * (hash1(floor(k)) - 0.5) * fa;   // (each layer a hair lighter or darker than the next)
-    p = l * vec3(0.80, 0.80, 0.785) * seam * own;
-    if (kind == 0 && up > 0.7) p *= 1.0 - 0.80 * mark(at, r);
-    p += seen(vP, reflect(-v, m), 0.42, 0.0) * (0.04 + 0.5 * pow(1.0 - max(0.0, dot(m, v)), 5.0)) * 0.8 * seam;
+    float own = 1.0 + 0.10 * (hash1(floor(k)) - 0.5) * fa + 0.07 * (hash1(floor(row) + 40.0 * round_) - 0.5) * fb;   // (no two are quite alike)
+    p = (l + vec3(0.095, 0.098, 0.106) * max(0.0, dot(m, vec3(-0.40, 0.25, 0.88)))) * vec3(0.90, 0.885, 0.86) * seam * own;
+    if (kind == 0 && up > 0.7) p = mix(p, l * vec3(1.0, 0.52, 0.06), mark(at, r));
+    // (and each cord shines a little, so a wall of them has the sheen of silk)
+    p += brushed(vP, v, m, g, 0.75, 0.26, 0.0, 0.0) * (0.055 + 0.5 * pow(1.0 - max(0.0, dot(n, v)), 5.0)) * seam;
+    // the layers just laid are still warm
+    float fresh = uGrown - vP.y; p += vec3(1.0, 0.62, 0.30) * (exp(-fresh / 0.016) * 0.16 + exp(-fresh / 0.0022) * 0.9) * step(uGrown - uAt.y, 0.46);
   }
   c = mix(p, c, real) * shade;
   // it stands in a pool of light, round where the wafer is; the rest of it goes off into the dark
@@ -196,7 +214,7 @@ void main() {
   float px = fwidth(s_), lip = smoothstep(0.0011 + px, 0.0, abs(s_ - 0.0008)), under = exp(-max(0.0, -s_) / 0.006) * step(s_, 0.0);
   c *= 1.0 - 0.45 * under; c += vec3(1.0, 0.93, 0.82) * lip * 0.34 * (0.25 + 0.75 * shade);
   // (where it is not lit it is no black shape before the wall either: it isn't there yet)
-  float there = uLit; if (!low) { float k = clamp((uTop.x - gl_FragCoord.y) * uTop.y, 0.0, 1.0); there *= k * k * (3.0 - 2.0 * k); }
+  float there = uLit * (low ? 1.0 : clear());
   if (uFlip > 0.5) c *= there * 0.26 * exp(-max(0.0, vP.y - uFloor) * 9.0);
   else c = mix(wall(), c, there);
   gl_FragColor = vec4(c, 1.0);
@@ -207,7 +225,7 @@ const MASK = /* glsl */ `
 ${HEAD}
 uniform sampler2D tChip;
 void main() {
-  if (edge(vP - uAt) < 0.0) discard;
+  if (edge(vP - uAt) < 0.0 || vP.y > uGrown) discard;
   vec3 v = normalize(cameraPosition - vP), n = normalize(vN); if (dot(n, v) < 0.0) n = -n;
   float F = 0.05 + 0.95 * pow(1.0 - max(0.0, dot(n, v)), 5.0); vec3 c = mirrored(vP, reflect(-v, n), vec2(0.03)) * F;
   if (n.y > 0.7) {
@@ -215,7 +233,7 @@ void main() {
     vec3 t = texture2D(tChip, vec2(q.x, 1.0 - q.y) * FIELD).rgb; float open_ = smoothstep(0.36, 0.56, t.r);
     c += in_ * (vec3(0.86, 0.82, 1.0) * uWork * (0.05 + 0.85 * open_) * (0.55 + 0.45 * exp(-dot(vL.xz, vL.xz) * 900.0)) + (1.0 - open_) * mirrored(vP, reflect(-v, n), vec2(0.08)) * 0.20);
   } else c += vec3(0.50, 0.55, 0.56) * (falls(0, vP, vec3(0.0, 1.0, 0.0)) * 0.5 + 0.05) + vec3(0.80, 0.78, 1.0) * uWork * 0.30;   // (its cut edge gathers the light)
-  gl_FragColor = vec4(c * uLit, 1.0);
+  gl_FragColor = vec4(c * uLit * clear(), 1.0);
 }`;
 
 /* The floor: black polished stone. It adds what it mirrors of the lights to what stands under it. */
@@ -234,10 +252,10 @@ void main() {
 
 export function buildMachine({ studio, coarse, chip }) {
   const v3 = () => new THREE.Vector3();
-  const U = { ...studio.U, ...studio.wall, uFloor: { value: 0 }, uEdge: { value: -9 }, uLit: { value: 1 }, uWork: { value: 0 }, uAt: { value: v3() }, uStage: { value: v3() }, uField: { value: v3() },
+  const U = { ...studio.U, ...studio.wall, uFloor: { value: 0 }, uEdge: { value: -9 }, uLit: { value: 1 }, uWork: { value: 0 }, uGrown: { value: 1e3 }, uAt: { value: v3() }, uStage: { value: v3() }, uField: { value: v3() },
     uSpot: { value: v3() }, uDim: { value: 5 }, uTop: { value: new THREE.Vector2(1e6, 1) }, uDisc: { value: new THREE.Vector4(0, 9, 0, 0.15) }, uDiscN: { value: new THREE.Vector3(0, 1, 0) } };
   const make = (stage, flip) => new THREE.ShaderMaterial({ uniforms: { ...U, uFlip: { value: flip } }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide,
-    defines: { TAPS: coarse ? 4 : 6, STAGE: stage ? '1.0' : '0.0', PLATE_R: PLATE.toFixed(4), GLASS_R: GLASS.toFixed(4), BACK_Z: BACK.toFixed(4) } });
+    defines: { TAPS: coarse ? 4 : 6, STAGE: stage ? '1.0' : '0.0', PLATE_R: PLATE.toFixed(4), GLASS_R: GLASS.toFixed(4), BACK_Z: BACK.toFixed(4), RAIL_X: RAIL.toFixed(4), LAYER: '0.0030', THREAD: '0.0034' } });
   const group = new THREE.Group(), under = new THREE.Group(), body = stillParts(), stage = stageParts(), still = [], moving = [];
   for (const [geo, list, s] of [[body, still, false], [stage, moving, true]]) for (const flip of [0, 1]) {
     const m = new THREE.Mesh(geo, make(s, flip)); m.frustumCulled = false; (flip ? under : group).add(m); list.push(m);
