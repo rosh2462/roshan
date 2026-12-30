@@ -49,12 +49,14 @@
         c = goal + (x + k) * e; pace = (pace - W * k) * e;
         if (Math.abs(c - goal) < 1e-4 && Math.abs(pace) < 1e-3) { c = goal; pace = 0; }
       }
-      const to = c > END - 0.002 ? out : 0, d = to - u;
+      const to = c > END - 0.002 ? out : 0;
       if (jump) { u = to; run = 0; } else {
-        const most = PACE + 3 * clamp(END - told - 0.3), push = PUSH * (most / PACE);
-        const want = Math.sign(d) * Math.min(most, Math.sqrt(1.3 * push * Math.abs(d)), 9 * Math.abs(d));
-        run += clamp(want - run, -push * dt, push * dt);
-        u = clamp(u + run * dt);
+        const most = PACE + 3 * clamp(END - told - 0.3), push = PUSH * (most / PACE), n = Math.ceil(dt / 0.034) || 1, h = dt / n;
+        for (let i = 0; i < n; i++) {
+          const left = to - u, want = Math.sign(left) * Math.min(most, Math.sqrt(1.3 * push * Math.abs(left)), 9 * Math.abs(left));
+          run += clamp(want - run, -push * h, push * h);
+          u = clamp(u + run * h);
+        }
         if (Math.abs(to - u) < 3e-4 && Math.abs(run) < 0.01) { u = to; run = 0; }
       }
       state.exit = u;
@@ -146,7 +148,7 @@
     talking = 0;
     if (api || !state.visible || section.classList.contains('is-plain')) return;
     talking = requestAnimationFrame(talk);
-    const c = words.clock(talkedAt ? Math.min(0.1, (now - talkedAt) / 1000) : 1);
+    const c = words.clock(talkedAt ? Math.min(0.5, (now - talkedAt) / 1000) : 1);
     words.draw(c);
     words.line(c < (failed ? 0.05 : 0.28));   // (it waits for the picture, but never behind the words)
     talkedAt = now;

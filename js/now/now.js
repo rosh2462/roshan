@@ -309,12 +309,14 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
 
   /* ---------------- render ---------------- */
   const view = { t: 0 };
-  let lastT = -1, drawn = -1, paused = 0, gone = -1, shone = 1;
+  let dim = '1', lastT = -1, drawn = -1, paused = 0, gone = -1, shone = 1;
   function render(paint = true) {
-    const T = view.t, dt = lastT < 0 ? 1 : Math.min(0.1, Math.max(0, T - lastT)); lastT = T;
+    const T = view.t, dt = lastT < 0 ? 1 : Math.max(0, T - lastT); lastT = T;
     const c = words.clock(dt), exit = rest ? state.exit || 0 : 0;
     words.draw(c);
     words.line(c < LINE);
+    // (without the headset there is no way out of it: the last picture goes down behind chapter 07's words)
+    if (!rest) { const d = (1 - 0.9 * ramp(state.exit || 0, 0.2, 0.6)).toFixed(3); if (d !== dim) canvas.style.opacity = dim = d; }
     if (!paint) return;
     // (while the page draws the line itself there is nothing behind it to draw twice)
     if (c < LINE && drawn === 0) return;
@@ -469,13 +471,14 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   }
 
   /* ---------------- the frame loop: only while the chapter is on screen ---------------- */
-  let raf = 0, last = 0, painted = 0;
+  let raf = 0, last = 0, painted = 0, long = 0;
   function frame(now) {
     raf = 0;
     if (!state.visible) return;
     raf = requestAnimationFrame(frame);           // first, so one bad frame can never stop the loop
     const ms = last ? now - last : 0;
-    const dt = Math.min(0.05, ms / 1000); last = now;
+    // (one long frame is a hitch, and the move waits for it; if they are all long, it keeps to the time)
+    const dt = Math.min(ms / 1000, Math.max(0.05, long)); long = Math.min(0.5, ms / 1000); last = now;
     view.t += dt;
     if (live && !document.hidden) govern(ms, now);   // before the drawing: a change of size clears the canvas
     // (while nobody scrolls only the light drifts: on battery half as many pictures do for that)
