@@ -68,7 +68,7 @@ async function paint(chip, S, pause) {
    wafer's own frame: its face is z = 0. ---- */
 export const STACK = /* glsl */ `
 uniform sampler2D tFoil; uniform vec4 uFoil[4], uBend[4]; uniform mat3 uTurn; uniform float uApart;   // (uFoil: how high it hangs, and its slope; uBend: along what it is bent, by how much, and how far it is bowed)
-const float CLEAR = 0.05, LOW = 0.30;
+const float CLEAR = 0.05, LOW = 0.17;
 float height(int k, vec2 q) { float s = dot(uBend[k].xy, q); return uFoil[k].x + dot(uFoil[k].yz, q) + uBend[k].z * s * s + uBend[k].w * dot(q, q); }
 vec2 slope(int k, vec2 q) { return uFoil[k].yz + uBend[k].xy * (2.0 * uBend[k].z * dot(uBend[k].xy, q)) + 2.0 * uBend[k].w * q; }
 float own(int k, vec2 q) { return smoothstep(0.0003, 0.0030, height(k, q)); }
@@ -110,14 +110,14 @@ void main() {
   vec2 q = vL.xy, g = q / TILE + 0.5, gx = dFdx(g), gy = dFdy(g); float fine = max(length(gx), length(gy)), in_ = inside(q);
   vec3 eye = uEye - vL; float far = length(eye); vec3 v = eye / far;
   // it is never quite flat: slow waves, a few to the disc
-  float f = float(uK); vec2 wave = 0.010 * vec2(sin(q.y * 61.0 + f * 2.1 + 2.0 * sin(q.x * 33.0 + f)), sin(q.x * 53.0 - f * 1.7 + 2.0 * sin(q.y * 41.0 + f * 3.0)));
+  float f = float(uK); vec2 wave = 0.006 * vec2(sin(q.y * 61.0 + f * 2.1 + 2.0 * sin(q.x * 33.0 + f)), sin(q.x * 53.0 - f * 1.7 + 2.0 * sin(q.y * 41.0 + f * 3.0)));
   vec3 n = normalize(vec3(-slope(uK, q) + wave, 1.0)); float top = dot(n, v) > 0.0 ? 1.0 : -1.0;
   float m = ink(uK, textureGrad(tFoil, g, gx, gy)), field = smoothstep(0.0019, 0.0023, in_);
   // its wires stand up a little: their edges catch the light
   float e = max(fine * 0.75, 0.004); vec2 d = vec2(ink(uK, textureGrad(tFoil, g + vec2(e, 0.0), gx, gy)), ink(uK, textureGrad(tFoil, g + vec2(0.0, e), gx, gy))) - m;
   vec3 nb = normalize(n - vec3(d * 0.30 * smoothstep(0.06, 0.015, fine), 0.0)) * top; n *= top;
   float cosv = max(0.02, dot(n, v)), graze = pow(1.0 - cosv, 5.0);
-  vec3 low = lE[1] * falls(1, vP, uTurn * vec3(0.0, 0.0, -1.0)) * 0.5 + vec3(LOW);
+  vec3 low = lE[1] * falls(1, vP, uTurn * vec3(0.0, 0.0, -1.0)) * 1.2 + vec3(LOW);
   float rough = uK == 3 ? 0.07 : uK == 2 ? 0.10 : uK == 1 ? 0.16 : 0.09;
   vec3 r = reflect(-v, dot(nb, v) > 0.03 ? nb : n);
   vec3 seen = beyond(vL, r, vP, uTurn * r, uK, rough, gx, gy, far, low, 1.0);
@@ -140,7 +140,7 @@ void main() {
     c += pr * vec3(0.42, 0.22, 0.62) * tone * 0.35 * shade;
   }
   // where there is no metal it is clear, but for a breath of light
-  vec3 glass = seen * (0.04 + 0.35 * graze);
+  vec3 glass = seen * (0.02 + 0.14 * graze);
   float ga = CLEAR + 0.3 * graze, a = mix(ga, 1.0, m * field); c = mix(glass, c, m * field);
   // its edge
   float hair = fwidth(in_), edge = smoothstep(0.0006 + hair * 2.0, 0.0004 + hair * 0.6, in_);

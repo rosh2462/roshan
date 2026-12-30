@@ -73,7 +73,7 @@
       window.OpeningActive = true; window.HeroHold = true; window.HeroFromOpening = true;
       // what it needs, fetched from the start; the headset is handed to js/scene-idle.js
       // (as a preload link Safari downloaded it twice, and it then came too late to play)
-      const pre = document.createElement('link'); pre.rel = 'preload'; pre.as = 'script'; pre.href = 'js/lab/lab.bundle.js?v=146';
+      const pre = document.createElement('link'); pre.rel = 'preload'; pre.as = 'script'; pre.href = 'js/lab/lab.bundle.js?v=147';
       document.head.appendChild(pre);
       if (location.protocol !== 'file:') window.QuestFetch = fetch('assets/now/quest3-packed.glb?v=1').catch(() => null);
       // If its script never comes, the page must not stay dark behind it.
@@ -131,7 +131,7 @@
   }
 </script>
 <link id="portfolioFonts" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="css/style.css?v=206" />
+<link rel="stylesheet" href="css/style.css?v=207" />
 <link rel="stylesheet" href="css/portrait-mask.css?v=8" />
 <link rel="stylesheet" href="css/bmw-drive.css?v=5" />
 <link rel="stylesheet" href="css/hero-particles.css?v=19" />
@@ -819,7 +819,7 @@
       <span class="scene-anchor" id="now" style="--at: calc(var(--stage-h) * 0.6)"></span>
       <div class="story-stage">
         <div class="now-scene">
-          <canvas class="now-canvas" aria-label="A VR headset turns to glass and shows the chip inside it. That chip is one of hundreds on a silicon wafer. The wafer falls and breaks, is whole again, and is laid on the 3D print of a photolithography machine, which turns into the machine itself and prints chips onto it with light."></canvas>
+          <canvas class="now-canvas" aria-label="A VR headset turns to glass and shows the chip inside it. That chip is one of hundreds on a silicon wafer. Two gloved hands take the wafer by its rim and turn it in the light. Then it comes apart into its layers, which hang above each other: gold contacts, broad copper wiring, fine copper wiring, the transistors, and a mirror of bare silicon at the bottom. They come down again one by one, and the wafer is whole. All of it was seen inside the headset."></canvas>
         </div>
         <i class="light-line" aria-hidden="true"></i>
 
@@ -827,7 +827,8 @@
           <p class="slate-index"><span class="now-live">Now</span> · Chapter 06</p>
           <h2 class="slate-org">OVGU</h2>
           <p class="slate-role">XR Researcher</p>
-          <p class="slate-lede">I lead the design of a VR simulator that teaches people how chips are made.</p>
+          <p class="slate-lede">I’m building a semiconductor training simulator in VR.</p>
+          <p class="slate-more">People put on a headset and learn how computer chips are made.</p>
           <p class="slate-place">Otto von Guericke University Magdeburg</p>
         </header>
         <p class="slate-dock" aria-hidden="true"><b>06</b>OVGU<span>XR Researcher</span></p>
@@ -835,11 +836,10 @@
         <div class="moments">
           <p class="moment"><span class="moment-text">Inside, it runs on chips.</span></p>
           <p class="moment"><span class="moment-text">Chips are made on discs like this.</span><span class="moment-note">It’s called a wafer.</span></p>
-          <p class="moment"><span class="moment-text">Drop one, and it’s gone.</span></p>
-          <p class="moment"><span class="moment-text">In VR, you just try again.</span></p>
-          <p class="moment"><span class="moment-kicker">Hand tracking · Meta Quest 3</span><span class="moment-text">I design how you pick things up in VR</span><span class="moment-note">Grab, turn and line things up with your own hands.</span></p>
-          <p class="moment"><span class="moment-kicker">Mixed reality</span><span class="moment-text">You touch a 3D print. You see the machine.</span><span class="moment-note">I built a mode that lays a virtual photolithography machine over its 3D print.</span><span class="moment-small">It prints chips onto the wafer with light.</span></p>
-          <p class="moment"><span class="moment-kicker">User studies</span><span class="moment-text">I ran two user studies</span><span class="moment-note">Then I reshaped the training around the feedback.</span></p>
+          <p class="moment"><span class="moment-kicker">Why VR</span><span class="moment-text">Chip factories are hard to get into. In VR, anyone can practise.</span></p>
+          <p class="moment"><span class="moment-kicker">Hand tracking · Meta Quest 3</span><span class="moment-text">No controllers. Just your hands.</span><span class="moment-note">I design it to feel natural: pick up, turn, put down.</span></p>
+          <p class="moment"><span class="moment-kicker">Training</span><span class="moment-text">You learn how a chip is made: layer by layer.</span></p>
+          <p class="now-last">All of this happens in VR.</p>
         </div>
       </div>
     </section>
@@ -998,7 +998,7 @@
   </section>
 
   <!-- First, so the opening never waits for the rest: deferred scripts run in order. -->
-  <script src="js/scene-idle.js?v=30" defer fetchpriority="high"></script>
+  <script src="js/scene-idle.js?v=31" defer fetchpriority="high"></script>
   <script src="js/opening.js?v=52" defer fetchpriority="high"></script>
   <!-- Local particles initialize independently of the chapter animation library. -->
   <script src="assets/hero-bmw-points.js?v=1" defer></script>
@@ -1008,13 +1008,13 @@
   <script src="js/vendor/gsap-3.12.5.min.js" defer></script>
   <script src="js/vendor/ScrollTrigger-3.12.5.min.js" defer></script>
   <script src="js/chapters.js?v=101" defer></script>
-  <script src="js/story.js?v=91" defer></script>
+  <script src="js/story.js?v=92" defer></script>
   <script src="js/works.js?v=10" defer></script>
   <script src="js/dial-feel.js?v=6" defer></script>
   <script src="js/court.js?v=1" defer></script>
   <script src="js/quick.js?v=2" defer></script>
   <script src="js/dial.js?v=17" defer></script>
-  <script src="js/stops.js?v=3" defer></script>
+  <script src="js/stops.js?v=4" defer></script>
   <script src="js/face/boot.js?v=102" defer></script>
   <script src="js/bmw/boot.js?v=28" defer></script>
   <script src="js/bmw/goggles.js?v=25" defer></script>
@@ -1025,6 +1025,6 @@
        loads js/lab/lab.bundle.js (the lab + three.js, one classic script)
        only once the visitor nears that chapter. -->
   <script src="js/lab/boot.js?v=102" defer></script>
-  <script src="js/now/boot.js?v=66" defer></script>
+  <script src="js/now/boot.js?v=67" defer></script>
 </body>
 </html>

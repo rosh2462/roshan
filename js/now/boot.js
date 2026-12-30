@@ -31,7 +31,7 @@
        tenth less, css/style.css). It follows the scroll as js/bmw/drive.js does, like a camera on a
        spring: a jerky or hard scroll still reads as one smooth move, and a still page is still. After a
        jump (the dial, a link) it is simply there. */
-    const END = 6.3, W = 15;
+    const END = 6.1, W = 15;
     let c = null, pace = 0;
     /* Then chapter 07's way out of the headset (js/now/rest.js): u, how far through it, 0..1. It begins
        once this chapter has come to its last picture, and on the way back this chapter waits for it.
@@ -51,7 +51,9 @@
       }
       const to = c > END - 0.002 ? out : 0;
       if (jump) { u = to; run = 0; } else {
-        const most = PACE + 3 * clamp(END - told - 0.3), push = PUSH * (most / PACE), n = Math.ceil(dt / 0.034) || 1, h = dt / n;
+        // (it goes slowly past the one line there is to read on the way)
+        const slow = to > u ? 1 - 0.6 * smooth(clamp((u - 0.19) / 0.05)) * (1 - smooth(clamp((u - 0.30) / 0.05))) : 1;
+        const back = 3 * clamp(END - told - 0.3), most = PACE * slow + back, push = PUSH * (1 + back / PACE), n = Math.ceil(dt / 0.034) || 1, h = dt / n;
         for (let i = 0; i < n; i++) {
           const left = to - u, want = Math.sign(left) * Math.min(most, Math.sqrt(1.3 * push * Math.abs(left)), 9 * Math.abs(left));
           run += clamp(want - run, -push * h, push * h);
@@ -68,18 +70,18 @@
     const CHIPS = [1.08, 1.17, 1.40, 1.46];   // Inside, it runs on chips.
     const TIMES = [CHIPS,
       [2.22, 2.31, 2.54, 2.60],   // Chips are made on discs like this.
-      [2.92, 3.00, 3.27, 3.33],   // Drop one, and it's gone.
-      [3.56, 3.66, 4.03, 4.09],   // In VR, you just try again.
-      [4.42, 4.52, 4.98, 5.04],   // Hand tracking
-      [5.16, 5.26, 5.62, 5.68],   // Mixed reality
-      [5.73, 5.80, 5.99, 6.05],   // User studies
+      [2.82, 2.92, 3.38, 3.46],   // Why VR
+      [3.54, 3.64, 4.10, 4.18],   // Hand tracking
+      [4.34, 4.46, 5.56, 5.66],   // Training
     ];
+    // (that one stays through all its layers do; the page comes to rest where all of them hang there)
+    const APART = [5.00, 5.24];
     let lines = [
       { parts: $$('.slate > *'), at: [0.28, 0.42, 0.90, 0.96] },
-      ...$$('.moment').map((m, i) => ({ parts: [...m.children], at: TIMES[i] })),
+      ...$$('.moment').map((m, i) => ({ parts: [...m.children], at: TIMES[i], rest: i === 4 ? APART : null })),
       // (the small one in the corner comes once the large one has gone: on a phone it stands in the same place.
       // It is away while the chip fills the picture)
-      { parts: $$('.slate-dock'), at: [0.98, 1.06, 5.99, 6.05], away: [1.46, 1.54, 2.22, 2.31], dock: true },
+      { parts: $$('.slate-dock'), at: [0.98, 1.06, 5.66, 5.76], away: [1.46, 1.54, 2.22, 2.31], dock: true },
     ];
 
     // Chapter 07's words: up as the headset comes to rest on the table, one after another. (On the way
@@ -101,9 +103,16 @@
       contact?.classList.toggle('is-there', now > 0.7);
     }
 
+    // One line stands under the two lenses for a moment, before the camera goes round the headset.
+    const lastLine = $('.now-last'), SAID = [0.205, 0.235, 0.325, 0.355];
+    function say() {
+      const k = smooth(clamp((u - SAID[0]) / (SAID[1] - SAID[0]))) * (1 - smooth(clamp((u - SAID[2]) / (SAID[3] - SAID[2])))), key = k.toFixed(3);
+      if (key !== say.last) lastLine.style.opacity = say.last = key;
+    }
+
     // One part after another, by opacity and place alone.
     function draw(now) {
-      reach();
+      reach(); say();
       for (const ln of lines) {
         const [a, b, d, e] = ln.at, up = clamp((now - a) / (b - a)), w = ln.away;
         const off = Math.max(smooth(clamp((now - d) / (e - d))), w ? smooth(clamp((now - w[0]) / (w[1] - w[0]))) * (1 - smooth(clamp((now - w[2]) / (w[3] - w[2])))) : 0);
@@ -119,7 +128,9 @@
       }
     }
     // without the headset the wafer has the first part to itself, and nothing is said about what is inside
+    // or about its lenses
     function noHeadset() {
+      lastLine.hidden = true;
       for (const ln of lines) if (ln.at === CHIPS) ln.parts[0].parentNode.hidden = true;
       lines = lines.filter((ln) => ln.at !== CHIPS);
     }
@@ -130,7 +141,9 @@
     function line(on) { if (lamp && on !== shown) { shown = on; lamp.classList.toggle('is-on', on); } }
 
     // Where each text is fully up, on the chapter's own 0..1 (js/stops.js).
-    window.NowStops = () => lines.filter((ln) => !ln.dock).map((ln) => [ln.at[1] / END, ln.at[2] / END]);
+    window.NowStops = () => lines.filter((ln) => !ln.dock).map((ln) => (ln.rest || ln.at.slice(1, 3)).map((c) => c / END));
+    // (and that of the line under the lenses, on chapter 07's)
+    window.NowLastStop = () => (section.classList.contains('is-plain') || lastLine.hidden ? null : SAID.slice(1, 3));
     // how far down the picture they reach (0..1), all of them or one: on a tall screen it has to keep clear of them
     const low = (one = '') => { const s = canvas.getBoundingClientRect(); return Math.max(...$$('.moment' + one).map((m) => m.getBoundingClientRect().bottom - s.top)) / Math.max(1, s.height); };
     // and the place chapter 07's words leave for the headset, in shares of the picture: [left, right, top, bottom]

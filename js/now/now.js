@@ -209,8 +209,8 @@ export async function startNow({ canvas, stage, state, words, quest, hands: buil
   // (in the hands: a long one far back overhead and two tall ones at the sides, for the wafer to turn through)
   const HELD = [[from(S, -1.2, 0.5, 0.3), s, 0.14, 1.9, 2.6], [from(S, 0.35, 1.3, 0.15), s, 1.9, 0.10, 2.4], [from(S, 1.3, 0.3, 0.1), s, 0.12, 1.8, 2.6]];
   // (the layers: a wide one low behind them, that each mirrors, and the ones above it are seen against; one at the left for their edges)
-  const LOW = [[from(S, -0.75, 0.95, -1.30), s, 3.0, 1.4, 1.7], [from(S, -1.15, 0.25, 0.35), s, 0.5, 1.5, 3.2], [from(S, 1.1, 0.5, -0.55), s, 0.3, 1.5, 3.0]];
-  const SWEPT = [[from(S, 0.35, 0.92, -1.35), s, 3.0, 1.4, 1.8], LOW[1], LOW[2]];   // (and it goes across, from one side to the other)
+  const LOW = [[from(S, -0.75, 0.95, -1.30), s, 3.0, 1.4, 1.7], [from(S, -1.15, -0.10, 0.45), s, 0.6, 1.5, 3.2], [from(S, 1.1, 0.5, -0.55), s, 0.3, 1.5, 3.0]];
+  const SWEPT = [[from(S, 0.75, 0.92, -1.30), s, 2.6, 1.4, 1.5], LOW[1], LOW[2]];   // (and it goes across, from one side to the other)
   const HIGH = [[from(S, -0.60, 1.50, -1.00), s, 2.8, 1.6, 1.35], LOW[1], LOW[2]];   // (higher while the camera looks down on them)
   const LIGHTS = [
     [0.90, SLATE], [1.20, SLATE], [1.42, [HERO[0], [from(S, 0.55, 0.35, 1.1), s, 0.5, 1.4, 2.2], HERO[2]]], [1.74, CHIP], [1.86, CHIP], [2.26, HERO], [2.62, HERO],
