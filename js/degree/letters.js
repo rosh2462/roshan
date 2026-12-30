@@ -43,7 +43,7 @@ export function arrange(W, H, lip = 0) {
   return {
     lines: put, size, small, tall, low, box,
     split: H / 2 - (y - small * cap - size * 0.12),      // (under this height: the small, thinner letters)
-    panel: { x: box.x0 - 3 * rim, y: box.y0 - rim, w: box.x1 - box.x0 + 4 * rim, h: box.y1 - box.y0 + 2 * rim },
+    panel: { x: box.x0 - 3 * rim, y: box.y0 - rim, w: (box.x1 - box.x0) * 1.13 + 3 * rim, h: box.y1 - box.y0 + 2 * rim },
   };
 }
 

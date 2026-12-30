@@ -43,9 +43,10 @@ uniform vec4 uPane;       // its upper and lower edge (at x = 0), how they slope
 uniform vec3 uBar;        // the window's upright bar: where, half its width, how soft
 uniform vec3 uLight;      // the exposure; the light in the room; how much is still only the line
 uniform vec2 uFocus;      // how far away it is sharp, and how soft it gets elsewhere
+uniform float uAir;       // how much the dust in the air takes from the sun
 uniform vec2 uGlow;       // what spreads from the light: close to it, and wide
 
-const vec3 SUNLIGHT = vec3(1.26, 1.0, 0.70), NIGHT = vec3(5.0, 5.0, 7.0) / 255.0;
+const vec3 SUNLIGHT = vec3(1.42, 1.07, 0.69), NIGHT = vec3(5.0, 5.0, 7.0) / 255.0;
 const vec3 BRASS = vec3(0.98, 0.735, 0.42);
 
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -145,18 +146,18 @@ void main() {
         shade = min(shade, smoothstep(-w, w, letters(p + along * z)));
       }
       float d = letters(p + along * back * 0.4), stands = mix(uDeep.y, uDeep.w, smoothstep(uDeep.z + uCm, uDeep.z - uCm, p.y));
-      close = mix(1.0, smoothstep(-stands * 0.9, stands * 2.6, d), 0.5);
+      close = mix(1.0, smoothstep(-stands * 0.9, stands * 2.6, d), 0.38);
       // (and what their polished sides throw back on to the wall)
       if (base < front * 1.8) thrown = max(0.0, dot(outward(p, 1.5), uSun.xy) / length(uSun.xy)) * exp(-pow(max(base, 0.0) / (front * 0.7), 2.0)) * smoothstep(-1.0, 2.0, base) * shade;
     }
     float beam = window(p);
     vec2 pane = vec2(p.x + 0.45 * p.y, p.y - 0.2 * p.x) / uStage.y;
     beam *= 0.84 + 0.32 * (0.6 * noise(pane * vec2(2.1, 5.0) + 3.0) + 0.4 * noise(pane * vec2(5.0, 13.0)));   // (old glass is not even)
-    vec3 stone = vec3(0.176, 0.178, 0.180) * (1.0 + clamp(tone, -0.8, 0.9) * vec3(0.62, 0.64, 0.66));
+    vec3 stone = vec3(0.150, 0.152, 0.156) * (1.0 + clamp(tone, -0.8, 0.9) * vec3(0.62, 0.64, 0.66));
     float falls = max(0.0, dot(n, uSun.xyz)) / uSun.z;
     c = stone * SUNLIGHT * 1.02 * beam * ground * (falls * shade + 0.55 * thrown);
     c += stone * SUNLIGHT * 0.075 * beam * (1.0 - 0.55 * shade) * close * open;   // (the bright wall lights its own shadows)
-    c += stone * around * 2.3 * (0.72 + 0.28 * n.z + 0.55 * dot(n.xy, vec2(-0.4, 0.5))) * close * open;
+    c += stone * around * 2.6 * (0.72 + 0.28 * n.z + 0.55 * dot(n.xy, vec2(-0.4, 0.5))) * close * open;
 
     /* ---- the letters' sides: bare metal, turned to the sun or away from it; near the wall they mirror it ---- */
     if (near && base < front * length(lean) + aa + 1.0) {
@@ -187,19 +188,29 @@ void main() {
     float bevel = small ? 0.75 : clamp(uCm * 0.34, 0.9, 1.7);
     float cut = smoothstep(-bevel - aa, -bevel + aa, face) * min(1.0, 2.2 * bevel / (bevel + aa)) * (small ? 0.55 : 1.0);
     vec2 g = f / uCm, out_ = cut > 0.0 ? outward(f, (small ? 0.8 : uCm * 0.4) + px * 0.5) : vec2(0.0);
-    // (brushed along its length; and no plate is quite flat, so what it mirrors flows from letter to letter)
-    float grain = (noise(g * vec2(2.2, 46.0)) + noise(g * vec2(5.0, 97.0) + 9.0) - 1.0) * smoothstep(0.35, 0.06, px / uCm);
-    vec2 warp = (vec2(noise(g * 0.052 + 3.7), noise(g * 0.045 + 41.0)) - 0.5) * vec2(0.17, 0.11);
-    vec3 m = normalize(vec3(out_ * 0.8 * cut + warp + vec2(0.0, grain * 0.02), 1.0)), r = reflect(-v, m);
+    // (brushed upright, which draws the sun out sideways; and no plate is quite flat, so what it mirrors flows from letter to letter)
+    float grain = (noise(g * vec2(46.0, 1.4)) + noise(g * vec2(97.0, 3.0) + 9.0) - 1.0) * smoothstep(0.35, 0.06, px / uCm);
+    vec2 warp = (vec2(noise(g * 0.052 + 3.7), noise(g * 0.045 + 41.0)) - 0.5) * vec2(0.17, 0.16);
+    vec3 m = normalize(vec3(out_ * 0.8 * cut + warp + vec2(grain * 0.03, 0.0), 1.0)), r = reflect(-v, m);
     float b = window(f - along * front), glad = max(0.0, dot(m, uSun.xyz));
+    vec3 off_ = vec3(h.xy / h.z - m.xy / m.z, 1.0) / vec3(0.62, 0.115, 1.0); float drawn = 1.0 / (dot(off_, off_) * dot(off_, off_));
     vec3 e = BRASS * room(r, uLight.y) * (1.0 + 0.14 * grain) * (1.0 - 0.45 * cut) + BRASS * around * 0.35 * (1.0 - 0.6 * cut);
-    e += BRASS * SUNLIGHT * b * glad * mix(0.16 + 0.62 * sheen(m, h, 0.36) * (1.0 + 0.16 * grain), 0.06 + 1.3 * sheen(m, h, 0.34), cut);
+    e += BRASS * SUNLIGHT * b * glad * mix(0.36 + 2.3 * drawn * (1.0 + 0.2 * grain), 0.06 + 1.3 * sheen(m, h, 0.34), cut);
     c = mix(c, e, faced);
   }
 
   /* ---- the picture ---- */
+  // (a little dust in the air shows the sun's way through the room: how much of the look goes through it)
+  vec2 goes = lean - along; float slope = goes.y - uPane.z * goes.x, level = p.y - uPane.z * p.x;
+  goes.x = abs(goes.x) < 1e-3 ? 1e-3 : goes.x; slope = abs(slope) < 1e-3 ? 1e-3 : slope;
+  vec2 zx = (uGap.xy - p.x) / goes.x; float through = 0.0, step_ = (uPane.x - uPane.y) * 0.05;
+  for (int k = -2; k < 3; k++) {   // (its edges are soft)
+    vec2 zy = (uPane.yx + vec2(step_, -step_) * float(k) - level) / slope;
+    through += max(0.0, min(min(max(zx.x, zx.y), max(zy.x, zy.y)), uEye.z * 0.85) - max(max(min(zx.x, zx.y), min(zy.x, zy.y)), 0.0));
+  }
+  c += SUNLIGHT * uAir * through / (5.0 * uEye.z);
   // (so much light spreads a little in the lens, over what lies in the dark beside it)
-  float beside = max(max(uGap.x - p.x, p.x - uGap.y), 0.0), level = p.y - uPane.z * p.x, over = max(max(uPane.y - level, level - uPane.x), 0.0);
+  float beside = max(max(uGap.x - p.x, p.x - uGap.y), 0.0), over = max(max(uPane.y - level, level - uPane.x), 0.0);
   float off = length(vec2(beside, over)) / t;
   c += SUNLIGHT * 0.8 * (uGlow.x * exp(-off / (0.018 * uStage.y)) + uGlow.y * exp(-off / (0.085 * uStage.y)));
   c = film(c * uLight.x);
@@ -251,7 +262,7 @@ export function startDegree({ canvas, state, pause = () => Promise.resolve(), on
     const from = box.x0 - wide * 0.035, to = box.x1 + wide * 0.02;
     const goes = soft(0.02, 1, open), leaves = soft(0, 0.98, close), near = 1 / (tall ? 1.45 : 1.7);
     const far = D * mix(near, 1, goes) * mix(1, near, leaves), scale = D / far;
-    const turn = (tall ? 0.62 : 0.70) * (1 - goes) - 0.62 * leaves + (0.5 - rest) * 0.05 * goes * (1 - leaves);
+    const turn = (tall ? 0.62 : 0.70) * (1 - goes) - 0.62 * leaves + (-0.15 + (0.5 - rest) * 0.07) * goes * (1 - leaves);
     const x = mix(mix(from, 0, goes), to, leaves), y = mix(mix(middle, 0, goes), middle, leaves) * 0.8, c = Math.cos(turn), s = Math.sin(turn);
     set(view.eye, x - s * far, y, c * far);
     set(view.look, c, s, D, 0);
@@ -264,7 +275,7 @@ export function startDegree({ canvas, state, pause = () => Promise.resolve(), on
     // how high it stands: as the line at first, then as the window it is; the sun being where it is, it slopes
     const line = H * 0.28 / scale, tallNow = soft(0, 0.42, open) * (1 - soft(0.6, 1, close)), slope = plan.low ? -0.05 : -0.085;
     set(view.pane, mix(y + line, box.y1 + size * 0.60 - slope * box.x1, tallNow), mix(y - line, box.y0 - size * 0.5 - slope * box.x0, tallNow), slope * tallNow, clamp(gap * 0.2, 1, 6));
-    set(view.bar, box.x1 + wide * 0.085, size * 0.09, 4);
+    set(view.bar, box.x1 + wide * (tall ? 0.3 : 0.058), size * 0.085, 4);
     // the eye gets used to the light: a thin line glares, a sunny wall does not
     const lit = clamp(gap / (wide * 0.55));
     view.exposure = mix(2.1, 1, smooth(0, 0.6, lit));
@@ -330,7 +341,7 @@ export function startDegree({ canvas, state, pause = () => Promise.resolve(), on
     const e = SUN.height; gl.uniform4f(u.at('uSun'), toSun[0] * Math.cos(e), toSun[1] * Math.cos(e), Math.sin(e), Math.tan(e));
     gl.uniform4fv(u.at('uGap'), view.gap); gl.uniform4fv(u.at('uPane'), view.pane); gl.uniform3fv(u.at('uBar'), view.bar);
     gl.uniform3f(u.at('uLight'), view.exposure, view.room, view.line);
-    gl.uniform2fv(u.at('uGlow'), view.glow); gl.uniform2fv(u.at('uFocus'), view.focus);
+    gl.uniform1f(u.at('uAir'), 0.055); gl.uniform2fv(u.at('uGlow'), view.glow); gl.uniform2fv(u.at('uFocus'), view.focus);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     return true;
   }
@@ -342,7 +353,15 @@ export function startDegree({ canvas, state, pause = () => Promise.resolve(), on
   return {
     ready: fit(), draw, fit, release,
     // where the words and the light stand on the stage, for the page's own text: the words' left edge, the light's lower one there
-    get place() { return plan && { left: plan.box.x0 + W / 2, low: H / 2 - plan.box.y0 + plan.size * 0.5, tall: plan.tall }; },
+    get place() {
+      if (!plan) return null;
+      pose({ open: 1, close: 0, rest: 0.35 });
+      const { eye, look, pane } = view, { x0, x1 } = plan.box;
+      const seen = (x, y) => { const at = look[2] / (look[1] * (x - eye[0]) + look[0] * eye[2]); return [W / 2 + at * (look[0] * (x - eye[0]) - look[1] * eye[2]), H / 2 - at * (y - eye[1])]; };
+      const under = (x) => pane[1] + pane[2] * x;            // (the light's lower edge)
+      const from = seen(x0, under(x0)), to = seen(x1, under(x1));
+      return { left: from[0], low: from[1], slope: (to[1] - from[1]) / (to[0] - from[0]), tall: plan.tall };
+    },
     dispose() { disposed = true; release(); gl.getExtension('WEBGL_lose_context')?.loseContext(); },
   };
 }
