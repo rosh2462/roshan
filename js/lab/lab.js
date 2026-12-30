@@ -367,7 +367,7 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
 
   // What shines or reflects by itself goes down with the lamps: the pictures (window, whiteboard,
   // the other screens) and the room's reflection in metal and plastic.
-  const RED_AIR = new THREE.Color(0x1b030b);
+  const RED_AIR = new THREE.Color(post ? 0x240613 : 0x1b030b);
   let shining = null, dimmed = 0;
   function dim(out) {
     if (out === dimmed && !out) return;   // (the window sets its own daylight with every pose)
@@ -424,7 +424,7 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
     }
     const interactionChanged = interaction.update(progress, camera, size, preview, leave);
     if (changed) {
-      post?.setGrade(unity);
+      post?.setGrade(unity * (1 - 0.4 * smooth(seg(leave, ...LEAVE.glow))));   // (one colour of light: no richer than it is)
       posedProgress = progress;
       posedRevision = poseRevision;
       posedWalk = walk;

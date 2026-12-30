@@ -75,7 +75,7 @@ export function createLighting(scene, quality) {
       lampA.position.copy(moved ? glowAt[1] : lampA0);
       lampA.color.copy(moved ? red : lampWarm);
       lampA.distance = moved ? 9 : 4;
-      lampA.intensity = moved ? 9 * up * glow : 6 * unity * (1 - lamps * 2);
+      lampA.intensity = moved ? 7.5 * up * glow : 6 * unity * (1 - lamps * 2);
       lampB.position.copy(moved ? glowAt[0] : lampB0);
       lampB.color.copy(moved ? red : lampWarm);
       lampB.distance = moved ? 6 : 3.5;
