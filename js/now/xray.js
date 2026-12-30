@@ -15,7 +15,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { bakeEnvironment } from '../lab/compile.js';
 import { unpackModel } from '../opening/unpack.js';
 import { STUDIO } from './studio.js';
-import { TILE } from './wafer.js';
+import { TILE } from './disc.js';
 import { TAU, Q, flat, round, wall, over, shapes } from './shapes.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -295,7 +295,7 @@ export async function buildXray({ quest, renderer, pause, coarse, studio, wafer 
   // the main chip itself: one tile of the wafer, where the wafer's middle will be
   const SOCW = V(VC.x + SOC[0], VC.y + SOC[1], inside.position.z + 0.0018), h = TILE / 2, g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute([-h, -h, 0, h, -h, 0, h, h, 0, -h, h, 0], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
-  g.setAttribute('aC', new THREE.Float32BufferAttribute(new Array(12).fill(0), 3)); g.setAttribute('aS', new THREE.Float32BufferAttribute(new Array(16).fill(0), 4)); g.setIndex([0, 1, 2, 0, 2, 3]);
+  g.setAttribute('aKind', new THREE.Float32BufferAttribute([0, 0, 0, 0], 1)); g.setIndex([0, 1, 2, 0, 2, 3]);
   const die = new THREE.Mesh(g, wafer.mat); die.position.copy(SOCW); die.frustumCulled = false; group.add(die);
   const sides = shapes(); sides.slab(TILE, TILE, 0.0001, wall(0.0009, 0.00178), 1, SOC[0], -SOC[1], 1);
   const edge = sides.done(); edge.rotateX(Q); const rim = new THREE.Mesh(edge, mat); rim.frustumCulled = false; inside.add(rim);

@@ -4,23 +4,15 @@
  *
  * Its colours are the real thing's: the chips' lines are finer than the light's own waves, so every
  * colour leaves them at an angle of its own. Worked out for every point from where the lights and the
- * eye are (`rainbow`); they run over the disc as either moves.
+ * eye are (RAINBOW, js/now/studio.js); they run over the disc as either moves.
  *
- * It breaks along cuts made in advance: straight ones, as silicon breaks, that run out from where it
- * hits the floor. All pieces are one mesh, placed by one number (uBreak), so the same number brings
- * them back, each the way it came. While it is whole a plain disc is drawn instead: no seams.
+ * When its layers rise off it (js/now/layers.js) the colours go with them, and what stays is the bare
+ * silicon: a mirror, with the layers in it. Each that lands brings its share back.
  */
 import * as THREE from 'three';
-import { STUDIO } from './studio.js';
-
-export const R = 0.15;            // its radius, in metres
-export const THICK = 0.0011;      // (a real one: 0.8 mm. A hair more, so its edge still shows on a phone)
-export const TILE = 0.012;        // one chip and its share of the street between them
-export const NOTCH = -Math.PI / 2;
-export const FIELD = 2, ROW = 4;  // the machine prints so many chips at once, across and up; and so many times in a row
-const TAU = Math.PI * 2;
-
-const chance = (seed) => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+import { STUDIO, RAINBOW } from './studio.js';
+import { R, THICK, TILE, NOTCH_R, chance, outline } from './disc.js';
+import { STACK, buildLayers } from './layers.js';
 
 /* ---- one chip, painted: how bright (red), how thick its coat is (green: its tint), how fine its lines
    are (blue: its rainbow). Memory in even fields, logic as a sea of small cells, contacts round the edge. */
@@ -109,243 +101,93 @@ async function paintChip(S, pause) {
   return t;
 }
 
-/* ---- its outline, with the notch, and the cuts ---- */
-const NOTCH_R = 0.0042;
-function outline(n) {
-  const pts = [], half = Math.asin(NOTCH_R / R) * 1.12;
-  for (let i = 0; i <= n; i++) { const a = NOTCH + half + (TAU - 2 * half) * (i / n); pts.push([Math.cos(a) * R, Math.sin(a) * R]); }
-  // (a small round bite)
-  const cx = Math.cos(NOTCH) * R, cy = Math.sin(NOTCH) * R, from = NOTCH - Math.PI / 2, m = 9;
-  for (let i = 1; i < m; i++) { const a = from - Math.PI * (i / m); pts.push([cx + Math.cos(a) * NOTCH_R, cy + Math.sin(a) * NOTCH_R]); }
-  return pts;
-}
-// one side of a straight line: what is left of a shape
-function side(poly, px, py, nx, ny) {
-  const out = [];
-  for (let i = 0; i < poly.length; i++) {
-    const a = poly[i], b = poly[(i + 1) % poly.length], da = (a[0] - px) * nx + (a[1] - py) * ny, db = (b[0] - px) * nx + (b[1] - py) * ny;
-    if (da >= 0) out.push(a);
-    if ((da > 0 && db < 0) || (da < 0 && db > 0)) { const t = da / (da - db); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); }
-  }
-  return out;
-}
-const area = (p) => { let s = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; s += a[0] * b[1] - b[0] * a[1]; } return Math.abs(s) / 2; };
-const middle = (p) => { let x = 0, y = 0; for (const q of p) { x += q[0]; y += q[1]; } return [x / p.length, y / p.length]; };
-
-export function shatter(at, want) {
-  const r = chance(977), hit = [Math.cos(at) * R, Math.sin(at) * R];
-  // long cuts from where it hit, across the whole disc ...
-  let pieces = [outline(150)];
-  const inward = at + Math.PI, rays = 11;
-  for (let i = 0; i < rays; i++) {
-    const a = inward + ((i + 0.5 + (r() - 0.5) * 0.7) / rays - 0.5) * 2.7, nx = -Math.sin(a), ny = Math.cos(a);
-    const ox = hit[0] + (r() - 0.5) * 0.004, oy = hit[1] + (r() - 0.5) * 0.004;
-    pieces = pieces.flatMap((p) => [side(p, ox, oy, nx, ny), side(p, ox, oy, -nx, -ny)].filter((q) => q.length > 2 && area(q) > 2e-7));
-  }
-  // ... and across those, the largest first, smaller the nearer they are to it
-  while (pieces.length < want) {
-    let best = 0, k = 0;
-    pieces.forEach((p, i) => { const c = middle(p), d = Math.hypot(c[0] - hit[0], c[1] - hit[1]), s = area(p) / (0.0010 + d * d * 0.35 + d * 0.012); if (s > best) { best = s; k = i; } });
-    const p = pieces[k], c = middle(p); let far = 0, dir = 0;
-    for (const a of p) for (const b of p) { const d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (d > far) { far = d; dir = Math.atan2(b[1] - a[1], b[0] - a[0]); } }
-    const a = dir + (r() - 0.5) * 1.3, px = c[0] + (r() - 0.5) * far * 0.25, py = c[1] + (r() - 0.5) * far * 0.25;
-    const two = [side(p, px, py, Math.cos(a), Math.sin(a)), side(p, px, py, -Math.cos(a), -Math.sin(a))].filter((q) => q.length > 2 && area(q) > 1e-8);
-    if (two.length < 2) { pieces.push(p); break; }
-    pieces.splice(k, 1, ...two);
-  }
-  return { pieces, hit };
-}
-
-// flat shapes to one mesh: their two faces, and their sides. kind: 0 the polished face, 1 its back,
-// 2 a broken side, 3 the disc's own rounded rim
-function mesh(shapes, hit) {
-  const P = [], N = [], C = [], S = [], I = [], r = chance(311);
-  const onRim = (a) => Math.hypot(a[0], a[1]) > R - 0.00002 || Math.hypot(a[0], a[1] + R) < NOTCH_R * 1.02;
-  const rim = 0.0005, tuck = (a) => { const l = Math.hypot(a[0], a[1]); return onRim(a) ? [a[0] * (1 - rim / l), a[1] * (1 - rim / l)] : a; };
-  for (const sh of shapes) {
-    const p = sh.pts || sh, c = middle(p), seed = [r(), r(), r(), sh.tiny ? 1 : 0], from = P.length / 3;
-    let ccw = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; ccw += a[0] * b[1] - b[0] * a[1]; }
-    const q = ccw < 0 ? p.slice().reverse() : p;
-    const put = (x, y, z, nx, ny, nz, kind) => { P.push(x, y, z); N.push(nx, ny, nz); C.push(c[0], c[1], kind); S.push(...seed); return P.length / 3 - 1; };
-    const top = put(c[0], c[1], 0, 0, 0, 1, 0), t = q.map((a) => { const b = tuck(a); return put(b[0], b[1], 0, 0, 0, 1, 0); });
-    const back = put(c[0], c[1], -THICK, 0, 0, -1, 1), u = q.map((a) => { const b = tuck(a); return put(b[0], b[1], -THICK, 0, 0, -1, 1); });
-    for (let i = 0; i < q.length; i++) {
-      const j = (i + 1) % q.length; I.push(top, t[i], t[j], back, u[j], u[i]);
-      const a = q[i], b = q[j], out = onRim(a) && onRim(b);
-      if (out) {
-        // (round: up at the top, out in the middle, down below)
-        const na = [a[0] / R, a[1] / R], nb = [b[0] / R, b[1] / R], A = tuck(a), B = tuck(b), h = THICK / 2;
-        const v = [put(A[0], A[1], 0, na[0] * 0.5, na[1] * 0.5, 0.86, 3), put(B[0], B[1], 0, nb[0] * 0.5, nb[1] * 0.5, 0.86, 3), put(a[0], a[1], -h, na[0], na[1], 0, 3), put(b[0], b[1], -h, nb[0], nb[1], 0, 3), put(A[0], A[1], -THICK, na[0] * 0.5, na[1] * 0.5, -0.86, 3), put(B[0], B[1], -THICK, nb[0] * 0.5, nb[1] * 0.5, -0.86, 3)];
-        I.push(v[0], v[2], v[1], v[1], v[2], v[3], v[2], v[4], v[3], v[3], v[4], v[5]);
-      } else {
-        const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = (b[1] - a[1]) / l, ny = -(b[0] - a[0]) / l, A = tuck(a), B = tuck(b);
-        const v = [put(A[0], A[1], 0, nx, ny, 0, 2), put(B[0], B[1], 0, nx, ny, 0, 2), put(A[0], A[1], -THICK, nx, ny, 0, 2), put(B[0], B[1], -THICK, nx, ny, 0, 2)];
-        I.push(v[0], v[2], v[1], v[1], v[2], v[3]);
-      }
-    }
-    if (from > 65000) break;
-  }
+// the whole disc: its two faces and its rounded rim. aKind: 0 the polished face, 1 its back, 2 the rim
+function disc() {
+  const P = [0, 0, 0, 0, 0, -THICK], N = [0, 0, 1, 0, 0, -1], K = [0, 1], I = [], q = outline(300), n = q.length, tuck = 0.0005;
+  const put = (x, y, z, nx, ny, nz, kind) => { P.push(x, y, z); N.push(nx, ny, nz); K.push(kind); return K.length - 1; };
+  // (round: up at the top, out in the middle, down below)
+  const rows = q.map(([x, y]) => {
+    const l = Math.hypot(x, y), a = x * (1 - tuck / l), b = y * (1 - tuck / l), u = x / R, v = y / R;
+    return [put(a, b, 0, 0, 0, 1, 0), put(a, b, -THICK, 0, 0, -1, 1), put(a, b, 0, u * 0.5, v * 0.5, 0.86, 2), put(x, y, -THICK / 2, u, v, 0, 2), put(a, b, -THICK, u * 0.5, v * 0.5, -0.86, 2)];
+  });
+  for (let i = 0; i < n; i++) { const a = rows[i], b = rows[(i + 1) % n]; I.push(0, a[0], b[0], 1, b[1], a[1], a[2], a[3], b[2], b[2], a[3], b[3], a[3], a[4], b[3], b[3], a[4], b[4]); }
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
-  g.setAttribute('aC', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('aS', new THREE.Float32BufferAttribute(S, 4));
-  g.setIndex(I);
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('aKind', new THREE.Float32BufferAttribute(K, 1)); g.setIndex(I);
   return g;
 }
 
 const VERT = /* glsl */ `
-attribute vec3 aC; attribute vec4 aS;
-uniform float uBreak, uFloor, uFlip; uniform vec2 uHit;
-varying vec3 vP, vN, vT; varying vec3 vH;   // (vH: where on the disc, and which kind of face)
-mat3 turn(vec3 a, float w) { float c = cos(w), s = sin(w), d = 1.0 - c; return mat3(c + a.x * a.x * d, a.x * a.y * d + a.z * s, a.x * a.z * d - a.y * s, a.x * a.y * d - a.z * s, c + a.y * a.y * d, a.y * a.z * d + a.x * s, a.x * a.z * d + a.y * s, a.y * a.z * d - a.x * s, c + a.z * a.z * d); }
+attribute float aKind;
+varying vec3 vP, vN, vT, vH;   // (vH: where on the disc, and which kind of face)
 void main() {
-  vec3 p = position, n = normal, t = vec3(1.0, 0.0, 0.0), go = vec3(0.0);
-  vH = vec3(position.xy, aC.z);
-  if (uBreak > 0.0) {
-    vec2 away = aC.xy - uHit; float d = length(away), late = d * 0.10;   // (the cuts run through it, far ones a little later)
-    float k = max(0.0, uBreak - late) / max(0.05, 1.0 - late), near = exp(-d * 11.0);
-    vec3 h = aS.xyz - 0.5;
-    vec3 a = normalize(vec3(h.y * 2.0 + away.y * 4.0, h.z * 2.0 - away.x * 4.0, h.x * 0.8) + 1e-4);
-    mat3 m = turn(a, k * (0.55 + 3.0 * near * (0.35 + aS.y) + aS.w * 5.0) * (aS.z > 0.5 ? 1.0 : -1.0) * (0.5 + aS.x));
-    p = m * (p - vec3(aC.xy, 0.0)); n = m * n; t = m * t;
-    if (aS.w > 0.5) p *= smoothstep(0.0, 0.06, k);
-    // out from where it hit, some to the front and some to the back; the top of it hardly at all
-    vec2 dir = away / max(d, 1e-4);
-    float speed = 0.050 + 0.150 * near * (0.45 + aS.x) + aS.w * 0.24 * aS.x;
-    go = vec3(dir * speed + h.yx * 0.085 * (0.25 + near), (aS.y - 0.40) * (0.17 + 0.36 * near + aS.w * 0.22)) * k;
-    p += vec3(aC.xy, 0.0) + go;
-  }
-  vec4 w = modelMatrix * vec4(p, 1.0);
-  if (uBreak > 0.0) {   // (none of them sinks into the floor)
-    float mid = (modelMatrix * vec4(vec3(aC.xy, 0.0) + go, 1.0)).y, lift = max(0.0, uFloor + 0.004 + 0.02 * aS.z * uBreak - mid);
-    w.y += lift; w.y = max(w.y, uFloor + 0.0004);
-  }
-  vP = w.xyz; vN = mat3(modelMatrix) * n; vT = mat3(modelMatrix) * t;
-  if (uFlip > 0.5) w.y = 2.0 * uFloor - w.y;
+  vH = vec3(position.xy, aKind);
+  vec4 w = modelMatrix * vec4(position, 1.0);
+  vP = w.xyz; vN = mat3(modelMatrix) * normal; vT = mat3(modelMatrix) * vec3(1.0, 0.0, 0.0);
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 
 const FRAG = /* glsl */ `
 #define ORDERS 2
 ${STUDIO}
-uniform sampler2D tChip; uniform float uFloor, uFlip, uFlat, uBow, uPrism, uLit, uGloss, uWork, uStep; uniform vec2 uOff, uFrom; uniform vec3 uLens;   // (uLens: the last glass over it, its height and its half-width)
-uniform vec2 uAxis; uniform float uStay;
-const vec3 PRINT = vec3(0.88, 0.84, 1.0);
-varying vec3 vP, vN, vT; varying vec3 vH;
-vec3 hump(vec3 x, vec3 y) { return clamp(1.0 - x * x - y, 0.0, 1.0); }
-vec3 colour(float l) {   // (of light with waves this long, in thousandths of a millimetre)
-  float w = clamp((l - 0.395) / 0.31, 0.0, 1.0);
-  return hump(vec3(3.546, 2.932, 2.416) * (w - vec3(0.695, 0.492, 0.277)), vec3(0.023, 0.152, 0.526)) + hump(vec3(3.903, 3.212, 3.966) * (w - vec3(0.117, 0.868, 0.661)), vec3(0.849, 0.884, 0.739));
-}
-// lines side by side along g, d thousandths of a millimetre apart, seen in light i
-vec3 rainbow(int i, vec3 p, vec3 n, vec3 v, vec3 g, vec3 k, float d) {
-  vec3 a = lC[i] - p, ax = dot(lV[i], lV[i]) > dot(lU[i], lU[i]) ? lV[i] : lU[i], wd = dot(lV[i], lV[i]) > dot(lU[i], lU[i]) ? lU[i] : lV[i];
-  float vk = dot(v, k), bk = dot(ax, k), ak = dot(a, k), len = length(a), t = 0.0;
-  // (where on it the light comes from. Of one that lies along the lines, all of it at once: then its colours run into each other, to white)
-  float soft = bk / (bk * bk + 0.012), all = 0.09 * abs(dot(ax, g)) / (abs(bk) + 0.09);
-  for (int j = 0; j < 2; j++) { t = clamp((-vk * len - ak) * soft, -1.0, 1.0); len = length(a + ax * t); }
-  vec3 l = (a + ax * t) / len; float off = dot(l + v, k), u = abs(dot(l + v, g)), c = max(0.0, dot(l, n));
-  vec3 s = vec3(0.0); float wide = length(wd) / len;
-  for (int m = 1; m <= ORDERS; m++) {
-    float q = d / float(m), z = wide * q * 0.5, w = z + all * q / len, x = u * q;
-    vec3 white = vec3(0.42) * max(0.0, min(x + w, 0.705) - max(x - w, 0.395)) / w;
-    s += mix(colour(x - z) + colour(x + z), white, smoothstep(0.05, 0.25, w - z)) * (m == 1 ? 0.5 : 0.24);
-  }
-  return lE[i] * s * exp(-off * off * 26.0) * c;
-}
+${RAINBOW}
+${STACK}
+uniform sampler2D tChip; uniform float uBow, uPrism, uLit, uGloss;
+varying vec3 vP, vN, vT, vH;
 void main() {
-  if (uFlip > 0.5 && vP.y < uFloor) discard;
   vec3 v = normalize(cameraPosition - vP);
-  if (uFlip > 0.5) { v = cameraPosition; v.y = 2.0 * uFloor - v.y; v = normalize(v - vP); }
   vec3 n = normalize(vN), tx = normalize(vT), ty = cross(n, tx), c; int kind = int(vH.z + 0.5);
   if (kind == 0) {
-    vec2 g = vH.xy / TILE + uOff, gx = dFdx(g), gy = dFdy(g); float px = max(length(gx), length(gy));
+    vec2 g = vH.xy / TILE + 0.5, gx = dFdx(g), gy = dFdy(g); float px = max(length(gx), length(gy));
     vec3 chip = textureGrad(tChip, g, gx, gy).rgb;
     // the finest lines, once the camera is near enough to tell them apart
     float far = length(vH.xy), rim = smoothstep(RADIUS - 0.0019, RADIUS - 0.0023, far);
     float fine = smoothstep(0.0011, 0.0003, px), rows = chip.b > 0.5 ? g.y : g.x;
     chip.r *= 1.0 + fine * 0.35 * (smoothstep(0.25, 0.4, abs(fract(rows * 640.0) - 0.5)) - 0.45) * step(0.3, chip.b);
     // (a disc this thin is never quite flat)
-    vec3 nb = normalize(n + (tx * vH.x + ty * vH.y) / RADIUS * uBow * (1.0 - uFlat));
+    vec3 nb = normalize(n + (tx * vH.x + ty * vH.y) / RADIUS * uBow);
     float cosv = max(0.0, dot(n, v)), F = 0.34 + 0.66 * pow(1.0 - cosv, 5.0);
     vec3 r = reflect(-v, nb);
     // what the polished silicon mirrors, tinted by the coats on it
     float tone = mix(0.62, chip.r, rim);
     vec3 film = 0.5 + 0.5 * cos(6.2832 * (chip.g * 1.7 * (0.75 + 0.25 * cosv) + vec3(0.02, 0.36, 0.70)));
     vec3 tint = mix(vec3(1.0), 0.55 + 0.75 * film, 0.62 * rim);
-    vec3 seen = mirrored(vP, r, vec2(0.03)) * uGloss;
-    if (uLens.z > 0.0) {
-      seen *= 1.0 - 0.96 * barred(vP, r, 0.03);
-      // (the lens' last glass, full of light, is mirrored round the chips it prints)
-      float t = (uLens.x - vP.y) / max(r.y, 1e-3); float q = length(vP.xz + r.xz * t - uAxis) / uLens.y;
-      seen += PRINT * uWork * 0.8 * (0.3 + 1.2 * exp(-q * q * 4.0)) * smoothstep(1.12, 0.92, q);
-    }
-    c = seen * F * (0.22 + 1.05 * tone) * tint;
+    // (and the layers that hang over it; what has gone with them, whole: how much of it is still here)
+    vec3 seen; float whole = 1.0, bare = 0.0;
+    if (uApart > 0.0) {
+      whole = 1.0 - 0.10 * own(3, vH.xy) - 0.20 * own(2, vH.xy) - 0.28 * own(1, vH.xy) - 0.42 * own(0, vH.xy); bare = 1.0 - whole;
+      seen = beyond(vec3(vH.xy, 0.0), r * uTurn, vP, r, -1, 0.012, gx, gy, length(cameraPosition - vP), lE[1] * falls(1, vP, -n) * 0.5 + vec3(0.05)) * uGloss;
+    } else seen = mirrored(vP, r, vec2(0.03)) * uGloss;
+    c = seen * mix(F * (0.22 + 1.05 * tone) * tint, vec3(0.60, 0.62, 0.66) * (0.7 + 0.5 * F), bare);
     // and the rainbows: the memory's even fields have the strongest
     float dx = mix(1.05, 1.75, chip.b), dy = mix(1.35, 2.1, chip.g), power = uPrism * rim * (0.12 + chip.b) * (0.25 + tone);
     vec3 pr = vec3(0.0);
     for (int i = 0; i < LAMPS; i++) pr += rainbow(i, vP, nb, v, tx, ty, dx) + 0.8 * rainbow(i, vP, nb, v, ty, tx, dy);
-    c += pr * power;
+    c += pr * power * whole * whole;
     // (a little of everything is scattered, so no chip is ever quite black)
-    c += (falls(0, vP, n) * lE[0] + falls(1, vP, n) * lE[1]) * (0.014 + 0.05 * tone * tone) * mix(vec3(0.92, 0.95, 1.0), film, 0.35);
+    c += (falls(0, vP, n) * lE[0] + falls(1, vP, n) * lE[1]) * (0.014 + 0.05 * tone * tone) * mix(vec3(0.92, 0.95, 1.0), film, 0.35) * whole;
     // its rounded edge, a hair wide: drawn here as well, as wide as a pixel at least, so that it never breaks up into dots
     float hair = fwidth(far), edge = smoothstep(RADIUS - 0.0009 - hair * 2.2, RADIUS - 0.0008 - hair * 0.6, far);
     if (edge > 0.0) { vec3 o = normalize(n * 0.75 + (tx * vH.x + ty * vH.y) / far); // (never very bright: a dot of it would show as a white one)
       c = mix(min(c, mix(vec3(9.0), vec3(0.45), edge)), min((mirrored(vP, reflect(-v, o), vec2(0.30)) + 0.05) * 0.55, vec3(0.30)), edge); }
     c *= uLit;
-    // the light it is printed with: a few chips at a time, and what is printed keeps a little of it
-    if (uStep > -0.5 && uFlip < 0.5) {
-      vec2 h = g / FIELD, id = floor(h) - uFrom; float n_ = id.y * ROW + (mod(id.y, 2.0) < 0.5 ? id.x : ROW - 1.0 - id.x), ago = uStep - n_;
-      float has = step(-0.5, id.x) * step(id.x, ROW - 0.5) * step(-0.5, id.y) * step(-0.25, ago);
-      vec2 f = abs(fract(h) - 0.5), w = 0.7 * fwidth(h) + 0.002; float sq = smoothstep(0.491 + w.x, 0.491 - w.x, f.x) * smoothstep(0.491 + w.y, 0.491 - w.y, f.y);
-      float now_ = has * step(ago, 0.5) * uWork, late = has * step(0.5, ago) * (0.55 * exp(-(ago - 1.0) * 0.9) + 0.45) * uStay;
-      c += sq * late * (c * 0.9 + PRINT * (0.05 + 0.55 * chip.r * chip.r));
-      c += PRINT * sq * now_ * (0.45 + 3.0 * chip.r * chip.r);
-      float d = length(vP.xz - uAxis); c += PRINT * uWork * (0.10 + 0.25 * tone) * (exp(-d / 0.0065) * 0.55 + exp(-d / 0.024) * 0.07);
-    }
   } else {
-    float rough = kind == 3 ? 0.22 : kind == 2 ? 0.55 : 0.32; vec3 al = kind == 3 ? vec3(0.42, 0.43, 0.45) : kind == 2 ? vec3(0.30, 0.305, 0.315) : vec3(0.24, 0.245, 0.255);
-    vec3 r = reflect(-v, n); float F = pow(1.0 - max(0.0, dot(n, v)), 5.0);
-    c = mirrored(vP, r, vec2(rough)) * mix(al * (kind == 2 ? 0.35 : 0.8), vec3(1.0), F * 0.5);
-    if (kind != 3) for (int i = 0; i < 3; i++) c += falls(i, vP, n) * lE[i] * al * 0.3;
-    if (kind == 3) c = min(c + 0.02, vec3(0.30));
+    vec3 al = kind == 2 ? vec3(0.42, 0.43, 0.45) : vec3(0.24, 0.245, 0.255), r = reflect(-v, n); float F = pow(1.0 - max(0.0, dot(n, v)), 5.0);
+    c = mirrored(vP, r, vec2(kind == 2 ? 0.22 : 0.32)) * mix(al * 0.8, vec3(1.0), F * 0.5);
+    if (kind == 2) c = min(c + 0.02, vec3(0.30)); else for (int i = 0; i < 3; i++) c += falls(i, vP, n) * lE[i] * al * 0.3;
     c *= uLit;
   }
-  if (uFlip > 0.5) c *= 0.34 * exp(-max(0.0, vP.y - uFloor) * 7.0);
   gl_FragColor = vec4(c, 1.0);
 }`;
 
-export async function buildWafer({ studio, coarse, pause, hit, off }) {
+export async function buildWafer({ studio, coarse, pause }) {
   const chip = await paintChip(coarse ? 1024 : 2048, pause);
-  const U = { ...studio.U, tChip: { value: chip }, uFloor: { value: -9 }, uFlat: { value: 0 }, uBow: { value: 0.035 }, uPrism: { value: 1.12 }, uLit: { value: 1 }, uGloss: { value: 1 },
-    uOff: { value: off }, uBreak: { value: 0 }, uHit: { value: new THREE.Vector2(Math.cos(hit) * R, Math.sin(hit) * R) },
-    // the machine at work on it: how bright, which field of chips it is at, where the first one is, how much of the last ones still glows
-    uWork: { value: 0 }, uStep: { value: -1 }, uFrom: { value: new THREE.Vector2() }, uStay: { value: 1 }, uAxis: { value: new THREE.Vector2() }, uLens: { value: new THREE.Vector3() } };
-  const make = (flip) => new THREE.ShaderMaterial({
-    uniforms: { ...U, uFlip: { value: flip } }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide,
-    defines: { TILE: TILE.toFixed(4), RADIUS: R.toFixed(3), LAMPS: 3, FIELD: FIELD.toFixed(1), ROW: ROW.toFixed(1) },
-  });
-  const mat = make(0), below = make(1);
-  const whole = new THREE.Mesh(mesh([outline(300)]), mat);
-  await pause();
-  const { pieces, hit: from } = shatter(hit, coarse ? 90 : 140);
-  // (and splinters, which are only there once it has broken)
-  const r = chance(71), tiny = [];
-  for (let i = 0; i < (coarse ? 90 : 190); i++) {
-    const d = 0.004 + r() * r() * 0.16, a = hit + Math.PI + (r() - 0.5) * 2.4, x = from[0] + Math.cos(a) * d, y = from[1] + Math.sin(a) * d;
-    if (Math.hypot(x, y) > R - 0.003) continue;
-    const s = 0.0006 + r() * r() * 0.0024, b = r() * TAU;
-    tiny.push({ tiny: true, pts: [0, 1, 2].map((k) => [x + Math.cos(b + k * 2.1) * s * (0.5 + r()), y + Math.sin(b + k * 2.1) * s * (0.3 + r())]) });
-  }
-  const broken = new THREE.Mesh(mesh([...pieces, ...tiny]), mat);
-  const group = new THREE.Group(), under = new THREE.Group();
-  const whole2 = new THREE.Mesh(whole.geometry, below), broken2 = new THREE.Mesh(broken.geometry, below);
-  group.add(whole, broken); under.add(whole2, broken2);
-  for (const m of [whole, broken, whole2, broken2]) m.frustumCulled = false;
-  group.matrixAutoUpdate = under.matrixAutoUpdate = false;
-  function place(matrix, broke) {
-    group.matrix.copy(matrix); under.matrix.copy(matrix); group.matrixWorldNeedsUpdate = under.matrixWorldNeedsUpdate = true;
-    U.uBreak.value = broke;
-    whole.visible = whole2.visible = broke <= 0; broken.visible = broken2.visible = broke > 0;
-  }
-  return { group, under, U, place, mat, chip };
+  const layers = await buildLayers({ studio, chip: chip.image, coarse, pause });
+  const U = { ...layers.U, tChip: { value: chip }, uBow: { value: 0.035 }, uPrism: { value: 1.12 }, uLit: layers.lit, uGloss: { value: 1 } };
+  const mat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide,
+    defines: { TILE: TILE.toFixed(4), RADIUS: R.toFixed(3), NOTCH: NOTCH_R.toFixed(4), LAMPS: 3 } });
+  const whole = new THREE.Mesh(disc(), mat), group = new THREE.Group();
+  whole.frustumCulled = whole.matrixAutoUpdate = false; group.add(whole, layers.group);
+  // where it is, and where its layers are
+  function place(pose, states) { whole.matrix.copy(pose); whole.matrixWorldNeedsUpdate = true; layers.set(pose, states); }
+  return { group, U, place, see: layers.see, mat };
 }

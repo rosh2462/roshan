@@ -1,7 +1,7 @@
-/* The light in chapter 06's studio, worked out for every point of what stands in it (the wafer, its
- * machine, what is inside the headset): three soft boxes, given by where they hang and how large they
+/* The light in chapter 06's studio, worked out for every point of what stands in it (the wafer and its
+ * layers, what is inside the headset): three soft boxes, given by where they hang and how large they
  * are. A polished thing mirrors them where they really are, so their shapes run over it as it moves;
- * a rough one spreads them; and the machine's column and head keep their share of them away.
+ * a rough one spreads them; and lines finer than the light's own waves take it apart into its colours.
  *
  * Nothing here is a texture: it stays sharp however near the camera goes, and costs no memory.
  */
@@ -15,8 +15,6 @@ export function makeStudio() {
   const list = () => [V(0, 0, 0), V(0, 0, 0), V(0, 0, 0)];
   const U = {
     lC: { value: list() }, lU: { value: list() }, lV: { value: list() }, lE: { value: list() },
-    // the machine's head, carriage and column, as three round bars (their ends, and how thick they are)
-    bA: { value: list() }, bB: { value: list() }, bR: { value: V(0, 0, 0) },
     uRoom: { value: 1 },
   };
   const wall = { uMid: { value: new THREE.Vector4(0, 0, 1, 1) }, uWall: { value: 0 }, uPx: { value: new THREE.Vector2(1, 1) } };
@@ -34,7 +32,6 @@ export function makeStudio() {
       U.lU.value[i].set(sx, sy, sz).multiplyScalar(w / 2);
       U.lE.value[i].set(color[0], color[1], color[2]).multiplyScalar(power);
     },
-    bar(i, a, b, r) { U.bA.value[i].copy(a); U.bB.value[i].copy(b); U.bR.value.setComponent(i, r); },
   };
 }
 
@@ -44,7 +41,7 @@ uniform vec4 uMid; uniform float uWall; uniform vec2 uPx;
 vec3 wall() { vec2 d = (gl_FragCoord.xy / uPx * 2.0 - 1.0 - uMid.xy) * uMid.zw; return vec3(0.0160, 0.0172, 0.0205) * uWall * exp(-dot(d, d)); }
 `;
 export const STUDIO = /* glsl */ `
-uniform vec3 lC[3], lU[3], lV[3], lE[3], bA[3], bB[3], bR;
+uniform vec3 lC[3], lU[3], lV[3], lE[3];
 uniform float uRoom;
 // how much of a light of half-width 1 is seen by a look that is w wide, x from its middle
 float across(float x, float w) { vec2 q = clamp(vec2(1.0 - x, 1.0 + x) * 0.72 / w, -1.0, 1.0); q *= 1.5 - 0.5 * q * q; return 0.5 * (q.x + q.y); }
@@ -75,18 +72,29 @@ float falls(int i, vec3 p, vec3 n) {
   vec3 a = normalize(c - lU[i] - lV[i]), b = normalize(c + lU[i] - lV[i]), d = normalize(c + lU[i] + lV[i]), e = normalize(c - lU[i] + lV[i]);
   return max(0.0, side_(b, a, n) + side_(d, b, n) + side_(e, d, n) + side_(a, e, n));
 }
-// how much of a look from o along d (which opens by k) one of the machine's bars covers; and how far away
-float bar(vec3 o, vec3 d, int i, float r, float k, out float t) {
-  vec3 ba = bB[i] - bA[i], oa = o - bA[i]; float oad = dot(oa, d), dba = dot(d, ba), l = dot(ba, ba), oba = dot(oa, ba);
-  float h = clamp((oba - oad * dba) / max(l - dba * dba, 1e-7), 0.0, 1.0);
-  vec3 q = bA[i] + ba * h; t = dot(q - o, d);
-  if (t <= 0.0) return 0.0;
-  float w = k * t + 0.0004; return smoothstep(r + w, r - w, length(o + d * t - q)) * min(1.0, r / w * 1.2);
-}
-float barred(vec3 o, vec3 d, float k) {
-  float t, c = bar(o, d, 0, bR.x, k, t);
-  c = max(c, bar(o, d, 1, bR.y, k, t));
-  return max(c, bar(o, d, 2, bR.z, k, t));
-}
 float hash1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
+`;
+// the colours fine lines send back (needs STUDIO; ORDERS: how many times over, LAMPS: of how many lights)
+export const RAINBOW = /* glsl */ `
+vec3 hump(vec3 x, vec3 y) { return clamp(1.0 - x * x - y, 0.0, 1.0); }
+vec3 colour(float l) {   // (of light with waves this long, in thousandths of a millimetre)
+  float w = clamp((l - 0.395) / 0.31, 0.0, 1.0);
+  return hump(vec3(3.546, 2.932, 2.416) * (w - vec3(0.695, 0.492, 0.277)), vec3(0.023, 0.152, 0.526)) + hump(vec3(3.903, 3.212, 3.966) * (w - vec3(0.117, 0.868, 0.661)), vec3(0.849, 0.884, 0.739));
+}
+// lines side by side along g, d thousandths of a millimetre apart, seen in light i
+vec3 rainbow(int i, vec3 p, vec3 n, vec3 v, vec3 g, vec3 k, float d) {
+  vec3 a = lC[i] - p, ax = dot(lV[i], lV[i]) > dot(lU[i], lU[i]) ? lV[i] : lU[i], wd = dot(lV[i], lV[i]) > dot(lU[i], lU[i]) ? lU[i] : lV[i];
+  float vk = dot(v, k), bk = dot(ax, k), ak = dot(a, k), len = length(a), t = 0.0;
+  // (where on it the light comes from. Of one that lies along the lines, all of it at once: then its colours run into each other, to white)
+  float soft = bk / (bk * bk + 0.012), all = 0.09 * abs(dot(ax, g)) / (abs(bk) + 0.09);
+  for (int j = 0; j < 2; j++) { t = clamp((-vk * len - ak) * soft, -1.0, 1.0); len = length(a + ax * t); }
+  vec3 l = (a + ax * t) / len; float off = dot(l + v, k), u = abs(dot(l + v, g)), c = max(0.0, dot(l, n));
+  vec3 s = vec3(0.0); float wide = length(wd) / len;
+  for (int m = 1; m <= ORDERS; m++) {
+    float q = d / float(m), z = wide * q * 0.5, w = z + all * q / len, x = u * q;
+    vec3 white = vec3(0.42) * max(0.0, min(x + w, 0.705) - max(x - w, 0.395)) / w;
+    s += mix(colour(x - z) + colour(x + z), white, smoothstep(0.05, 0.25, w - z)) * (m == 1 ? 0.5 : 0.24);
+  }
+  return lE[i] * s * exp(-off * off * 26.0) * c;
+}
 `;

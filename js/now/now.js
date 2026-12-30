@@ -2,10 +2,9 @@
  *
  *   the line of light that chapter 05 closed to is a lamp; it slides aside and lights the headset
  *   the headset turns to glass, and the camera goes into its main chip                 (js/now/xray.js)
- *   that chip is one of hundreds on a wafer; the wafer drops, breaks, and is whole again (js/now/wafer.js)
- *   under it a machine is 3D printed, layer by layer; the wafer is turned, its notch brought to the mark,
- *   and set down; an edge of light goes across, and what was a print is a photolithography machine,
- *   printing chips onto the wafer                                                     (js/now/machine.js)
+ *   that chip is one of hundreds on a wafer                                            (js/now/wafer.js)
+ *   two hands take it by its rim, turn it in the light, and hold it like a tray; it comes apart into its
+ *   layers, which hang over one another and come down again, one by one                (js/now/layers.js)
  *
  * All of it is worked out from one number, c: how many screens (an iPad's) the visitor is into the
  * chapter. So scrolling back runs it backwards, through the very same pictures. The words, and that
@@ -18,8 +17,9 @@ import { createNowPost } from './post.js';
 import { compileInTurn, cardDone } from '../lab/compile.js';
 import { buildXray } from './xray.js';
 import { WALL, makeStudio } from './studio.js';
-import { buildWafer, R, THICK, TILE, FIELD, ROW } from './wafer.js';
-import { buildMachine, FLOOR, LENS, GLASS, LOAD } from './machine.js';
+import { buildWafer } from './wafer.js';
+import { TILE } from './disc.js';
+import { FOILS } from './layers.js';
 import { buildRest } from './rest.js';
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -48,13 +48,13 @@ function through(xs, ys) {
 /* ---------------- when things happen, in screens ---------------- */
 const LINE = 0.05;                       // until here the line of light stands still
 const DIVE = [1.42, 1.80];               // into the chip; from its end on the picture is the wafer
-const FALL = [2.62, 2.86], BURST = [2.86, 3.06], MEND = [3.32, 3.58], RISE = [3.46, 3.80];
-const OVER = [4.08, 4.56], DOWN = [4.30, 4.74], SETTLE = [4.85, 4.94];
-const GROW = [4.02, 4.60], GLIDE = [5.00, 5.24], EDGE = [5.06, 5.38, 5.58, 5.84], WORK = [5.32, 5.42];
-const STEP = 0.088;                      // the stage steps on this often
-export const END = 6.3;
+const COME = [2.62, 3.04], GRIP = [3.02, 3.30];           // the hands come, and take it by its rim
+const FREE = [4.16, 4.30, 5.78, 5.90];                    // the thumbs let go of it, so that the layers can rise, and hold it again
+// each layer, from the transistors up to the contacts: when it leaves the wafer, and when it is back
+const LIFT = [4.62, 4.51, 4.40, 4.28], LIFTS = 0.34, LAND = [5.20, 5.30, 5.40, 5.50], LANDS = 0.32;
+export const END = 6.1;
 
-export async function startNow({ canvas, stage, state, words, quest, pause = nextFrame }) {
+export async function startNow({ canvas, stage, state, words, quest, hands: buildHands, pause = nextFrame }) {
   // Loading is done in small steps, one per frame (or per pause in the
   // scrolling), so a scrolling visitor never meets a long freeze.
   const mark = (n) => performance.mark(`now:${n}`);
@@ -76,94 +76,72 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
 
   /* ---------------- what stands in it ---------------- */
   const studio = makeStudio();
-  // (where it hits the floor: a little beside the notch, so that it is not the notch that breaks)
-  const HIT = -1.9;
-  const wafer = await buildWafer({ studio, coarse, pause, hit: HIT, off: new THREE.Vector2(0.5, 0.5) });
+  const wafer = await buildWafer({ studio, coarse, pause });
   mark('wafer'); await pause(true);
   let xr = null;
   if (quest) { try { xr = await buildXray({ quest, renderer, pause, coarse, studio, wafer }); scene.add(xr.group); } catch (err) { console.warn('Now chapter: no headset —', err); xr = null; } }
   if (!xr) words.noHeadset();
   mark('xray'); await pause(true);
-  const machine = buildMachine({ studio, coarse, chip: wafer.chip });
-  // (what is mirrored in the floor first, then the floor's own shine over it, then what stands on it)
-  machine.under.renderOrder = -3; wafer.under.renderOrder = -2; machine.ground.renderOrder = -1;
-  scene.add(machine.under, wafer.under, machine.ground, machine.group, wafer.group);
-  // (what is under the floor is behind all that stands on it, whatever its depth says: a wall seen edge-on
-  // has none to speak of, and sparks of it came through)
-  machine.ground.onBeforeRender = () => renderer.clearDepth();
+  scene.add(wafer.group);
   const wall = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: studio.wall, depthTest: false, depthWrite: false,
     vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: `${WALL} void main() { gl_FragColor = vec4(wall(), 1.0); }` }));
   const first = new THREE.Group(); first.renderOrder = -10; first.add(wall); wall.frustumCulled = false; scene.add(first);
-  mark('machine'); await pause();
+  mark('wall'); await pause();
+  const hands = buildHands ? await buildHands({ renderer, studio, coarse, pause }) : null;
+  if (hands) scene.add(hands.group);
+  mark('hands'); await pause();
   // what comes after this chapter's last picture: out of the headset's lens, and it is put down (chapter 07)
   const rest = xr ? await buildRest({ xr, renderer, pause, coarse, studio, through }) : null;
   mark('rest'); await pause();
 
-  // S: the chip in the headset, which is where the wafer hangs. M: where the machine's light meets the
-  // wafer. All of it stands on one floor.
-  const S = xr ? xr.SOCW.clone() : V(0, -0.029, 0.109), M = V(S.x, S.y - 0.42, S.z - 0.98), floor = M.y - FLOOR;
-  const FROM = [-2, -1];   // (the first field to be printed: to the left of the wafer's middle, and before it)
-  wafer.U.uFloor.value = floor;
-  wafer.U.uAxis.value.set(M.x, M.z); wafer.U.uFrom.value.set(FROM[0], FROM[1]);
-  const LAND = V(S.x, floor + R * Math.cos(0.22) + 0.001, S.z), HANG = V(S.x, S.y - 0.16, S.z);
+  // S: the chip in the headset, which is where the wafer hangs
+  const S = xr ? xr.SOCW.clone() : V(0, -0.029, 0.109);
 
   /* Where the visitor points: a finger while it is down (it is, to scroll), or the mouse. The lights
-     lean after it a little, and so does the wafer over its plate. Listened to on the window and never captured, so scrolling is untouched. */
+     lean after it a little. Listened to on the window and never captured, so scrolling is untouched. */
   const hand = { on: false, x: 0, y: 0, sx: 0, sy: 0 };
   const onTouch = (e) => { const f = e.touches[0]; hand.on = !!f; if (f) { hand.x = f.clientX; hand.y = f.clientY; } };
   for (const n of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) window.addEventListener(n, onTouch, { passive: true });
   window.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') { hand.on = true; hand.x = e.clientX; hand.y = e.clientY; } }, { passive: true });
   document.documentElement.addEventListener('mouseleave', () => { hand.on = false; });
 
-  /* ---------------- where the wafer is ---------------- */
-  const at = V(0, 0, 0), turned = new THREE.Euler(0, 0, 0, 'YXZ'), pose = new THREE.Matrix4(), lean = new THREE.Matrix4(), tilt = new THREE.Euler(), spot = V(0, 0, 0);
-  // (at the end as a hand does it: a little too far and back to the mark, and set down one edge first)
-  const wrx = through([1.80, 2.32, 2.62, 2.86, 3.32, 3.80, 4.08, 4.50, 4.72, SETTLE[1], END], [0, -0.20, -0.21, -0.22, -0.22, -0.16, -0.18, -Math.PI / 2 + 0.13, -Math.PI / 2 + 0.05, -Math.PI / 2, -Math.PI / 2]);
-  const wry = through([1.80, 2.32, 2.62, 2.86, 3.32, 3.80, 4.08, 4.50, END], [0, 0.50, 0.60, 0.50, 0.50, 0.42, 0.66, 0, 0]);
-  const wrz = through([1.80, 2.32, 2.62, 2.86, 3.32, 3.80, 4.08, 4.40, 4.74, 4.84], [0, 0.10, 0.12, -Math.PI / 2 - HIT, -Math.PI / 2 - HIT, 0.62, 0.66, 0.92, -0.075, 0]);
-  // the stage's own place while it prints: field after field, a row to the right and the next one back
-  // (and in the last picture it stands, in the middle of printing one)
-  const count = (c) => Math.min(9.3, Math.max(0, (c - WORK[0] - 0.02) / STEP));
-  const middle = (i) => (i * FIELD + (FIELD - 1) / 2) * TILE;   // (of a field; the wafer's own middle is a chip's)
-  const fieldX = (n) => { const i = n % ROW, j = Math.floor(n / ROW); return middle((j % 2 ? ROW - 1 - i : i) + FROM[0]); };
-  const fieldY = (n) => middle(Math.floor(n / ROW) + FROM[1]);
-  let stageX = 0, stageZ = 0, lit = 0, work = 0, field = -1;
-  function run(c) {
-    const n = count(c), k = Math.floor(n), f = n - k, go = smooth(seg(f, 0.76, 1));   // (it stands while it prints, then steps)
-    const x = lerp(fieldX(k), fieldX(k + 1), go), y = lerp(fieldY(k), fieldY(k + 1), go), out = 1 - ramp(c, ...GLIDE);
-    stageX = -x; stageZ = lerp(y, LOAD, out);
-    work = ramp(c, ...WORK); lit = work * (1 - smooth(seg(f, 0.70, 0.78)) + smooth(seg(f, 0.94, 1)));   // (the lamp stays on: only the wafer's share of it is shut off)
-    field = f > 0.86 ? k + 1 : k;
+  /* ---------------- where the wafer is, and its layers ---------------- */
+  const turned = new THREE.Euler(0, 0, 0, 'YXZ'), pose = new THREE.Matrix4();
+  // (from where the hands have it, everything it does is what two hands can do)
+  const wrx = through([1.80, 2.32, 2.62, 3.02, 3.26, 3.34, 3.62, 3.86, 4.08, 4.30, 5.10, 5.72, END], [0, -0.20, -0.21, -0.22, -0.23, -0.28, -0.74, -0.62, -0.78, -1.30, -1.34, -1.28, -0.86]);
+  const wry = through([1.80, 2.32, 2.62, 3.02, 3.34, 3.62, 3.86, 4.08, 4.34, 5.10, 5.72, END], [0, 0.50, 0.60, 0.44, 0.34, 0.36, -0.10, -0.34, -0.12, 0.10, 0.06, 0.0]);
+  const wrz = through([1.80, 2.32, 2.62, 3.02, 3.34, 3.62, 3.86, 4.08, 4.34, END], [0, 0.10, 0.12, 0.06, 0.03, 0.16, 0.02, -0.16, 0, 0]);
+  const wy = through([1.80, 3.18, 3.28, 3.42, 3.70, 4.30, 5.72, END], [0, 0, -0.005, 0.004, 0.012, 0, 0, 0]);
+  /* A layer on its way: it leaves at one edge and the rest follows, goes up fast, a little too far, and
+     settles; coming down it rides on the air under it, touches at one edge, and lies down. */
+  const states = Array.from({ length: FOILS }, () => ({ h: 0, way: 0, lean: 0, bend: 0, bow: 0 }));
+  const WAY = [[2.5, 0.4], [0.7, 3.9], [-0.7, 2.2], [1.9, 5.3]], bump = (x) => (x <= 0 || x >= 1 ? 0 : Math.sin(x * Math.PI) ** 2);
+  let gap = 0.05;
+  function placeLayers(c, T) {
+    for (let k = 0; k < FOILS; k++) {
+      const o = states[k], full = gap * (k + 1), t = seg(c, LIFT[k], LIFT[k] + LIFTS), d = seg(c, LAND[k], LAND[k] + LANDS);
+      const up = smooth(t ** 1.35) + 0.030 * bump(seg(t, 0.62, 1.38)), air = smooth(clamp(t * 3)) * (1 - smooth(seg(d, 0.55, 0.95)));
+      const down = 1 - (1 - smooth(d ** 0.85)) ** 1.5;
+      o.h = full * up * (1 - down) + 0.0011 * air * Math.sin(T * 0.8 + k * 1.7);
+      o.way = d > 0 ? WAY[k][1] : WAY[k][0];
+      o.lean = d > 0 ? 0.050 * bump(d ** 0.7) + 0.022 * bump(seg(d, 0.45, 1.05)) : 0.155 * bump(t ** 0.62 / 1.1) - 0.030 * bump(seg(t, 0.5, 1));
+      o.lean += 0.0045 * air * Math.sin(T * 0.63 + k * 2.2);
+      o.bend = d > 0 ? 0.10 * bump(d) : 0.42 * bump(t / 0.62);
+      o.bow = d > 0 ? 0.30 * bump(d ** 0.8) : -0.30 * bump(seg(t, 0.15, 0.95));
+    }
   }
-  function placeWafer(c) {
-    let broke = 0;
-    at.copy(S);
-    if (c > FALL[0]) { const t = seg(c, ...FALL); at.lerp(LAND, t * t); }
-    if (c > BURST[0]) {
-      // out at once, and then ever slower, so what hangs there is never quite still
-      const t = seg(c, ...BURST), burst = 0.32 * (1 - (1 - t) ** 3) + 0.07 * seg(c, BURST[1], MEND[0]);
-      broke = burst * (1 - smooth(seg(c, ...MEND)));
-    }
-    if (c > RISE[0]) at.lerp(HANG, ramp(c, ...RISE));
-    if (c > OVER[0]) {
-      const k = ramp(c, ...OVER);
-      spot.set(M.x + stageX, M.y + lerp(0.150, 0.018, ramp(c, ...DOWN)) * (1 - ramp(c, ...SETTLE)), M.z + stageZ);
-      at.lerp(spot, k);
-    }
+  function placeWafer(c, T) {
     turned.set(wrx(c), wry(c), wrz(c));
-    pose.makeRotationFromEuler(turned);
-    // (while it hangs over the plate it leans a little after the visitor's own finger, or the mouse;
-    // less towards them, where it would mirror grey)
-    const own = ramp(c, 4.24, 4.46) * (1 - ramp(c, 4.58, 4.76)); if (own > 0) pose.premultiply(lean.makeRotationFromEuler(tilt.set(Math.max(hand.sy, hand.sy * 0.3) * -0.13 * own, 0, hand.sx * -0.13 * own)));
-    pose.setPosition(at.x, at.y + (c > OVER[0] ? THICK * ramp(c, ...OVER) : 0), at.z);
-    wafer.place(pose, broke);
+    pose.makeRotationFromEuler(turned).setPosition(S.x, S.y + wy(c), S.z);
+    placeLayers(c, T); wafer.place(pose, states);
+    hands?.set({ come: ramp(c, ...COME), grip: seg(c, ...GRIP), thumbs: 1 - ramp(c, FREE[0], FREE[1]) + ramp(c, FREE[2], FREE[3]), live: T, wafer: pose });
   }
 
   /* ---------------- the camera ----------------
      [c, what it looks at, how far round it stands and how high, how much must fit beside the words
       (half its width and height), how far that sticks out towards it, how far aside it is put (0: the
       middle of the picture, 1: beside or under the words), a lean, and what of this is another on a tall
-      screen: few words leave it more room, and it goes nearer to the machine, which would be small there] */
+      screen: few words leave it more room] */
   const KEYS = [
     [0, [0, -0.004, 0], -0.47, 0.07, [0.112, 0.092], 0.10, 1, 0],
     [0.95, [0, -0.004, 0], -0.40, 0.08, [0.110, 0.090], 0.10, 1, 0],
@@ -172,21 +150,17 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     [DIVE[1], [S.x, S.y, S.z], 0, 0, null, 0, 0, 0],
     [2.31, [S.x, S.y, S.z], -0.06, 0.02, [0.144, 0.156], 0.02, 1, 0, { put: 0.56 }],
     [2.62, [S.x, S.y, S.z], -0.02, 0.03, [0.142, 0.153], 0.02, 1, 0, { put: 0.56 }],
-    // (falling, the wafer leaves first, and the camera is there a moment after it)
-    [2.74, [S.x, S.y - 0.095, S.z], 0.01, 0.05, [0.165, 0.165], 0.03, 1, 0, { put: 0.56 }],
-    [2.86, [S.x, floor + 0.175, S.z], 0.03, 0.09, [0.190, 0.180], 0.03, 1, 0, { put: 0.58 }],
-    [3.02, [S.x, floor + 0.128, S.z], 0.05, 0.11, [0.215, 0.186], 0.05, 1, 0, { put: 0.60 }],
-    [3.32, [S.x, floor + 0.132, S.z], 0.10, 0.11, [0.205, 0.180], 0.05, 1, 0, { put: 0.60 }],
-    [3.48, [S.x, floor + 0.148, S.z], 0.08, 0.10, [0.186, 0.174], 0.04, 1, 0, { put: 0.58 }],
-    [3.64, [S.x, floor + 0.302, S.z], 0.05, 0.07, [0.172, 0.166], 0.03, 1, 0, { put: 0.56 }],
-    [3.80, [HANG.x, HANG.y, HANG.z], 0.02, 0.05, [0.146, 0.157], 0.02, 1, 0, { put: 0.56 }],
-    [4.08, [HANG.x, HANG.y, HANG.z], -0.04, 0.05, [0.143, 0.153], 0.02, 1, 0, { put: 0.62 }],
-    [4.52, [M.x + 0.03, M.y + 0.015, M.z + LOAD], 0.26, 0.50, [0.180, 0.150], 0.13, 1, 0, { put: 1.12 }],
-    [4.96, [M.x + 0.03, M.y, M.z + LOAD], 0.32, 0.56, [0.162, 0.130], 0.13, 1, 0, { put: 1.12 }],
-    [5.34, [M.x, M.y + 0.172, M.z + 0.02], -0.52, 0.26, [0.205, 0.262], 0.16, 1, 0, { at: [M.x, M.y + 0.115, M.z + 0.02], az: -0.46, el: 0.25, fit: [0.150, 0.145] }],
-    [5.62, [M.x, M.y + 0.166, M.z + 0.02], -0.47, 0.27, [0.200, 0.252], 0.16, 1, 0, { at: [M.x, M.y + 0.115, M.z + 0.02], az: -0.42, el: 0.26, fit: [0.146, 0.141] }],
-    [5.98, [M.x, M.y + 0.122, M.z + 0.02], -0.44, 0.32, [0.186, 0.226], 0.16, 1, 0, { at: [M.x, M.y + 0.120, M.z + 0.02], az: -0.42, el: 0.29, fit: [0.143, 0.140], put: 0.86 }],
-    [6.20, [M.x, M.y + 0.078, M.z + 0.02], -0.42, 0.34, null, 0, 0, 0, { put: 0.42 }],
+    [3.06, [S.x, S.y - 0.012, S.z], -0.04, 0.08, [0.205, 0.172], 0.05, 1, 0, { put: 0.80 }],
+    [3.34, [S.x, S.y - 0.010, S.z], -0.05, 0.12, [0.200, 0.168], 0.05, 1, 0, { put: 0.80 }],
+    [3.72, [S.x, S.y - 0.005, S.z], 0.04, 0.14, [0.196, 0.150], 0.08, 1, 0, { put: 0.86 }],
+    [4.10, [S.x, S.y - 0.005, S.z], 0.10, 0.20, [0.196, 0.140], 0.09, 1, 0, { put: 0.92 }],
+    [4.40, [S.x, S.y + 0.030, S.z], 0.14, 0.42, [0.200, 0.130], 0.12, 1, 0],
+    [4.70, [S.x, S.y + 0.080, S.z], 0.02, 0.40, [0.200, 0.165], 0.13, 1, 0],
+    [4.98, [S.x, S.y + 0.106, S.z], -0.20, 0.27, [0.194, 0.160], 0.13, 1, 0],
+    [5.22, [S.x, S.y + 0.108, S.z], -0.34, 0.21, [0.190, 0.158], 0.13, 1, 0],
+    [5.52, [S.x, S.y + 0.070, S.z], -0.26, 0.29, [0.192, 0.150], 0.13, 1, 0],
+    [5.80, [S.x, S.y + 0.010, S.z], -0.12, 0.38, [0.190, 0.130], 0.12, 1, 0],
+    [END, [S.x, S.y - 0.004, S.z], -0.04, 0.36, null, 0, 0, 0],
   ];
   if (!xr) KEYS[5][8].put = 0.9;   // (without the headset the wafer stands under the chapter's name, which reaches further down)
   let VW = 1, VH = 1, halfV = 0.3, halfH = 0.4, fov = 34, path = null, putX = 0, putY = 0;
@@ -194,16 +168,15 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     const narrow = VW / VH < 1;
     fov = narrow ? 50 : 34; halfV = Math.tan(THREE.MathUtils.degToRad(fov) / 2); halfH = halfV * VW / VH;
     // the part of the picture the words leave free, and its middle
-    // (on a tall screen under them, wherever they end there; the tower stands a fifth over what is asked to fit)
-    const w = narrow ? 0.96 : 0.60, h = narrow ? clamp((1.93 - 2 * words.low()) / 2.21, 0.36, 0.56) : 0.88; putX = narrow ? 0 : 0.37; putY = narrow ? h - 0.96 : -0.01;
-    const keys = narrow ? KEYS.map((k) => { const o = k[8] || {}; return [k[0], o.at || k[1], o.az ?? k[2], o.el ?? k[3], o.fit || k[4], k[5], o.put ?? k[6], k[7]]; }) : KEYS;
+    // (on a tall screen under them, wherever they end there)
+    const w = narrow ? 0.96 : 0.60, h = narrow ? clamp((1.93 - 2 * words.low()) / 2, 0.36, 0.60) : 0.88; putX = narrow ? 0 : 0.37; putY = narrow ? h - 0.96 : -0.01;
+    const keys = narrow ? KEYS.map((k) => { const o = k[8] || {}; return [...k.slice(0, 6), o.put ?? k[6], k[7]]; }) : KEYS;
+    gap = narrow ? 0.060 : 0.050;
     const far = keys.map(([c, , , , fit, deep]) => (fit ? Math.max(fit[0] / (halfH * w), fit[1] / (halfV * h)) + deep
-      // (at the end of the dive the chip reaches past every edge of the picture; at the end of all, the machine does)
-      : c < 3 ? 0.455 * TILE / Math.max(halfV, halfH) : Math.min(0.72, 0.215 / halfH + 0.12)));
+      // (at the end of the dive the chip reaches past every edge of the picture; at the end of all, the hands do)
+      : c < 3 ? 0.455 * TILE / Math.max(halfV, halfH) : Math.max(0.176 / halfH, 0.112 / halfV) + 0.09));
     const cs = keys.map((k) => k[0]), one = (f) => through(cs, keys.map(f));
-    // (the print's layers: three millimetres high, and more where that would be too few pixels to be seen)
-    machine.U.uLayer.value = Math.max(0.003, 9 * halfV * far[KEYS.findIndex((k) => k[0] === 5.34)] / (VH * baseDpr));
-    path = { x: one((k) => k[1][0]), y: one((k) => k[1][1]), z: one((k) => k[1][2]), az: one((k) => k[2]), el: one((k) => k[3]), d: one((k, i) => Math.log(far[i])), put: one((k) => k[6]), lean: one((k) => k[7]), far, low: narrow ? [5, 6, 7].map((n) => words.low(`:nth-child(${n})`)) : null };
+    path = { x: one((k) => k[1][0]), y: one((k) => k[1][1]), z: one((k) => k[1][2]), az: one((k) => k[2]), el: one((k) => k[3]), d: one((k, i) => Math.log(far[i])), put: one((k) => k[6]), lean: one((k) => k[7]), far };
   }
   const look = V(0, 0, 0);
   function placeCamera(c) {
@@ -227,20 +200,19 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   /* ---------------- the light ----------------
      Three soft boxes: [c, for each: where it hangs, what it looks at, how wide and high, how bright].
      Between two keys they glide. Colours stay: the first warm, the second nearly white, the third cool. */
-  const from = (p, x, y, z) => [p.x + x, p.y + y, p.z + z], s = [S.x, S.y, S.z], h = [HANG.x, HANG.y, HANG.z], l = [LAND.x, LAND.y, LAND.z], m = [M.x, M.y + 0.12, M.z], q = from(M, 0, 0, LOAD);
+  const from = (p, x, y, z) => [p.x + x, p.y + y, p.z + z], s = [S.x, S.y, S.z];
   // (the headset's: a tall one to its right, where the lamp went; one behind its left that draws its edge; a long one over its brow)
   const SLATE = [[from(S, -1.05, 0.40, -0.30), s, 0.45, 1.5, 5.0], [from(S, 0.90, 0.45, 0.80), s, 0.75, 1.5, 3.6], [from(S, 0.0, 1.0, 0.10), s, 1.5, 0.45, 2.8]];
   // (so near the chip the lights stand large and close round the camera, so it is full of colour from edge to edge)
   const HERO = [[from(S, -1.0, 0.9, 0.2), s, 0.4, 1.8, 2.2], [from(S, 0.9, 0.9, 0.9), s, 1.6, 0.12, 2.0], [from(S, 1.3, 0.2, -0.3), s, 0.2, 1.4, 2.0]];
   const CHIP = [HERO[0], [from(S, 0.35, 0.42, 1.0), s, 1.9, 0.9, 1.5], HERO[2]];
-  const BROKEN = [[from(LAND, -1.0, 0.9, 0.2), l, 0.4, 1.8, 2.2], [from(LAND, 0.9, 0.9, 0.9), l, 1.6, 0.12, 2.0], [from(LAND, 1.3, 0.2, -0.3), l, 0.2, 1.4, 2.0]];
-  const AGAIN = [[from(HANG, -1.0, 0.8, 0.35), h, 0.4, 1.8, 2.2], [from(HANG, 0.9, 0.9, 0.9), h, 1.6, 0.12, 2.0], [from(HANG, 1.3, 0.2, -0.3), h, 0.2, 1.4, 2.0]];
-  const PLATE = [[from(M, 0.0, 1.3, LOAD - 0.9), q, 2.2, 0.6, 2.7], [from(M, -1.2, 0.55, LOAD - 0.05), q, 0.5, 2.0, 4.6], [from(M, 1.1, 0.3, LOAD - 0.35), q, 0.3, 2.2, 3.0]];
-  const SWING = [[...PLATE[0].slice(0, 4), 0.8], PLATE[1], PLATE[2]];   // (less from overhead while the wafer turns by: it would mirror that one over its whole face)
-  const WORKING = [[from(M, 0.1, 1.3, -0.9), m, 1.7, 0.7, 3.3], [from(M, -1.1, 0.2, 0.75), m, 0.4, 2.4, 3.0], [from(M, 1.1, 0.2, -0.35), m, 0.3, 2.4, 4.0]];
+  // (in the hands: a long one far back overhead and two tall ones at the sides, for the wafer to turn through)
+  const HELD = [[from(S, -0.9, 0.9, 0.5), s, 0.35, 1.8, 2.6], [from(S, 0.5, 1.2, 0.5), s, 1.7, 0.16, 2.4], [from(S, 1.2, 0.3, -0.2), s, 0.3, 1.6, 2.4]];
+  // (the layers: a wide one low behind them, that each mirrors, and the ones above it are seen against; one at the left for their edges)
+  const APART = [[from(S, -0.25, 0.85, -1.25), s, 1.5, 0.75, 2.4], [from(S, -1.15, 0.25, 0.35), s, 0.5, 1.5, 3.2], [from(S, 1.1, 0.5, -0.55), s, 0.3, 1.5, 3.0]];
   const LIGHTS = [
     [0.90, SLATE], [1.20, SLATE], [1.42, [HERO[0], [from(S, 0.55, 0.35, 1.1), s, 0.5, 1.4, 2.2], HERO[2]]], [1.74, CHIP], [1.86, CHIP], [2.26, HERO], [2.62, HERO],
-    [2.90, BROKEN], [3.36, BROKEN], [3.80, AGAIN], [4.20, AGAIN], [4.42, SWING], [4.54, PLATE], [4.98, PLATE], [5.36, WORKING], [END, WORKING],
+    [3.20, HELD], [4.05, HELD], [4.45, APART], [END, APART],
   ];
   const TINTS = [[1, 0.95, 0.88], [1, 0.97, 0.93], [0.92, 0.96, 1]], la = V(0, 0, 0), lt = V(0, 0, 0);
   function placeLights(c, T, dt) {
@@ -326,7 +298,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     gone = exit; shone = glow.now;
     // without the headset the wafer has the first part to itself
     const p = xr || c > 2.34 ? c : 2.34 - (2.34 - c) * 0.04;
-    run(p); placeWafer(p); placeCamera(p); placeLights(p, T - paused, exit > 0 ? 0 : dt);
+    placeWafer(p, T - paused); placeCamera(p); wafer.see(camera); placeLights(p, T - paused, exit > 0 ? 0 : dt);
     const inside = p < DIVE[1], on = c < LINE ? 0 : 1, wake = xr ? 1 : ramp(c, LINE, 0.45);
     const lamp = placeLamp(c);
     if (xr) {
@@ -335,31 +307,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     }
     wafer.group.visible = on > 0 && (!inside || !xr);
     wafer.U.uLit.value = wake;
-    // (as it turns to lie down it would mirror each light over half its face: less of them then, so its colours stay)
-    wafer.U.uGloss.value = 1 - 0.88 * ramp(p, 4.08, 4.17) * (1 - ramp(p, 5.04, 5.30));
     studio.wall.uWall.value = on * ramp(c, 0.10, 0.60);
-    const low = p > FALL[0] - 0.1, stood = p > OVER[0] - 0.02;
-    wafer.under.visible = low && p < OVER[1];
-    machine.ground.visible = low; machine.groundU.uPool.value = ramp(p, FALL[0] - 0.1, FALL[1]) * lerp(1.5, 1, ramp(p, RISE[0], OVER[1]));
-    machine.group.visible = machine.under.visible = stood;
-    if (low) machine.place(M, stageX, stageZ);
-    if (!stood) machine.groundU.uFoot.value.set(LAND.x, LAND.z, 0, 0);
-    if (stood) {
-      const v = machine.U, g = seg(p, ...GROW); v.uLit.value = ramp(p, OVER[0], 4.30);
-      v.uGrown.value = g < 1 ? floor + (FLOOR + 0.458) * g : 1e3;
-      v.uDisc.value.set(at.x, at.y, at.z, Math.max(0.0001, R * ramp(p, 4.16, 4.36)));   // (its shadow on the plate grows with the light)
-      v.uSpot.value.set(M.x + stageX * 0.6, M.y + 0.05, M.z + stageZ * 0.8); v.uDim.value = lerp(5, 3.2, ramp(p, GLIDE[0], EDGE[1]));
-      // (on a tall screen the tower goes up behind the words: its light ends under them until they have gone;
-      // and they come up from a little lower)
-      if (path.low) {
-        const px = renderer.domElement.height, [a, b, d] = path.low, low = lerp(lerp(lerp(a, b + 0.04 * (1 - ramp(p, 5.18, 5.32)), ramp(p, 5.02, 5.16)), Math.min(b, d + 0.05), ramp(p, 5.62, 5.76)), -0.2, ramp(p, 5.99, 6.16));
-        v.uTop.value.set(px * (1 - low), 1 / (0.07 * px));
-      } else v.uTop.value.set(1e6, 1);
-      v.uEdge.value = p < EDGE[1] ? lerp(0.80, 0.005, 1 - (1 - seg(p, EDGE[0], EDGE[1])) ** 2) : p < EDGE[2] ? lerp(0.005, -0.045, seg(p, EDGE[1], EDGE[2])) : lerp(-0.045, -0.95, seg(p, EDGE[2], EDGE[3]) ** 1.6);
-      v.uWork.value = work * (0.7 + 0.3 * lit);
-    }
-    wafer.U.uWork.value = stood ? lit : 0; wafer.U.uStep.value = stood && p > WORK[0] ? field : -1;
-    wafer.U.uLens.value.set(M.y + LENS, GLASS, p > GLIDE[0] ? 1 : 0);
     pu.uVig.value = on * ramp(c, LINE, 0.4); pu.uGrain.value = on * ramp(c, LINE, 0.3);
     drawn = on;
     if (exit > 0) leave(exit, () => placeLights(p, T - paused, 0)); else { kept = false; post.render(scene, camera); }
@@ -514,16 +462,16 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   // (everything there is, so that the first drawing below leaves nothing out)
   const showAll = () => {
     scene.traverse((o) => { o.visible = true; });
-    run(1); placeWafer(3); placeCamera(1); placeLights(1, 0, 1); machine.place(M, 0, 0);
+    placeWafer(5, 0); placeCamera(1); placeLights(1, 0, 1);
     scene.traverse((o) => { o.visible = true; });
   };
   showAll();
   const steps = [
     ...(xr ? [['xray', () => compileFor(xr.group, camera, false, scene)]] : []),
     ['wafer', () => compileFor(wafer.group, camera, false, scene)],
-    ['machine', () => compileFor(machine.group, camera, false, scene)],
+    ...(hands ? [['hands', () => compileFor(hands.group, camera, false, scene)]] : []),
     ...(rest ? rest.scenes.map((x) => ['rest', () => compileFor(x, rest.camera)]) : []),
-    ['floor', () => compileFor(machine.ground, camera, false, scene)], ['wall', () => compileFor(wall, camera, false, scene)],
+    ['wall', () => compileFor(wall, camera, false, scene)],
     ['post', () => compileFor(postGroup(false), camera).then(() => compileFor(postGroup(true), camera, true))],
   ];
   // (one after another, so the graphics card is never swamped behind someone's scrolling; all at
