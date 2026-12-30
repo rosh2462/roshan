@@ -24,7 +24,7 @@ export function arrange(W, H, lip = 0) {
   if (tall) {
     size = Math.min(W * 0.82 / widest, (see * 0.5) / (step * lines.length));
     left = (W - size * widest) / 2;
-    top = Math.max(88, see * 0.155);
+    top = Math.max(62, see * (H < 900 ? 0.118 : 0.15));
   } else {
     size = Math.min(W * 0.83 / widest, H * (low ? 0.19 : 0.175));
     left = Math.max(W * 0.075, (W - size * widest) / 2 - W * 0.01);

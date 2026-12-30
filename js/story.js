@@ -645,7 +645,7 @@
       range._remap = (p) => (p < rest ? p / rest / 2 : 0.5 + (p - rest) / (1 - rest) / 2);
       section._stops = [[range._remap((open[1] + 0.02) / end), range._remap((shut[0] - 0.05) / end)]];
       wall.lip = parseFloat(getComputedStyle(canvas).scrollMarginBottom) || 0;
-      wall.scene?.fit().then(() => { place(); touch(); });
+      wall.scene?.fit().then(() => wall.changed?.());
       place();
       jump();
     }
@@ -713,6 +713,7 @@
         touched = true;
       }
       let to = goal;
+      if (!wall.scene && !plain && s > open[0] && s < shut[1]) { s = open[0]; v = 0; }   // (jumped into, before it is made)
       const idle = s <= open[0] || s >= shut[1];
       if (idle && plain && wall.scene && !wall.failed) setPlain(false);
       if (idle && !plain && shown && to > open[0] && to < shut[1] && !wall.scene) {

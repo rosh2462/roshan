@@ -119,6 +119,8 @@ void main() {
   // the light in the room: from the lit floor and wall, a little cooler from the sky
   vec3 around = mix(vec3(0.120, 0.120, 0.137), vec3(0.155, 0.137, 0.127), smoothstep(0.6, -0.6, n.y * 0.7 + s.y / uStage.y));
   vec2 corner = s / uStage.xy; around *= 0.86 * (1.0 - 1.15 * dot(corner, corner));
+  vec2 floor_ = (corner - vec2(0.17, -0.66)) * vec2(1.5, 2.3);
+  around += vec3(0.20, 0.145, 0.095) * exp(-dot(floor_, floor_) * 1.6);   // (the sun on the floor in front of it)
   c += stone * around * uLight.y * (0.72 + 0.28 * n.z + 0.55 * dot(n.xy, vec2(-0.4, 0.5))) * close * (1.0 - 0.3 * smoothstep(0.15, 0.6, fine.z + broad.z * 0.5));
 
   /* ---- the letters ---- */
@@ -280,7 +282,7 @@ export function startDegree({ canvas, state, pause = () => Promise.resolve(), on
     // (a device that can't keep up gets fewer pixels while the picture moves, and all of them when it stands)
     const now = performance.now(), took = now - last; last = now;
     if (took < 250) slow = Math.max(0, slow + (took > 27 ? 1 : -1));
-    if (slow > 12 && less > 0.6) { less -= 0.2; slow = 0; }
+    if (slow > 12 && less > 0.7) { less -= 0.15; slow = 0; }
     const dpr = Math.min(devicePixelRatio || 1, 2, Math.sqrt(MOST / (W * H))) * (still ? 1 : less);
     const w = Math.round(W * dpr), h = Math.round(H * dpr);
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
@@ -295,7 +297,7 @@ export function startDegree({ canvas, state, pause = () => Promise.resolve(), on
     gl.uniform1f(u.at('uCm'), k);
     gl.uniform4f(u.at('uArea'), area.x, area.y, 1 / area.w, 1 / area.h); gl.uniform1f(u.at('uSide'), SIDE);
     gl.uniform4f(u.at('uSheet'), at.x, at.y, 1 / at.W, 1 / at.H);
-    gl.uniform4f(u.at('uDeep'), 0.9 * k, 3.3 * k, plan.split, 1.1 * k);
+    gl.uniform4f(u.at('uDeep'), 0.9 * k, 3.3 * k, plan.split, 0.85 * k);
     const e = SUN.height; gl.uniform4f(u.at('uSun'), toSun[0] * Math.cos(e), toSun[1] * Math.cos(e), Math.sin(e), Math.tan(e));
     gl.uniform4fv(u.at('uGap'), view.gap); gl.uniform4fv(u.at('uPane'), view.pane); gl.uniform3fv(u.at('uBar'), view.bar);
     gl.uniform3f(u.at('uLight'), view.exposure, view.room, view.line);
