@@ -47,11 +47,11 @@ html.is-player-open body { overflow: hidden; }
   margin: 0;
   text-align: center;
   font-family: 'Space Grotesk', 'Inter', sans-serif;
-  font-size: 0.7rem;
+  font-size: clamp(0.76rem, 1vw, 0.94rem);
   font-weight: 600;
-  letter-spacing: 0.2em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.62);
+  color: rgba(255, 255, 255, 0.74);
 }
 .shelf-hint::before {
   content: '';
@@ -107,7 +107,6 @@ html.is-player-open body { overflow: hidden; }
   .has-story .story--works { --card-w: min(28.5vw, 400px); }
   .has-story .story--works .slate { top: calc(var(--row-top) - 210px); }
   .has-story .game-card__title { font-size: 1.2rem; }
-  .has-story .game-card__genre { font-size: 0.58rem; letter-spacing: 0.1em; }
 }
 @media (max-width: 720px) and (max-aspect-ratio: 9/10) {
   .has-story { --walk: 4.36; --rest: 1.9; }
@@ -121,9 +120,15 @@ html.is-player-open body { overflow: hidden; }
   .has-story .story--works .slate-role { margin-top: 8px; font-size: 1.05rem; }
   .has-story .story--works .slate-dock { top: 70px; left: 0; right: 0; justify-content: center; }
   .has-story .story--works .slate-dock span { display: none; }
-  .has-story .shelf-hint { top: calc(var(--row-top) + var(--card-w) * 1.25 + 26px); font-size: min(0.64rem, 2.6vw); letter-spacing: 0.14em; }
+  .has-story .shelf-hint { top: calc(var(--row-top) + var(--card-w) * 1.25 + 26px); font-size: min(0.72rem, 2.9vw); letter-spacing: 0.08em; }
   .has-story .game-card__title { font-size: min(1.45rem, 6.2vw); }
-  .has-story .game-card__genre { font-size: 0.64rem; letter-spacing: 0.16em; }
+  .has-story .game-card__genre { font-size: min(0.72rem, 3vw); letter-spacing: 0.07em; }
+}
+/* A narrow card: its button beside the name, so that the line below has the whole width. */
+@media (max-aspect-ratio: 9/10) and (min-width: 721px), (max-aspect-ratio: 9/10) and (max-width: 350px) {
+  .has-story .game-card__meta { left: 16px; right: 12px; bottom: 17px; }
+  .has-story .game-card__genre { font-size: min(0.68rem, 3.2vw); letter-spacing: 0.03em; white-space: nowrap; }
+  .has-story .game-card__play { width: 40px; height: 40px; right: 13px; bottom: 40px; }
 }
 /* A phone on its side, or a very low window. */
 @media (max-height: 600px) and (min-aspect-ratio: 9/10) {
@@ -136,7 +141,7 @@ html.is-player-open body { overflow: hidden; }
   .has-story .story--works .slate-index { display: none; }
   .has-story .story--works .slate-org { margin: 0; font-size: 1.7rem; }
   .has-story .story--works .slate-role { margin-top: 2px; font-size: 0.86rem; }
-  .has-story .shelf-hint { top: calc(var(--row-top) + var(--card-w) * 1.25 + 16px); font-size: 0.58rem; }
+  .has-story .shelf-hint { top: calc(var(--row-top) + var(--card-w) * 1.25 + 15px); font-size: 0.68rem; letter-spacing: 0.1em; }
   .has-story .game-card__meta { left: 14px; right: 14px; bottom: 19px; }
   .has-story :is(.game-card__index, .game-card__genre) { display: none; }
   .has-story .game-card__title { margin: 0; font-size: min(1.05rem, 2.2vw); white-space: nowrap; }
@@ -297,17 +302,17 @@ html.is-player-open body { overflow: hidden; }
 }
 .game-card__title {
   font-family: 'Space Grotesk', 'Inter', sans-serif;
-  font-size: clamp(1.25rem, 1.8vw, 1.6rem);
+  font-size: clamp(1.25rem, var(--card-w) * 0.066, 2rem);
   font-weight: 700;
   line-height: 1.05;
   letter-spacing: -0.02em;
 }
 .game-card__genre {
-  font-size: 0.64rem;
+  font-size: clamp(0.72rem, var(--card-w) * 0.029, 0.88rem);
   font-weight: 600;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.09em;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.62);
+  color: rgba(255, 255, 255, 0.74);
 }
 .game-card__play {
   position: absolute;
