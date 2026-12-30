@@ -185,7 +185,7 @@ void main() {
     vec3 l = vec3(0.0); for (int i = 0; i < 3; i++) l += falls(i, vP, m) * lE[i] * (i == 0 ? 1.0 - hid : i == 1 ? 1.25 : 0.55);
     l = (l + room(n) * 1.2) * (1.0 - 0.75 * roof);
     float own = 1.0 + 0.09 * (hash1(floor(k)) - 0.5) * fa;   // (each layer a hair lighter or darker than the next)
-    p = l * vec3(0.68, 0.68, 0.67) * seam * own;
+    p = l * vec3(0.80, 0.80, 0.785) * seam * own;
     if (kind == 0 && up > 0.7) p *= 1.0 - 0.80 * mark(at, r);
     p += seen(vP, reflect(-v, m), 0.42, 0.0) * (0.04 + 0.5 * pow(1.0 - max(0.0, dot(m, v)), 5.0)) * 0.8 * seam;
   }

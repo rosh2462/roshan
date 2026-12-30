@@ -163,8 +163,8 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     [3.64, [S.x, floor + 0.302, S.z], 0.05, 0.07, [0.172, 0.166], 0.03, 1, 0, 0.56],
     [3.80, [HANG.x, HANG.y, HANG.z], 0.02, 0.05, [0.146, 0.157], 0.02, 1, 0, 0.56],
     [4.08, [HANG.x, HANG.y, HANG.z], -0.04, 0.05, [0.143, 0.153], 0.02, 1, 0, 0.62],
-    [4.52, [M.x, M.y + 0.015, M.z + LOAD], -0.40, 0.56, [0.212, 0.150], 0.13, 1.12, 0],
-    [4.96, [M.x, M.y + 0.005, M.z + LOAD], -0.34, 0.60, [0.196, 0.140], 0.13, 1.12, 0],
+    [4.52, [M.x, M.y + 0.015, M.z + LOAD], -0.40, 0.56, [0.226, 0.150], 0.13, 1.22, 0, 1.12],
+    [4.96, [M.x, M.y + 0.005, M.z + LOAD], -0.34, 0.60, [0.211, 0.140], 0.13, 1.23, 0, 1.12],
     [5.34, [M.x, M.y + 0.165, M.z + 0.02], -0.52, 0.26, [0.215, 0.285], 0.16, 1, 0],
     [5.62, [M.x, M.y + 0.160, M.z + 0.02], -0.47, 0.27, [0.210, 0.272], 0.16, 1, 0],
     [5.98, [M.x, M.y + 0.122, M.z + 0.02], -0.44, 0.32, [0.190, 0.232], 0.16, 1, 0],
@@ -301,7 +301,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     if (stood) {
       const v = machine.U; v.uLit.value = ramp(p, OVER[0], 4.46);
       v.uDisc.value.set(at.x, at.y, at.z, Math.max(0.0001, R * ramp(p, 4.16, 4.36)));   // (its shadow on the plate grows with the light)
-      v.uSpot.value.set(M.x + stageX * 0.6, M.y + 0.05, M.z + stageZ * 0.8); v.uDim.value = lerp(11, 3.2, ramp(p, GLIDE[0], EDGE[1]));
+      v.uSpot.value.set(M.x + stageX * 0.6, M.y + 0.05, M.z + stageZ * 0.8); v.uDim.value = lerp(9, 3.2, ramp(p, GLIDE[0], EDGE[1]));
       // (on a tall screen the tower goes up behind the words: its light ends under them until they have gone)
       if (VW < VH) { const px = renderer.domElement.height; v.uTop.value.set(px * lerp(1 - path.low, 1.25, ramp(p, 5.02, 5.24)), 1 / (0.16 * px)); } else v.uTop.value.set(1e6, 1);
       v.uEdge.value = p < EDGE[1] ? lerp(0.80, 0.005, 1 - (1 - seg(p, EDGE[0], EDGE[1])) ** 2) : p < EDGE[2] ? lerp(0.005, -0.045, seg(p, EDGE[1], EDGE[2])) : lerp(-0.045, -0.95, seg(p, EDGE[2], EDGE[3]) ** 1.6);
