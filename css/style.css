@@ -1422,6 +1422,10 @@ html.has-soft-stop { scroll-snap-type: y mandatory; }
   height: var(--stage-h);
   padding: 0;
 }
+/* These two stand until the page's very end. While the browser's bar shows, a stage is higher than what
+   can be seen, and would slide up by that much there: it may reach below the page's end instead. */
+.has-story:not(.now-is-plain) :is(.story--now, .story--contact) { overflow: clip; }
+.has-story:not(.now-is-plain) :is(.story--now, .story--contact) .story-stage { margin-bottom: calc(-1 * var(--lip)); }
 .has-story .story .slate {
   position: absolute;
   margin: 0 auto;
