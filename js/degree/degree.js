@@ -9,10 +9,10 @@
  * One rectangle and one shader (no models, no depth): for each pixel, the ray from the camera is
  * taken to the wall, and through the letters' thickness on the way (letters.js: distances); from
  * there another goes to the sun, through the letters again (their shadow) and out through the gap.
- * The wall's own relief is made once (plaster.js).
+ * The wall's own relief is made once (concrete.js).
  */
 import { arrange, distances } from './letters.js';
-import { makePlaster } from './plaster.js';
+import { makeConcrete } from './concrete.js';
 
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const mix = (a, b, t) => a + (b - a) * t;
@@ -35,6 +35,7 @@ uniform sampler2D uBroad, uFine, uLetters;
 uniform vec4 uArea;       // where the broad layer lies, in centimetres: corner, 1 / size
 uniform float uSide;
 uniform vec4 uSheet;      // where the letters' sheet lies: corner, 1 / size
+uniform vec4 uPanel;      // the wall's joints: where one of each kind is, and a panel's size
 uniform vec4 uDeep;       // the letters' backs and fronts over the wall; under what height the small ones are; their front
 uniform vec4 uSun;        // to the sun
 uniform vec4 uGap;        // the light: its left and right edge, and how soft each is
@@ -44,7 +45,8 @@ uniform vec3 uLight;      // the exposure; the light in the room; how much is st
 uniform vec2 uFocus;      // how far away it is sharp, and how soft it gets elsewhere
 uniform vec2 uGlow;       // what spreads from the light: close to it, and wide
 
-const vec3 SUNLIGHT = vec3(1.0, 0.735, 0.44), NIGHT = vec3(5.0, 5.0, 7.0) / 255.0;
+const vec3 SUNLIGHT = vec3(1.26, 1.0, 0.70), NIGHT = vec3(5.0, 5.0, 7.0) / 255.0;
+const vec3 BRASS = vec3(0.98, 0.735, 0.42);
 
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
@@ -64,15 +66,16 @@ float window(vec2 p) {
   float pane = smoothstep(uPane.y - s, uPane.y + s, y) * (1.0 - smoothstep(uPane.x - s, uPane.x + s, y));
   return x * pane * smoothstep(uBar.y - uBar.z, uBar.y + uBar.z, abs(p.x - uBar.x));
 }
-// what the metal sees of the room: a dark one, the floor in front of the wall lit by the window
+// what the metal sees of the room: a dark one; low in it the lit floor, the bright window to the left, a doorway
 vec3 room(vec3 r, float lit) {
-  vec3 c = vec3(0.036, 0.034, 0.035) + vec3(0.10, 0.10, 0.108) * smoothstep(-0.05, 0.5, r.y);
-  c += vec3(0.62, 0.44, 0.27) * exp(-pow((r.y + 0.42) / 0.20, 2.0)) * (0.25 + 0.75 * smoothstep(0.4, -0.6, r.x));
-  c += vec3(3.0, 2.35, 1.65) * exp(-pow((r.x + 0.62 + 0.25 * r.y) / 0.19, 2.0)) * smoothstep(-0.55, 0.1, r.y) * smoothstep(0.85, 0.3, r.y);
-  float x = r.x + 0.35 * r.y;
-  c += vec3(0.66, 0.60, 0.55) * (smoothstep(0.01, 0.07, x) * smoothstep(0.17, 0.11, x) + 0.35 * smoothstep(0.20, 0.22, x) * smoothstep(0.26, 0.23, x));   // (a doorway, farther off)
+  vec3 c = vec3(0.030, 0.032, 0.038) + vec3(0.12, 0.125, 0.14) * smoothstep(0.0, 0.6, r.y);
+  c += vec3(0.62, 0.44, 0.26) * exp(-pow((r.y + 0.40) / 0.20, 2.0));
+  c += vec3(2.1, 1.70, 1.25) * exp(-pow((r.x + 0.62 + 0.3 * r.y) / 0.20, 2.0)) * smoothstep(-0.75, 0.1, r.y);
+  float x = r.x + 0.55 * r.y;
+  c += vec3(0.42, 0.36, 0.30) * smoothstep(0.02, 0.10, x) * smoothstep(0.24, 0.15, x);
   return c * lit;
 }
+float sheen(vec3 n, vec3 h, float a) { float c = max(dot(n, h), 0.0), k = c * c * (a * a - 1.0) + 1.0; return a * a / (k * k); }
 vec3 film(vec3 x) { x *= 0.86; return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
 
 void main() {
@@ -82,98 +85,123 @@ void main() {
   vec2 p = uEye.xy - lean * uEye.z;                       // where it meets the wall
   float t = -uEye.z / dir.z;
   float blur = uFocus.y * abs(t * uLook.z - uFocus.x) / (t * uLook.z);   // (in units of the page, on the screen)
-  float px = t * (0.5 / uStage.z + blur) * 2.0;           // a pixel there, or as far as it is spread
+  float px = t * (0.5 / uStage.z + blur) * 2.0, aa = px * 0.7;           // a pixel there, or as far as it is spread
   vec2 along = uSun.xy / uSun.z;                          // towards the sun, for each unit off the wall
+  vec3 v = -normalize(dir), h = normalize(v + uSun.xyz);
 
   float base = letters(p);
   bool near = base < uDeep.y * (length(lean) + length(along)) + 26.0;
   bool small = p.y < uDeep.z;
   float back = uDeep.x * (small ? 0.35 : 1.0), front = small ? uDeep.w : uDeep.y;
+  vec2 f = p + lean * front;
+  float face = near ? letters(f) : 1e3, faced = 1.0 - smoothstep(-aa, aa, face);
+  vec2 corner = s / uStage.xy;
+  // the light in the room: a little of the sky, and what the lit floor in front of the wall sends back
+  vec3 around = vec3(0.128, 0.137, 0.158) * (1.0 - 1.1 * dot(corner, corner));
+  vec2 floor_ = (corner - vec2(0.12, -0.70)) * vec2(1.3, 2.2);
+  around += vec3(0.190, 0.130, 0.080) * exp(-dot(floor_, floor_) * 1.9);
+  around *= uLight.y;
+  vec3 c = vec3(0.0);
 
-  /* ---- the wall ---- */
-  vec2 cm = p / uCm;
-  vec4 broad = texture(uBroad, (cm - uArea.xy) * uArea.zw, log2(1.0 + blur * uStage.z)), fine = texture(uFine, cm / uSide, log2(1.0 + blur * uStage.z));
-  vec2 tilt = (broad.xy - 0.5) * 2.0 + (fine.xy - 0.5) * 2.0;
-  vec3 n = normalize(vec3(tilt, 1.0));
-  float rise = uSun.w;
-  float ground = smoothstep(rise + 0.16, rise - 0.12, broad.z / 0.7) * smoothstep(rise + 0.30, rise - 0.22, fine.z / 0.7);
-  float shade = 1.0, close = 1.0, thrown = 0.0;
-  if (near) {
-    // the letters' shadow: the way to the sun leads through them; the farther off, the softer
-    for (int k = 0; k < 11; k++) {
-      float z = mix(back, front, float(k) / 10.0), w = 0.35 + 0.055 * z / uSun.z + px;
-      shade = min(shade, smoothstep(-w, w, letters(p + along * z)));
+  if (faced < 0.999) {
+    /* ---- the wall ---- */
+    vec2 cm = p / uCm; float soft = log2(1.0 + blur * uStage.z), cmPx = px / uCm;
+    vec4 broad = texture(uBroad, (cm - uArea.xy) * uArea.zw, soft), fine = texture(uFine, cm / uSide, soft);
+    vec2 tilt = (broad.xy - 0.5) * 2.0 + (fine.xy - 0.5) * 2.0;
+    float rise = uSun.w, open = 1.0;                      // (open: how much of the room it sees)
+    float ground = smoothstep(rise + 0.16, rise - 0.12, broad.z / 0.7) * smoothstep(rise + 0.35, rise - 0.30, fine.z / 0.7);
+    float shade = 1.0, close = 1.0, thrown = 0.0;
+    // the panels: each a shade of its own; a joint is a narrow groove, the sun's side of it in shadow
+    vec2 to = (p - uPanel.xy) / uPanel.zw, id = floor(to), at = (to - id) * uPanel.zw / uCm, size = uPanel.zw / uCm;
+    float tone = (broad.w - 0.5) * 1.5 + (fine.w - 0.5) * 0.9 + (hash(id + 11.3) - 0.5) * 0.20;
+    const float WIDE = 0.55, DEEP = 0.75;
+    vec2 across = min(at, size - at) - WIDE, out2 = smoothstep(-cmPx, cmPx, across);      // (0 in the groove)
+    vec2 u = mix(at + WIDE, at - size + WIDE, step(size * 0.5, at));                      // (0 .. 2 WIDE, from left and from below)
+    float in_ = max(1.0 - out2.x, 1.0 - out2.y);
+    if (in_ > 0.0) {
+      vec2 falls_ = DEEP * abs(along);                                                      // (the sun comes from the left and from above)
+      float sx = mix(1.0, smoothstep(-cmPx, cmPx, u.x - falls_.x), 1.0 - out2.x), sy = mix(1.0, smoothstep(-cmPx, cmPx, 2.0 * WIDE - u.y - falls_.y), 1.0 - out2.y);
+      ground = mix(ground, min(sx, sy) * 0.8, in_); open *= 1.0 - 0.62 * in_;
     }
-    float d = letters(p + along * back * 0.4), stands = mix(uDeep.y, uDeep.w, smoothstep(uDeep.z + uCm, uDeep.z - uCm, p.y));
-    close = mix(1.0, smoothstep(-stands * 0.8, stands * 2.4, d), 0.5);
-    // (and what their polished sides throw back on to the wall)
-    if (base < front * 1.6) thrown = max(0.0, dot(outward(p, 1.5), uSun.xy) / length(uSun.xy)) * exp(-pow(max(base, 0.0) / (front * 0.62), 2.0)) * smoothstep(-1.0, 2.0, base) * shade;
+    tone -= 0.30 * exp(-max(min(across.x, across.y), 0.0) / 1.1) * (1.0 - in_);
+    // the holes where the form was tied through the wall: a shallow cone, a plug of mortar at its end
+    vec2 many = vec2(max(1.0, floor(size.x / 110.0 + 0.5)), 2.0), cell = size / many;
+    vec2 hole = (floor(at / cell) + 0.5) * cell; hole.y = at.y < size.y * 0.5 ? 17.0 : size.y - 17.0;
+    vec2 d2 = at - hole; float rad = length(d2);
+    if (rad < 3.4 && letters((hole + id * size) * uCm + uPanel.xy) > uDeep.y * 2.0 + 3.0 * uCm) {
+      const float R = 1.75, r1 = 1.15, D = 1.25;
+      float inside = 1.0 - smoothstep(R - cmPx, R + cmPx, rad), deep = D * clamp((R - rad) / (R - r1), 0.0, 1.0);
+      vec2 n2 = d2 / max(rad, 1e-3), sun2 = along * deep;                                // (is the way to the sun out of it before it meets the rim?)
+      float free = smoothstep(-0.18 - cmPx, 0.18 + cmPx, R - length(d2 + sun2));
+      float cone = inside * smoothstep(r1 - cmPx, r1 + cmPx, rad);
+      tilt = mix(tilt, -n2 * 1.6, cone); ground = mix(ground, free, inside); open *= 1.0 - inside * (0.42 + 0.2 * deep / D); tone = mix(tone, tone - 0.22, inside * (1.0 - cone));
+      tone -= 0.16 * (1.0 - inside) * smoothstep(3.4, R, rad);
+    }
+    vec3 n = normalize(vec3(tilt, 1.0));
+    if (near) {
+      // the letters' shadow: the way to the sun leads through them; the farther off, the softer
+      for (int k = 0; k < 9; k++) {
+        float z = mix(back, front, float(k) / 8.0), w = 0.35 + 0.075 * z / uSun.z + px;
+        shade = min(shade, smoothstep(-w, w, letters(p + along * z)));
+      }
+      float d = letters(p + along * back * 0.4), stands = mix(uDeep.y, uDeep.w, smoothstep(uDeep.z + uCm, uDeep.z - uCm, p.y));
+      close = mix(1.0, smoothstep(-stands * 0.9, stands * 2.6, d), 0.5);
+      // (and what their polished sides throw back on to the wall)
+      if (base < front * 1.8) thrown = max(0.0, dot(outward(p, 1.5), uSun.xy) / length(uSun.xy)) * exp(-pow(max(base, 0.0) / (front * 0.7), 2.0)) * smoothstep(-1.0, 2.0, base) * shade;
+    }
+    float beam = window(p);
+    vec2 pane = vec2(p.x + 0.45 * p.y, p.y - 0.2 * p.x) / uStage.y;
+    beam *= 0.84 + 0.32 * (0.6 * noise(pane * vec2(2.1, 5.0) + 3.0) + 0.4 * noise(pane * vec2(5.0, 13.0)));   // (old glass is not even)
+    vec3 stone = vec3(0.176, 0.178, 0.180) * (1.0 + clamp(tone, -0.8, 0.9) * vec3(0.62, 0.64, 0.66));
+    float falls = max(0.0, dot(n, uSun.xyz)) / uSun.z;
+    c = stone * SUNLIGHT * 1.02 * beam * ground * (falls * shade + 0.55 * thrown);
+    c += stone * SUNLIGHT * 0.075 * beam * (1.0 - 0.55 * shade) * close * open;   // (the bright wall lights its own shadows)
+    c += stone * around * 2.3 * (0.72 + 0.28 * n.z + 0.55 * dot(n.xy, vec2(-0.4, 0.5))) * close * open;
+
+    /* ---- the letters' sides: bare metal, turned to the sun or away from it; near the wall they mirror it ---- */
+    if (near && base < front * length(lean) + aa + 1.0) {
+      float side = 1e3, hit = front, before = 1e3, was = front;
+      vec2 q = p;
+      int steps = int(clamp((front - back) * length(lean) * uStage.z / t / 1.2, 2.0, 24.0));
+      for (int k = 0; k <= steps; k++) {
+        float z = mix(front, back, float(k) / float(steps)); vec2 there = p + lean * z; float d = letters(there);
+        if (d < 0.0 && side > 0.0) z = mix(was, z, clamp(before / (before - d), 0.0, 1.0));   // (between two steps)
+        if (d < side) { if (side > 0.0) { hit = z; q = p + lean * z; } side = d; }
+        before = d; was = z;
+      }
+      if (side < aa) {
+        vec2 out_ = outward(q, (small ? 0.9 : uCm * 0.55) + px * 0.5); vec3 m = vec3(out_, 0.0), r = reflect(-v, m);
+        float up = mix(0.6, clamp((hit - back) / (front - back), 0.0, 1.0), smoothstep(0.7, 2.5, (front - back) * length(lean) / px));   // (seen edge on, it is one line)
+        float glad = max(0.0, dot(m, uSun.xyz)), b = window(q - along * hit);
+        vec3 wallward = stone * (SUNLIGHT * window(q + out_ * 14.0) * (0.25 + 0.75 * smoothstep(-0.2, 0.4, dot(out_, uSun.xy))) + around * 2.0);
+        vec3 e = BRASS * mix(wallward * (1.0 - 0.7 * up), room(r, uLight.y), 0.30 + 0.45 * up);
+        e += BRASS * SUNLIGHT * b * glad * (0.30 + 0.10 * sheen(m, h, 0.5));
+        e *= 0.55 + 0.45 * up;
+        c = mix(c, e, 1.0 - smoothstep(-aa, aa, side));
+      }
+    }
   }
-  float beam = window(p);
-  vec2 pane = vec2(p.x + 0.45 * p.y, p.y - 0.2 * p.x) / uStage.y;
-  beam *= 0.80 + 0.40 * (0.6 * noise(pane * vec2(2.1, 5.0) + 3.0) + 0.4 * noise(pane * vec2(5.0, 13.0)));   // (old glass is not even)
-  vec3 stone = mix(vec3(0.66, 0.595, 0.505), vec3(0.79, 0.735, 0.655), clamp(broad.w * 1.5 - 0.25 + (fine.w - 0.5) * 1.3, 0.0, 1.0));
-  float falls = max(0.0, dot(n, uSun.xyz)) / uSun.z;
-  vec3 c = stone * SUNLIGHT * 1.20 * beam * ground * (falls * shade + 0.36 * thrown);
-  c += stone * SUNLIGHT * vec3(0.95, 1.0, 1.12) * 0.085 * beam * (1.0 - 0.55 * shade) * close;   // (the bright wall lights its own shadows)
-  // the light in the room: from the lit floor and wall, a little cooler from the sky
-  vec3 around = mix(vec3(0.120, 0.120, 0.137), vec3(0.155, 0.137, 0.127), smoothstep(0.6, -0.6, n.y * 0.7 + s.y / uStage.y));
-  vec2 corner = s / uStage.xy; around *= 0.86 * (1.0 - 1.15 * dot(corner, corner));
-  vec2 floor_ = (corner - vec2(0.17, -0.66)) * vec2(1.5, 2.3);
-  around += vec3(0.20, 0.145, 0.095) * exp(-dot(floor_, floor_) * 1.6);   // (the sun on the floor in front of it)
-  c += stone * around * uLight.y * (0.72 + 0.28 * n.z + 0.55 * dot(n.xy, vec2(-0.4, 0.5))) * close * (1.0 - 0.3 * smoothstep(0.15, 0.6, fine.z + broad.z * 0.5));
 
-  /* ---- the letters ---- */
-  if (near) {
-    float aa = px * 0.7, fine_ = (small ? 0.9 : uCm * 0.55) + px * 0.5, side = 1e3, hit = front, before = 1e3, was = front;
-    vec2 q = p;
-    int steps = base > front * length(lean) + 2.0 ? 0 : int(clamp((front - back) * length(lean) * uStage.z / t / 1.2, 2.0, 24.0));
-    for (int k = 0; k <= steps; k++) {
-      float z = mix(front, back, float(k) / float(max(steps, 1))); vec2 at = p + lean * z; float d = letters(at);
-      if (d < 0.0 && side > 0.0) z = mix(was, z, clamp(before / (before - d), 0.0, 1.0));   // (between two steps)
-      if (d < side) { if (side > 0.0) { hit = z; q = p + lean * z; } side = d; }
-      before = d; was = z;
-    }
-    vec3 v = -normalize(dir);
-    if (side < aa) {
-      // a side: bare metal, turned to the sun or away from it; near the wall it mirrors the wall
-      vec2 out_ = outward(q, fine_); vec3 m = vec3(out_, 0.0), r = reflect(-v, m);
-      float up = mix(0.6, clamp((hit - back) / (front - back), 0.0, 1.0), smoothstep(0.7, 2.5, (front - back) * length(lean) / px));   // (seen edge on, it is one line)
-      float b = window(q - along * hit);
-      float glad = max(0.0, dot(m, uSun.xyz));
-      vec3 wallward = stone * (SUNLIGHT * 0.9 * window(q + out_ * 14.0) * (0.25 + 0.75 * smoothstep(-0.2, 0.4, dot(out_, uSun.xy))) + around * uLight.y);
-      vec3 metal = vec3(0.62, 0.47, 0.32);
-      float turned = noise(vec2(q.x + q.y, hit * 2.0) * 1.3);   // (cut, not polished)
-      vec3 e = metal * mix(wallward * (1.0 - 0.75 * up), room(r, uLight.y), 0.25 + 0.6 * up) + metal * SUNLIGHT * b * (glad * (0.42 + 0.5 * turned) + 1.6 * smoothstep(0.80, 1.0, up) * smoothstep(0.1, 0.8, glad));
-      e *= 0.6 + 0.4 * up;
-      c = mix(c, e, 1.0 - smoothstep(-aa, aa, side));
-    }
-    vec2 f = p + lean * front; float d = letters(f);
-    if (d < aa) {
-      // the face: brushed upright, dark because the room is; the sun lies across the brushing as a sheen
-      vec2 out_ = outward(f, fine_); float bevel = small ? 0.5 : min(uCm * 0.30, 1.1);
-      float cut = smoothstep(-bevel - aa, -bevel + aa, d) * min(1.0, 2.2 * bevel / (bevel + aa)) * (small ? 0.4 : 1.0), pillow = smoothstep(-uCm * 2.2, 0.0, d);
-      vec2 g = f / uCm;
-      float hair = noise(vec2(g.x * 34.0, g.y * 0.35)) * 0.45 + noise(vec2(g.x * 17.0 + 7.0, g.y * 0.12)) * 0.25 + noise(vec2(g.x * 71.0, g.y * 0.9)) * 0.3 - 0.5;
-      vec3 m = normalize(vec3(out_ * (0.05 * pillow + 1.0 * cut) + vec2(hair * 0.03, 0.0), 1.0));
-      vec3 r = reflect(-v, m), h = normalize(v + uSun.xyz);
-      float b = window(f - along * front);
-      vec3 metal = mix(vec3(0.125, 0.112, 0.101), vec3(0.72, 0.60, 0.46), cut);
-      // (brushed: what it mirrors is drawn out across the brushing)
-      vec3 seen = (room(r, 1.0) + room(normalize(r + vec3(0.045, 0.0, 0.0)), 1.0) + room(normalize(r - vec3(0.045, 0.0, 0.0)), 1.0)) / 3.0;
-      float hx = dot(h, vec3(1, 0, 0)) - m.x, hy = h.y - m.y, hz = dot(h, m);
-      float sheen = exp(-(hx * hx / 0.16 + hy * hy / 0.055) / (hz * hz));
-      vec3 e = metal * mix(seen, vec3(0.03), cut) * uLight.y * (1.0 + 0.5 * hair);
-      e += metal * SUNLIGHT * b * (0.05 * sheen * (1.0 + 0.5 * hair) + cut * 3.0 * pow(max(0.0, dot(m, uSun.xyz)), 2.0) + 0.012);
-      c = mix(c, e, 1.0 - smoothstep(-aa, aa, d));
-    }
+  /* ---- their faces: satin, with a fine polished edge ---- */
+  if (faced > 0.001) {
+    float bevel = small ? 0.75 : clamp(uCm * 0.34, 0.9, 1.7);
+    float cut = smoothstep(-bevel - aa, -bevel + aa, face) * min(1.0, 2.2 * bevel / (bevel + aa)) * (small ? 0.55 : 1.0);
+    vec2 g = f / uCm, out_ = cut > 0.0 ? outward(f, (small ? 0.8 : uCm * 0.4) + px * 0.5) : vec2(0.0);
+    // (brushed along its length; and no plate is quite flat, so what it mirrors flows from letter to letter)
+    float grain = (noise(g * vec2(2.2, 46.0)) + noise(g * vec2(5.0, 97.0) + 9.0) - 1.0) * smoothstep(0.35, 0.06, px / uCm);
+    vec2 warp = (vec2(noise(g * 0.052 + 3.7), noise(g * 0.045 + 41.0)) - 0.5) * vec2(0.17, 0.11);
+    vec3 m = normalize(vec3(out_ * 0.8 * cut + warp + vec2(0.0, grain * 0.02), 1.0)), r = reflect(-v, m);
+    float b = window(f - along * front), glad = max(0.0, dot(m, uSun.xyz));
+    vec3 e = BRASS * room(r, uLight.y) * (1.0 + 0.14 * grain) * (1.0 - 0.45 * cut) + BRASS * around * 0.35 * (1.0 - 0.6 * cut);
+    e += BRASS * SUNLIGHT * b * glad * mix(0.16 + 0.62 * sheen(m, h, 0.36) * (1.0 + 0.16 * grain), 0.06 + 1.3 * sheen(m, h, 0.34), cut);
+    c = mix(c, e, faced);
   }
 
   /* ---- the picture ---- */
   // (so much light spreads a little in the lens, over what lies in the dark beside it)
   float beside = max(max(uGap.x - p.x, p.x - uGap.y), 0.0), level = p.y - uPane.z * p.x, over = max(max(uPane.y - level, level - uPane.x), 0.0);
   float off = length(vec2(beside, over)) / t;
-  c += SUNLIGHT * (uGlow.x * exp(-off / (0.018 * uStage.y)) + uGlow.y * exp(-off / (0.085 * uStage.y)));
+  c += SUNLIGHT * 0.8 * (uGlow.x * exp(-off / (0.018 * uStage.y)) + uGlow.y * exp(-off / (0.085 * uStage.y)));
   c = film(c * uLight.x);
   c = mix(c * 12.92, 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
   c = max(c, NIGHT);
@@ -187,7 +215,7 @@ void main() {
   o = vec4(c + (hash(gl_FragCoord.xy) + hash(gl_FragCoord.yx + 7.7) - 1.0) / 255.0 * (1.0 - uLight.z), 1.0);
 }`;
 
-const SIDE = 150;                      // the plaster's fine layer repeats after so many centimetres
+const SIDE = 150;                      // the concrete's fine layer repeats after so many centimetres
 const MOST = 5.4e6;                    // the largest picture, in pixels
 
 /* Draws the wall for a moment of the chapter ({ open, close, rest }, each 0..1); js/story.js has the
@@ -206,7 +234,7 @@ export function startDegree({ canvas, state, pause = () => Promise.resolve(), on
     gl.linkProgram(program);
     if (parallel) while (!gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR) && !gl.isContextLost()) await new Promise((r) => setTimeout(r, 12));
     else await pause();
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) || gl.getAttachedShaders(program)?.map((s) => gl.getShaderInfoLog(s)).join() || 'program');
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getAttachedShaders(program)?.map((s) => gl.getShaderInfoLog(s)).join('') || gl.getProgramInfoLog(program) || 'program');
     const known = {};
     return { program, at: (name) => (known[name] ??= gl.getUniformLocation(program, name)) };
   }
@@ -246,7 +274,7 @@ export function startDegree({ canvas, state, pause = () => Promise.resolve(), on
     view.line = Math.max(1 - smooth(0.0, 0.07, open), smooth(0.93, 1, close));
   }
 
-  /* ---- made once for a size: the letters' sheet and the plaster ---- */
+  /* ---- made once for a size: the letters' sheet and the concrete ---- */
   async function make(w, h) {
     const words = arrange(w, h, state.lip || 0), k = words.size * 0.7 / 24;   // (a capital is 24 cm high: units to a centimetre)
     const at = await distances(words, Math.min(devicePixelRatio || 1, 2), pause);
@@ -257,7 +285,7 @@ export function startDegree({ canvas, state, pause = () => Promise.resolve(), on
     at.data = null;
     const area = { x: -0.62 * w / k, y: -0.6 * h / k, w: 1.24 * w / k, h: 1.2 * h / k };
     await pause();
-    const { broad, fine } = await makePlaster(gl, { build, area, texel: 1 / k, side: SIDE, size: 1024, toSun, gap: pause });
+    const { broad, fine } = await makeConcrete(gl, { build, area, texel: 1 / k, side: SIDE, size: 1024, toSun, gap: pause });
     return { w, h, k, plan: words, at, area, sheet, broad, fine, gone() { [sheet, broad, fine].forEach((t) => gl.deleteTexture(t)); } };
   }
   /* (one at a time; a stage turned again meanwhile is made again after it) */
@@ -297,7 +325,8 @@ export function startDegree({ canvas, state, pause = () => Promise.resolve(), on
     gl.uniform1f(u.at('uCm'), k);
     gl.uniform4f(u.at('uArea'), area.x, area.y, 1 / area.w, 1 / area.h); gl.uniform1f(u.at('uSide'), SIDE);
     gl.uniform4f(u.at('uSheet'), at.x, at.y, 1 / at.W, 1 / at.H);
-    gl.uniform4f(u.at('uDeep'), 0.9 * k, 3.3 * k, plan.split, 0.85 * k);
+    gl.uniform4f(u.at('uDeep'), 0.8 * k, 2.5 * k, plan.split, 0.9 * k);
+    gl.uniform4f(u.at('uPanel'), plan.panel.x, plan.panel.y, plan.panel.w, plan.panel.h);
     const e = SUN.height; gl.uniform4f(u.at('uSun'), toSun[0] * Math.cos(e), toSun[1] * Math.cos(e), Math.sin(e), Math.tan(e));
     gl.uniform4fv(u.at('uGap'), view.gap); gl.uniform4fv(u.at('uPane'), view.pane); gl.uniform3fv(u.at('uBar'), view.bar);
     gl.uniform3f(u.at('uLight'), view.exposure, view.room, view.line);

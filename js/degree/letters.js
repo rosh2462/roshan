@@ -38,10 +38,12 @@ export function arrange(W, H, lip = 0) {
   y += -size * step + size * (tall ? 0.36 : 0.44) + small * cap;
   put.push({ text: SCHOOL, size: small, weight: 500, x: left - W / 2, y: H / 2 - y });
   const wideAll = Math.max(size * widest, small * school);
+  const box = { x0: left - W / 2, x1: left - W / 2 + wideAll, y1: H / 2 - top, y0: H / 2 - y - small * 0.24 };
+  const rim = size * 0.34;                               // (the words stand on one panel of the wall)
   return {
-    lines: put, size, small, tall, low,
+    lines: put, size, small, tall, low, box,
     split: H / 2 - (y - small * cap - size * 0.12),      // (under this height: the small, thinner letters)
-    box: { x0: left - W / 2, x1: left - W / 2 + wideAll, y1: H / 2 - top, y0: H / 2 - y - small * 0.24 },
+    panel: { x: box.x0 - 3 * rim, y: box.y0 - rim, w: box.x1 - box.x0 + 4 * rim, h: box.y1 - box.y0 + 2 * rim },
   };
 }
 

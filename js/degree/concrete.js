@@ -1,8 +1,9 @@
-/* The wall: lime plaster, put on by hand with a trowel. Its relief is made up once, on the graphics
- * card, in two layers, and kept as what the light needs to know: which way the surface leans, how
- * high the ground rises towards the sun (so that each grain throws its shadow), and its shade.
+/* The wall: fair-faced concrete, as it comes out of a smooth form. Its surface is made up once, on the
+ * graphics card, in two layers, and kept as what the light needs to know: which way it leans, how high
+ * the ground rises towards the sun (so that a pore has a shadow), and its shade. The joints between the
+ * panels and the holes of the form's ties are drawn with the picture itself (degree.js).
  *
- *   broad    the whole wall, a texel to a unit of the page: the trowel's strokes, the wall's own waves
+ *   broad    the whole wall, a texel to a unit of the page: its waves, the clouds the cement left
  *   fine     a square that repeats: sand and pores
  */
 const NOISE = /* glsl */ `
@@ -18,58 +19,37 @@ const NOISE = /* glsl */ `
 
 /* Heights in centimetres, over a wall measured in centimetres. */
 const BROAD = /* glsl */ `
-  // one layer of the trowel's strokes: each leaves a flat place, a little tilted, with a low ridge
-  // where its edge ran; the later ones lie over the earlier
-  vec2 strokes(vec2 p, float size, float seed) {
-    vec2 q = p / size, id = floor(q); float sum = 0.02, h = 0.0, tone = 0.0;
-    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
-      vec2 c = id + vec2(x, y); vec4 r = hash4(c + seed), k = hash4(c + seed + 71.3);
-      vec2 d = q - c - 0.5 - (r.xy - 0.5) * 0.9;
-      float a = (r.z - 0.5) * 2.4 + 0.35, s = sin(a), e = cos(a); d = vec2(e * d.x + s * d.y, -s * d.x + e * d.y);
-      d.y += d.x * d.x * (k.x - 0.5) * 0.9 + 0.05 * wave(d * 5.0 + r.xy * 40.0, 997.0);
-      float along = abs(d.x) - 0.78, across = abs(d.y) - 0.40 - 0.1 * k.y;
-      float in_ = smoothstep(0.14, -0.16, along) * smoothstep(0.05, -0.05, across);
-      float ridge = exp(-pow((d.y - 0.40 - 0.1 * k.y + 0.03) / 0.035, 2.0)) * smoothstep(0.1, -0.3, along) * (0.4 + 0.6 * k.z);
-      float comb = wave(vec2(d.x * 1.2 + k.w * 9.0, d.y * 26.0), 997.0) * 0.5 + wave(vec2(d.x * 2.0, d.y * 61.0 + k.w * 31.0), 997.0) * 0.35;
-      float w = in_ * exp(9.0 * k.w);
-      h += w * ((r.w - 0.5) * 0.10 + (k.z - 0.5) * 0.42 * d.y + (k.x - 0.5) * 0.24 * d.x + 0.085 * ridge + 0.016 * comb);
-      tone += w * (r.w - 0.5); sum += w;
-    }
-    return vec2(h, tone) / sum;
+  float clouds(vec2 p) {
+    float v = 0.0, a = 0.5;
+    for (int k = 0; k < 5; k++) { v += a * wave(p, 997.0); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 19.7; a *= 0.55; }
+    return v;
   }
   vec2 relief(vec2 p) {
-    vec2 bend = vec2(wave(p / 31.0, 997.0), wave(p / 31.0 + 17.3, 997.0)) * 5.0;
-    vec2 s = strokes(p + bend, 34.0, 3.0), t = strokes(p * vec2(1.0, 1.06) + bend * 0.6 + 40.0, 21.0, 19.0);
-    float h = s.x * 1.25 + t.x * 0.62;
-    h += 0.55 * wave(p / 88.0, 997.0) + 0.20 * wave(p / 37.0 + 5.0, 997.0);
-    h += 0.060 * wave(p / 9.7, 997.0) + 0.032 * wave(p / 4.3 + 3.0, 997.0);
-    float cloud = wave(p / 61.0 + 9.0, 997.0) * 0.55 + wave(p / 23.0 + 2.0, 997.0) * 0.35 + s.y * 0.16 + t.y * 0.12;
-    return vec2(h, cloud);
+    float h = 0.62 * wave(p / 96.0, 997.0) + 0.17 * wave(p / 41.0 + 5.0, 997.0) + 0.030 * wave(p / 15.0, 997.0) + 0.006 * wave(p / 4.6 + 3.0, 997.0);
+    // the cement rose here and settled there; water ran down the form
+    vec2 bend = vec2(clouds(p / 90.0 + 3.0), clouds(p / 90.0 + 31.0)) * 0.8;
+    float soft = clouds(p / 74.0 + bend), flecks = clouds(p / 17.0 + bend + 8.0);
+    float ran = clouds(vec2(p.x / 11.0, p.y / 120.0) + bend * 0.25);
+    float tone = soft * 0.80 + flecks * 0.26 + ran * 0.30;
+    return vec2(h, tone);
   }`;
 const FINE = /* glsl */ `
   vec2 relief(vec2 p) {   // (repeats every SIDE centimetres)
-    float h = 0.0, tone = 0.0;
-    // rubbed with a wet sponge: soft uneven ground, and the sand that shows in it, more here than there
-    float bare = smoothstep(-0.35, 0.55, wave(p / (SIDE / 7.0), 7.0) + 0.6 * wave(p / (SIDE / 19.0) + 3.0, 19.0));
-    h += 0.030 * wave(p / (SIDE / 60.0), 60.0) + 0.022 * wave(p / (SIDE / 130.0) + 0.5, 130.0);
-    h += 0.012 * wave(p / (SIDE / 260.0) + 0.2, 260.0) * (0.5 + bare);
+    float h = 0.0048 * wave(p / (SIDE / 90.0), 90.0) + 0.0040 * wave(p / (SIDE / 210.0) + 0.5, 210.0) + 0.0030 * wave(p / (SIDE / 420.0) + 0.2, 420.0);
+    float tone = 0.16 * wave(p / (SIDE / 230.0) + 0.7, 230.0) + 0.16 * wave(p / (SIDE / 460.0) + 0.1, 460.0);
+    // pores, where air stood against the form: many like pinpricks, a few larger, gathered here and there
+    float airy = smoothstep(-0.25, 0.5, wave(p / (SIDE / 5.0), 5.0) + 0.5 * wave(p / (SIDE / 14.0) + 3.0, 14.0));
     for (int k = 0; k < 2; k++) {
       float n = k == 0 ? N0 : N1, big = SIDE / n;
       vec2 q = p / big, id = floor(q);
       for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
         vec2 c = id + vec2(x, y); vec4 r = hash4(mod(c, n) + float(k) * 57.0);
-        float d = length((q - c - 0.5 - (r.xy - 0.5) * 0.9) * vec2(1.0, 0.75 + 0.5 * r.z)) / (0.30 + 0.38 * r.w);
-        float there = smoothstep(0.0, 0.25, (k == 0 ? 0.25 + 0.6 * bare : 0.02 + 0.22 * bare) - r.z);
-        h += there * big * (k == 0 ? 0.10 : 0.075) * (0.3 + r.w) * smoothstep(1.0, 0.1, d);
-        tone += there * (fract(r.z * 37.0) - 0.45) * 0.35 * smoothstep(1.0, 0.3, d);
+        float size = k == 0 ? 0.05 + 0.10 * r.w : 0.035 + 0.075 * r.w * r.w;
+        float d = length((q - c - 0.5 - (r.xy - 0.5) * 0.8) * vec2(1.0, 0.75 + 0.5 * fract(r.z * 91.0))) / size;
+        float there = step(r.z, k == 0 ? 0.05 + 0.24 * airy : 0.05 + 0.15 * airy);
+        h -= there * size * big * 0.85 * smoothstep(1.0, 0.45, d);
+        tone -= there * 0.35 * smoothstep(1.0, 0.7, d);
       }
-    }
-    // pores, few and small
-    vec2 q = p / (SIDE / N3), id = floor(q);
-    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
-      vec2 c = id + vec2(x, y); vec4 r = hash4(mod(c, N3) + 311.0);
-      float d = length((q - c - 0.5 - (r.xy - 0.5) * 0.7) * vec2(1.0, 0.7 + r.y)) / (0.025 + 0.075 * r.w * r.w);
-      h -= step(r.z, 0.16) * 0.09 * (0.3 + r.w) * smoothstep(1.0, 0.3, d);
     }
     return vec2(h, tone);
   }`;
@@ -96,7 +76,7 @@ const LIT = `${HEAD}
   }`;
 
 /* { broad, fine }: textures; broad covers `area` (in centimetres), fine repeats every `side`. */
-export async function makePlaster(gl, { build, area, texel, side, size, toSun, gap }) {
+export async function makeConcrete(gl, { build, area, texel, side, size, toSun, gap }) {
   const empty = gl.createVertexArray();
   const bind = (texture, w, h, data) => {
     gl.bindTexture(gl.TEXTURE_2D, texture);
@@ -135,7 +115,7 @@ export async function makePlaster(gl, { build, area, texel, side, size, toSun, g
     return lit;
   }
   const n = (big) => (Math.max(4, Math.round(side / big))).toFixed(1);
-  const fine = await layer(FINE, `const float SIDE = ${side.toFixed(4)}, N0 = ${n(0.46)}, N1 = ${n(1.15)}, N3 = ${n(6.5)};`, size, size, [0, 0], side / size, 1.6, true);
+  const fine = await layer(FINE, `const float SIDE = ${side.toFixed(4)}, N0 = ${n(1.7)}, N1 = ${n(5.2)};`, size, size, [0, 0], side / size, 1.6, true);
   await gap();
   const w = Math.round(area.w / texel), h = Math.round(area.h / texel);
   const broad = await layer(BROAD, '', w, h, [area.x, area.y], texel, 14, false);
