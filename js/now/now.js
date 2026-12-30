@@ -229,7 +229,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   const BROKEN = [[from(LAND, -1.0, 0.9, 0.2), l, 0.4, 1.8, 2.2], [from(LAND, 0.9, 0.9, 0.9), l, 1.6, 0.12, 2.0], [from(LAND, 1.3, 0.2, -0.3), l, 0.2, 1.4, 2.0]];
   const AGAIN = [[from(HANG, -1.0, 0.8, 0.35), h, 0.4, 1.8, 2.2], [from(HANG, 0.9, 0.9, 0.9), h, 1.6, 0.12, 2.0], [from(HANG, 1.3, 0.2, -0.3), h, 0.2, 1.4, 2.0]];
   const PLATE = [[from(M, 0.0, 1.3, LOAD - 0.9), q, 2.2, 0.6, 2.7], [from(M, -1.2, 0.55, LOAD - 0.05), q, 0.5, 2.0, 4.6], [from(M, 1.1, 0.3, LOAD - 0.35), q, 0.3, 2.2, 3.0]];
-  const SWING = PLATE.map(([at_, to, w, h, e]) => [at_, to, w, h, e * 0.55]);   // (less, while the wafer turns by and would mirror them all at once)
+  const SWING = PLATE.map(([at_, to, w, h, e], i) => [at_, to, w, h, e * (i ? 0.55 : 0.15)]);   // (less, while the wafer turns by: it would mirror them all at once, the one overhead over its whole face)
   const WORKING = [[from(M, 0.1, 1.3, -0.9), m, 1.7, 0.7, 3.3], [from(M, -1.1, 0.2, 0.75), m, 0.4, 2.4, 3.0], [from(M, 1.1, 0.2, -0.35), m, 0.3, 2.4, 4.0]];
   const LIGHTS = [
     [0.90, SLATE], [1.20, SLATE], [1.42, [HERO[0], [from(S, 0.55, 0.35, 1.1), s, 0.5, 1.4, 2.2], HERO[2]]], [1.74, CHIP], [1.86, CHIP], [2.26, HERO], [2.62, HERO],
@@ -312,9 +312,10 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
       v.uGrown.value = g < 1 ? floor + (FLOOR + 0.458) * g : 1e3;
       v.uDisc.value.set(at.x, at.y, at.z, Math.max(0.0001, R * ramp(p, 4.16, 4.36)));   // (its shadow on the plate grows with the light)
       v.uSpot.value.set(M.x + stageX * 0.6, M.y + 0.05, M.z + stageZ * 0.8); v.uDim.value = lerp(5, 3.2, ramp(p, GLIDE[0], EDGE[1]));
-      // (on a tall screen the tower goes up behind the words: its light ends under them until they have gone)
+      // (on a tall screen the tower goes up behind the words: its light ends under them until they have gone;
+      // and they come up from a little lower)
       if (path.low) {
-        const px = renderer.domElement.height, [a, b, d] = path.low, low = lerp(lerp(lerp(a, b, ramp(p, 5.02, 5.16)), Math.min(b, d + 0.05), ramp(p, 5.62, 5.76)), -0.2, ramp(p, 5.99, 6.16));
+        const px = renderer.domElement.height, [a, b, d] = path.low, low = lerp(lerp(lerp(a, b + 0.04 * (1 - ramp(p, 5.18, 5.32)), ramp(p, 5.02, 5.16)), Math.min(b, d + 0.05), ramp(p, 5.62, 5.76)), -0.2, ramp(p, 5.99, 6.16));
         v.uTop.value.set(px * (1 - low), 1 / (0.07 * px));
       } else v.uTop.value.set(1e6, 1);
       v.uEdge.value = p < EDGE[1] ? lerp(0.80, 0.005, 1 - (1 - seg(p, EDGE[0], EDGE[1])) ** 2) : p < EDGE[2] ? lerp(0.005, -0.045, seg(p, EDGE[1], EDGE[2])) : lerp(-0.045, -0.95, seg(p, EDGE[2], EDGE[3]) ** 1.6);
