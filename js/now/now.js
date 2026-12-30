@@ -226,6 +226,7 @@ export async function startNow({ canvas, stage, state, words, quest, hands: buil
   function placeLights(c, T, dt) {
     const k = 1 - Math.exp(-dt * 3.5);
     hand.sx += ((hand.on ? clamp((hand.x / VW) * 2 - 1, -1, 1) : 0) - hand.sx) * k; hand.sy += ((hand.on ? clamp(1 - (hand.y / VH) * 2, -1, 1) : 0) - hand.sy) * k;
+    studio.U.uFade.value = ramp(c, 2.70, 3.10);
     let i = 0; while (i < LIGHTS.length - 2 && c > LIGHTS[i + 1][0]) i++;
     const a = LIGHTS[i], b = LIGHTS[i + 1], t = ramp(c, a[0], b[0]);
     for (let j = 0; j < 3; j++) {
@@ -315,7 +316,6 @@ export async function startNow({ canvas, stage, state, words, quest, hands: buil
     }
     wafer.group.visible = on > 0 && (!inside || !xr);
     wafer.U.uLit.value = wake;
-    studio.U.uFade.value = ramp(p, 2.70, 3.10);
     // (in the hands it is a dark mirror first, with colours only where the light meets its lines at the right angle)
     wafer.U.uPrism.value = lerp(lerp(1.12, 0.62, ramp(p, 2.70, 3.10)), 0.8, ramp(p, 5.7, END)); wafer.U.uGloss.value = 1 - 0.6 * ramp(p, 4.0, 4.3) * (1 - ramp(p, 5.75, END));
     studio.wall.uWall.value = on * ramp(c, 0.10, 0.60);

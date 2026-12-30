@@ -335,7 +335,7 @@ export async function buildRest({ xr, renderer, pause, coarse, studio, through }
     studio.set(0, LAMP[0], LAMP[1], 0.40, 0.40, WARM, 19 * up);
     studio.set(1, p.set(-0.75, 0.70, 0.95), LAMP[1], 0.9, 0.5, [1, 0.94, 0.87], 4.2 * ramp(u, 0.30, 0.66));
     studio.set(2, p.set(-0.95, 0.55, -1.55), LAMP[1], 1.7, 0.42, [1, 0.80, 0.62], 1.7 * up);
-    U.uGlow.value.set(0.84, 0.91, 1).multiplyScalar(glow);
+    U.uFade.value = 0; U.uGlow.value.set(0.84, 0.91, 1).multiplyScalar(glow);
   }
   // (the lamp's rays start all over it)
   studio.set(0, LAMP[0], LAMP[1], 0.40, 0.40, WARM, 1);
