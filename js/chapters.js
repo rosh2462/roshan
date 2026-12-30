@@ -1043,6 +1043,7 @@
       const scrub = trigger.getTween?.();
       if (scrub && typeof scrub.progress === 'function') scrub.progress(1);
     });
+    window.dispatchEvent(new Event('scenesettle'));   // (and what follows the scroll on a clock of its own: js/story.js, WALK)
   };
   /* ---------- Time to read ----------
    * A chapter plays on the scroll, so a line used to be readable only for as long as the

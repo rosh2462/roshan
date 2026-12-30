@@ -90,13 +90,12 @@ export const CAMERA = {
   tz: [[0, 0], [0.5, 0], [0.7, 0], [0.82, 0.4], [0.9, 0.35], [1, 0.35]],
 };
 
-// Leaving the lab, in its own number (0 → 1, `state.leave` from js/story.js), after L has
-// reached 1 and stands still: the room's lights go down until only the monitor with
-// NeuroMaze is left, lighting the desk in front of it, and the camera leans on toward it.
+// Leaving the lab, after L has reached 1 and stands still, in the first half screen of the flight into
+// the monitor (0 to 1): the room's lights go down in turn until the game's red is what lights it.
 export const LEAVE = {
-  label: [0, 0.3], // the label and the outline go first
-  lights: [0, 0.55], // lamps, windows, whiteboard, the other screens
-  glow: [0.3, 0.75], // the monitor's own red light on the desk
-  // where the camera ends: looking straight at the monitor, this much of the way closer
-  az: 2, el: 7, closer: 0.62,
+  over: 0.22,         // this much of the flight
+  label: [0, 0.35],   // the label and the outline go first
+  lights: [0.1, 0.85], // the daylight, and with it the windows, the whiteboard, the other screens
+  lamps: [0.35, 1],
+  glow: [0.1, 1],     // the game's own red light on the desk and in the room
 };

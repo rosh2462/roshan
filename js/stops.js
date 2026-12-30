@@ -20,7 +20,7 @@
   const compact = matchMedia('(max-width: 720px), (max-height: 600px)');
   const PINNED = ['bmw-chapter', 'chapter-bosch', 'chapter-beyond', 'chapter-work', 'chapter-education', 'chapter-now'];
   // (on phones these are ordinary pages: their blocks, brought to the middle of the screen)
-  const FLOWING = [['#chapter-work .shelf'], ['#chapter-education .degree-block', '#chapter-education .credential-strip']];
+  const FLOWING = [['#chapter-education .degree-block', '#chapter-education .credential-strip']];
   const REACH = 0.6;        // how far before a text the page may still glide on to it, in screens
   const REST_MS = 200;      // no scrolling for this long: it has stopped
   const MIN_MOVE = 60;      // px; less than this wasn't going anywhere

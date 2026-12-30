@@ -100,6 +100,13 @@ const COMPOSITE = /* glsl */ `
   }
   void main() {
     vec4 base = texture2D(tDiffuse, vUv);
+    // (0 in the picture's alpha: the way out of the lab, js/lab/hall.js, whose colours are final)
+    #ifdef SRGB_TRANSFER
+      vec4 asIs = sRGBTransferOETF(vec4(clamp(base.rgb, 0.0, 1.0), 1.0));
+    #else
+      vec4 asIs = vec4(base.rgb, 1.0);
+    #endif
+    if (base.a <= 0.0) { gl_FragColor = asIs; return; }
     vec3 glow = texture2D(tNear, vUv).rgb * 0.75 + texture2D(tFar, vUv).rgb * 1.1;
     vec3 c = base.rgb + glow * uStrength;
     // The grade: a modelling viewport is a little flat and cool (uGrade 0); the
@@ -108,11 +115,11 @@ const COMPOSITE = /* glsl */ `
     c = mix(vec3(l), c, mix(0.74, 1.1, uGrade));
     c *= mix(vec3(0.97, 1.0, 1.03), vec3(1.04, 1.0, 0.95), uGrade);
     c = max((c - 0.18) * mix(0.94, 1.05, uGrade) + 0.18, 0.0);
-    vec4 graded = vec4(outputToneMap(c), base.a);
+    vec4 graded = vec4(outputToneMap(c), 1.0);
     #ifdef SRGB_TRANSFER
       graded = sRGBTransferOETF(graded);
     #endif
-    gl_FragColor = graded;
+    gl_FragColor = mix(asIs, vec4(graded.rgb, 1.0), min(base.a, 1.0));
   }`;
 
 /* The classic single-pass FXAA (luma edge direction, two-tap blend along it).
@@ -180,6 +187,7 @@ class LiteBloomPass extends Pass {
     // three's automatic ones.
     this.composite.toneMapped = false;
     this.quad = new FullScreenQuad(this.bright);
+    this.glowing = true;
   }
 
   setSize(w, h) {
@@ -212,6 +220,16 @@ class LiteBloomPass extends Pass {
     const [sw, sh] = this.srcSize;
     const [nw, nh] = [this.near[0].width, this.near[0].height];
     const [fw, fh] = [this.far[0].width, this.far[0].height];
+    if (this.glowing) this._glow(renderer, readBuffer, sw, sh, nw, nh, fw, fh);
+
+    const u = this.composite.uniforms;
+    u.tDiffuse.value = readBuffer.texture;
+    u.tNear.value = this.near[0].texture;
+    u.tFar.value = this.far[0].texture;
+    this._run(renderer, this.composite, this.renderToScreen ? null : writeBuffer);
+  }
+
+  _glow(renderer, readBuffer, sw, sh, nw, nh, fw, fh) {
 
     this.bright.uniforms.tDiffuse.value = readBuffer.texture;
     this.bright.uniforms.uTexel.value.set(1 / sw, 1 / sh);
@@ -223,12 +241,6 @@ class LiteBloomPass extends Pass {
     this._run(renderer, this.down, this.far[0]);
     this._blur(renderer, this.far, fw, fh);
     this._blur(renderer, this.far, fw, fh);
-
-    const u = this.composite.uniforms;
-    u.tDiffuse.value = readBuffer.texture;
-    u.tNear.value = this.near[0].texture;
-    u.tFar.value = this.far[0].texture;
-    this._run(renderer, this.composite, this.renderToScreen ? null : writeBuffer);
   }
 
   dispose() {
@@ -259,10 +271,22 @@ function outputDefines(material, renderer) {
   material.needsUpdate = true;
 }
 
-export function createPost(renderer, scene, camera) {
+// The place behind the monitor's glass, drawn over the room's picture (or alone, once we are in it).
+class HallPass extends Pass {
+  constructor(draw) { super(); this.needsSwap = false; this.draw = draw; }
+  render(renderer, writeBuffer, readBuffer) {
+    renderer.setRenderTarget(this.renderToScreen ? null : readBuffer);
+    this.draw();
+  }
+}
+
+// (`drawHall`: draws the hall into whatever is being drawn into, js/lab/lab.js)
+export function createPost(renderer, scene, camera, drawHall) {
   const target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 0 });
   const composer = new EffectComposer(renderer, target);
-  composer.addPass(new RenderPass(scene, camera));
+  const room = new RenderPass(scene, camera), hall = new HallPass(drawHall);
+  composer.addPass(room);
+  composer.addPass(hall);
   const bloom = new LiteBloomPass();
   composer.addPass(bloom);
   outputDefines(bloom.composite, renderer);
@@ -270,7 +294,12 @@ export function createPost(renderer, scene, camera) {
   composer.addPass(fxaa);
 
   return {
-    render: () => composer.render(),
+    // (without the room there is nothing that glows by itself)
+    render(withRoom, withHall) {
+      room.enabled = bloom.glowing = withRoom;
+      hall.enabled = withHall;
+      composer.render();
+    },
     // The scene draws into this target, never the screen; its programs are
     // keyed for an offscreen target (linear, untoned), like everything here.
     sceneTarget: target,

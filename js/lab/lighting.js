@@ -42,35 +42,44 @@ export function createLighting(scene, quality) {
 
   scene.add(group);
 
-  const lampB0 = new THREE.Vector3();
+  const lampA0 = new THREE.Vector3(), lampB0 = new THREE.Vector3();
   const lampWarm = lampB.color.clone();
   const cool = new THREE.Color(0xf3f6ff);
   const warm = new THREE.Color(0xffd3a0);
-  const red = new THREE.Color(0xff5a55);
+  const red = new THREE.Color(0xff3a48);
+  const sky = hemi.color.clone(), ground = hemi.groundColor.clone();
+  const skyRed = new THREE.Color(0xa8303c), groundRed = new THREE.Color(0x4a0c14);
   const hasShadowIntensity = 'intensity' in key.shadow;
 
   return {
     group,
     setPractical(a, b) {
-      lampA.position.copy(a);
+      lampA0.copy(a);
       lampB0.copy(b);
     },
-    // `unity` is how far the scene has gone from viewport to engine (0..1), `out` how far the
-    // lights have gone down at the chapter's end, `glow` how much the monitor (at `glowAt`)
-    // lights the desk by then. (The glow is the desk lamp's own light, moved there once it is
-    // out: one more light would cost every pixel of the room, all the way through.)
-    update({ unity = 0, out = 0, glow = 0, glowAt = null } = {}) {
-      const on = 1 - out;
-      hemi.intensity = lerp(1.5, 0.62, unity) * (0.04 + 0.96 * on);
+    // `unity` is how far the scene has gone from viewport to engine (0..1). Then, as the camera
+    // leaves for the monitor: `out`, how far the daylight has gone down, `lamps`, the desk lamps
+    // after it, and `glow`, how much the game on the monitor lights the room instead, in its own
+    // red. (That is the lamps' own two lights, moved once they are out: one more light would cost
+    // every pixel of the room, all the way through. `glowAt`: one on the desk before the screen, one
+    // at the wall behind it, so the room keeps its depth.)
+    update({ unity = 0, out = 0, lamps = 0, glow = 0, glowAt = null } = {}) {
+      hemi.color.copy(sky).lerp(skyRed, glow);
+      hemi.groundColor.copy(ground).lerp(groundRed, glow);
+      hemi.intensity = lerp(1.5, 0.62, unity) * (1 - 0.35 * out) + 2.2 * lamps * (1 - lamps);   // (nor dark between the two)
       key.color.copy(cool).lerp(warm, unity);
-      key.intensity = lerp(2.3, 3.4, unity) * on;
+      key.intensity = lerp(2.3, 3.4, unity) * (1 - out);
       if (hasShadowIntensity) key.shadow.intensity = lerp(0.5, 1, unity);
-      rim.intensity = lerp(0.35, 0.7, unity) * (0.06 + 0.94 * on);
-      lampA.intensity = 6 * unity * on;
-      const moved = glow > 0 && glowAt;
-      lampB.position.copy(moved ? glowAt : lampB0);
+      rim.intensity = lerp(0.35, 0.7, unity) * (1 - 0.3 * out);
+      const moved = lamps > 0.5 && glowAt, up = lamps * 2 - 1;
+      lampA.position.copy(moved ? glowAt[1] : lampA0);
+      lampA.color.copy(moved ? red : lampWarm);
+      lampA.distance = moved ? 9 : 4;
+      lampA.intensity = moved ? 9 * up * glow : 6 * unity * (1 - lamps * 2);
+      lampB.position.copy(moved ? glowAt[0] : lampB0);
       lampB.color.copy(moved ? red : lampWarm);
-      lampB.intensity = moved ? 0.9 * glow : 5 * unity * Math.max(0, 1 - out * 2);
+      lampB.distance = moved ? 6 : 3.5;
+      lampB.intensity = moved ? 1.3 * up * glow : 5 * unity * (1 - lamps * 2);
     },
   };
 }

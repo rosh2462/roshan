@@ -20,6 +20,9 @@ import { seg, smooth, easeOutCubic } from '../timeline.js';
  *
  * Every value is a function of L (and of `leave`, as the room's lights go down at the
  * chapter's end), so scrolling back un-selects it. */
+// How far the selected monitor rises.
+export const LIFT = 0.045;
+
 export function createInteraction({ workstation, stage, onChange = () => {}, onOpen = () => {}, isAvailable = () => true }) {
   const t = workstation.target;
   const b = t.bezel;
@@ -236,7 +239,7 @@ export function createInteraction({ workstation, stage, onChange = () => {}, onO
     hullMat.opacity = (0.55 * hover - 0.15 * select) * staying;
 
     // the monitor is picked up a hair, and its screen answers
-    t.group.position.y = 0.045 * select;
+    t.group.position.y = LIFT * select;
     t.unityMat.color.setScalar(1 + 0.16 * select);
 
     // ray: from a hand at the lower right of the frame to the monitor

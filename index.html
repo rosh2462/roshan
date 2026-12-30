@@ -503,38 +503,34 @@
           </div>
 
           <p class="console-kicker">University Lab</p>
-          <h3 class="console-role">HiWi — Unity XR Developer</h3>
+          <h3 class="console-role">Student assistant, Unity XR Developer</h3>
         </div>
       </div>
     </section>
 
-    <!-- CHAPTER 04: CREATIVE WORKS — a game shelf. Three cards (tilting
-         toward the cursor, glowing in their game's colour) each open the
-         full-screen player below; the NeuroMaze preview on the lab's
-         monitor leads here. The shelf and player are js/works.js. Without scripts the cards
-         are plain links to the posters, which then read as a normal page. -->
+    <!-- CHAPTER 04: CREATIVE WORKS — three games. The camera flies here through the lab's monitor
+         (js/story.js, WALK): the games stand in a dark hall drawn on chapter 03's canvas
+         (js/lab/hall.js), and this stage lies over it with the words, each card's link exactly
+         over its game. A card opens the full-screen player below (js/works.js). Without the 3D
+         the cards show their own pictures; without scripts they are plain links to the posters,
+         which then read as a normal page. -->
     <section class="story story--works" id="chapter-work">
-      <span class="scene-anchor" id="work" style="--at: calc(var(--stage-h) * (0.9 + var(--lead, 0)))"></span>
+      <span class="scene-anchor" id="work" style="--at: calc(var(--stage-h) * var(--rest, 0))"></span>
       <div class="story-stage">
-        <div class="shelf-ambient" aria-hidden="true"></div>
-        <!-- the stage the shelf stands on: a floor, and one spotlight that
-             finds each game in turn (js/story.js, WORKS) -->
-        <div class="shelf-floor" aria-hidden="true"></div>
-        <div class="shelf-spot" aria-hidden="true"></div>
 
         <header class="slate">
           <p class="slate-index">Chapter 04</p>
           <h2 class="slate-org">Creative works</h2>
-          <p class="slate-role">Things I've built.</p>
+          <p class="slate-role">Three games I helped make.</p>
         </header>
-        <p class="slate-dock" aria-hidden="true"><b>04</b>Creative works<span>Things I've built</span></p>
+        <p class="slate-dock" aria-hidden="true"><b>04</b>Creative works<span>Three games I helped make</span></p>
 
         <div class="shelf">
           <ul class="shelf-cards" aria-label="Creative works">
           <li>
             <a class="game-card game-card--neuromaze" href="#play-neuromaze" data-work="0" aria-haspopup="dialog" style="--card-glow: 255, 51, 85;">
               <span class="game-card__tilt">
-                <span class="game-card__art" aria-hidden="true" style="background-image: url('assets/works/neuromaze-card.webp');"></span>
+                <span class="game-card__art" aria-hidden="true" style="background-image: url('assets/works/neuromaze-card.webp?v=2');"></span>
                 <span class="game-card__shine" aria-hidden="true"></span>
                 <span class="game-card__meta">
                   <span class="game-card__index">01</span>
@@ -562,7 +558,7 @@
           <li>
             <a class="game-card game-card--loopshoot" href="#play-loopshoot" data-work="2" aria-haspopup="dialog" style="--card-glow: 132, 120, 255;">
               <span class="game-card__tilt">
-                <span class="game-card__art" aria-hidden="true" style="background-image: url('assets/works/loopshoot-card.webp');"></span>
+                <span class="game-card__art" aria-hidden="true" style="background-image: url('assets/works/loopshoot-card.webp?v=2');"></span>
                 <span class="game-card__shine" aria-hidden="true"></span>
                 <span class="game-card__meta">
                   <span class="game-card__index">03</span>
@@ -576,6 +572,8 @@
           </ul>
           <p class="shelf-hint"><span class="shelf-hint__verb">Click</span> a game to open it<span class="shelf-hint__or" hidden> · or <button class="shelf-ball" type="button"><i class="shelf-ball__ball" aria-hidden="true"></i>shoot some hoops</button></span></p>
         </div>
+        <!-- the last picture of this chapter and the first of the next -->
+        <i class="light-line" aria-hidden="true"></i>
       </div>
 
       <!-- The player: a full-screen dialog once js/works.js runs. -->
@@ -989,7 +987,7 @@
             <h3 class="quick__label">Projects</h3>
             <ul class="quick__works">
               <li><a class="quick__work" href="https://micapigment.itch.io/neuromaze" target="_blank" rel="noopener noreferrer" style="--glow: 255, 51, 85;">
-                <span class="quick__media" style="background-image: url('assets/works/neuromaze-card.webp');"><video muted playsinline disablepictureinpicture disableremoteplayback preload="none" aria-hidden="true" data-src="assets/neuromaze-loop.mp4?v=3" data-from="7"></video></span>
+                <span class="quick__media" style="background-image: url('assets/works/neuromaze-card.webp?v=2');"><video muted playsinline disablepictureinpicture disableremoteplayback preload="none" aria-hidden="true" data-src="assets/neuromaze-loop.mp4?v=3" data-from="7"></video></span>
                 <b>NeuroMaze</b><span>First-person 3D horror in Unity · one of four developers · <i>Play ↗</i></span>
               </a></li>
               <li><a class="quick__work" href="https://puddleofspace.itch.io/escape-quest" target="_blank" rel="noopener noreferrer" style="--glow: 240, 110, 90;">
@@ -997,7 +995,7 @@
                 <b>Escape Quest</b><span>2D point &amp; click horror · Yarn Spinner · co-developed · <i>Play ↗</i></span>
               </a></li>
               <li><div class="quick__work" style="--glow: 132, 120, 255;">
-                <span class="quick__media" style="background-image: url('assets/works/loopshoot-card.webp');"></span>
+                <span class="quick__media" style="background-image: url('assets/works/loopshoot-card.webp?v=2');"></span>
                 <b>LoopShoot VR</b><span>Multiplayer VR basketball in Unity · Photon networking · HOMER navigation</span>
               </div></li>
             </ul>

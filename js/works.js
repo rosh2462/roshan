@@ -49,7 +49,6 @@
   const swipeHint = player.querySelector('.player__swipe');
   const status = player.querySelector('.player__status');
   const shelf = section.querySelector('.shelf');
-  const shelfList = section.querySelector('.shelf-cards');
   const cards = [...section.querySelectorAll('.game-card')];
   const titles = posters.map((poster) => poster.querySelector('.poster-title')?.textContent.trim() || '');
   const backgrounds = posters.map((poster) => poster.querySelector('.poster-bg'));
@@ -290,7 +289,7 @@
     const rect = face.getBoundingClientRect();
     const { width: W, height: H } = viewport();
     if (rect.width < 4 || rect.bottom < 0 || rect.top > H || rect.right < 0 || rect.left > W) return null;
-    const radius = parseFloat(getComputedStyle(face).borderTopLeftRadius) || 18;
+    const radius = parseFloat(getComputedStyle(face).borderTopLeftRadius);   // (none in the hall: css/works.css)
     return { rect: { x: rect.left, y: rect.top, width: rect.width, height: rect.height }, radius };
   }
   const artOf = (i) => {
@@ -368,14 +367,11 @@
     returnFocus = null;
   }
 
-  // On a phone the shelf is a swipeable row: bring the card being returned
-  // to into view first, so the player has somewhere to land.
+  // On an upright phone the games stand wider than the screen: go to the one being returned to first
+  // (js/story.js, WALK), so the player has somewhere to land.
   function revealCard(i) {
-    const card = cards[i];
-    if (!card || !shelfList || shelfList.scrollWidth <= shelfList.clientWidth + 2) return;
-    const item = card.parentElement;
-    const left = item.offsetLeft - (shelfList.clientWidth - item.offsetWidth) / 2;
-    shelfList.scrollTo({ left, behavior: 'instant' });
+    const card = cards[i]?.getBoundingClientRect();
+    if (card && section._show && (card.left < 0 || card.right > innerWidth)) section._show(i, 'instant');
   }
 
   /* ---- changing game ------------------------------------------------------ */
@@ -531,10 +527,6 @@
   });
 
   /* ---- the shelf ----------------------------------------------------------- */
-  const setAmbient = (i) => {
-    const glow = cards[i]?.style.getPropertyValue('--card-glow').trim();
-    if (glow) section.style.setProperty('--amb', `rgba(${glow}, 0.2)`);
-  };
   cards.forEach((card, i) => {
     card.addEventListener('click', (event) => {
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button > 0) return;
@@ -542,9 +534,7 @@
       const target = cardFrame(i);
       open(i, { rect: target?.rect, radius: target?.radius, art: artOf(i) });
     });
-    card.addEventListener('focus', () => setAmbient(i));
     card.addEventListener('pointerenter', (event) => {
-      setAmbient(i);
       if (event.pointerType === 'mouse' && finePointer.matches) card.classList.add('is-hover');
     });
     let tiltFrame = 0;
@@ -573,9 +563,8 @@
 
   /* ---- the cards' own footage --------------------------------------------- */
   // A game with gameplay footage plays a few seconds of it, muted, inside its
-  // card, over the still: on a computer, the card under the cursor, or the
-  // one the shelf's spotlight is on; on a phone, the card centred in the row.
-  // One at a time. Nothing is fetched until a card first needs its clip, and
+  // card, over the still: the card under the cursor, or the one the light is
+  // on (js/story.js). One at a time. Nothing is fetched until a card first needs its clip, and
   // the clips are let go once the shelf is off screen. The card stays a card:
   // nothing grows or moves. (NeuroMaze's capture opens on a bright flash and
   // a title, so its card loops from the foggy walk, data-from.)
@@ -608,12 +597,11 @@
   });
   let hovered = -1;
   let spotlit = -1;
-  let centred = -1;
   let shelfShown = false;
   let cardPlaying = -1;
   function updateCardClip() {
     const want = !shelfShown || state !== 'closed' ? -1
-      : hovered >= 0 ? hovered : centred >= 0 ? centred : spotlit;
+      : hovered >= 0 ? hovered : spotlit;
     if (want === cardPlaying) return;
     cardPlaying = want;
     cardClips.forEach((clip, j) => {
@@ -650,8 +638,8 @@
       card.addEventListener('focus', () => { hovered = i; updateCardClip(); });
       card.addEventListener('blur', () => { if (hovered === i) hovered = -1; updateCardClip(); });
     });
-    // Large screens: the spotlight (js/story.js) lights one game at a time
-    // by raising its --lit to 1; that game is the one that plays.
+    // The light (js/story.js) goes from game to game, raising its --lit to 1; that game is the
+    // one that plays.
     let spotFrame = 0;
     const readSpot = () => {
       spotFrame = shelfShown ? requestAnimationFrame(readSpot) : 0;
@@ -663,40 +651,26 @@
     new IntersectionObserver(([entry]) => {
       shelfShown = entry.isIntersecting;
       if (shelfShown) {
-        if (!spotFrame && root.classList.contains('has-story') && !compact.matches) spotFrame = requestAnimationFrame(readSpot);
+        if (!spotFrame && root.classList.contains('has-story')) spotFrame = requestAnimationFrame(readSpot);
         updateCardClip();
       } else {
         cancelAnimationFrame(spotFrame);
         spotFrame = 0;
-        hovered = spotlit = centred = -1;
+        hovered = spotlit = -1;
         releaseCardClips();
       }
     }, { rootMargin: '100px 0px' }).observe(shelf);
-    // Phones: the row is swiped through, and the card that sits wholly on
-    // screen (only one fits) is the one that plays.
-    const centredCards = new Set();
-    const rowWatch = new IntersectionObserver((entries) => {
-      entries.forEach((entry) => {
-        const i = cards.indexOf(entry.target);
-        if (entry.intersectionRatio >= 0.85) centredCards.add(i); else centredCards.delete(i);
-      });
-      centred = compact.matches && centredCards.size === 1 ? [...centredCards][0] : -1;
-      updateCardClip();
-    }, { threshold: [0, 0.85] });
-    cards.forEach((card) => rowWatch.observe(card));
     // (after the player has finished opening or closing: its state is set last)
     window.addEventListener('worksplayer', () => setTimeout(updateCardClip, 0));
   }
 
-  /* ---- from the lab's monitor: down to the shelf -------------------------- */
+  /* ---- from the lab's monitor: on to the games ---------------------------- */
   // The monitor is a signpost, not a second way in: it takes the visitor to
-  // the shelf, where the game it was showing waits in front and glows once.
-  const SHELF_AT = 0.42; // chapter progress at which the shelf is settled (js/story.js)
+  // the games, where the one it was showing waits and lights up once.
   let calling = null;
   function showShelf(i = 0) {
     if (state !== 'closed') return false;
     const card = cards[i];
-    revealCard(i);
     calling?.disconnect();
     calling = null;
     if (card && typeof IntersectionObserver !== 'undefined') {
@@ -704,7 +678,6 @@
         if (!entry.isIntersecting) return;
         calling.disconnect();
         calling = null;
-        setAmbient(i);
         card.classList.remove('is-called');
         void card.offsetWidth;
         card.classList.add('is-called');
@@ -712,17 +685,9 @@
       }, { threshold: 0.75 });
       calling.observe(card);
     }
-    // Large screens stage the chapter: the title arrives first, then the
-    // shelf settles (js/story.js), so the glide goes on to the shelf itself.
-    const stage = section.querySelector('.story-stage');
-    if (root.classList.contains('has-story') && !compact.matches && stage) {
-      const top = section.getBoundingClientRect().top + window.scrollY;
-      window.scrollTo({ top: top + (section._sceneRange?._unmap?.(SHELF_AT) ?? SHELF_AT) * Math.max(0, section.offsetHeight - stage.clientHeight), behavior: reduceMotion ? 'auto' : 'smooth' });
-    } else if (window.SiteDial?.go) {
-      window.SiteDial.go(4, { source: 'pointer' });
-    } else {
-      document.getElementById('work')?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
-    }
+    // (the camera flies there on its own clock, js/story.js: the page only has to be there)
+    if (section._show) section._show(i);
+    else document.getElementById('work')?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
     return true;
   }
 

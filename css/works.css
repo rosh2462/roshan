@@ -1,13 +1,7 @@
-/* ================= 04 · Creative works: the shelf and the player =================
-   A shelf of game cards; each opens a full-screen player (js/works.js).
+/* ================= 04 · Creative works: the games and the player =================
+   Three game cards; each opens a full-screen player (js/works.js).
    Without scripts the cards are links and the posters below them read as
    an ordinary page. */
-
-@property --amb {
-  syntax: '<color>';
-  inherits: true;
-  initial-value: rgba(244, 207, 142, 0.12);
-}
 
 .visually-hidden {
   position: absolute !important;
@@ -26,7 +20,7 @@
 html { scrollbar-gutter: stable; }
 html.is-player-open body { overflow: hidden; }
 
-/* ---- the shelf ---- */
+/* ---- the games ---- */
 .story--works {
   --card-w: min(25vw, 336px, calc((var(--stage-h) - 300px) * 0.8));
 }
@@ -37,15 +31,6 @@ html.is-player-open body { overflow: hidden; }
   align-items: center;
   gap: clamp(26px, 4.5vh, 46px);
   padding: 0 24px 96px;
-}
-.shelf-ambient { display: none; }
-.has-story .shelf-ambient {
-  display: block;
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: radial-gradient(ellipse 62% 50% at 50% 58%, var(--amb), transparent 72%);
-  transition: --amb 0.9s ease;
 }
 .shelf-cards {
   display: flex;
@@ -66,7 +51,7 @@ html.is-player-open body { overflow: hidden; }
   font-weight: 600;
   letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.5);
+  color: rgba(255, 255, 255, 0.62);
 }
 .shelf-hint::before {
   content: '';
@@ -84,13 +69,125 @@ html.is-player-open body { overflow: hidden; }
   70%, 100% { box-shadow: 0 0 0 9px rgba(var(--accent-rgb), 0); }
 }
 
-@media (min-width: 721px) and (min-height: 601px) {
-  .has-story .story--works .shelf {
-    position: absolute;
-    inset: 0;
-    justify-content: center;
-    padding: 92px 24px 40px;
+@media (max-width: 720px) {
+  .story--works { --card-w: min(74vw, 320px); }
+  .shelf-cards { flex-direction: column; align-items: center; }
+}
+
+/* ---- the hall (js/story.js, WALK; js/lab/hall.js) ----
+   This chapter's stage lies over chapter 03's, whose canvas goes on under it: both let go of the
+   screen at the same moment. --walk: how many screens that is, from the end of chapter 03's own
+   story (its last half screen is the flight's first: the flight takes --walk and that together).
+   --rest: where in it the camera comes to rest before the games (#work, the link target).
+   The hall's panels take their places from the cards here, so this is where they are arranged. */
+.has-story { --walk: 4.62; --rest: 2.22; }
+.has-story .story--works {
+  height: calc((1 + var(--walk)) * var(--stage-h));
+  margin-top: calc(-1 * (1 + var(--walk)) * var(--stage-h));
+  --card-w: min(25.5vw, 400px, calc((var(--stage-h) - 340px) * 0.8));
+  --row-top: calc(50% - var(--card-w) * 0.625 + 5.5 * var(--stage-h) / 100);
+}
+.has-story .story--works .story-stage { pointer-events: none; overflow: clip; background: none; }
+.has-story .story--works .slate { top: calc(9.5 * var(--stage-h) / 100); }
+.has-story .story--works .slate-org { margin-top: 8px; font-size: clamp(2.6rem, 5.2vw, 4.6rem); }
+.has-story .story--works .slate-role { margin-top: 10px; color: var(--text); }
+.has-story .story--works :is(.slate, .slate-dock, .shelf-cards, .shelf-hint) { visibility: hidden; will-change: opacity, transform; }
+.has-story .shelf { position: absolute; inset: 0; display: block; padding: 0; }
+.has-story .shelf-cards { position: absolute; left: 0; right: 0; top: var(--row-top); }
+.has-story .shelf-hint {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: min(calc(var(--row-top) + var(--card-w) * 1.25 + 5 * var(--stage-h) / 100), calc(100% - 44px - var(--lip)));
+}
+.has-story .is-here :is(.shelf-cards a, .shelf-ball) { pointer-events: auto; }
+
+/* An upright screen: wider cards. A phone: one game at a time, the next one looking in. */
+@media (max-aspect-ratio: 9/10) {
+  .has-story .story--works { --card-w: min(29vw, 400px); }
+}
+@media (max-width: 720px) and (max-aspect-ratio: 9/10) {
+  .has-story { --walk: 4.36; --rest: 1.9; }
+  .has-story .story--works {
+    --card-w: min(74vw, 420px, calc((var(--stage-h) - var(--lip) - 268px) * 0.8));
+    --row-top: max(174px, calc(50% - var(--card-w) * 0.625 - var(--lip) / 2 - 4px));
   }
+  .has-story .shelf-cards { flex-direction: row; justify-content: flex-start; gap: 6vw; padding-left: calc(50% - var(--card-w) / 2); }
+  .has-story .story--works .slate { top: max(64px, calc(var(--row-top) - 150px)); }
+  .has-story .story--works .slate-org { font-size: clamp(2.3rem, 11vw, 3.2rem); }
+  .has-story .story--works .slate-role { margin-top: 8px; font-size: 1.05rem; }
+  .has-story .story--works .slate-dock { top: 70px; left: 0; right: 0; justify-content: center; }
+  .has-story .shelf-hint { top: calc(var(--row-top) + var(--card-w) * 1.25 + 26px); font-size: 0.64rem; letter-spacing: 0.14em; }
+  .game-card__title { font-size: 1.45rem; }
+}
+/* A phone on its side, or a very low window. */
+@media (max-height: 600px) and (min-aspect-ratio: 9/10) {
+  .has-story { --walk: 4.68; --rest: 2.28; }
+  .has-story .story--works {
+    --card-w: min(27vw, calc((var(--stage-h) - var(--lip) - 158px) * 0.8));
+    --row-top: 112px;
+  }
+  .has-story .story--works .slate { top: 46px; }
+  .has-story .story--works .slate-index { display: none; }
+  .has-story .story--works .slate-org { margin: 0; font-size: 1.7rem; }
+  .has-story .story--works .slate-role { margin-top: 2px; font-size: 0.86rem; }
+  .has-story .shelf-hint { top: calc(var(--row-top) + var(--card-w) * 1.25 + 16px); font-size: 0.58rem; }
+}
+
+/* In the hall the panels are real: a card keeps its words, its link and its footage, and the
+   picture and frame are the panel's. */
+.is-in-hall .game-card { border-radius: 0; }
+.is-in-hall .game-card::after { content: none; }
+.is-in-hall .game-card__tilt { background: none; box-shadow: none !important; transform: none; }
+.is-in-hall .game-card__tilt::before { content: none; }
+.is-in-hall .game-card__art { inset: calc(var(--card-w) * 0.015); background-size: 0 0 !important; transform: none; }
+.is-in-hall .game-card__shine { display: none; }
+.is-in-hall .game-card__tilt::after { opacity: 0; transition: opacity 0.6s ease; }
+.is-in-hall .game-card.is-playing .game-card__tilt::after { opacity: 1; }
+.is-in-hall .game-card.is-called .game-card__tilt { animation: none; }
+/* the ball on the floor beside the last one (js/court.js): the way into the hoop game */
+.is-in-hall .shelf-ball__ball {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--ball-size);
+  height: var(--ball-size);
+  margin: calc(var(--ball-size) / -2) 0 0 calc(var(--ball-size) / -2);
+  translate: var(--ball);
+  animation: none;
+  background: none;
+  box-shadow: none;
+  cursor: pointer;
+}
+.is-in-hall .shelf-ball__ball::after { content: ''; position: absolute; inset: min(0px, calc((var(--ball-size) - 52px) / 2)); border-radius: 50%; }
+
+/* ---- the line of light ----
+   One picture that joins the chapters: the last of one and the first of the next, over whatever
+   its stage draws. Its light is given for the screen as it is (the hall ends on the same numbers,
+   js/lab/hall.js, LAST). */
+.light-line { display: none; }
+.has-story .light-line {
+  --core: max(1.25px, 0.16 * var(--stage-h) / 100);
+  --soft: 0.5px;
+  display: block;
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  visibility: hidden;
+  pointer-events: none;
+  background: #050507;
+}
+@media (min-resolution: 1.5dppx) { .has-story .light-line { --soft: 0.25px; } }
+.light-line::before {
+  --h: calc(var(--stage-h) / 100);
+  content: '';
+  position: absolute;
+  inset: 22% 0;
+  background:
+    linear-gradient(90deg, transparent calc(50% - var(--core) - var(--soft)), #fff3dc calc(50% - var(--core) + var(--soft)), #fff3dc calc(50% + var(--core) - var(--soft)), transparent calc(50% + var(--core) + var(--soft))),
+    linear-gradient(90deg, #050507 calc(50% - 15 * var(--h)), #050507 calc(50% - 12 * var(--h)), #050507 calc(50% - 9.5 * var(--h)), #060608 calc(50% - 7 * var(--h)), #080709 calc(50% - 5.4 * var(--h)), #0a0a0a calc(50% - 4.2 * var(--h)), #0e0d0d calc(50% - 3.3 * var(--h)), #12100f calc(50% - 2.6 * var(--h)), #171513 calc(50% - 2 * var(--h)), #1d1916 calc(50% - 1.5 * var(--h)), #25201b calc(50% - 1 * var(--h)), #2d2720 calc(50% - 0.6 * var(--h)), #342d25 calc(50% - 0.3 * var(--h)), #3d342a 50%, #342d25 calc(50% + 0.3 * var(--h)), #2d2720 calc(50% + 0.6 * var(--h)), #25201b calc(50% + 1 * var(--h)), #1d1916 calc(50% + 1.5 * var(--h)), #171513 calc(50% + 2 * var(--h)), #12100f calc(50% + 2.6 * var(--h)), #0e0d0d calc(50% + 3.3 * var(--h)), #0a0a0a calc(50% + 4.2 * var(--h)), #080709 calc(50% + 5.4 * var(--h)), #060608 calc(50% + 7 * var(--h)), #050507 calc(50% + 9.5 * var(--h)), #050507 calc(50% + 12 * var(--h)), #050507 calc(50% + 15 * var(--h)));
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 calc(1.5 * var(--h)), #000 calc(100% - 1.5 * var(--h)), transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 calc(1.5 * var(--h)), #000 calc(100% - 1.5 * var(--h)), transparent);
 }
 
 /* ---- a game card ---- */
@@ -160,9 +257,6 @@ html.is-player-open body { overflow: hidden; }
   transform: translate3d(calc((0.5 - var(--px)) * 18px), calc((0.5 - var(--py)) * 14px), 0) scale(var(--zoom, 1));
   transition: transform 0.9s var(--ease-fluid);
 }
-/* NeuroMaze's capture carries a subtitle low in the frame; keep it below
-   the card's title. */
-.game-card--neuromaze .game-card__art { background-size: auto 126%; background-position: 50% 0; }
 /* The game's own footage, inside its card (js/works.js): it fades in over
    the still only once it is really playing, and back out when it stops. */
 .game-card__clip {
@@ -176,7 +270,7 @@ html.is-player-open body { overflow: hidden; }
   transition: opacity 0.6s ease;
 }
 .game-card.is-playing .game-card__clip { opacity: 1; }
-/* (cropped like the still: its subtitle stays below the card's title) */
+/* (NeuroMaze's capture carries a subtitle low in the frame: it stays below the card's title) */
 .game-card--neuromaze .game-card__clip { height: 126%; object-position: 50% 0; }
 .game-card__shine {
   position: absolute;
@@ -276,25 +370,6 @@ a.game-card:focus-visible { outline: none; }
 .game-card.is-lifted { visibility: hidden; }
 .game-card.is-landing :is(.game-card__meta, .game-card__play) { animation: works-card-land 0.6s var(--ease-fluid) both; }
 @keyframes works-card-land { from { opacity: 0; translate: 0 8px; } }
-
-/* Phones and short windows: a row of cards to swipe through. */
-@media (max-width: 720px), (max-height: 600px) {
-  .story--works { --card-w: min(66vw, 300px, calc((var(--stage-h) - 120px) * 0.8)); }
-  .shelf { padding: 0 0 64px; gap: 8px; }
-  .shelf-cards {
-    justify-content: flex-start;
-    width: 100%;
-    gap: 16px;
-    padding: 12px calc(50% - var(--card-w) / 2) 52px;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scroll-snap-type: x mandatory;
-    scrollbar-width: none;
-  }
-  .shelf-cards::-webkit-scrollbar { display: none; }
-  .shelf-cards li { scroll-snap-align: center; }
-  .game-card__title { font-size: 1.45rem; }
-}
 
 /* ---- the player ---- */
 .player__backdrop, .player__ui { display: none; }
@@ -608,96 +683,20 @@ html.is-player-covered body > :not(.player, .court) { visibility: hidden; }
   35% { box-shadow: 0 0 0 6px rgba(var(--card-glow), 0.45), 0 0 48px rgba(var(--card-glow), 0.35); }
 }
 
-/* ---- the stage (large screens, staged by js/story.js) ----
-   The shelf stands on a dark floor under one spotlight. The light comes up
-   on the title, then finds each game in turn, its own colour pooling on the
-   floor, and finally opens out over all three. Each card's --lit is how
-   much of the light is on it.
-   The light is pictures that are painted once and then only slide, widen and
-   fade (js/story.js makes them, one <i> a colour): nothing here is painted
-   again while the page scrolls. */
-.shelf-floor, .shelf-spot { display: none; }
-@media (min-width: 721px) and (min-height: 601px) {
-  /* It comes up over the end of chapter 03, half a screen of its story and its --tail, which
-     stands still underneath (js/story.js, LEAVE_AT), and leaves its first quarter of a screen to it (--lead: for #work, the link target). */
-  .has-story .story--works { --lead: 0.25; margin-top: calc(-1.8 * var(--stage-h)); }
-  .has-story .story--works .shelf-ambient { will-change: opacity; }
-  .has-story .story--works .shelf-floor {
-    display: block;
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    height: 44%;
-    opacity: 0;
-    pointer-events: none;
-    will-change: opacity;
-    background: linear-gradient(to bottom, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.022) 6%, rgba(255, 255, 255, 0.007) 32%, transparent 70%);
-    /* no hard edges: the floor fades out to the sides and into the dark */
-    -webkit-mask-image: radial-gradient(ellipse 62% 100% at 50% 0%, #000 30%, transparent 100%);
-    mask-image: radial-gradient(ellipse 62% 100% at 50% 0%, #000 30%, transparent 100%);
-  }
-  .has-story .story--works .shelf-spot {
-    display: block;
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-  }
-  .light {
-    position: absolute;
-    left: 50%;
-    will-change: transform, opacity;
-  }
-  /* (soft as they are, a quarter of the size is enough: a sixteenth of the memory) */
-  .light > i {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 25%;
-    height: 25%;
-    transform: scale(4);
-    transform-origin: 0 0;
-    will-change: opacity;
-  }
-  .light--beam { top: 0; width: 42%; height: 100%; margin-left: -21%; }
-  .light--beam > i { background: radial-gradient(ellipse 50% 96% at 50% -16%, rgba(var(--c), 0), rgba(var(--c), 0.07) 48%, rgba(var(--c), 0) 74%); }
-  /* (the white of the beam is the same in every colour) */
-  .light--beam::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 25%;
-    height: 25%;
-    transform: scale(4);
-    transform-origin: 0 0;
-    background:
-      radial-gradient(ellipse 50% 96% at 50% -16%, rgba(255, 240, 216, 0.17), rgba(255, 240, 216, 0) 48%),
-      radial-gradient(ellipse 19% 70% at 50% -8%, rgba(255, 247, 232, 0.12), rgba(255, 247, 232, 0) 70%);
-  }
-  .light--pool { bottom: 0; width: 28%; height: 44%; margin-left: -14%; }
-  .light--pool > i { background: radial-gradient(ellipse 50% 34% at 50% 4%, rgba(var(--c), 0.26), rgba(var(--c), 0) 72%); }
-  .light--glint { bottom: calc(44% - 1px); width: 48%; height: 1px; margin-left: -24%; }
-  .light--glint > i {
-    width: 100%;
-    height: 100%;
-    transform: none;
-    background: radial-gradient(ellipse 50% 100% at 50% 50%, rgba(var(--c), 0.5), rgba(255, 255, 255, 0.06) 60%, transparent);
-  }
-  /* a card out of the light: a shade over its picture, not a filter on it */
-  .has-story .story--works .game-card__art::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: #07070a;
-    opacity: calc(0.6 * (1 - var(--lit, 1)));
-    will-change: opacity;
-  }
-  .has-story .story--works .game-card::after { opacity: calc(0.12 + 0.8 * var(--lit, 1)); }
-  .has-story .story--works .game-card.is-hover,
-  .has-story .story--works .game-card:focus-visible,
-  .has-story .story--works .game-card.is-called { --lit: 1 !important; }
+/* --lit: how much of the light is on a card (js/story.js). Where the 3D can't be drawn, a card out
+   of the light: a shade over its picture, not a filter on it. */
+.has-story .story--works .game-card__art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #07070a;
+  opacity: calc(0.6 * (1 - var(--lit, 1)));
+  will-change: opacity;
 }
+.has-story .story--works.is-in-hall .game-card__art::after { content: none; }
+.has-story .story--works .game-card.is-hover,
+.has-story .story--works .game-card:focus-visible,
+.has-story .story--works .game-card.is-called { --lit: 1 !important; }
 
 @media (prefers-reduced-motion: reduce) {
   .game-card__tilt, .game-card__art { transform: none !important; transition: none; }

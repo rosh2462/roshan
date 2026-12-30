@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CAMERA, SCHEDULE, LEAVE } from './config.js';
+import { CAMERA, SCHEDULE } from './config.js';
 import { track, seg, smooth, lerp } from './timeline.js';
 
 /* The camera is a pure function of L: it orbits, dollies, changes its lens
@@ -16,7 +16,10 @@ import { track, seg, smooth, lerp } from './timeline.js';
  * Framing adapts to the viewport. A wide screen is limited by height (the
  * title above and caption below take their share); a portrait phone is
  * limited by width, so the diorama is cropped in a little instead of
- * shrinking to a postage stamp. */
+ * shrinking to a postage stamp.
+ *
+ * After that (L stands at 1) it flies: straightens up before the selected monitor, goes in through
+ * its glass and on (hall.js). */
 
 const BASE_FOV = CAMERA.fov[0][1]; // the lens the room is framed with
 const tracks = {
@@ -31,8 +34,8 @@ const tracks = {
 
 const RAD = Math.PI / 180;
 
-// (`monitor`: the point the camera leans toward as the chapter ends)
-export function createCameraRig(monitor = null) {
+// (`glass`: the middle of the selected monitor's screen, which the camera flies into: hall.js)
+export function createCameraRig(glass) {
   const camera = new THREE.PerspectiveCamera(BASE_FOV, 1, 0.5, 160);
   let fitDistance = 40;
   let portrait = false;
@@ -48,22 +51,24 @@ export function createCameraRig(monitor = null) {
     const rv = portrait ? 8.8 : 9.25;
     const rh = portrait ? 7.5 : 9.2;
     fitDistance = Math.max(rv / t, rh / (t * aspect));
-    // The title sits above the scene and the caption below it; the caption
-    // is the lighter of the two, so the room rides a little low in frame.
-    camera.setViewOffset(width, height, 0, -Math.round(height * (portrait ? 0.01 : 0.075)), width, height);
-    camera.updateProjectionMatrix();
+    size.w = width; size.h = height;
+    low = Math.round(height * (portrait ? 0.01 : 0.075));
+    lastFov = -1;
   }
+  const size = { w: 1, h: 1 };
+  let low = 0;
 
   const target = new THREE.Vector3();
-  let lastFov = -1;
+  let lastFov = -1, lastNear = 0, lastLean = -1;
 
-  function update(L, leave = 0) {
-    const lean = smooth(leave);
-    const az = lerp(tracks.az(L), LEAVE.az, lean) * RAD;
-    const el = lerp(tracks.el(L), LEAVE.el, lean) * RAD;
-    const dist = Math.exp(tracks.logDist(L) + Math.log(LEAVE.closer) * lean) * fitDistance;
+  // (`way`: where the flight out of the lab has the camera, once it has begun: hall.js, view())
+  function update(L, way = null) {
+    const lean = way ? way.lean : 0;
+    const az = lerp(tracks.az(L), 0, lean) * RAD;
+    const el = lerp(tracks.el(L), 0, lean) * RAD;
+    const dist = way ? way.z : Math.exp(tracks.logDist(L)) * fitDistance;
     target.set(tracks.tx(L), tracks.ty(L), tracks.tz(L));
-    if (monitor && lean) target.lerp(monitor, lean);
+    if (lean) target.lerp(glass, lean);
     camera.position.set(
       target.x + dist * Math.cos(el) * Math.sin(az),
       target.y + dist * Math.sin(el),
@@ -75,17 +80,25 @@ export function createCameraRig(monitor = null) {
     const walk = smooth(seg(L, ...SCHEDULE.approach)) * (1 - smooth(seg(L, SCHEDULE.approach[1] - 0.03, SCHEDULE.approach[1] + 0.02)));
     camera.position.y += (portrait ? 0 : 0.015) * walk * Math.sin(L * 260);
 
-    camera.lookAt(target);
+    // (straight ahead by now: behind the glass there is nothing to look back at)
+    if (lean < 1) camera.lookAt(target);
+    else camera.rotation.set(0, way.yaw, 0);
 
     // Portrait screens are narrow; a wider lens keeps the workstation in frame.
-    const fov = tracks.fov(L) * (portrait ? 1 + 0.25 * seg(L, ...SCHEDULE.approach) : 1);
-    if (Math.abs(fov - lastFov) > 0.01) {
-      lastFov = fov;
-      camera.fov = fov;
-      camera.updateProjectionMatrix();
+    const fov = tracks.fov(L) * (portrait ? 1 + 0.25 * seg(L, ...SCHEDULE.approach) : 1), near = way ? way.near : 0.5;
+    if (Math.abs(fov - lastFov) > 0.01 || near !== lastNear || lean !== lastLean) {
+      lastFov = camera.fov = fov;
+      lastNear = camera.near = near;
+      lastLean = lean;
+      // The title sits above the scene and the caption below it; the caption is the lighter of the
+      // two, so the room rides a little low in frame. (In the hall the page's cards say where.)
+      camera.setViewOffset(size.w, size.h, 0, -low * (1 - lean), size.w, size.h);   // (and updates the projection)
     }
     camera.updateMatrixWorld();
   }
 
-  return { camera, resize, update };
+  // Where the lab's own path ends: the flight sets off from there.
+  const end = () => ({ dist: Math.exp(tracks.logDist(1)) * fitDistance, fov: tracks.fov(1) * (portrait ? 1.25 : 1) });
+
+  return { camera, resize, update, end };
 }

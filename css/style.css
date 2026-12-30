@@ -1405,11 +1405,10 @@ p { margin: 0; }
 html.has-soft-stop { scroll-snap-type: y mandatory; }
 .soft-stop { position: absolute; left: 0; width: 1px; height: 1px; pointer-events: none; visibility: hidden; scroll-snap-align: start; scroll-snap-stop: always; }
 .has-story .story { margin-top: calc(-1 * var(--stage-h)); pointer-events: none; }
-/* (--tail: its stage stands still that much longer than its story runs, dark by then, so that in a fast
-   swipe, which the story follows a moment later, the lab never slides away while it can be seen) */
-.has-story .story--beyond { --portrait-stretch: 1.6; --tail: 0.3; height: calc((6 + var(--portrait-stretch) + var(--reads, 0) + var(--tail)) * var(--stage-h)); }
+/* (--tail: its stage stands still that much longer than its own story runs: under chapter 04, whose
+   games stand on this chapter's canvas. --walk: css/works.css) */
+.has-story .story--beyond { --portrait-stretch: 1.6; --tail: var(--walk); height: calc((6 + var(--portrait-stretch) + var(--reads, 0) + var(--tail)) * var(--stage-h)); }
 .has-story .story--beyond .story-stage { background: #000; }
-.has-story .story--works { height: calc((3.2 + var(--reads, 0)) * var(--stage-h)); }
 .has-story .story--education { height: calc((2.6 + var(--reads, 0)) * var(--stage-h)); }
 .has-story .story--contact { height: calc(2.6 * var(--stage-h)); }
 .has-story .story-stage {
@@ -1699,6 +1698,9 @@ html.has-soft-stop { scroll-snap-type: y mandatory; }
 }
 .has-story .console-beat { position: absolute; inset: 0; }
 .has-story :is(.console-kicker, .console-role, .console-beat, .lab-steps) { will-change: transform, opacity; }
+/* The camera leaves into the monitor (js/story.js, WALK): the words and the shade under them go. */
+.has-story .is-leaving :is(.console-kicker, .console-role, .console-beats, .lab-steps) { filter: opacity(var(--words)); }
+.has-story .is-leaving .lab-vignette { opacity: var(--words); }
 /* The tools' own marks, beside the stage they belong to. */
 .beat-logo {
   width: 1.15em;
@@ -2765,25 +2767,20 @@ a:focus-visible, button:focus-visible {
   .chapter-container--handoff { height: calc((4.2 + var(--reads, 0)) * var(--stage-h)); }
   .chapter-container--continues { height: calc((4.8 + var(--reads, 0)) * var(--stage-h)); }
   .has-story .story--beyond { --portrait-stretch: 1.8; height: calc((5.4 + var(--portrait-stretch) + var(--reads, 0) + var(--tail)) * var(--stage-h)); }
-  .has-story .story--works,
   .has-story .story--education,
   .has-story .story--contact { height: auto; margin-top: 0; }
-  .has-story .story--works .story-stage,
   .has-story .story--education .story-stage,
   .has-story .story--contact .story-stage {
     position: relative;
     height: auto;
     overflow: hidden;
   }
-  .has-story .story--works .slate,
   .has-story .story--education .slate {
     position: static;
     inset: auto;
     padding: 0 24px;
     margin: 0 auto 32px;
   }
-  .has-story .story--works .story-stage { padding-top: 80px; }
-  .has-story .story--works .slate-dock,
   .has-story .story--education .slate-dock { display: none; }
   .poster + .poster { border-top: 1px solid var(--surface-border); }
   .poster-bg { height: clamp(240px, 65vw, 440px); }
@@ -2833,7 +2830,7 @@ a:focus-visible, button:focus-visible {
   .has-story .story--contact .finale { margin: auto 0; }
   .reach-address { padding: 13px 16px 13px 22px; font-size: 1.08rem; }
   .reach-copy { gap: 8px; padding: 0 20px 0 15px; letter-spacing: 0.18em; }
-  #work, #education, #contact { top: 0; scroll-margin-top: 80px; }
+  #education, #contact { top: 0; scroll-margin-top: 80px; }
   #beyond { top: calc((1.2 + var(--portrait-stretch, 0)) * var(--stage-h)); }
 }
 
@@ -3238,19 +3235,9 @@ a:focus-visible, button:focus-visible {
 @media (max-width: 720px), (max-height: 600px) {
   /* each chapter that follows a dark stage starts in that stage's own black and comes up into
      the page's dark over most of a screen, so there is never a line where one ends */
-  /* (Creative works rises over the lab while that still stands and its lights go down, js/story.js:
-     the title is there before the monitor has gone out. The lab can be tapped through it.) */
-  .has-story .story--works { margin-top: calc(-0.8 * var(--stage-h)); background: none; }
-  .has-story .story--works .story-stage {
-    pointer-events: none;
-    background: linear-gradient(to bottom, transparent 0, rgba(0, 0, 0, 0.8) calc(0.1 * var(--stage-h)), #000 calc(0.2 * var(--stage-h)), #000 calc(0.3 * var(--stage-h)), var(--bg) var(--stage-h));
-  }
-  .has-story .story--works .story-stage > :is(.slate, .shelf) { pointer-events: auto; }
   .has-story .story--contact .story-stage {
     background: linear-gradient(to bottom, #030304 0, #030304 8vh, var(--bg) calc(0.9 * var(--stage-h)));
   }
-  .has-story .story--works .shelf-floor,
-  .has-story .story--works .shelf-spot { display: none; }
   .poster + .poster { border-top: 0; }
   /* chapter 06's black is there before its stage fades up, so Education ends into it */
   .has-story .story--now { background: #030304; }
@@ -3263,6 +3250,7 @@ a:focus-visible, button:focus-visible {
     z-index: 1;
     pointer-events: none;
     background: linear-gradient(to bottom, transparent, #000);
+    opacity: var(--words, 1);
   }
 }
 

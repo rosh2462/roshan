@@ -50,7 +50,7 @@ export async function createWorkstation({ materials, rest }) {
   unityMesh.visible = false;
   monitorGroup.add(unityMesh);
   // NeuroMaze, over both, from the moment the monitor is selected.
-  const preview = neuroMazePreview(screenPlane(mon, mx, top, mz));
+  const preview = neuroMazePreview(screenPlane(mon, mx, top, mz), mon.screen);
   preview.mesh.position.z = 0.003;
   monitorGroup.add(preview.mesh);
 
@@ -83,9 +83,9 @@ export async function createWorkstation({ materials, rest }) {
   add(solid(place(box(0.22, 0.025, 0.3, [0, 0, 0], 0.004), tx - 0.62, top, tz + 0.32, 0.25), materials.paper));
   add(solid(place(box(0.22, 0.48, 0.46, [0, 0, 0], 0.02), tx + 1.0, 0, tz - 0.22, -0.2), materials.plastic, { drop: 3 }));
 
-  // ---- two chairs, one pulled out ----------------------------------------
+  // ---- two chairs, one pulled out (clear of the camera's way to the monitor) ---
   for (const [x, z, ry, fab] of [
-    [tx + 0.5, tz + 1.35, Math.PI + 0.3, materials.fabric],
+    [tx + 1.35, tz + 1.3, Math.PI + 0.75, materials.fabric],
     [tx - 0.85, tz + 1.7, Math.PI - 0.55, materials.fabricBlue],
   ]) {
     await rest();
