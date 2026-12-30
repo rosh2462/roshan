@@ -153,13 +153,13 @@ export async function startNow({ canvas, stage, state, words, quest, hands: buil
     [3.06, [S.x, S.y - 0.012, S.z], -0.04, 0.08, [0.205, 0.172], 0.05, 1, 0, { put: 0.80 }],
     [3.34, [S.x, S.y - 0.010, S.z], -0.05, 0.12, [0.200, 0.168], 0.05, 1, 0, { put: 0.80 }],
     [3.72, [S.x, S.y - 0.005, S.z], 0.04, 0.14, [0.196, 0.150], 0.08, 1, 0, { put: 0.86 }],
-    [4.10, [S.x, S.y - 0.005, S.z], 0.10, 0.20, [0.196, 0.140], 0.09, 1, 0, { put: 0.92 }],
-    [4.40, [S.x, S.y + 0.030, S.z], 0.14, 0.42, [0.200, 0.130], 0.12, 1, 0],
-    [4.70, [S.x, S.y + 0.080, S.z], 0.02, 0.40, [0.200, 0.165], 0.13, 1, 0, { put: 0.76, up: 0.105 }],
-    [4.98, [S.x, S.y + 0.112, S.z], -0.20, 0.20, [0.170, 0.160], 0.13, 1, 0, { put: 0.76, up: 0.150 }],
-    [5.22, [S.x, S.y + 0.112, S.z], -0.34, 0.13, [0.168, 0.158], 0.13, 1, 0, { put: 0.76, up: 0.150 }],
-    [5.52, [S.x, S.y + 0.070, S.z], -0.26, 0.29, [0.192, 0.150], 0.13, 1, 0, { put: 0.76, up: 0.088 }],
-    [5.80, [S.x, S.y + 0.010, S.z], -0.12, 0.38, [0.190, 0.130], 0.12, 1, 0],
+    [4.10, [S.x, S.y - 0.005, S.z], 0.00, 0.20, [0.196, 0.140], 0.09, 1, 0, { put: 0.92 }],
+    [4.40, [S.x, S.y + 0.030, S.z], -0.10, 0.42, [0.200, 0.130], 0.12, 1, 0],
+    [4.70, [S.x, S.y + 0.080, S.z], -0.14, 0.41, [0.200, 0.165], 0.13, 1, 0, { put: 0.76, up: 0.105 }],
+    [4.98, [S.x, S.y + 0.112, S.z], 0.02, 0.24, [0.170, 0.160], 0.13, 1, 0, { put: 0.76, up: 0.150 }],
+    [5.22, [S.x, S.y + 0.112, S.z], 0.14, 0.17, [0.168, 0.158], 0.13, 1, 0, { put: 0.76, up: 0.150 }],
+    [5.52, [S.x, S.y + 0.070, S.z], 0.12, 0.30, [0.192, 0.150], 0.13, 1, 0, { put: 0.76, up: 0.088 }],
+    [5.80, [S.x, S.y + 0.010, S.z], 0.02, 0.38, [0.190, 0.130], 0.12, 1, 0],
     [END, [S.x, S.y - 0.004, S.z], -0.04, 0.36, null, 0, 0, 0],
   ];
   if (!xr) KEYS[5][8].put = 0.9;   // (without the headset the wafer stands under the chapter's name, which reaches further down)
@@ -210,12 +210,12 @@ export async function startNow({ canvas, stage, state, words, quest, hands: buil
   // (in the hands: one long narrow one, whose light the wafer takes apart into its colours, a wide soft one overhead that it mirrors, one at the side)
   const HELD = [[from(S, -0.9, 1.0, 0.7), s, 0.12, 1.8, 6.0], [from(S, 0.3, 1.4, -0.5), s, 1.6, 0.7, 1.2], [from(S, 1.3, 0.2, 0.2), s, 0.3, 1.6, 2.2]];
   // (as it is turned to lie flat: a band of light across it, and its colours beside that)
-  const TURNED = [[from(S, -0.60, 1.50, -1.00), s, 0.5, 1.4, 2.0], [from(S, -1.15, -0.10, 0.45), s, 0.6, 1.5, 2.0], [from(S, 1.1, 0.5, -0.55), s, 0.3, 1.5, 2.0]];
+  const TURNED = [[from(S, -0.32, 1.50, -1.00), s, 0.5, 1.4, 2.0], [from(S, -1.15, -0.10, 0.45), s, 0.6, 1.5, 2.0], [from(S, 1.1, 0.5, -0.55), s, 0.3, 1.5, 2.0]];
   // (the layers: a wide one low behind them, that each mirrors, and the ones above it are seen against; one at the left for their edges)
-  const LOW = [[from(S, 0.20, 0.95, -1.30), s, 1.35, 1.2, 1.35], [from(S, -1.15, -0.10, 0.45), s, 0.6, 1.5, 3.2], [from(S, 1.1, 0.5, -0.55), s, 0.3, 1.5, 3.0]];
-  const SWEPT = [[from(S, 0.62, 0.92, -1.30), s, 1.2, 1.2, 1.4], LOW[1], LOW[2]];   // (and it goes across, from one side to the other)
-  const HIGH = [[from(S, -0.50, 1.50, -1.00), s, 1.9, 1.5, 1.4], LOW[1], LOW[2]];   // (higher while the camera looks down on them)
-  const DOWN = [[from(S, 0.62, 1.20, -1.20), s, 1.2, 1.4, 1.5], TURNED[1], TURNED[2]], WHOLE = [[from(S, 0.30, 1.50, -0.70), s, 0.5, 1.4, 2.2], TURNED[1], TURNED[2]];   // (as they come down, and as it is whole again)
+  const LOW = [[from(S, -0.02, 0.95, -1.30), s, 1.35, 1.2, 1.35], [from(S, -1.15, -0.10, 0.45), s, 0.6, 1.5, 3.2], [from(S, 1.1, 0.5, -0.55), s, 0.3, 1.5, 3.0]];
+  const SWEPT = [[from(S, -0.42, 0.92, -1.30), s, 1.25, 1.2, 1.4], LOW[1], LOW[2]];   // (and it goes across, from one side to the other)
+  const HIGH = [[from(S, -0.18, 1.50, -1.00), s, 1.9, 1.5, 1.4], LOW[1], LOW[2]];   // (higher while the camera looks down on them)
+  const DOWN = [[from(S, 0.05, 1.20, -1.20), s, 1.2, 1.4, 1.5], TURNED[1], TURNED[2]], WHOLE = [[from(S, 0.05, 1.50, -0.70), s, 0.5, 1.4, 2.2], TURNED[1], TURNED[2]];   // (as they come down, and as it is whole again)
   // (while they change places they are dim, or the whole disc would be white with them)
   const PASS = [[from(S, -0.75, 1.25, -0.15), s, 0.14, 1.7, 2.4], [from(S, -0.42, 0.65, 0.0), s, 1.1, 1.1, 0.2], [from(S, 1.2, 0.35, -0.17), s, 0.3, 1.55, 1.8]];
   const LIGHTS = [
