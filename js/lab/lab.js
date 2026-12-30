@@ -415,6 +415,7 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
       scene.background.setHex(PALETTE.bg).lerp(RED_AIR, glow);
       floor.glow(glow);
       deskGlow.update(out, glow);
+      workstation.shade(glow);
       lighting.update({ unity, out, lamps, glow, glowAt });
     }
     if (inRoom) {

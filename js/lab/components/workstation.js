@@ -28,9 +28,11 @@ export async function createWorkstation({ materials, rest }) {
   };
 
   // ---- the table ---------------------------------------------------------
-  add(part({ size: [2.8, 0.05, 1.3], at: [tx, top - 0.05, tz], material: materials.wood, radius: 0.012, fx: 'drop', drop: 2.6, keepWire: 0.1 }));
-  [-1.32, 1.32].forEach((dx) => add(part({ size: [0.05, top - 0.05, 1.1], at: [tx + dx, 0, tz], material: materials.laminate, radius: 0.01, fx: 'drop', drop: 3.2 })));
-  add(part({ size: [2.56, 0.42, 0.03], at: [tx, 0.26, tz - 0.5], material: materials.laminate, radius: 0.008, fx: 'drop', drop: 3.2, wire: false }));
+  const table = [];
+  table.push(add(part({ size: [2.8, 0.05, 1.3], at: [tx, top - 0.05, tz], material: materials.wood, radius: 0.012, fx: 'drop', drop: 2.6, keepWire: 0.1 })));
+  [-1.32, 1.32].forEach((dx) => table.push(add(part({ size: [0.05, top - 0.05, 1.1], at: [tx + dx, 0, tz], material: materials.laminate, radius: 0.01, fx: 'drop', drop: 3.2 }))));
+  table.push(add(part({ size: [2.56, 0.42, 0.03], at: [tx, 0.26, tz - 0.5], material: materials.laminate, radius: 0.008, fx: 'drop', drop: 3.2, wire: false })));
+  const daylight = table.map((p) => p.mat.color.clone());
 
   await rest();
   // ---- the main monitor (a group, so it can be selected and lifted whole) ---
@@ -133,6 +135,9 @@ export async function createWorkstation({ materials, rest }) {
       unityMat.opacity = s;
       preview.setOn(smooth(seg(L, ...SCHEDULE.preview)));
     },
+    // The monitor's light stops at the table top (its lamp throws no shadows): below it, and on the
+    // edge toward us, it is dark by as much as the game lights the room.
+    shade(glow) { table.forEach((p, i) => p.mat.color.copy(daylight[i]).multiplyScalar(1 - (i ? 0.92 : 0.7) * glow)); },
     animate(t) { preview.animate(t); },
   };
 }
