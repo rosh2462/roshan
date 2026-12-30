@@ -45,7 +45,7 @@ uniform vec2 uFocus;      // how far away it is sharp, and how soft it gets else
 uniform vec2 uGlow;       // what spreads from the light: close to it, and wide
 uniform float uSeed;
 
-const vec3 SUNLIGHT = vec3(1.0, 0.765, 0.50), NIGHT = vec3(5.0, 5.0, 7.0) / 255.0;
+const vec3 SUNLIGHT = vec3(1.0, 0.735, 0.44), NIGHT = vec3(5.0, 5.0, 7.0) / 255.0;
 
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
@@ -69,9 +69,10 @@ float window(vec2 p) {
 }
 // what the metal sees of the room: a dark one, the floor in front of the wall lit by the window
 vec3 room(vec3 r, float lit) {
-  vec3 c = vec3(0.045, 0.043, 0.044) + vec3(0.030, 0.032, 0.036) * smoothstep(0.1, 0.9, r.y);
+  vec3 c = vec3(0.036, 0.034, 0.035) + vec3(0.10, 0.10, 0.108) * smoothstep(-0.05, 0.5, r.y);
   c += vec3(0.62, 0.44, 0.27) * exp(-pow((r.y + 0.42) / 0.20, 2.0)) * (0.35 + 0.65 * smoothstep(0.7, -0.5, r.x));
-  c += vec3(1.05, 0.90, 0.72) * exp(-pow((r.x + 0.62) / 0.17, 2.0)) * smoothstep(-0.55, 0.1, r.y) * smoothstep(0.85, 0.3, r.y);
+  c += vec3(1.05, 0.86, 0.64) * exp(-pow((r.x + 0.62 + 0.25 * r.y) / 0.19, 2.0)) * smoothstep(-0.55, 0.1, r.y) * smoothstep(0.85, 0.3, r.y);
+  c += vec3(0.20, 0.205, 0.22) * exp(-pow((r.x - 0.25 + 0.35 * r.y) / 0.085, 2.0));   // (a doorway, farther off)
   return c * lit;
 }
 vec3 film(vec3 x) { x *= 0.86; return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
@@ -113,9 +114,10 @@ void main() {
   float beam = window(p);
   vec3 stone = mix(vec3(0.66, 0.595, 0.505), vec3(0.79, 0.735, 0.655), clamp(broad.w * 1.5 - 0.25 + (fine.w - 0.5) * 1.3, 0.0, 1.0));
   float falls = max(0.0, dot(n, uSun.xyz)) / uSun.z;
-  vec3 c = stone * SUNLIGHT * 1.12 * beam * ground * (falls * shade + 0.36 * thrown);
+  vec3 c = stone * SUNLIGHT * 1.30 * beam * ground * (falls * shade + 0.36 * thrown);
   // the light in the room: from the lit floor and wall, a little cooler from the sky
   vec3 around = mix(vec3(0.120, 0.120, 0.137), vec3(0.155, 0.137, 0.127), smoothstep(0.6, -0.6, n.y * 2.0 + s.y / uStage.y));
+  vec2 corner = s / uStage.xy; around *= 0.86 * (1.0 - 1.15 * dot(corner, corner));
   c += stone * around * uLight.y * (0.72 + 0.28 * n.z + 0.55 * dot(n.xy, vec2(-0.4, 0.5))) * close * (1.0 - 0.3 * smoothstep(0.15, 0.6, fine.z + broad.z * 0.5));
 
   /* ---- the letters ---- */
@@ -134,10 +136,11 @@ void main() {
       float up = clamp((hit - back) / (front - back), 0.0, 1.0);
       float b = window(q - along * hit);
       float glad = max(0.0, dot(m, uSun.xyz));
-      vec3 wallward = stone * (SUNLIGHT * 1.1 * window(q + out_ * 14.0) * (0.35 + 0.65 * smoothstep(-0.2, 0.4, dot(out_, uSun.xy))) + around * uLight.y);
-      vec3 metal = vec3(0.60, 0.53, 0.45);
-      vec3 e = metal * mix(wallward * 0.75, room(r, uLight.y), up * 0.6) + metal * SUNLIGHT * b * (glad * 1.9 + 2.4 * pow(max(0.0, dot(r, uSun.xyz)), 6.0));
-      e *= 0.45 + 0.55 * up;
+      vec3 wallward = stone * (SUNLIGHT * 0.9 * window(q + out_ * 14.0) * (0.25 + 0.75 * smoothstep(-0.2, 0.4, dot(out_, uSun.xy))) + around * uLight.y);
+      vec3 metal = vec3(0.62, 0.47, 0.32);
+      float turned = noise(vec2(q.x + q.y, hit * 2.0) * 1.3);   // (cut, not polished)
+      vec3 e = metal * mix(wallward * (1.0 - 0.75 * up), room(r, uLight.y), 0.25 + 0.6 * up) + metal * SUNLIGHT * b * (glad * (0.42 + 0.5 * turned) + 1.6 * smoothstep(0.80, 1.0, up) * smoothstep(0.1, 0.8, glad));
+      e *= 0.6 + 0.4 * up;
       c = mix(c, e, 1.0 - smoothstep(-aa, aa, side));
     }
     vec2 f = p + lean * front; float d = letters(f);
@@ -165,11 +168,9 @@ void main() {
   // (so much light spreads a little in the lens, over what lies in the dark beside it)
   float beside = max(max(uGap.x - p.x, p.x - uGap.y), 0.0), level = p.y - uPane.z * p.x, over = max(max(uPane.y - level, level - uPane.x), 0.0);
   float off = length(vec2(beside, over)) / t;
-  c += SUNLIGHT * (uGlow.x * exp(-off / (0.018 * uStage.y)) + uGlow.y * exp(-off / (0.085 * uStage.y))) * smoothstep(0.0, 3.0, off);
+  c += SUNLIGHT * (uGlow.x * exp(-off / (0.018 * uStage.y)) + uGlow.y * exp(-off / (0.085 * uStage.y)));
   c = film(c * uLight.x);
   c = mix(c * 12.92, 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
-  vec2 corner = s / uStage.xy * vec2(1.0, 0.9);
-  c *= 1.0 - uLight.y * 0.95 * dot(corner, corner) * smoothstep(0.1, 0.5, length(corner));
   c = max(c, NIGHT);
   if (uLight.z > 0.0) {   // the line itself, as the page draws it
     float x = abs(s.x), y = 0.5 - s.y / uStage.y;
@@ -239,7 +240,7 @@ export function startDegree({ canvas, state, coarse = false, pause = () => Promi
     const lit = clamp(gap / (wide * 0.55));
     view.exposure = mix(2.1, 1, smooth(0, 0.6, lit));
     view.room = lit ** 0.6 * mix(0.75, 1, lit);
-    view.glow = [mix(0.10, 0.03, smooth(0, 0.3, lit)), mix(0.004, 0.028, smooth(0, 0.3, lit))];
+    view.glow = [mix(0.10, 0.006, smooth(0, 0.22, lit)), mix(0.004, 0.018, smooth(0, 0.3, lit))];
     view.focus = [far, 10 * smooth(0, 0.08, lit)];
     view.line = Math.max(1 - smooth(0.0, 0.07, open), smooth(0.93, 1, close));
   }
