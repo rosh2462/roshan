@@ -28,11 +28,11 @@ const BROAD = /* glsl */ `
       float a = (r.z - 0.5) * 2.4 + 0.35, s = sin(a), e = cos(a); d = vec2(e * d.x + s * d.y, -s * d.x + e * d.y);
       d.y += d.x * d.x * (k.x - 0.5) * 0.9 + 0.05 * wave(d * 5.0 + r.xy * 40.0, 997.0);
       float along = abs(d.x) - 0.78, across = abs(d.y) - 0.40 - 0.1 * k.y;
-      float in_ = smoothstep(0.10, -0.12, along) * smoothstep(0.035, -0.035, across);
+      float in_ = smoothstep(0.14, -0.16, along) * smoothstep(0.05, -0.05, across);
       float ridge = exp(-pow((d.y - 0.40 - 0.1 * k.y + 0.03) / 0.035, 2.0)) * smoothstep(0.1, -0.3, along) * (0.4 + 0.6 * k.z);
       float comb = wave(vec2(d.x * 1.2 + k.w * 9.0, d.y * 26.0), 997.0) * 0.5 + wave(vec2(d.x * 2.0, d.y * 61.0 + k.w * 31.0), 997.0) * 0.35;
       float w = in_ * exp(9.0 * k.w);
-      h += w * ((r.w - 0.5) * 0.075 + (k.z - 0.5) * 0.10 * d.y + (k.x - 0.5) * 0.05 * d.x + 0.05 * ridge + 0.007 * comb);
+      h += w * ((r.w - 0.5) * 0.10 + (k.z - 0.5) * 0.42 * d.y + (k.x - 0.5) * 0.24 * d.x + 0.085 * ridge + 0.016 * comb);
       tone += w * (r.w - 0.5); sum += w;
     }
     return vec2(h, tone) / sum;
@@ -41,33 +41,36 @@ const BROAD = /* glsl */ `
     vec2 bend = vec2(wave(p / 31.0, 997.0), wave(p / 31.0 + 17.3, 997.0)) * 5.0;
     vec2 s = strokes(p + bend, 34.0, 3.0), t = strokes(p * vec2(1.0, 1.06) + bend * 0.6 + 40.0, 21.0, 19.0);
     float h = s.x * 1.25 + t.x * 0.62;
-    h += 0.20 * wave(p / 88.0, 997.0) + 0.075 * wave(p / 37.0 + 5.0, 997.0);
-    h += 0.016 * wave(p / 6.1, 997.0) + 0.010 * wave(p / 2.9 + 3.0, 997.0);
-    float cloud = wave(p / 61.0 + 9.0, 997.0) * 0.55 + wave(p / 23.0 + 2.0, 997.0) * 0.3 + s.y * 0.5 + t.y * 0.35;
+    h += 0.55 * wave(p / 88.0, 997.0) + 0.20 * wave(p / 37.0 + 5.0, 997.0);
+    h += 0.060 * wave(p / 9.7, 997.0) + 0.032 * wave(p / 4.3 + 3.0, 997.0);
+    float cloud = wave(p / 61.0 + 9.0, 997.0) * 0.55 + wave(p / 23.0 + 2.0, 997.0) * 0.35 + s.y * 0.16 + t.y * 0.12;
     return vec2(h, cloud);
   }`;
 const FINE = /* glsl */ `
   vec2 relief(vec2 p) {   // (repeats every SIDE centimetres)
     float h = 0.0, tone = 0.0;
-    for (int k = 0; k < 3; k++) {                 // grains of sand, three sizes of them
-      float n = k == 0 ? N0 : k == 1 ? N1 : N2, big = SIDE / n;
+    // rubbed with a wet sponge: soft uneven ground, and the sand that shows in it, more here than there
+    float bare = smoothstep(-0.35, 0.55, wave(p / (SIDE / 7.0), 7.0) + 0.6 * wave(p / (SIDE / 19.0) + 3.0, 19.0));
+    h += 0.030 * wave(p / (SIDE / 60.0), 60.0) + 0.022 * wave(p / (SIDE / 130.0) + 0.5, 130.0);
+    h += 0.012 * wave(p / (SIDE / 260.0) + 0.2, 260.0) * (0.5 + bare);
+    for (int k = 0; k < 2; k++) {
+      float n = k == 0 ? N0 : N1, big = SIDE / n;
       vec2 q = p / big, id = floor(q);
       for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
         vec2 c = id + vec2(x, y); vec4 r = hash4(mod(c, n) + float(k) * 57.0);
-        float d = length((q - c - 0.5 - (r.xy - 0.5) * 0.8) * vec2(1.0, 0.8 + 0.4 * r.z)) / (0.32 + 0.30 * r.w);
-        float there = k == 0 ? step(r.z, 0.72) : k == 1 ? step(r.z, 0.42) : step(r.z, 0.16);
-        h += there * big * 0.17 * (0.35 + r.w) * smoothstep(1.0, 0.0, d);
-        tone += there * (r.z * 7.0 - 1.4) * 0.03 * smoothstep(1.0, 0.3, d);
+        float d = length((q - c - 0.5 - (r.xy - 0.5) * 0.9) * vec2(1.0, 0.75 + 0.5 * r.z)) / (0.30 + 0.38 * r.w);
+        float there = smoothstep(0.0, 0.25, (k == 0 ? 0.25 + 0.6 * bare : 0.02 + 0.22 * bare) - r.z);
+        h += there * big * (k == 0 ? 0.10 : 0.075) * (0.3 + r.w) * smoothstep(1.0, 0.1, d);
+        tone += there * (fract(r.z * 37.0) - 0.45) * 0.35 * smoothstep(1.0, 0.3, d);
       }
     }
     // pores, few and small
     vec2 q = p / (SIDE / N3), id = floor(q);
     for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
       vec2 c = id + vec2(x, y); vec4 r = hash4(mod(c, N3) + 311.0);
-      float d = length(q - c - 0.5 - (r.xy - 0.5) * 0.7) / (0.05 + 0.11 * r.w * r.w);
-      h -= step(r.z, 0.22) * 0.11 * (0.4 + r.w) * smoothstep(1.0, 0.45, d);
+      float d = length((q - c - 0.5 - (r.xy - 0.5) * 0.7) * vec2(1.0, 0.7 + r.y)) / (0.025 + 0.075 * r.w * r.w);
+      h -= step(r.z, 0.16) * 0.09 * (0.3 + r.w) * smoothstep(1.0, 0.3, d);
     }
-    h += 0.018 * wave(p / (SIDE / 90.0), 90.0) + 0.012 * wave(p / (SIDE / 210.0) + 0.5, 210.0);
     return vec2(h, tone);
   }`;
 
@@ -77,12 +80,12 @@ const HEIGHT = (relief, defs) => `${HEAD}${defs}
   uniform vec2 uFrom; uniform float uTexel; ${NOISE} ${relief}
   void main() {
     vec2 r = relief(uFrom + gl_FragCoord.xy * uTexel);
-    float h = clamp(r.x / 2.0 + 0.5, 0.0, 0.99998) * 255.0, tone = clamp(r.y * 0.5 + 0.5, 0.0, 1.0);
+    float h = clamp(r.x / 4.0 + 0.5, 0.0, 0.99998) * 255.0, tone = clamp(r.y * 0.5 + 0.5, 0.0, 1.0);
     o = vec4(floor(h) / 255.0, fract(h), tone, 1.0);
   }`;
 const LIT = `${HEAD}
   uniform sampler2D uHeight; uniform vec2 uToSun; uniform float uTexel, uReach; uniform bool uRound;
-  float h(ivec2 p) { ivec2 s = textureSize(uHeight, 0); p = uRound ? (p + s) % s : clamp(p, ivec2(0), s - 1); vec4 t = texelFetch(uHeight, p, 0); return (t.r * 255.0 + t.g) / 255.0 * 2.0 - 1.0; }
+  float h(ivec2 p) { ivec2 s = textureSize(uHeight, 0); p = uRound ? (p + s) % s : clamp(p, ivec2(0), s - 1); vec4 t = texelFetch(uHeight, p, 0); return (t.r * 255.0 + t.g) / 255.0 * 4.0 - 2.0; }
   float at(vec2 p) { vec2 f = fract(p - 0.5); ivec2 i = ivec2(floor(p - 0.5)); return mix(mix(h(i), h(i + ivec2(1, 0)), f.x), mix(h(i + ivec2(0, 1)), h(i + 1), f.x), f.y); }
   void main() {
     ivec2 p = ivec2(gl_FragCoord.xy); float here = h(p);
@@ -132,7 +135,7 @@ export async function makePlaster(gl, { build, area, texel, side, size, toSun, g
     return lit;
   }
   const n = (big) => (Math.max(4, Math.round(side / big))).toFixed(1);
-  const fine = await layer(FINE, `const float SIDE = ${side.toFixed(4)}, N0 = ${n(0.42)}, N1 = ${n(0.85)}, N2 = ${n(1.7)}, N3 = ${n(5.2)};`, size, size, [0, 0], side / size, 1.6, true);
+  const fine = await layer(FINE, `const float SIDE = ${side.toFixed(4)}, N0 = ${n(0.46)}, N1 = ${n(1.15)}, N3 = ${n(6.5)};`, size, size, [0, 0], side / size, 1.6, true);
   await gap();
   const w = Math.round(area.w / texel), h = Math.round(area.h / texel);
   const broad = await layer(BROAD, '', w, h, [area.x, area.y], texel, 14, false);

@@ -26,11 +26,11 @@ export function arrange(W, H, lip = 0) {
     left = (W - size * widest) / 2;
     top = Math.max(88, see * 0.155);
   } else {
-    size = Math.min(W * 0.775 / widest, H * (low ? 0.17 : 0.158));
-    left = Math.max(W * (low ? 0.085 : 0.09), (W - 1500) / 2);
-    top = see * (low ? 0.225 : 0.235);
+    size = Math.min(W * 0.83 / widest, H * (low ? 0.19 : 0.175));
+    left = Math.max(W * 0.075, (W - size * widest) / 2 - W * 0.01);
+    top = see * (low ? 0.16 : 0.2);
   }
-  const small = tall ? Math.min(size * widest / school, size * 0.42) : size * (low ? 0.4 : 0.37);
+  const small = tall ? Math.min(size * widest / school, size * 0.42) : size * (low ? 0.42 : 0.4);
   const put = [];
   const cap = 0.7;                                       // (a capital's height)
   let y = top + size * cap;
