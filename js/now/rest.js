@@ -71,21 +71,22 @@ vec3 around(vec3 d) {
   float k = max(0.0, dot(normalize(vec3(d.x, d.y * 1.5 - 0.10, d.z)), uWarm));
   return (vec3(0.0105, 0.0090, 0.0084) * (1.0 + 0.5 * exp(-d.y * d.y * 9.0)) + vec3(0.085, 0.050, 0.027) * k * k * k * k) * uRoomLit * smoothstep(-0.25, 0.25, d.y + 0.12);
 }`;
-const HEAD_VERT = 'uniform mat4 uOwn; varying vec3 vP, vN, vL; varying vec2 vUv2; void main() { vUv2 = uv; vL = (uOwn * vec4(position, 1.0)).xyz; vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }';
+const HEAD_VERT = 'uniform mat4 uOwn; centroid varying vec3 vP, vN, vL; centroid varying vec2 vUv2; void main() { vUv2 = uv; vL = (uOwn * vec4(position, 1.0)).xyz; vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }';
 const HEAD = /* glsl */ `
 ${COMMON}
-uniform sampler2D tMap, tOrm, tNor; uniform vec2 uNor; uniform highp sampler2DShadow tKey; uniform mat4 uKeyM; uniform float uTable;
-varying vec3 vP, vN, vL; varying vec2 vUv2;
-// how much of the lamp gets here
+uniform sampler2D tMap, tOrm, tNor; uniform vec2 uNor; uniform highp sampler2DShadow tKey; uniform mat4 uKeyM, uKeyV; uniform float uTable;
+// (centroid: at its edges as well, only what is on it is looked up)
+centroid varying vec3 vP, vN, vL; centroid varying vec2 vUv2;
+// how much of the lamp gets here (each look is tilted as the surface is, or it would shade itself)
 float reaches(vec3 p, vec3 n) {
-  vec3 q = (uKeyM * vec4(p + n * 0.0016, 1.0)).xyz; float s = 0.0, a = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2832;
-  for (int i = 0; i < 12; i++) { float r = sqrt((float(i) + 0.5) / 12.0), t = a + float(i) * 2.39996; s += texture(tKey, vec3(q.xy + vec2(cos(t), sin(t)) * r * 0.0125, q.z - 0.0016)); }
-  return s / 12.0;
+  vec3 q = (uKeyM * vec4(p + n * 0.0010, 1.0)).xyz, m = (uKeyV * vec4(n, 0.0)).xyz; vec2 tilt = m.xy / max(m.z, 0.12) * (0.38 / 1.2); float s = 0.0, a = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 1.6;
+  for (int i = 0; i < 18; i++) { float r = sqrt((float(i) + 0.5) / 18.0), t = a + float(i) * 2.39996; vec2 o = vec2(cos(t), sin(t)) * r * 0.0125; s += texture(tKey, vec3(q.xy + o, q.z + min(0.0, dot(tilt, o)) - 0.0009)); }
+  return s / 18.0;
 }
 void main() {
   // (the soft part round the face reaches a little over the lenses in the model: here it leaves them free)
   vec2 off = vec2(abs(vL.x) - EX, vL.y - EY); if (vL.z < LZ + 0.112 * off.y + 0.004 && vL.z > 0.0 && dot(off, off) < 0.0272 * 0.0272) discard;
-  vec3 v = normalize(cameraPosition - vP), n = normalize(vN); float side = dot(n, v) < 0.0 ? -1.0 : 1.0;
+  vec3 v = normalize(cameraPosition - vP), n = normalize(vN); float side = gl_FrontFacing ? 1.0 : -1.0;
   // the fine relief of its picture (three's way: from how the place and the picture change over the screen)
   vec3 q0 = dFdx(vP), q1 = dFdy(vP), q1p = cross(q1, n), q0p = cross(n, q0); vec2 s0 = dFdx(vUv2), s1 = dFdy(vUv2);
   vec3 T = q1p * s0.x + q0p * s1.x, B = q1p * s0.y + q0p * s1.y; float det = max(dot(T, T), dot(B, B)), k0 = det == 0.0 ? 0.0 : inversesqrt(det);
@@ -99,7 +100,7 @@ void main() {
   float inside = smoothstep(0.040, 0.036, length(off)) * step(0.0, vL.z) * step(vL.z, 0.09); base *= 1.0 - 0.96 * inside * smoothstep(0.1, 0.2, base.g);
   float open_ = mix(0.35, 1.0, orm.r), metal = orm.b * (1.0 - strap); vec3 r = reflect(-v, n);
   float h = vP.y - uTable, near = 1.0 - 0.72 * exp(-max(0.0, h) / 0.022) * (0.5 - 0.5 * n.y);
-  float key = reaches(vP, n);
+  float key = reaches(vP, normalize(vN) * side) * mix(0.2, 1.0, smoothstep(0.25, 0.60, orm.r));   // (no lamp shines into a groove)
   vec3 matt = lE[0] * falls(0, vP, n) * key + (lE[1] * falls(1, vP, n) + lE[2] * falls(2, vP, n)) * mix(0.55, 1.0, open_) * near;
   matt += (around(n) * 1.6 + vec3(0.020, 0.012, 0.007) * uRoomLit * max(0.0, 0.5 - 0.5 * n.y)) * open_ * near + eyes(vP, n);
   float F = pow(1.0 - max(0.0, dot(n, v)), 5.0); vec3 f0 = mix(vec3(0.04), base, metal), f = f0 + (vec3(1.0) - f0) * F * (1.0 - 0.72 * rough);
@@ -226,7 +227,7 @@ function grains(N = 256) {
 export async function buildRest({ xr, renderer, pause, coarse, studio, through }) {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(34, 1, 0.004, 12), head = new THREE.Group(); scene.add(head); head.matrixAutoUpdate = false;
   const U = { ...studio.U, uEyeA: { value: V(0, 0, 0) }, uEyeB: { value: V(0, 0, 0) }, uEyeN: { value: V(0, 0, -1) }, uGlow: { value: V(0, 0, 0) }, uWarm: { value: V(0.55, 0.05, -0.83).normalize() }, uRoomLit: { value: 1 },
-    uTable: { value: TABLE }, uNear: { value: 0 }, uKeyM: { value: new THREE.Matrix4() } };
+    uTable: { value: TABLE }, uNear: { value: 0 }, uKeyM: { value: new THREE.Matrix4() }, uKeyV: { value: new THREE.Matrix4() } };
 
   /* ---- the headset: chapter 06's own model, in this light ---- */
   let model = null; xr.q3.traverse((o) => { if (o.isMesh) model = o; });
@@ -324,6 +325,7 @@ export async function buildRest({ xr, renderer, pause, coarse, studio, through }
   const LAMP = [V(0.62, 0.36, -0.62), V(0, -0.05, 0)], WARM = [1, 0.78, 0.54];
   const keyCam = new THREE.OrthographicCamera(-0.19, 0.19, 0.19, -0.19, 0.5, 1.7); keyCam.position.copy(LAMP[0]); keyCam.lookAt(LAMP[1]); keyCam.updateMatrixWorld();
   U.uKeyM.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(keyCam.projectionMatrix).multiply(keyCam.matrixWorldInverse);
+  U.uKeyV.value.copy(keyCam.matrixWorldInverse);
   const keyScene = new THREE.Scene(), keyMesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide })); keyMesh.matrixAutoUpdate = false; keyMesh.frustumCulled = false; keyScene.add(keyMesh);
   function light(u, glow) {
     const up = lerp(0.55, 1, ramp(u, 0.12, 0.55));
