@@ -512,9 +512,10 @@
       const note = (self) => { state.progress = self.progress; };
       ScrollTrigger.create({ trigger: section, start: 'top top', end: () => `bottom ${section.querySelector('.story-stage').clientHeight * (1 + tail())}px`, invalidateOnRefresh: true, onUpdate: note, onRefresh: note });
       // Draw only while the chapter is on screen. (`changed` tells js/now/boot.js.) If the next chapter
-      // keeps this stage for its own first move (--exit), that is until the page ends.
+      // keeps this stage for its own first move (--exit), that is to the page's end and a little beyond it:
+      // at its last pixel a trigger that ends there is already over.
       ScrollTrigger.create({
-        trigger: section, start: 'top bottom', end: () => (tail() ? 'max' : 'bottom top'), invalidateOnRefresh: true,
+        trigger: section, start: 'top bottom', end: () => (tail() ? ScrollTrigger.maxScroll(window) + 99 : 'bottom top'), invalidateOnRefresh: true,
         onToggle: (self) => { state.visible = self.isActive; state.changed?.(); },
       });
       // Within a few screens: finish preparing it without waiting for pauses, and hold its full-size

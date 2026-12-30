@@ -338,6 +338,7 @@ export async function buildRest({ xr, renderer, pause, coarse, studio, through }
 
   /* ---- the camera's way ----
      [u, what it looks at, how far round it stands and how high, how far away, how far aside it is put] */
+  const LAST = [0.50, 0.215, -0.058], eye = V(0, 0, 0), from = new THREE.Matrix4();   // (how far round and how high it stands at the end, and what it looks at)
   let shape = '', way = null, d0 = 0.03, room = [0.5, 1, 0, 1];
   // (where the words leave room for the headset: js/now/boot.js)
   function place(r) { room = r; shape = ''; }
@@ -346,7 +347,15 @@ export async function buildRest({ xr, renderer, pause, coarse, studio, through }
     const halfV = Math.tan(THREE.MathUtils.degToRad(fov) / 2), halfH = halfV * aspect, tall = aspect < 1, [l, r, t, b] = room;
     // (at the start the lens reaches past every corner of the picture)
     d0 = 0.0166 / Math.hypot(halfV, halfH);
-    const end = Math.max(0.121 / (halfH * (r - l) * (tall ? 0.96 : 0.74)), 0.083 / (halfV * (tall ? (b - t) * 0.92 : 0.42))), x = -EYE[0], y = EYE[1];
+    // (put down, the headset is as large as that room lets it be: its own outline is measured for that)
+    const x = -EYE[0], y = EYE[1], [az, el, ly] = LAST, wide = (r - l) * (tall ? 0.96 : 0.74), high = tall ? (b - t) * 0.9 : 0.44; let end = 0.8, cx = 0, cy = 0;
+    pose_(1); turn.multiplyMatrices(pose, own);
+    for (let k = 0; k < 4; k++) {
+      let x0 = 9, x1 = -9, y0 = 9, y1 = -9;
+      eye.set(Math.sin(az) * Math.cos(el) * end, ly + Math.sin(el) * end, Math.cos(az) * Math.cos(el) * end); from.lookAt(eye, look.set(0, ly, 0), camera.up).setPosition(eye).invert().multiply(turn);
+      for (let i = 0; i < LP.length; i += 3) { p.set(LP[i], LP[i + 1], LP[i + 2]).applyMatrix4(from); const u = -p.x / p.z, v = -p.y / p.z; if (u < x0) x0 = u; if (u > x1) x1 = u; if (v < y0) y0 = v; if (v > y1) y1 = v; }
+      end *= Math.max((x1 - x0) / (2 * halfH * wide), (y1 - y0) / (2 * halfV * high)); cx = (x0 + x1) / 2 / halfH; cy = (y0 + y1) / 2 / halfV;
+    }
     const back = Math.max(0.36, 0.118 / halfH);
     const K = [
       [0, x, y, LZ, Math.PI, 0, d0, 0],
@@ -357,11 +366,11 @@ export async function buildRest({ xr, renderer, pause, coarse, studio, through }
       [0.35, 0, -0.040, LZ - 0.04, Math.PI - 0.10, 0.03, back, 0],
       [0.46, 0.004, -0.030, 0.0, Math.PI - 0.95, 0.10, lerp(back, end, 0.55), 0.1],
       [0.58, 0.004, -0.038, 0.0, 1.22, 0.17, lerp(back, end, 0.88), 0.55],
-      [0.72, 0, -0.058, 0.0, 0.55, 0.215, end, 1],
-      [1, 0, -0.058, 0.0, 0.50, 0.215, end * 0.985, 1],
+      [0.72, 0, ly, 0.0, az, el, end, 1],
+      [1, 0, ly, 0.0, az, el, end, 1],
     ];
     const xs = K.map((k) => k[0]); way = [1, 2, 3, 4, 5, 6, 7].map((n) => through(xs, K.map((k) => (n === 6 ? Math.log(k[n]) : k[n]))));
-    way.put = [l + r - 1 + 0.0136 / (halfH * end), (tall ? 1 - t - b : -0.07) + 0.0119 / (halfV * end)];
+    way.put = [l + r - 1 - cx, (tall ? 1 - t - b : -0.09) - cy];
   }
 
   // how much of what is kept chapter 06's whole picture is
