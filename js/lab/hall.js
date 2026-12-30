@@ -8,8 +8,8 @@ import { clamp01, lerp, seg, smooth, track, hash } from './timeline.js';
  * (`portal`), so the picture on the monitor is this very place, and there is nothing to change over
  * to on the way in. First NeuroMaze's own room, with its ring of eight shards (the game's picture,
  * assets/works/neuromaze-room.webp, with the shards taken out of it and made as real shapes); in
- * the ring's middle, far away, three lights: the hall, where the three games stand lit on a
- * polished black floor.
+ * the ring's middle, far away, the hall: the three games stand lit before a wall of lacquered ribs,
+ * on a polished floor.
  *
  *   fly    0 at the desk, 1 where the hall is looked at
  *   side   the camera's way along the games on an upright phone, 0 to 2 (elsewhere all are in view)
@@ -20,8 +20,8 @@ import { clamp01, lerp, seg, smooth, track, hash } from './timeline.js';
  *
  * Two parts move past the camera: the game's room, fixed to the glass (its measures are the lab's),
  * and the hall, whose place is worked out from the page: its panels lie exactly on the three cards
- * (`layout`). The hall comes nearer more slowly than the room goes by, so three small lights and a
- * walk of a few steps can be the same three things.
+ * (`layout`). The hall comes nearer more slowly than the room goes by, so what is small in
+ * the ring and what stands before us a few steps later can be the same three things.
  *
  * All colours here are what the screen shows: the shaders do their own tone. They write 0 into the
  * picture's alpha, by which the lab's last pass (post.js) knows to leave them alone. */
@@ -30,7 +30,6 @@ const GLASS = { w: 1.0, h: 0.6 };              // the monitor's picture
 const PANEL = { w: 0.5, h: 0.625, d: 0.03 };   // a game: 4 to 5
 const RING = { z: -1.2, r: 0.32, back: -1.3 };   // (`back`: how deep its picture lies)
 const BASE = 0.006;                            // the panels stand this much off the floor
-const LINE = 0xfff3dc;                         // the line of light between the chapters
 
 // The ring's shards, in pixels of the game's own picture (its middle: 960, 540; its radius: 370).
 const SHARDS = [

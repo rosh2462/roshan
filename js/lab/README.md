@@ -59,7 +59,13 @@ by the page: change one and change `LAST` in `hall.js` too).
 - The panels stand where the cards of chapter 04 are laid out (`css/works.css`).
 - The hall is lit by the panels, by a lamp at the foot of each rib of the wall (they
   come on from the middle outward, `uFoot`) and, near the end, by the row's own line of
-  light. The floor mirrors all of it by calculation, without a second drawing.
+  light. The ribs are lacquered: each shows every lamp as a thin bright line. One tall
+  lamp goes along before the games (`uLamp`) and is seen only as it passes over their
+  glass. The floor mirrors all of it by calculation, without a second drawing.
+- On the way in the game on the monitor is the lab's only light. `components/desk-glow.js`
+  is what that does to the desk: its red light, the shadows of what stands there and the
+  monitor's picture in the varnish. Move something on the desk in `workstation.js` and
+  its place in `desk.things` there has to follow.
 - The pictures are in `assets/works/`. WebGL cannot read image files when the site
   is opened from disk, so there `hall-pictures.js` (the same pictures as text) is
   used instead: run `python3 js/lab/build-hall-pictures.py` after changing one.
@@ -118,7 +124,7 @@ same number, in `js/scene-idle.js`, so browsers fetch the new file.
 | `screens.js`, `logos.js` | everything painted onto a canvas: Blender/Unity/code screens, whiteboard, clock, locker fronts… |
 | `preview.js` | the NeuroMaze preview on the selected monitor (painted layers + a small shader) |
 | `hall.js` | the red room, the ring and the hall of chapter 04 behind the monitor's glass |
-| `components/` | `floor`, `walls`, `desks`, `storage`, `island` (back table), `workstation` (the hero desk), `props`, `interaction` (ray, outline, label), `grid`, `atmosphere` |
+| `components/` | `floor`, `walls`, `desks`, `storage`, `island` (back table), `workstation` (the hero desk), `desk-glow` (that desk by the light of the monitor), `props`, `interaction` (ray, outline, label), `grid`, `atmosphere` |
 | `camera-rig.js`, `lighting.js` | the camera path and lens; the two lightings (viewport → Unity) |
 | `post.js` | light bloom, the colour grade with the output tone mapping folded in, FXAA — built to be cheap on integrated GPUs |
 | `lab.js` | renderer, run loop (draws only while on screen), quality tiers, shader preparation |
