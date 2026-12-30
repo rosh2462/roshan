@@ -199,7 +199,9 @@ void main() {
   // (the light on the headset's face is for the headset: on the wood it would lie like fog)
   vec2 soft = vec2(0.24); vec3 seen = lamp(0, vP, r, soft) + lamp(1, vP, r, soft) * 0.16 + lamp(2, vP, r, soft) + room(r) + around(r);
   // (how high what is mirrored here stands over the table says how soft it is)
-  vec4 q = uMirrorM * vec4(vP, 1.0); vec2 u = q.xy / q.w * 0.5 + 0.5, high = textureLod(tHigh, u, 2.0).rg + textureLod(tHigh, u, 4.0).rg * 0.02 + vec2(0.0003, 0.001);
+  vec4 q = uMirrorM * vec4(vP, 1.0); vec2 u = q.xy / q.w * 0.5 + 0.5, high = textureLod(tHigh, u, 2.0).rg + vec2(0.0003, 0.001);
+  // (and less and less exactly from farther round, each four times, or their few points would show as squares)
+  for (int i = 0; i < 4; i++) { vec2 o = vec2(i % 2, i / 2) - 0.5; high += textureLod(tHigh, u + o * 0.0625, 3.0).rg * 0.045 + textureLod(tHigh, u + o * 0.125, 4.0).rg * 0.008; }
   float t = min(0.3, high.x / high.y / max(0.12, r.y));
   q = uMirrorM * vec4(vP + vec3(m.x, 0.0, m.z) * t, 1.0); u = q.xy / q.w * 0.5 + 0.5;
   vec2 wide = (0.004 + t * 0.10) / far * uMirrorS; vec4 img = vec4(0.0); float lod = clamp(log2(1.0 + wide.x * 0.42 / uMirrorPx.x), 0.0, 6.0);
