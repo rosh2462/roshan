@@ -97,7 +97,7 @@ void main() {
   if (strap > 0.5) { orm.r = texture2D(tOrm, vUv2, 4.0).r; rough = 0.62; nm = texture2D(tNor, vUv2, 3.0).xyz * 2.0 - 1.0; nm.xy *= 0.3; }
   n = normalize(T * nm.x * k0 + B * nm.y * k0 + n * nm.z) * side;
   // (and what shows between that and a lens is black, as all of it is in there)
-  float inside = smoothstep(0.040, 0.036, length(off)) * step(0.0, vL.z) * step(vL.z, 0.09); base *= 1.0 - 0.96 * inside * smoothstep(0.1, 0.2, base.g);
+  float behind = smoothstep(0.1, 0.4, dot(v, uEyeN)) * step(0.0, vL.z), inside = smoothstep(0.046, 0.040, length(off)) * behind; base *= 1.0 - 0.96 * inside * smoothstep(0.1, 0.2, base.g);
   float open_ = mix(0.35, 1.0, orm.r), metal = orm.b * (1.0 - strap); vec3 r = reflect(-v, n);
   float h = vP.y - uTable, near = 1.0 - 0.72 * exp(-max(0.0, h) / 0.022) * (0.5 - 0.5 * n.y);
   float key = reaches(vP, normalize(vN) * side) * mix(0.2, 1.0, smoothstep(0.25, 0.60, orm.r));   // (no lamp shines into a groove)
@@ -108,17 +108,17 @@ void main() {
   vec3 seen = lamp(0, vP, r, wide) * key + lamp(1, vP, r, wide) + lamp(2, vP, r, wide) * open_ + around(r) * open_;
   if (r.y < 0.0) seen = mix(seen, vec3(0.030, 0.018, 0.010) * lE[0] * 0.10, smoothstep(0.0, -0.3, r.y));
   vec3 c = base * (1.0 - metal) * matt + seen * f;
-  gl_FragColor = vec4(c, 1.0);
+  gl_FragColor = vec4(c * (1.0 - 0.85 * behind * smoothstep(0.0325, 0.0300, length(off))), 1.0);
 }`;
-const RING_VERT = 'attribute float aKind; varying vec3 vP, vN; varying float vK; void main() { vK = aKind; vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }';
+const RING_VERT = 'attribute float aKind; attribute vec2 aOff; varying vec3 vP, vN; varying vec2 vO; varying float vK; void main() { vK = aKind; vO = aOff; vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }';
 const RING = /* glsl */ `
 ${COMMON}
-uniform float uNear; varying vec3 vP, vN; varying float vK;
+uniform sampler2D tPicture; uniform float uNear; varying vec3 vP, vN; varying vec2 vO; varying float vK;
 void main() {
   vec3 v = normalize(cameraPosition - vP), n = normalize(vN); if (dot(n, v) < 0.0) n = -n; vec3 r = reflect(-v, n);
   float F = 0.05 + 0.95 * pow(1.0 - max(0.0, dot(n, v)), 5.0);
   vec3 c = (lamp(0, vP, r, vec2(0.16)) + lamp(1, vP, r, vec2(0.16)) + lamp(2, vP, r, vec2(0.16)) + room(r) * 0.4) * (0.04 + 0.5 * F) + (lE[0] * falls(0, vP, n) + lE[1] * falls(1, vP, n)) * 0.007;
-  c += uGlow * vK * 0.045;   // (its inner side stands in the light of the picture)
+  c += (textureLod(tPicture, vec2(-vO.x, vO.y) * KEEP_ + 0.5, 4.6).rgb * 0.55 + 0.004) * vK * vK;   // (its inner side stands in the light of the picture)
   gl_FragColor = vec4(c * uNear, 1.0);
 }`;
 const GLASS_VERT = 'attribute vec3 aAt; attribute float aSide; varying vec3 vP, vL, vN, vAt; varying float vSide; void main() { vL = position; vAt = aAt; vSide = aSide; vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }';
@@ -141,7 +141,7 @@ void main() {
   }
   // the coats on it mirror the lights violet and green
   float F = 0.03 + 0.97 * pow(1.0 - max(0.0, dot(n, v)), 5.0); vec3 r = reflect(-v, n), m = reflect(-v, normalize(n * vec3(-0.6, -0.6, 1.0)));
-  c += (mirrored(vP, r, vec2(0.03)) * vec3(0.92, 0.82, 1.05) * F * 0.5 + mirrored(vP, m, vec2(0.10)) * vec3(0.006, 0.014, 0.011)) * uNear;
+  c += (mirrored(vP, r, vec2(0.03)) * vec3(0.92, 0.82, 1.05) * F * 0.36 + mirrored(vP, m, vec2(0.10)) * vec3(0.006, 0.014, 0.011)) * uNear;
   c += vec3(0.006, 0.0055, 0.008) * uNear * (1.0 - aside);
   gl_FragColor = vec4(c, a);
 }`;
@@ -246,13 +246,13 @@ export async function buildRest({ xr, renderer, pause, coarse, studio, through }
   {
     // (from the soft part round it, in to its lip and down to the glass: [how much of the opening, how far towards the eye, which way it faces])
     const rows = [[1.125, 0.0052, -0.8, 0.6], [0.985, 0.0004, -0.8, 0.6], ...round(0.950, 0.0004, 0.015, 0, Q, 4).map(([r, y, a, b]) => [r, 0.0004 + (y - 0.0004) * 0.05, a, b]), ...round(0.905, 0.0004, 0.015, Q, Math.PI, 4).map(([r, y, a, b]) => [r, 0.0004 + (y - 0.0004) * 0.05, a, b]), [0.890, 0.0004, -0.55, 0.83], [0.800, -0.0018, -0.55, 0.83]];
-    const P = [], Nn = [], K = [], I = [];
+    const P = [], Nn = [], K = [], O = [], I = [];
     for (const side of [-1, 1]) {
       const from = P.length / 3;
-      rows.forEach(([k, h, nr, nh], j) => { for (let i = 0; i <= N; i++) { const a = (i / N) * TAU, r = outline(a, side) * k, x = Math.cos(a) * r, y = Math.sin(a) * r; P.push(side * EYE[0] + x, EYE[1] + y, LZ + 0.0004 - h + TILT * y); Nn.push(Math.cos(a) * nr, Math.sin(a) * nr, -nh); K.push(j > rows.length - 3 ? 1 : 0); } });
+      rows.forEach(([k, h, nr, nh], j) => { for (let i = 0; i <= N; i++) { const a = (i / N) * TAU, r = outline(a, side) * k, x = Math.cos(a) * r, y = Math.sin(a) * r; P.push(side * EYE[0] + x, EYE[1] + y, LZ + 0.0004 - h + TILT * y); Nn.push(Math.cos(a) * nr, Math.sin(a) * nr, -nh); K.push(j > rows.length - 2 ? 1 : j > rows.length - 3 ? 0.3 : 0); O.push(x, y); } });
       for (let j = 0; j < rows.length - 1; j++) for (let i = 0; i < N; i++) { const a = from + j * (N + 1) + i, b = a + N + 1; I.push(a, b, a + 1, a + 1, b, b + 1); }
     }
-    rings.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); rings.setAttribute('normal', new THREE.Float32BufferAttribute(Nn, 3)); rings.setAttribute('aKind', new THREE.Float32BufferAttribute(K, 1)); rings.setIndex(I);
+    rings.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); rings.setAttribute('normal', new THREE.Float32BufferAttribute(Nn, 3)); rings.setAttribute('aKind', new THREE.Float32BufferAttribute(K, 1)); rings.setAttribute('aOff', new THREE.Float32BufferAttribute(O, 2)); rings.setIndex(I);
   }
   {
     const P = [], Nn = [], A = [], S = [], I = [], M = 10;
@@ -268,7 +268,7 @@ export async function buildRest({ xr, renderer, pause, coarse, studio, through }
   }
   const picture = new THREE.WebGLRenderTarget(coarse ? 704 : 896, coarse ? 704 : 896, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
   picture.texture.anisotropy = 4;
-  const ringMesh = hold(new THREE.Mesh(rings, new THREE.ShaderMaterial({ uniforms: U, vertexShader: RING_VERT, fragmentShader: RING, side: THREE.DoubleSide })), one);
+  const ringMesh = hold(new THREE.Mesh(rings, new THREE.ShaderMaterial({ uniforms: { ...U, tPicture: { value: picture.texture } }, defines: { KEEP_: (0.42 / KEEP).toFixed(3) }, vertexShader: RING_VERT, fragmentShader: RING, side: THREE.DoubleSide })), one);
   const glassU = { ...U, tPicture: { value: picture.texture }, uCam: { value: V(0, 0, 0) }, uLive: { value: 0 }, uSoft: { value: 0.2 }, uBend: { value: 0 } };
   const lens = hold(new THREE.Mesh(glass, new THREE.ShaderMaterial({ uniforms: glassU, vertexShader: GLASS_VERT, fragmentShader: GLASS, side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor })), one);
   // (while the picture in the first lens is the live one, nothing that is behind that lens may be drawn over it)
