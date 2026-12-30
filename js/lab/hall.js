@@ -315,7 +315,7 @@ const GAME = {
           float seam = 1.0 - smoothstep(0.0018 - w * 0.5, 0.0018 + w * 0.5, side);
           float ends = smoothstep(0.0, 0.015, vAt.y) * smoothstep(0.0, 0.015, 1.0 - vAt.y);
           vec3 warm = vec3(1.0, 0.895, 0.716);
-          c += warm * uEdge * (seam * 2.2 * ends + 0.16 * exp(-side / 0.0045)) * mix(0.55, 1.0, lit);
+          c += uEdge * (warm * seam * 2.2 * ends + vec3(1.0, 0.70, 0.40) * 0.13 * exp(-side / 0.0032)) * mix(0.55, 1.0, lit);
         }
       }
       gl_FragColor = shown(c + veil(pf));
@@ -345,7 +345,6 @@ const ROOM = {
       c = c * (1.0 - 0.9 * smoothstep(1.5, 4.0, r)) + vec3(0.013, 0.0004, 0.0026) * (0.4 + 1.2 * texture2D(uNoise, p * 1.3).r);
       gl_FragColor = vec4(film(c * 1.35) * cover, cover);
       gl_FragColor = linearToOutputTexel(gl_FragColor);
-      gl_FragColor.rgb *= 1.0;
     }`,
 };
 
