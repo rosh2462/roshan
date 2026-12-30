@@ -15,6 +15,7 @@ import { clamp01, lerp, seg, smooth, track, hash } from './timeline.js';
  *   side   the camera's way along the games on an upright phone, 0 to 2 (elsewhere all are in view)
  *   lit    how much of the light is on each game
  *   drift  0 to 1: a last small step closer while the light goes from game to game
+ *   round  0 to 1: where on its way along the games that light is
  *   fold   0 to 1: round the end of the row, until the three are one line of light
  *
  * Two parts move past the camera: the game's room, fixed to the glass (its measures are the lab's),
@@ -145,16 +146,16 @@ const WALL = {
       // are lacquered, each of them mirrors it in one thin upright line, which wanders with the eye)
       vec3 c = vec3(0.0), eye = uEye - uShift - vP;
       vec2 to = normalize(eye.xz);
-      float shine = 0.0;
+      float high = mix(0.3, 1.0, exp(-max(vP.y - 0.72, 0.0) * 2.6));   // (calmer above, where the title stands)
       for (int i = 0; i < 3; i++) {
         vec3 v = vec3(uX[i], MID, -0.02) - vP;
         float facing = 0.30 + 0.70 * max(dot(nn, normalize(v)), 0.0);
         float line = pow(max(dot(nn.xz, normalize(normalize(v.xz) + to)), 0.0), 220.0);
-        c += uCol[i] * halo(vP.xy, uX[i]) * (facing + 2.6 * mix(0.09, line, clear)) * step(vP.z, 0.0);
+        c += uCol[i] * halo(vP.xy, uX[i]) * (facing + 2.6 * high * mix(0.09, line, clear)) * step(vP.z, 0.0);
       }
       c += front(vP, nn) * step(0.0, vP.z) * 2.0;
       vec3 foot = footlight(vAlong, vP.y);
-      c += foot * (0.5 + 0.4 * max(dot(nn, n), 0.0) + 1.7 * mix(0.09, pow(max(dot(nn.xz, normalize(n.xz + to)), 0.0), 220.0), clear));
+      c += foot * (0.5 + 0.4 * max(dot(nn, n), 0.0) + 1.7 * high * mix(0.09, pow(max(dot(nn.xz, normalize(n.xz + to)), 0.0), 220.0), clear));
       // the lamp above washes down it
       c += uWarm * (0.25 + 0.75 * max(dot(nn, normalize(vec3(0.35, 0.55, 0.75))), 0.0)) * 0.045 * exp(-pow((vP.y - 1.75) * 1.0, 2.0)) * exp(-pow(vP.x - uHome.x, 2.0) * 0.45 * uHome.y);
       c += uRed * (0.25 + 0.75 * max(nn.z, 0.0)) * (0.012 + 0.05 * exp(-pow(vP.x - uHome.x, 2.0) * 0.35 * uHome.y - vP.y * vP.y * 0.5));
@@ -277,7 +278,15 @@ const GAME = {
     uniform vec3 uLit;
     uniform float uEdge;
     uniform float uWords;
+    uniform float uLamp;   // a tall lamp goes along the row before the games: here it is now
     varying vec3 vP; varying vec3 vN; varying vec3 vAt; varying float vGame;
+    // how much of it is seen in a mirror at this point
+    float lamp(vec3 r) {
+      if (r.z < 0.05) return 0.0;
+      vec2 q = vP.xy + r.xy * (2.0 / r.z);
+      float x = abs(q.x - uLamp - (q.y - MID) * 0.22);
+      return (1.0 - smoothstep(0.06, 0.17, x)) + 0.35 * exp(-x * x * 7.0);
+    }
     void main() {
       vec3 pf = vP + uShift;
       portal(pf);
@@ -294,13 +303,13 @@ const GAME = {
         // its glass: a little of the hall in it, more from the side
         vec3 r = reflect(view, n);
         float edge = pow(1.0 - max(dot(n, -view), 0.0), 5.0);
-        c += uWarm * (0.012 + 0.5 * edge) * smoothstep(0.35, 0.8, r.y + 0.35 * r.x + 0.25) + vec3(0.9, 0.95, 1.0) * edge * 0.02;
+        c += uWarm * (0.012 + 0.5 * edge) * smoothstep(0.35, 0.8, r.y + 0.35 * r.x + 0.25) + vec3(0.9, 0.95, 1.0) * edge * 0.02 + vec3(1.0, 0.88, 0.76) * 0.048 * lamp(r);
         c = c * 1.18;
       } else {
         // dark metal: it shows the wall, the lamp above and its neighbours
         vec3 r = reflect(view, n);
         float edge = 0.30 + 0.70 * pow(1.0 - max(dot(n, -view), 0.0), 5.0);
-        c = uWarm * (0.55 * exp(-pow((r.y - 0.55) * 2.6, 2.0)) + 0.030) * edge + uCol[g] * 0.035 * edge + uRed * 0.04 * edge + vec3(0.0015);
+        c = uWarm * (0.55 * exp(-pow((r.y - 0.55) * 2.6, 2.0)) + 0.030) * edge + uCol[g] * 0.035 * edge + uRed * 0.04 * edge + vec3(1.0, 0.90, 0.80) * 0.30 * lamp(r) + vec3(0.0015);
         if (vAt.z > 1.5) {
           float side = abs(vAt.x - 0.5) * ${PANEL.d.toFixed(3)}, w = fwidth(side);
           float seam = 1.0 - smoothstep(0.0018 - w * 0.5, 0.0018 + w * 0.5, side);
@@ -340,35 +349,53 @@ const ROOM = {
     }`,
 };
 
-/* The eight shards: slabs of lit glass. */
+/* The eight shards: cut glass with the light inside it. */
 const SHARD = {
   vertex: /* glsl */ `
-    attribute vec3 aEdge; attribute float aFace;
+    attribute vec3 aEdge; attribute float aFace;   // (aEdge: how far from each of its three edges, or how far up the cut; aFace: 0 side, 1 cut edge, 2 front)
     varying vec3 vP; varying vec3 vN; varying vec3 vEdge; varying float vFace;
     void main() { vP = position; vN = normal; vEdge = aEdge; vFace = aFace; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragment: /* glsl */ `
     uniform sampler2D uNoise;
     varying vec3 vP; varying vec3 vN; varying vec3 vEdge; varying float vFace;
+    // what the glass mirrors: the red room, and in it the other shards as bright bars
+    vec3 around(vec3 r) {
+      float a = atan(r.y, r.x) * ${(8 / (2 * Math.PI)).toFixed(4)}, bar = abs(fract(a + 0.18) - 0.5);
+      float low = smoothstep(0.98, 0.25, abs(r.z));
+      return vec3(0.16, 0.002, 0.022) + vec3(1.0, 0.40, 0.66) * smoothstep(0.30, 0.12, bar) * low;
+    }
     void main() {
       glass(vP);
-      vec3 view = normalize(vP - uEye), n = normalize(vN);
-      float grain = texture2D(uNoise, vP.xy * 21.0 + vP.z * 5.0).a;
+      vec3 view = normalize(vP - uEye), n = normalize(vN), r = reflect(view, n);
+      float cosine = abs(dot(n, view)), fresnel = 0.05 + 0.95 * pow(1.0 - cosine, 5.0);
+      float deep = clamp((${(RING.z + 0.062).toFixed(3)} - vP.z) / 0.15, 0.0, 1.0);
+      vec2 out2 = normalize(vP.xy), side = vec2(-out2.y, out2.x);
+      // fine threads in the glass, along the ring
+      float thread = texture2D(uNoise, vec2(dot(vP.xy, side) * 1.1 + 0.3, length(vP.xy) * 23.0)).r;
       vec3 c;
-      float cloud = texture2D(uNoise, vP.xy * 1.9 + 0.2).r;
-      if (vFace > 0.5) {
-        // milky glass, lit from inside: almost white in its middle, pink where it gets thin
-        float rim = min(vEdge.x, min(vEdge.y, vEdge.z)), body = smoothstep(0.0, 0.026, rim);
-        c = mix(vec3(0.95, 0.09, 0.42), vec3(1.0, 0.62, 0.86), body * (0.55 + 0.7 * cloud)) * (0.86 + 0.28 * grain);
-        c += vec3(1.0, 0.72, 0.9) * 0.5 * (1.0 - smoothstep(0.0003, 0.0018, rim)) * (0.35 + 0.65 * cloud);
+      if (vFace > 1.5) {
+        // looked into from the front: the light sits in the middle of the slab, behind clear glass,
+        // and moves in it as the eye does
+        vec3 into = refract(view, n, 0.66);
+        vec2 q = vP.xy + into.xy / max(-into.z, 0.3) * 0.05;
+        float rim = min(vEdge.x, min(vEdge.y, vEdge.z)) - dot(q - vP.xy, out2) * 0.35;
+        float core = smoothstep(-0.002, 0.007, rim), hot = smoothstep(0.003, 0.015, rim);
+        c = mix(vec3(0.42, 0.004, 0.09), vec3(1.0, 0.13, 0.44), core) + vec3(0.40, 0.62, 0.55) * hot * (0.35 + 0.95 * thread);
+        c *= 0.78 + 0.45 * thread;
+      } else if (vFace > 0.5) {
+        // the cut round it: a bright edge where it meets the side, and each of them catches something else
+        float t = vEdge.x, toward = max(dot(n.xy, -out2), 0.0);
+        c = mix(vec3(0.95, 0.10, 0.36), vec3(0.50, 0.012, 0.12), smoothstep(0.0, 0.8, t)) * (0.7 + 0.6 * thread);
+        c += vec3(0.9, 0.42, 0.66) * toward * (0.35 + 0.65 * exp(-t * 5.0)) * (0.35 + 1.1 * thread);
+        c += vec3(0.6, 0.5, 0.55) * smoothstep(0.82, 1.0, t);
       } else {
-        // clear at its sides: the light runs out in it, and polished as they are they mirror the room
-        float deep = clamp((${(RING.z + 0.05).toFixed(2)} - vP.z) / 0.14, 0.0, 1.0);
-        vec3 r = reflect(view, n), q = vP + r * ((${RING.back.toFixed(2)} - vP.z) / min(r.z, -0.1));
-        float edge = 0.10 + 0.90 * pow(1.0 - abs(dot(n, view)), 5.0);
-        c = mix(vec3(0.085, 0.0, 0.012), vec3(1.0, 0.10, 0.36), exp(-deep * 3.4)) * (0.55 + 0.9 * texture2D(uNoise, vec2(dot(vP.xy, vec2(-n.y, n.x)) * 2.6, vP.z * 0.7)).r);
-        c += (texture2D(uRoom, roomUv(q.xy), 2.5).rgb * 0.8 + vec3(0.20, 0.07, 0.13) * smoothstep(0.34, 0.12, length(q.xy))) * edge;
-        c += vec3(1.0, 0.62, 0.85) * 0.75 * exp(-deep * 30.0);
+        // its sides: deep red, clearer toward the back, with the light from within along the front
+        vec3 into = refract(view, n, 0.66), q = vP + into * ((${RING.back.toFixed(2)} - vP.z) / min(into.z, -0.12));
+        c = texture2D(uRoom, roomUv(q.xy * 0.9), 1.5).rgb * vec3(0.9, 0.35, 0.45) * (0.35 + 0.65 * deep);
+        c += vec3(1.0, 0.045, 0.24) * exp(-deep * 5.0) * (0.55 + 0.7 * thread) + vec3(1.0, 0.45, 0.72) * exp(-deep * 26.0);
+        c += vec3(0.75, 0.03, 0.18) * smoothstep(0.90, 1.0, deep);   // (and again where it leaves at the back)
       }
+      c = mix(c, around(r), min(fresnel * (vFace > 1.5 ? 1.0 : 1.5), 1.0));
       gl_FragColor = vec4(c, 0.0);
       ${OUT}
     }`,
@@ -535,20 +562,24 @@ function gamesGeometry() {
 
 function shardGeometry() {
   const pos = [], nor = [], edge = [], face = [];
-  const k = RING.r / 370, front = RING.z + 0.05, back = RING.z - 0.09;
+  const k = RING.r / 370, front = RING.z + 0.062, brim = RING.z + 0.05, back = RING.z - 0.09, cut = 0.005;
   const put = (p, n, e, f) => { pos.push(...p); nor.push(...n); edge.push(...e); face.push(f); };
+  const len = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
   for (const shard of SHARDS) {
     let P = shard.map(([x, y]) => [(x - 960) * k, (540 - y) * k]);
     if ((P[1][0] - P[0][0]) * (P[2][1] - P[0][1]) - (P[1][1] - P[0][1]) * (P[2][0] - P[0][0]) < 0) P = [P[0], P[2], P[1]];
-    const len = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
     const area = Math.abs((P[1][0] - P[0][0]) * (P[2][1] - P[0][1]) - (P[1][1] - P[0][1]) * (P[2][0] - P[0][0]));
-    P.forEach((p, i) => { const e = [0, 0, 0]; e[i] = area / len(P[(i + 1) % 3], P[(i + 2) % 3]); put([...p, front], [0, 0, 1], e, 1); });
+    // (all is measured from the middle of the circle that touches its three edges)
+    const l = [len(P[1], P[2]), len(P[2], P[0]), len(P[0], P[1])], round = l[0] + l[1] + l[2], reach = area / round;
+    const c = [0, 1].map((d) => (l[0] * P[0][d] + l[1] * P[1][d] + l[2] * P[2][d]) / round);
+    const toward = (p, t) => [lerp(p[0], c[0], t), lerp(p[1], c[1], t)], inner = cut / reach;
+    P.forEach((p, i) => { const e = [0, 0, 0].map(() => reach * inner); e[i] = area / l[i] * (1 - inner) + reach * inner; put([...toward(p, inner), front], [0, 0, 1], e, 2); });
     for (let i = 0; i < 3; i++) {
-      const a = P[i], b = P[(i + 1) % 3], l = len(a, b), n = [(b[1] - a[1]) / l, -(b[0] - a[0]) / l, 0];
+      const a = P[i], b = P[(i + 1) % 3], m = len(a, b), n = [(b[1] - a[1]) / m, -(b[0] - a[0]) / m];
+      const quad = (q, normal, f) => { for (const j of [0, 1, 2, 0, 2, 3]) put(q[j], normal, [j % 3 ? 0 : 1, 1, 1], f); };   // (how far up the cut)
+      quad([[...toward(a, inner), front], [...a, brim], [...b, brim], [...toward(b, inner), front]], [n[0] * 0.88, n[1] * 0.88, 0.475], 1);
       // (a little narrower at the back, as if cut toward it)
-      const c = [(P[0][0] + P[1][0] + P[2][0]) / 3, (P[0][1] + P[1][1] + P[2][1]) / 3], in_ = (p) => [lerp(p[0], c[0], 0.12), lerp(p[1], c[1], 0.12), back];
-      const q = [[...a, front], in_(a), in_(b), [...b, front]];
-      for (const m of [0, 1, 2, 0, 2, 3]) put(q[m], n, [1, 1, 1], 0);
+      quad([[...a, brim], [...toward(a, 0.12), back], [...toward(b, 0.12), back], [...b, brim]], [...n, 0], 0);
     }
   }
   return geometry({ position: [pos, 3], normal: [nor, 3], aEdge: [edge, 3], aFace: [face, 1] });
@@ -621,7 +652,7 @@ export function createHall({ renderer, glass, coarse = false, pictures, games = 
     uWarm: { value: new THREE.Vector3() }, uRed: { value: new THREE.Vector3() }, uEdge: { value: 0.6 }, uWords: { value: 1 }, 
     uBall: { value: new THREE.Vector4(1, 0.05, 0.3, 0.05) }, uHome: { value: new THREE.Vector3(0, 1, 0) }, uTurn: { value: new THREE.Matrix3() }, uWall: { value: new THREE.Vector4(0, 1.65, 3.2, 2.6) }, uBend: { value: new THREE.Vector3(3, 0, 0) },
     uFoot: { value: new THREE.Vector2(0, 1) }, uEnd: { value: new THREE.Vector2(1, 0) }, uView: { value: new THREE.Vector2(1, 1) },
-    uStage: { value: new THREE.Vector3(1, 1, 1) }, uLine: { value: 0 },
+    uStage: { value: new THREE.Vector3(1, 1, 1) }, uLine: { value: 0 }, uLamp: { value: 9 },
   };
   const material = ({ vertex, fragment }, lit = false, more = {}) => new THREE.ShaderMaterial({ uniforms, vertexShader: vertex, fragmentShader: COMMON + (lit ? HALL : '') + fragment, toneMapped: false, ...more });
   const put = (parent, geo, mat, order) => { const o = new THREE.Mesh(geo, mat); o.frustumCulled = false; o.renderOrder = order; parent.add(o); return o; };
@@ -671,7 +702,7 @@ export function createHall({ renderer, glass, coarse = false, pictures, games = 
     const [a, , c] = place.x, middle = (a + c) / 2, half = (c - a + PANEL.w) / 2;
     // from the desk the three fill two thirds of the ring's middle
     const far = half / (0.66 * 0.29 / (dist - RING.z));
-    const near = half / (0.80 * 0.29 / (0.02 - RING.z));   // (and most of it when the glass is behind us)
+    const near = half / (0.74 * 0.29 / (0.02 - RING.z));   // (and most of it when the glass is behind us)
     place.middle = middle; place.end = c + PANEL.w / 2;
     way = {
       z: track([[0, dist], [0.20, lerp(place.open, dist, 0.72)], [0.40, place.open * 0.98], [0.53, 0.02], [0.62, RING.z + 0.28], [0.70, RING.z - 0.35], [1, RING.z - 0.4]]),
@@ -732,7 +763,7 @@ export function createHall({ renderer, glass, coarse = false, pictures, games = 
   const camera = new THREE.PerspectiveCamera(), slant = new THREE.Matrix4();
   camera.matrixAutoUpdate = camera.matrixWorldAutoUpdate = false;
   function update(walk, from, at, open) {
-    const { fly = 0, lit, fold = 0 } = walk;
+    const { fly = 0, lit, fold = 0, round = 0 } = walk;
     view(walk);
     const u = uniforms, inHall = smooth(seg(fly, 0.45, 0.8)), dark = 1 - smooth(seg(fold, 0.45, 0.97));
     // the glass holds the picture until its frame has left the screen
@@ -757,10 +788,13 @@ export function createHall({ renderer, glass, coarse = false, pictures, games = 
     u.uVeil.value = smooth(seg(cam.z, RING.z + 0.05, RING.z + 1.2)) * 0.6;
     for (let i = 0; i < 3; i++) {
       // (far away, the three are small lamps)
-      const l = lit[i] * lerp(1.9, 1, smooth(seg(fly, 0.4, 0.85)));
+      const l = lit[i] * lerp(1.7, 1, smooth(seg(fly, 0.4, 0.85)));
       u.uCol.value[i].set(...COLOURS[i]).multiplyScalar(l * dark);
       u.uLit.value.setComponent(i, l);
     }
+    // (it has passed over them once while we came nearer)
+    const pass = fly < 1 ? lerp(1.3, -1.3, smooth(seg(fly, 0.62, 0.97))) : lerp(-1.3, 1.3, round);
+    u.uLamp.value = cam.eye.x + pass * (place.one ? PANEL.w * 0.7 : (place.x[2] - place.x[0] + PANEL.w) / 2) * (1 + 2 / cam.d);
     u.uWarm.value.set(1.0, 0.72, 0.50).multiplyScalar(0.40 * lerp(0.35, 1, inHall) * dark);
     u.uRed.value.set(1.0, 0.03, 0.10).multiplyScalar((1 - smooth(seg(fly, 0.6, 0.98))) * 1.4);
     u.uWords.value = smooth(seg(fly, 0.72, 0.95)) * (1 - smooth(seg(fold, 0.02, 0.25)));

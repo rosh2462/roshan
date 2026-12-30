@@ -356,7 +356,7 @@
 
     // ---- measured with the page: where the flight begins, and how long each part of it is
     let S = 1, y0 = 0, plan = WALK.wide, tall = false, flat = false, end = 5, visits = [3, 4], fold = [4, 5], at = [], low = { x: 0, y: 0 };
-    const pose = { fly: 0, side: 0, fold: 0, drift: 0, lit: [0.75, 0.75, 0.75], step: 0 };
+    const pose = { fly: 0, side: 0, fold: 0, drift: 0, round: 0, lit: [0.9, 0.9, 0.9], step: 0 };
     // (the row as it comes to rest, from the layout alone, so no movement of its own counts)
     const place = (el) => { let x = 0, y = 0; for (let n = el; n && n !== stage; n = n.offsetParent) { x += n.offsetLeft; y += n.offsetTop; } return { x, y, w: el.offsetWidth, h: el.offsetHeight }; };
     lab.games = () => cards.map(place);
@@ -390,7 +390,7 @@
 
     // ---- what a moment of the flight looks like
     let drawn = NaN, words = NaN, shaded = '', lineOn = null, withHall = null, here = null, arrive = null;
-    const lit = cards.map(() => 0.75), over = cards.map(() => 0), told = [];
+    const lit = cards.map(() => 0.9), over = cards.map(() => 0), told = [];
     function show(s) {
       pose.fly = clamp01(s / plan.fly);
       pose.fold = seg(s, fold[0], fold[1]);
@@ -399,17 +399,18 @@
       pose.drift = tall ? 0 : smooth(seg(s, visits[0], fold[0]));
       // (an upright phone: a stand before each, and the way from one to the next)
       pose.side = tall ? smooth(seg(n, 0.55, 1.35)) + smooth(seg(n, 1.55, 2.35)) : 0;
+      pose.round = tall ? pose.side % 1 : clamp01(n / 3);
       cards.forEach((card, i) => {
         let v;
         if (tall) v = 0.45 + 0.55 * (1 - smooth(Math.abs(pose.side - i) / 0.7));
         else {
           const on = smooth(seg(n, i - 0.12, i + 0.22)) * (1 - smooth(seg(n, i + 0.88, i + 1.22)));
           const busy = smooth(seg(n, -0.12, 0.22)) * (1 - smooth(seg(n, 2.88, 3.1)));
-          v = 0.75 + busy * (0.25 * on - 0.33 * (1 - on));
+          v = 0.9 + busy * (0.16 * on - 0.38 * (1 - on));
         }
-        lit[i] = v + (0.85 - v) * going;
+        lit[i] = v + (0.95 - v) * going;
         // (under the cursor: full light. While the player has it, it is not on the wall.)
-        pose.lit[i] = card.classList.contains('is-lifted') ? 0.05 : lit[i] + (1.06 - lit[i]) * over[i];
+        pose.lit[i] = card.classList.contains('is-lifted') ? 0.05 : lit[i] + (1.12 - lit[i]) * over[i];
         const said = lit[i].toFixed(2);
         if (said !== told[i]) card.style.setProperty('--lit', told[i] = said);
       });

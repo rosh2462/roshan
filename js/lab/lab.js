@@ -212,7 +212,7 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
     renderer, glass: workstation.target.preview.glass, coarse: quality.low,
     games: () => state.games?.() || null,
     pictures: async () => {
-      if (location.protocol !== 'file:') return ['neuromaze-room.webp', 'neuromaze-card.webp?v=2', 'escapequest-card.webp', 'loopshoot-card.webp?v=2'].map((f) => `assets/works/${f}`);
+      if (location.protocol !== 'file:') return ['neuromaze-room.webp', 'neuromaze-card.webp?v=2', 'escapequest-card.webp?v=2', 'loopshoot-card.webp?v=2'].map((f) => `assets/works/${f}`);
       await new Promise((done) => document.head.appendChild(Object.assign(document.createElement('script'), { src: 'assets/works/hall-pictures.js', onload: done, onerror: done })));
       return window.HallPictures || [];
     },
@@ -385,7 +385,7 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
   }
 
   // Puts everything where it belongs for this moment; says whether anything to be seen has changed.
-  const AT_REST = { fly: 0, side: 0, fold: 0, drift: 0, lit: [0.75, 0.75, 0.75] };
+  const AT_REST = { fly: 0, side: 0, fold: 0, drift: 0, lit: [0.9, 0.9, 0.9] };
   function pose(progress, t, preview = false) {
     const walk = (driven && state.walk) || AT_REST;
     const walked = walk !== posedWalk || walk.step !== posedStep;
