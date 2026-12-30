@@ -5,8 +5,9 @@
  * wafer; the stage steps on, and it prints the next few (js/now/wafer.js draws that light on the wafer).
  *
  * An edge of light goes across it (uEdge). On one side of it the thing is a grey 3D print, with the
- * layers it was printed in; on the other it is the real one: what you touch, and what you see in the
- * headset. Both are the same shape, so nothing moves as the edge passes, only what it is made of.
+ * layers it was printed in (as far up as uGrown: it is seen being printed); on the other it is the real
+ * one: what you touch, and what you see in the headset. Both are the same shape, so nothing moves as
+ * the edge passes, only what it is made of.
  *
  * Measured from where the light meets the wafer. FLOOR: how far under that it stands.
  */

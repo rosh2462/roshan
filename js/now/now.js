@@ -3,8 +3,9 @@
  *   the line of light that chapter 05 closed to is a lamp; it slides aside and lights the headset
  *   the headset turns to glass, and the camera goes into its main chip                 (js/now/xray.js)
  *   that chip is one of hundreds on a wafer; the wafer drops, breaks, and is whole again (js/now/wafer.js)
- *   it is turned, its notch brought to the mark, and set down on a machine; an edge of light goes across
- *   that, and what was a 3D print is a photolithography machine, printing chips onto it (js/now/machine.js)
+ *   under it a machine is 3D printed, layer by layer; the wafer is turned, its notch brought to the mark,
+ *   and set down; an edge of light goes across, and what was a print is a photolithography machine,
+ *   printing chips onto the wafer                                                     (js/now/machine.js)
  *
  * All of it is worked out from one number, c: how many screens (an iPad's) the visitor is into the
  * chapter. So scrolling back runs it backwards, through the very same pictures. The words, and that
