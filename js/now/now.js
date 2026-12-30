@@ -102,8 +102,16 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   wafer.U.uAxis.value.set(M.x, M.z); wafer.U.uFrom.value.set(FROM[0], FROM[1]);
   const LAND = V(S.x, floor + R * Math.cos(0.22) + 0.001, S.z), HANG = V(S.x, S.y - 0.16, S.z);
 
+  /* Where the visitor points: a finger while it is down (it is, to scroll), or the mouse. The lights
+     lean after it a little, and so does the wafer over its plate. Listened to on the window and never captured, so scrolling is untouched. */
+  const hand = { on: false, x: 0, y: 0, sx: 0, sy: 0 };
+  const onTouch = (e) => { const f = e.touches[0]; hand.on = !!f; if (f) { hand.x = f.clientX; hand.y = f.clientY; } };
+  for (const n of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) window.addEventListener(n, onTouch, { passive: true });
+  window.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') { hand.on = true; hand.x = e.clientX; hand.y = e.clientY; } }, { passive: true });
+  document.documentElement.addEventListener('mouseleave', () => { hand.on = false; });
+
   /* ---------------- where the wafer is ---------------- */
-  const at = V(0, 0, 0), turned = new THREE.Euler(0, 0, 0, 'YXZ'), pose = new THREE.Matrix4(), spot = V(0, 0, 0);
+  const at = V(0, 0, 0), turned = new THREE.Euler(0, 0, 0, 'YXZ'), pose = new THREE.Matrix4(), lean = new THREE.Matrix4(), tilt = new THREE.Euler(), spot = V(0, 0, 0);
   // (at the end as a hand does it: a little too far and back to the mark, and set down one edge first)
   const wrx = through([1.80, 2.32, 2.62, 2.86, 3.32, 3.80, 4.08, 4.50, 4.72, SETTLE[1], END], [0, -0.20, -0.21, -0.22, -0.22, -0.16, -0.18, -Math.PI / 2 + 0.13, -Math.PI / 2 + 0.05, -Math.PI / 2, -Math.PI / 2]);
   const wry = through([1.80, 2.32, 2.62, 2.86, 3.32, 3.80, 4.08, 4.50, END], [0, 0.50, 0.60, 0.50, 0.50, 0.42, 0.66, 0, 0]);
@@ -135,10 +143,13 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     if (c > OVER[0]) {
       const k = ramp(c, ...OVER);
       spot.set(M.x + stageX, M.y + lerp(0.150, 0.018, ramp(c, ...DOWN)) * (1 - ramp(c, ...SETTLE)), M.z + stageZ);
-      at.lerp(spot, k); at.y += Math.sin(k * Math.PI) * 0.03;
+      at.lerp(spot, k);
     }
     turned.set(wrx(c), wry(c), wrz(c));
-    pose.makeRotationFromEuler(turned).setPosition(at.x, at.y + (c > OVER[0] ? THICK * ramp(c, ...OVER) : 0), at.z);
+    pose.makeRotationFromEuler(turned);
+    // (while it hangs over the plate it leans a little after the visitor's own finger, or the mouse)
+    const own = ramp(c, 4.24, 4.46) * (1 - ramp(c, 4.58, 4.76)); if (own > 0) pose.premultiply(lean.makeRotationFromEuler(tilt.set(hand.sy * -0.13 * own, 0, hand.sx * -0.13 * own)));
+    pose.setPosition(at.x, at.y + (c > OVER[0] ? THICK * ramp(c, ...OVER) : 0), at.z);
     wafer.place(pose, broke);
   }
 
@@ -166,9 +177,9 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     [4.08, [HANG.x, HANG.y, HANG.z], -0.04, 0.05, [0.143, 0.153], 0.02, 1, 0, { put: 0.62 }],
     [4.52, [M.x + 0.03, M.y + 0.015, M.z + LOAD], 0.26, 0.50, [0.180, 0.150], 0.13, 1, 0, { put: 1.12 }],
     [4.96, [M.x + 0.03, M.y, M.z + LOAD], 0.32, 0.56, [0.162, 0.130], 0.13, 1, 0, { put: 1.12 }],
-    [5.34, [M.x, M.y + 0.165, M.z + 0.02], -0.52, 0.26, [0.215, 0.285], 0.16, 1, 0, { at: [M.x, M.y + 0.115, M.z + 0.02], az: -0.46, el: 0.25, fit: [0.150, 0.145] }],
-    [5.62, [M.x, M.y + 0.160, M.z + 0.02], -0.47, 0.27, [0.210, 0.272], 0.16, 1, 0, { at: [M.x, M.y + 0.115, M.z + 0.02], az: -0.42, el: 0.26, fit: [0.146, 0.141] }],
-    [5.98, [M.x, M.y + 0.122, M.z + 0.02], -0.44, 0.32, [0.190, 0.232], 0.16, 1, 0, { at: [M.x, M.y + 0.120, M.z + 0.02], az: -0.42, el: 0.29, fit: [0.143, 0.140], put: 0.86 }],
+    [5.34, [M.x, M.y + 0.172, M.z + 0.02], -0.52, 0.26, [0.205, 0.262], 0.16, 1, 0, { at: [M.x, M.y + 0.115, M.z + 0.02], az: -0.46, el: 0.25, fit: [0.150, 0.145] }],
+    [5.62, [M.x, M.y + 0.166, M.z + 0.02], -0.47, 0.27, [0.200, 0.252], 0.16, 1, 0, { at: [M.x, M.y + 0.115, M.z + 0.02], az: -0.42, el: 0.26, fit: [0.146, 0.141] }],
+    [5.98, [M.x, M.y + 0.122, M.z + 0.02], -0.44, 0.32, [0.186, 0.226], 0.16, 1, 0, { at: [M.x, M.y + 0.120, M.z + 0.02], az: -0.42, el: 0.29, fit: [0.143, 0.140], put: 0.86 }],
     [6.20, [M.x, M.y + 0.078, M.z + 0.02], -0.42, 0.34, null, 0, 0, 0, { put: 0.42 }],
   ];
   let VW = 1, VH = 1, halfV = 0.3, halfH = 0.4, fov = 34, path = null, putX = 0, putY = 0;
@@ -216,20 +227,13 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   const BROKEN = [[from(LAND, -1.0, 0.9, 0.2), l, 0.4, 1.8, 2.2], [from(LAND, 0.9, 0.9, 0.9), l, 1.6, 0.12, 2.0], [from(LAND, 1.3, 0.2, -0.3), l, 0.2, 1.4, 2.0]];
   const AGAIN = [[from(HANG, -1.0, 0.8, 0.35), h, 0.4, 1.8, 2.2], [from(HANG, 0.9, 0.9, 0.9), h, 1.6, 0.12, 2.0], [from(HANG, 1.3, 0.2, -0.3), h, 0.2, 1.4, 2.0]];
   const PLATE = [[from(M, 0.0, 1.3, LOAD - 0.9), q, 2.2, 0.6, 2.7], [from(M, -1.2, 0.55, LOAD - 0.05), q, 0.5, 2.0, 4.6], [from(M, 1.1, 0.3, LOAD - 0.35), q, 0.3, 2.2, 3.0]];
-  const SWING = PLATE.map(([at_, to, w, h, e]) => [at_, to, w, h, e * 0.68]);   // (less, while the wafer turns by and would mirror them all at once)
+  const SWING = PLATE.map(([at_, to, w, h, e]) => [at_, to, w, h, e * 0.55]);   // (less, while the wafer turns by and would mirror them all at once)
   const WORKING = [[from(M, 0.1, 1.3, -0.9), m, 1.7, 0.7, 3.3], [from(M, -1.1, 0.2, 0.75), m, 0.4, 2.4, 3.0], [from(M, 1.1, 0.2, -0.35), m, 0.3, 2.4, 4.0]];
   const LIGHTS = [
     [0.90, SLATE], [1.20, SLATE], [1.42, [HERO[0], [from(S, 0.55, 0.35, 1.1), s, 0.5, 1.4, 2.2], HERO[2]]], [1.74, CHIP], [1.86, CHIP], [2.26, HERO], [2.62, HERO],
     [2.90, BROKEN], [3.36, BROKEN], [3.80, AGAIN], [4.20, AGAIN], [4.46, SWING], [4.62, PLATE], [4.98, PLATE], [5.36, WORKING], [END, WORKING],
   ];
   const TINTS = [[1, 0.95, 0.88], [1, 0.97, 0.93], [0.92, 0.96, 1]], la = V(0, 0, 0), lt = V(0, 0, 0);
-  /* Where the visitor points: a finger while it is down (it is, to scroll), or the mouse. The lights
-     lean after it a little. Listened to on the window and never captured, so scrolling is untouched. */
-  const hand = { on: false, x: 0, y: 0, sx: 0, sy: 0 };
-  const onTouch = (e) => { const f = e.touches[0]; hand.on = !!f; if (f) { hand.x = f.clientX; hand.y = f.clientY; } };
-  for (const n of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) window.addEventListener(n, onTouch, { passive: true });
-  window.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') { hand.on = true; hand.x = e.clientX; hand.y = e.clientY; } }, { passive: true });
-  document.documentElement.addEventListener('mouseleave', () => { hand.on = false; });
   function placeLights(c, T, dt) {
     const k = 1 - Math.exp(-dt * 3.5);
     hand.sx += ((hand.on ? clamp((hand.x / VW) * 2 - 1, -1, 1) : 0) - hand.sx) * k; hand.sy += ((hand.on ? clamp(1 - (hand.y / VH) * 2, -1, 1) : 0) - hand.sy) * k;

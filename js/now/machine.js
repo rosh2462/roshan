@@ -103,8 +103,8 @@ float wafer(vec3 o, vec3 d, float k) {
 float bend = 0.0;   // (where a shape turns within a pixel it mirrors more of the room: no glitter)
 vec3 seen(vec3 p, vec3 r, float rough, float w) {
   vec3 l = mirrored(p, r, vec2(rough + bend)); if (w > 0.5) l = mix(l, vec3(0.05, 0.051, 0.054), wafer(p, r, rough));
-  // (and a wide pale wall far behind the camera, which is what black metal shows its shape by)
-  float far = max(0.0, dot(r, vec3(-0.58, 0.30, 0.757))); return l + vec3(0.125, 0.129, 0.139) * far * far;
+  // (and two wide pale walls far behind the camera, which are what black metal shows its shape by)
+  float far = max(0.0, dot(r, vec3(-0.58, 0.30, 0.757))), side = max(0.0, dot(r, vec3(0.62, 0.12, 0.775))); return l + vec3(0.125, 0.129, 0.139) * (far * far + 1.3 * side * side * side);
 }
 // a mirror drawn out one way, as turned and brushed steel are: several looks along g
 vec3 brushed(vec3 p, vec3 v, vec3 n, vec3 g, float wide, float rough, float bars, float w) {
@@ -190,13 +190,13 @@ void main() {
     // printed: a thread of plastic, laid down layer by layer. On the walls the layers lie on each other
     // like cords, on a slope they show as steps; on top the thread goes three times round the edge and
     // then to and fro between
-    float up = abs(n.y), k = at.y / LAYER, px = fwidth(k), a = fract(k) - 0.5, fa = smoothstep(0.46, 0.18, px) * (1.0 - smoothstep(0.93, 0.995, up));
+    float up = abs(n.y), k = at.y / LAYER, px = fwidth(k), a = fract(k) - 0.5, fa = smoothstep(0.40, 0.15, px) * (1.0 - smoothstep(0.93, 0.995, up));
     vec3 dx = dFdx(vP), dy = dFdy(vP), ex = cross(dy, n), ey = cross(n, dx), in_ = dFdx(vIn) * ex + dFdy(vIn) * ey; in_ *= sign(dot(dx, ex)) / max(length(in_), 1e-9);
     float round_ = step(vIn, 3.0 * THREAD), row = mix((at.x + at.z) * 0.7071, vIn, round_) / THREAD, pr = length(vec2(dot(dx, vec3(0.7071, 0.0, 0.7071)), dot(dy, vec3(0.7071, 0.0, 0.7071)))) / THREAD;
-    float b = fract(row) - 0.5, flat_ = smoothstep(0.97, 0.999, up), fb = smoothstep(0.46, 0.18, pr) * flat_;
+    float b = fract(row) - 0.5, flat_ = smoothstep(0.97, 0.999, up), fb = smoothstep(0.42, 0.16, pr) * flat_;
     vec3 across_ = mix(vec3(0.7071, 0.0, 0.7071), in_, round_), g = mix(vec3(0.0, 1.0, 0.0), across_, flat_);
     vec3 m = normalize(n + vec3(0.0, 1.0, 0.0) * a * 1.7 * fa + across_ * b * 0.9 * fb);
-    float seam = 1.0 - 0.55 * fa * smoothstep(0.24, 0.5, abs(a)) - 0.38 * fb * smoothstep(0.28, 0.5, abs(b));
+    float seam = 1.0 - 0.55 * fa * smoothstep(0.24 - 0.5 * px, 0.5 + 0.5 * px, abs(a)) - 0.38 * fb * smoothstep(0.28 - 0.5 * pr, 0.5 + 0.5 * pr, abs(b));
     vec3 l = vec3(0.0); for (int i = 0; i < 3; i++) l += falls(i, vP, m) * lE[i] * (i == 0 ? 1.0 - hid : i == 1 ? 1.25 : 0.55);
     l = (l + room(n) * 1.2) * (1.0 - 0.75 * roof);
     float own = 1.0 + 0.10 * (hash1(floor(k)) - 0.5) * fa + 0.07 * (hash1(floor(row) + 40.0 * round_) - 0.5) * fb;   // (no two are quite alike)
