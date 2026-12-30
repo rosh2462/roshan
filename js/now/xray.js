@@ -150,6 +150,7 @@ void main() {
     c *= 1.0 - 0.7 * smoothstep(0.0016, 0.0, m - ${(TILE / 2).toFixed(4)});
   }
   c *= mix(0.55, 1.0, max(low, up)) * uLit * 2.6;   // (it is lit from close by, more than what stands in the studio)
+  c /= 1.0 + 0.35 * max(c.r, max(c.g, c.b));
   gl_FragColor = vec4(c, 1.0);
 }`;
 /* The shell, clear: only its shine, and its edges, over what is behind it. */
@@ -168,7 +169,7 @@ void main() {
 export async function buildXray({ quest, renderer, pause, coarse, studio, wafer }) {
   const group = new THREE.Group();
   // (the lamp: its two ends, and how bright it is; the line that crosses the shell, and which way it goes)
-  const U = { uLampA: { value: V(0, 0, 1) }, uLampB: { value: V(0, 1, 1) }, uLamp: { value: 0 }, uScan: { value: -1 }, uScanAx: { value: V(1, 0.16, 0.06).normalize() }, uClear: { value: 1 }, uLit: { value: 1 } };
+  const U = { uLampA: { value: V(0, 0, 1) }, uLampB: { value: V(0, 1, 1) }, uLamp: { value: 0 }, uScan: { value: -1 }, uScanAx: { value: V(1, 0.16, 0.06).normalize() }, uClear: { value: 1 }, uBoxes: { value: 0 }, uLit: { value: 1 } };
 
   /* ---------------- the headset: the same model the site opens with, centred ---------------- */
   const glb = unpackModel(quest); await pause();
@@ -207,10 +208,11 @@ export async function buildXray({ quest, renderer, pause, coarse, studio, wafer 
     mat.envMap = envTex; mat.envMapIntensity = 0;
     if (mat.roughness !== undefined) mat.roughness = Math.max(mat.roughness, 0.42);
     mat.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, U);
+      Object.assign(sh.uniforms, studio.U, U);
       sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec3 vScW;\nvoid main() {')
         .replace('#include <project_vertex>', '#include <project_vertex>\n  vScW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-      sh.fragmentShader = sh.fragmentShader.replace('void main() {', `uniform float uScan, uLamp; uniform vec3 uScanAx, uLampA, uLampB; varying vec3 vScW;
+      sh.fragmentShader = sh.fragmentShader.replace('void main() {', `${STUDIO}
+        uniform float uScan, uLamp, uBoxes; uniform vec3 uScanAx, uLampA, uLampB; varying vec3 vScW;
         // a tall thin lamp: what falls on a surface from four places along it, and its long shine
         vec3 lamplight(vec3 p, vec3 n, vec3 v, vec3 matt, vec3 f0, float rough) {
           vec3 a = uLampA - p, ab = uLampB - uLampA; float d = 0.0;
@@ -224,7 +226,12 @@ export async function buildXray({ quest, renderer, pause, coarse, studio, wafer 
         }
         void main() {
           float scS = dot(vScW, uScanAx) - uScan; if (scS < 0.0) discard;`)
-        .replace('#include <opaque_fragment>', `outgoingLight += lamplight(vScW, inverseTransformDirection(normal, viewMatrix), normalize(cameraPosition - vScW), material.diffuseColor, material.specularColor, max(material.roughness * 0.5, 0.2));
+        .replace('#include <opaque_fragment>', `vec3 scN = inverseTransformDirection(normal, viewMatrix), scV = normalize(cameraPosition - vScW), scF = material.specularColor + (1.0 - material.specularColor) * pow(1.0 - max(0.0, dot(scN, scV)), 5.0) * 0.6;
+          outgoingLight += lamplight(vScW, scN, scV, material.diffuseColor, material.specularColor, max(material.roughness * 0.5, 0.2));
+          // the studio's three soft boxes, as they fall on it and as it mirrors them
+          vec3 scL = mirrored(vScW, reflect(-scV, scN), vec2(material.roughness * material.roughness * 0.9 + 0.04)) * scF;
+          for (int i = 0; i < 3; i++) scL += material.diffuseColor * lE[i] * falls(i, vScW, scN);
+          outgoingLight += scL * uBoxes;
           outgoingLight += ${LINE} * exp(-scS * 900.0) * 1.1;
           #include <opaque_fragment>`);
     };
@@ -271,10 +278,10 @@ export async function buildXray({ quest, renderer, pause, coarse, studio, wafer 
      strong the opening's lights and the lamp are on it */
   const from = -size.x * 0.62, to = size.x * 0.62;
   function update(scan, clear, studioLight, lamp) {
-    U.uScan.value = scan <= 0 ? -1 : from + (to - from) * scan; U.uClear.value = clear; U.uLamp.value = lamp;
+    U.uScan.value = scan <= 0 ? -1 : from + (to - from) * scan; U.uClear.value = clear; U.uLamp.value = lamp; U.uBoxes.value = studioLight;
     q3.visible = lenses.visible = scan < 1;
     shell.visible = scan > 0 && clear > 0.002; inside.visible = die.visible = scan > 0;
-    for (const [l, k] of dim) l.intensity = k * studioLight;
+    for (const [l, k] of dim) l.intensity = k * studioLight * 0.22;
     for (const m of seen) m.envMapIntensity = 0.12 * studioLight;
   }
   function showAll() { q3.visible = lenses.visible = shell.visible = inside.visible = die.visible = true; }

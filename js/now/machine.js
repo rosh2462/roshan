@@ -24,12 +24,12 @@ const PLATE = 0.166, STONE = -0.058, BACK = -0.205;
 // 5 the glasses the light passes, 6 granite, 7 the mask (as it is printed; the clear one is its own)
 function stillParts() {
   const s = shapes(), { lathe, slab, screw } = s;
-  slab(0.640, 0.800, 0.034, [...below(0.004, STONE - 0.112), ...wall(STONE - 0.108, STONE - 0.005), ...over(0.005, STONE)], 6, 0, 0.115);
-  for (const x of [-0.25, 0.25]) for (const z of [-0.22, 0.45]) lathe(flat([0.030, -FLOOR], [0.030, STONE - 0.110]), 2, x, z, 32);
+  slab(0.540, 0.800, 0.034, [...below(0.004, STONE - 0.112), ...wall(STONE - 0.108, STONE - 0.005), ...over(0.005, STONE)], 6, 0, 0.115);
+  for (const x of [-0.20, 0.20]) for (const z of [-0.22, 0.45]) lathe(flat([0.030, -FLOOR], [0.030, STONE - 0.110]), 2, x, z, 32);
   // the tower behind, on its foot, with the three arms that hold lens, mask and lamp
   slab(0.232, 0.150, 0.022, [...wall(STONE - 0.001, STONE + 0.011), ...over(0.003, STONE + 0.014)], 1, 0, BACK);
   for (const x of [-0.098, 0.098]) for (const z of [-0.055, 0.055]) screw(x, BACK + z, STONE + 0.0165, 0.0058);
-  slab(0.156, 0.098, 0.016, [...wall(STONE + 0.013, 0.452), ...over(0.005, 0.457)], 2, 0, BACK);
+  slab(0.156, 0.098, 0.016, [...wall(STONE + 0.013, 0.452), ...over(0.005, 0.457)], 1, 0, BACK);
   for (const x of [-0.046, 0.046]) slab(0.010, 0.008, 0.0015, [...wall(STONE + 0.02, 0.44), ...over(0.001, 0.441)], 3, x, BACK + 0.051);
   slab(0.120, 0.140, 0.012, [...below(0.003, 0.1500), ...wall(0.153, 0.1715), ...over(0.003, 0.1745)], 2, 0, BACK + 0.110);
   slab(0.070, 0.120, 0.010, [...below(0.003, 0.2740), ...wall(0.277, 0.2850), ...over(0.003, 0.2880)], 2, 0, BACK + 0.095);
@@ -81,7 +81,7 @@ float edge(vec3 q) { return q.x + 0.13 * q.y + 0.10 * q.z - uEdge; }
 `;
 const FRAG = /* glsl */ `
 ${HEAD}
-uniform vec4 uDisc; uniform vec3 uDiscN, uSpot; uniform float uDim;
+uniform vec4 uDisc; uniform vec3 uDiscN, uSpot; uniform float uDim, uStand;
 // how much of a look the wafer covers (o, d; the look opens by k)
 float wafer(vec3 o, vec3 d, float k) {
   float e = dot(d, uDiscN); if (abs(e) < 1e-3) return 0.0;
@@ -91,7 +91,8 @@ float wafer(vec3 o, vec3 d, float k) {
 float bend = 0.0;   // (where a shape turns within a pixel it mirrors more of the room: no glitter)
 vec3 seen(vec3 p, vec3 r, float rough, float w) {
   vec3 l = mirrored(p, r, vec2(rough + bend)); if (w > 0.5) l = mix(l, vec3(0.05, 0.051, 0.054), wafer(p, r, rough));
-  return l;
+  // (and a wide pale wall far behind the camera, which is what black metal shows its shape by)
+  float far = max(0.0, dot(r, vec3(-0.58, 0.30, 0.757))); return l + vec3(0.125, 0.129, 0.139) * far * far;
 }
 // a mirror drawn out one way, as turned and brushed steel are: several looks along g
 vec3 brushed(vec3 p, vec3 v, vec3 n, vec3 g, float wide, float rough, float bars, float w) {
@@ -153,7 +154,7 @@ void main() {
       c = brushed(vP, v, normalize(n + g * lean), g, 0.30, 0.13, w, w) * vec3(0.33, 0.335, 0.345) + (matt + thrown) * vec3(0.090, 0.091, 0.094);
     } else if (kind == 2) {
       float F = 0.045 + 0.95 * pow(1.0 - max(0.0, dot(n, v)), 5.0);
-      c = (stage || y < 0.0 ? seen(vP, reflect(-v, n), 0.2, 0.0) : brushed(vP, v, n, vec3(0.0, 1.0, 0.0), 0.35, 0.14, 0.0, 0.0)) * (0.060 + 0.5 * F) + (matt + thrown * 1.6) * vec3(0.024, 0.0245, 0.0260);
+      c = (stage || y < 0.0 ? seen(vP, reflect(-v, n), 0.2, 0.0) : brushed(vP, v, n, vec3(0.0, 1.0, 0.0), 0.35, 0.14, 0.0, 0.0)) * (0.115 + 0.5 * F) + (matt + thrown * 1.6) * vec3(0.024, 0.0245, 0.0260);
     } else if (kind == 5) {
       // glass, deep and coated; and full of soft light while it prints
       vec3 rr = reflect(-v, n); float q = y > 0.3 ? r / 0.0285 : y > 0.2 ? r / 0.040 : r / GLASS_R; q = min(q, 1.0);
@@ -164,7 +165,7 @@ void main() {
       vec3 g = floor(vP / 0.0016), h = fract(sin(vec3(dot(g, vec3(127.1, 311.7, 74.7)), dot(g, vec3(269.5, 183.3, 246.1)), dot(g, vec3(113.5, 271.9, 124.6)))) * 43758.5453);
       float px = length(fwidth(vP)) / 0.0016, near = smoothstep(1.3, 0.35, px), grit = mix(0.35, step(0.86, h.x) * (0.5 + 1.8 * h.y) + 0.15 * h.z, near);
       vec3 rr = reflect(-v, n); float F = 0.045 + 0.955 * pow(1.0 - max(0.0, dot(n, v)), 5.0);
-      c = matt * vec3(0.030, 0.031, 0.034) * (0.5 + 1.2 * grit) + seen(vP, rr, 0.05, 1.0) * (1.0 - 0.9 * barred(vP, rr, 0.05)) * F * 1.3 + thrown * 0.05;
+      c = matt * vec3(0.030, 0.031, 0.034) * (0.5 + 1.2 * grit) + (seen(vP, rr, 0.05, 1.0) - lamp(2, vP, rr, vec2(0.05))) * (1.0 - 0.9 * barred(vP, rr, 0.05)) * F * 1.3 + thrown * 0.05;
     } else if (kind == 3) {
       vec3 g = top > 0.5 ? e : vec3(0.0, 1.0, 0.0);
       c = brushed(vP, v, n, g, 0.13, 0.05, w, w) * vec3(0.60, 0.59, 0.575) + (matt + thrown * 2.0) * 0.07;
@@ -187,7 +188,7 @@ void main() {
   }
   c = mix(p, c, real) * shade;
   // it stands in a pool of light, round where the wafer is; the rest of it goes off into the dark
-  c *= mix(0.10, 1.0, exp(-dot(vP - uSpot, vP - uSpot) * uDim));
+  c *= mix(0.10, 1.0, exp(-dot(vP - uSpot, vP - uSpot) * uDim)); if (!low) c *= uStand;
   // where one gives way to the other: an edge as of a cut, which catches the light
   float px = fwidth(s_), lip = smoothstep(0.0011 + px, 0.0, abs(s_ - 0.0008)), under = exp(-max(0.0, -s_) / 0.006) * step(s_, 0.0);
   c *= 1.0 - 0.45 * under; c += vec3(1.0, 0.93, 0.82) * lip * 0.34 * (0.25 + 0.75 * shade);
@@ -222,14 +223,14 @@ void main() {
   float foot = uFoot.z > 0.0 ? smoothstep(-0.01, 0.16, d) * 0.85 + 0.15 : 1.0;
   vec3 c = mirrored(vP, reflect(-v, n), vec2(0.36)) * F * 0.55, l = vec3(0.0);
   for (int i = 0; i < 2; i++) l += falls(i, vP, n) * lE[i];
-  c += l * 0.030; c *= foot * uPool * smoothstep(1.9, 0.2, length(vP.xz - uFoot.xy));
+  c += l * 0.030; c *= foot * uPool * exp(-dot(vP.xz - uFoot.xy, vP.xz - uFoot.xy) * 3.2);
   gl_FragColor = vec4(c, 1.0);
 }`;
 
 export function buildMachine({ studio, coarse, chip }) {
   const v3 = () => new THREE.Vector3();
   const U = { ...studio.U, uFloor: { value: 0 }, uEdge: { value: -9 }, uLit: { value: 1 }, uWork: { value: 0 }, uAt: { value: v3() }, uStage: { value: v3() }, uField: { value: v3() },
-    uSpot: { value: v3() }, uDim: { value: 5 }, uDisc: { value: new THREE.Vector4(0, 9, 0, 0.15) }, uDiscN: { value: new THREE.Vector3(0, 1, 0) } };
+    uSpot: { value: v3() }, uDim: { value: 5 }, uStand: { value: 1 }, uDisc: { value: new THREE.Vector4(0, 9, 0, 0.15) }, uDiscN: { value: new THREE.Vector3(0, 1, 0) } };
   const make = (stage, flip) => new THREE.ShaderMaterial({ uniforms: { ...U, uFlip: { value: flip } }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide,
     defines: { TAPS: coarse ? 4 : 6, STAGE: stage ? '1.0' : '0.0', PLATE_R: PLATE.toFixed(4), GLASS_R: GLASS.toFixed(4), BACK_Z: BACK.toFixed(4) } });
   const group = new THREE.Group(), under = new THREE.Group(), body = stillParts(), stage = stageParts(), still = [], moving = [];
@@ -250,7 +251,7 @@ export function buildMachine({ studio, coarse, chip }) {
     U.uAt.value.copy(at); U.uStage.value.set(sx, 0, sz); U.uField.value.set(x, y + 0.0012, z);
     for (const m of still) m.position.set(x, y, z);
     for (const m of moving) m.position.set(x + sx, y, z + sz);
-    U.uFloor.value = y - FLOOR; ground.position.set(x, y - FLOOR, z); groundU.uFoot.value.set(x, z + 0.115, 0.32, 0.40);
+    U.uFloor.value = y - FLOOR; ground.position.set(x, y - FLOOR, z); groundU.uFoot.value.set(x, z + 0.115, 0.27, 0.40);
     studio.bar(0, a.set(x, y + 0.108, z), b.set(x, y + 0.41, z), 0.054);
     studio.bar(1, a.set(x, y + 0.052, z), b.set(x, y + 0.090, z), 0.030);
     studio.bar(2, a.set(x, y - 0.05, z + BACK), b.set(x, y + 0.44, z + BACK), 0.080);

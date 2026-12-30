@@ -3036,7 +3036,7 @@ a:focus-visible, button:focus-visible {
 .now-scene { display: none; }
 .now-live { display: inline-flex; align-items: center; gap: 8px; color: var(--accent); }
 .now-live::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px rgba(var(--accent-rgb), .9); }
-.slate-place { margin: 14px 0 0; font-size: 0.82rem; line-height: 1.4; color: var(--text-faint); }
+.slate-place { margin: 14px 0 0; font-size: 0.82rem; line-height: 1.4; color: var(--text-dim); }
 .moment-small { margin-top: 12px; font-size: clamp(0.84rem, 1vw, 0.96rem); line-height: 1.45; color: var(--text-dim); }
 
 /* (--exit: how many screens longer the next chapter keeps this stage for its own first move) */

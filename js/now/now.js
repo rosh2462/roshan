@@ -155,7 +155,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     [4.96, [M.x, M.y + 0.005, M.z + LOAD], -0.34, 0.60, [0.196, 0.140], 0.13, 1, 0],
     [5.34, [M.x, M.y + 0.165, M.z + 0.02], -0.52, 0.26, [0.215, 0.285], 0.16, 1, 0],
     [5.62, [M.x, M.y + 0.160, M.z + 0.02], -0.47, 0.27, [0.210, 0.272], 0.16, 1, 0],
-    [6.00, [M.x, M.y + 0.110, M.z + 0.02], -0.44, 0.32, [0.190, 0.215], 0.16, 1, 0],
+    [6.00, [M.x, M.y + 0.122, M.z + 0.02], -0.44, 0.32, [0.190, 0.232], 0.16, 1, 0],
     [6.20, [M.x, M.y + 0.078, M.z + 0.02], -0.42, 0.34, null, 0, 0, 0],
   ];
   let VW = 1, VH = 1, halfV = 0.3, halfH = 0.4, fov = 34, path = null, putX = 0, putY = 0;
@@ -194,15 +194,16 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   const from = (p, x, y, z) => [p.x + x, p.y + y, p.z + z], s = [S.x, S.y, S.z], h = [HANG.x, HANG.y, HANG.z], l = [LAND.x, LAND.y, LAND.z], m = [M.x, M.y + 0.12, M.z], q = from(M, 0, 0, LOAD);
   const HERO = [[from(S, -1.0, 0.9, 0.2), s, 0.4, 1.8, 2.2], [from(S, 0.9, 0.9, 0.9), s, 1.6, 0.12, 2.0], [from(S, 1.3, 0.2, -0.3), s, 0.2, 1.4, 2.0]];
   const LIGHTS = [
-    [0.90, [HERO[0], [from(S, 1.3, 0.5, 0.9), s, 0.5, 1.6, 2.4], HERO[2]]],
+    // (a tall one to the right of the headset, where the lamp went; one behind its left that draws its edge; a long one over its brow)
+    [0.90, [[from(S, -1.05, 0.40, -0.45), s, 0.35, 1.5, 4.0], [from(S, 1.05, 0.35, 0.50), s, 0.40, 1.5, 4.6], [from(S, 0.0, 1.0, -0.05), s, 1.5, 0.30, 2.2]]],
     [1.42, [HERO[0], [from(S, 0.55, 0.35, 1.1), s, 0.5, 1.4, 2.2], HERO[2]]],
     [1.72, HERO], [2.62, HERO],
     [2.90, [[from(LAND, -1.0, 0.9, 0.2), l, 0.4, 1.8, 2.2], [from(LAND, 0.9, 0.9, 0.9), l, 1.6, 0.12, 2.0], [from(LAND, 1.3, 0.2, -0.3), l, 0.2, 1.4, 2.0]]],
     [3.36, [[from(LAND, -1.0, 0.9, 0.2), l, 0.4, 1.8, 2.2], [from(LAND, 0.9, 0.9, 0.9), l, 1.6, 0.12, 2.0], [from(LAND, 1.3, 0.2, -0.3), l, 0.2, 1.4, 2.0]]],
     [3.80, [[from(HANG, -1.0, 0.8, 0.35), h, 0.4, 1.8, 2.2], [from(HANG, 0.9, 0.9, 0.9), h, 1.6, 0.12, 2.0], [from(HANG, 1.3, 0.2, -0.3), h, 0.2, 1.4, 2.0]]],
     [4.08, [[from(HANG, -1.0, 0.8, 0.35), h, 0.4, 1.8, 2.2], [from(HANG, 0.9, 0.9, 0.9), h, 1.6, 0.12, 2.0], [from(HANG, 1.3, 0.2, -0.3), h, 0.2, 1.4, 2.0]]],
-    [4.52, [[from(M, 0.1, 1.3, LOAD - 0.9), q, 1.7, 0.7, 2.6], [from(M, -1.1, 0.3, LOAD + 0.75), q, 0.4, 2.2, 3.0], [from(M, 1.1, 0.3, LOAD - 0.35), q, 0.3, 2.2, 3.6]]],
-    [4.98, [[from(M, 0.1, 1.3, LOAD - 0.9), q, 1.7, 0.7, 2.6], [from(M, -1.1, 0.3, LOAD + 0.75), q, 0.4, 2.2, 3.0], [from(M, 1.1, 0.3, LOAD - 0.35), q, 0.3, 2.2, 3.6]]],
+    [4.52, [[from(M, 0.1, 1.3, LOAD - 0.9), q, 1.7, 0.7, 2.1], [from(M, -1.1, 0.3, LOAD + 0.75), q, 0.4, 2.2, 3.0], [from(M, 1.1, 0.3, LOAD - 0.35), q, 0.3, 2.2, 3.6]]],
+    [4.98, [[from(M, 0.1, 1.3, LOAD - 0.9), q, 1.7, 0.7, 2.1], [from(M, -1.1, 0.3, LOAD + 0.75), q, 0.4, 2.2, 3.0], [from(M, 1.1, 0.3, LOAD - 0.35), q, 0.3, 2.2, 3.6]]],
     [5.36, [[from(M, 0.1, 1.3, -0.9), m, 1.7, 0.7, 2.6], [from(M, -1.1, 0.2, 0.75), m, 0.4, 2.4, 3.0], [from(M, 1.1, 0.2, -0.35), m, 0.3, 2.4, 4.0]]],
     [END, [[from(M, 0.1, 1.3, -0.9), m, 1.7, 0.7, 2.6], [from(M, -1.1, 0.2, 0.75), m, 0.4, 2.4, 3.0], [from(M, 1.1, 0.2, -0.35), m, 0.3, 2.4, 4.0]]],
   ];
@@ -231,7 +232,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   /* post: a light glow, the grade, tone mapping, FXAA, and the line of light (js/now/post.js) */
   const post = createNowPost(renderer), pu = post.uniforms;
   post.setGlow(0.30, 0.45, 0.9);
-  pu.uBlack.value.set(5 / 255, 5 / 255, 7 / 255);   // (#050507, the stage's own: css/style.css)
+  pu.uBlack.value.set(5.2 / 255, 5.2 / 255, 7.2 / 255);   // (#050507, the stage's own: css/style.css)
 
   /* The lamp: a thin tall tube a hand's width in front of the headset. At the start it stands exactly
      where the page draws its line, then it goes out of the picture to the right. */
@@ -272,20 +273,22 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     const lamp = placeLamp(c);
     if (xr) {
       xr.group.visible = inside && on > 0;
-      if (inside) xr.update(ramp(p, 0.94, 1.22), 1 - ramp(p, DIVE[0] + 0.08, DIVE[1] - 0.10), 1.3 * ramp(c, 0.18, 0.48), lamp);
+      if (inside) xr.update(ramp(p, 0.94, 1.22), 1 - ramp(p, DIVE[0] + 0.08, DIVE[1] - 0.10), ramp(c, 0.18, 0.48), lamp);
     }
     wafer.group.visible = on > 0 && (!inside || !xr);
     wafer.U.uLit.value = wake;
     const low = p > FALL[0] - 0.1, stood = p > OVER[0] - 0.02;
     wafer.under.visible = low && p < OVER[1];
-    machine.ground.visible = low; machine.groundU.uPool.value = ramp(p, FALL[0] - 0.1, FALL[1]) * lerp(2.4, 1, ramp(p, RISE[0], OVER[1]));
+    machine.ground.visible = low; machine.groundU.uPool.value = ramp(p, FALL[0] - 0.1, FALL[1]) * lerp(1.5, 1, ramp(p, RISE[0], OVER[1]));
     machine.group.visible = machine.under.visible = stood;
     if (low) machine.place(M, stageX, stageZ);
     if (!stood) machine.groundU.uFoot.value.set(LAND.x, LAND.z, 0, 0);
     if (stood) {
       const v = machine.U; v.uLit.value = ramp(p, OVER[0], 4.46);
       v.uDisc.value.set(at.x, at.y, at.z, p > 4.44 ? R : 0.0001);
-      v.uSpot.value.set(M.x + stageX * 0.6, M.y + 0.05, M.z + stageZ * 0.8); v.uDim.value = lerp(7, 4.2, ramp(p, GLIDE[0], EDGE[1]));
+      v.uSpot.value.set(M.x + stageX * 0.6, M.y + 0.05, M.z + stageZ * 0.8); v.uDim.value = lerp(17, 4.2, ramp(p, GLIDE[0], EDGE[1]));
+      // (on a tall screen the lens stands behind the words until the light opens up over it)
+      v.uStand.value = VW < VH ? 0.06 + 0.94 * ramp(p, EDGE[0], 5.30) : 1;
       v.uEdge.value = p < EDGE[1] ? lerp(0.80, 0.005, 1 - (1 - seg(p, EDGE[0], EDGE[1])) ** 2) : p < EDGE[2] ? lerp(0.005, -0.045, seg(p, EDGE[1], EDGE[2])) : lerp(-0.045, -0.95, seg(p, EDGE[2], EDGE[3]) ** 1.6);
       v.uWork.value = lit;
     }
