@@ -63,13 +63,13 @@ uniform vec3 uEyeA, uEyeB, uEyeN, uGlow;
 vec3 eyes(vec3 p, vec3 n) {
   float s = 0.0;
   for (int i = 0; i < 2; i++) { vec3 l = (i == 0 ? uEyeA : uEyeB) - p; float d = dot(l, l); l *= inversesqrt(d); s += max(0.0, dot(n, l)) * max(0.0, dot(-l, uEyeN)) / (d + 0.0005); }
-  return uGlow * s * 0.0016;
+  return uGlow * s * 0.0055;
 }
 // the room it stands in: dark, with a breath of the lamp's warmth on the wall behind it
 uniform vec3 uWarm; uniform float uRoomLit;
 vec3 around(vec3 d) {
   float k = max(0.0, dot(normalize(vec3(d.x, d.y * 1.5 - 0.10, d.z)), uWarm));
-  return (vec3(0.0105, 0.0088, 0.0082) + vec3(0.060, 0.034, 0.017) * k * k * k) * uRoomLit * smoothstep(-0.25, 0.25, d.y + 0.12);
+  return (vec3(0.0105, 0.0090, 0.0084) * (1.0 + 1.3 * exp(-d.y * d.y * 9.0)) + vec3(0.060, 0.034, 0.017) * k * k * k) * uRoomLit * smoothstep(-0.25, 0.25, d.y + 0.12);
 }`;
 const HEAD_VERT = 'uniform mat4 uOwn; varying vec3 vP, vN, vL; varying vec2 vUv2; void main() { vUv2 = uv; vL = (uOwn * vec4(position, 1.0)).xyz; vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }';
 const HEAD = /* glsl */ `
@@ -84,16 +84,17 @@ float reaches(vec3 p, vec3 n) {
 }
 void main() {
   // (the soft part round the face reaches a little over the lenses in the model: here it leaves them free)
-  vec2 off = vec2(abs(vL.x) - EX, vL.y - EY); if (vL.z < LZ - 0.0012 && vL.z > 0.0 && dot(off, off) < 0.0268 * 0.0268) discard;
+  vec2 off = vec2(abs(vL.x) - EX, vL.y - EY); if (vL.z < LZ + 0.112 * off.y + 0.004 && vL.z > 0.0 && dot(off, off) < 0.0272 * 0.0272) discard;
   vec3 v = normalize(cameraPosition - vP), n = normalize(vN); float side = dot(n, v) < 0.0 ? -1.0 : 1.0;
   // the fine relief of its picture (three's way: from how the place and the picture change over the screen)
   vec3 q0 = dFdx(vP), q1 = dFdy(vP), q1p = cross(q1, n), q0p = cross(n, q0); vec2 s0 = dFdx(vUv2), s1 = dFdy(vUv2);
   vec3 T = q1p * s0.x + q0p * s1.x, B = q1p * s0.y + q0p * s1.y; float det = max(dot(T, T), dot(B, B)), k0 = det == 0.0 ? 0.0 : inversesqrt(det);
-  vec3 nm = texture2D(tNor, vUv2).xyz * 2.0 - 1.0; nm.xy *= uNor; n = normalize(T * nm.x * k0 + B * nm.y * k0 + n * nm.z) * side;
-  vec3 orm = texture2D(tOrm, vUv2, 3.0).rgb, base = texture2D(tMap, vUv2).rgb; orm.r = texture2D(tOrm, vUv2).r;
+    vec3 orm = texture2D(tOrm, vUv2, 3.0).rgb, base = texture2D(tMap, vUv2).rgb; orm.r = texture2D(tOrm, vUv2).r;
   // (the straps lie at the left of its picture: soft woven stuff, the rest is plastic)
   float strap = max(step(vUv2.x, 0.372) * step(0.53, vUv2.y), step(vUv2.x, 0.172) * step(vUv2.y, 0.36)) * step(0.3, base.g), rough = orm.g;
-  if (strap > 0.5) { orm.r = texture2D(tOrm, vUv2, 4.0).r; rough = 0.62; }
+  vec3 nm = texture2D(tNor, vUv2).xyz * 2.0 - 1.0; nm.xy *= uNor;
+  if (strap > 0.5) { orm.r = texture2D(tOrm, vUv2, 4.0).r; rough = 0.62; nm = texture2D(tNor, vUv2, 3.0).xyz * 2.0 - 1.0; nm.xy *= 0.3; }
+  n = normalize(T * nm.x * k0 + B * nm.y * k0 + n * nm.z) * side;
   float open_ = mix(0.35, 1.0, orm.r), metal = orm.b * (1.0 - strap); vec3 r = reflect(-v, n);
   float h = vP.y - uTable, near = 1.0 - 0.72 * exp(-max(0.0, h) / 0.022) * (0.5 - 0.5 * n.y);
   float key = reaches(vP, n);
@@ -113,7 +114,7 @@ uniform float uNear; varying vec3 vP, vN; varying float vK;
 void main() {
   vec3 v = normalize(cameraPosition - vP), n = normalize(vN); if (dot(n, v) < 0.0) n = -n; vec3 r = reflect(-v, n);
   float F = 0.05 + 0.95 * pow(1.0 - max(0.0, dot(n, v)), 5.0);
-  vec3 c = mirrored(vP, r, vec2(0.16)) * (0.04 + 0.5 * F) + (lE[0] * falls(0, vP, n) + lE[1] * falls(1, vP, n)) * 0.007;
+  vec3 c = (lamp(0, vP, r, vec2(0.16)) + lamp(1, vP, r, vec2(0.16)) + lamp(2, vP, r, vec2(0.16)) + room(r) * 0.4) * (0.04 + 0.5 * F) + (lE[0] * falls(0, vP, n) + lE[1] * falls(1, vP, n)) * 0.007;
   c += uGlow * vK * 0.045;   // (its inner side stands in the light of the picture)
   gl_FragColor = vec4(c * uNear, 1.0);
 }`;
@@ -137,7 +138,7 @@ void main() {
   }
   // the coats on it mirror the lights violet and green
   float F = 0.03 + 0.97 * pow(1.0 - max(0.0, dot(n, v)), 5.0); vec3 r = reflect(-v, n), m = reflect(-v, normalize(n * vec3(-0.6, -0.6, 1.0)));
-  c += (mirrored(vP, r, vec2(0.05)) * vec3(0.95, 0.75, 1.15) * F * 0.6 + mirrored(vP, m, vec2(0.10)) * vec3(0.006, 0.014, 0.011)) * uNear;
+  c += (mirrored(vP, r, vec2(0.03)) * vec3(0.92, 0.82, 1.05) * F * 0.5 + mirrored(vP, m, vec2(0.10)) * vec3(0.006, 0.014, 0.011)) * uNear;
   c += vec3(0.006, 0.0055, 0.008) * uNear * (1.0 - aside);
   gl_FragColor = vec4(c, a);
 }`;
@@ -158,7 +159,7 @@ const LAY = 'varying vec3 vAdd; void main() { gl_FragColor = vec4(vAdd, 1.0); }'
 
 const TABLE_FRAG = /* glsl */ `
 ${COMMON}
-uniform sampler2D tNoise, tMirror, tLaid; uniform highp sampler2D tFar; uniform mat4 uMirrorM, uMirrorI; uniform vec2 uMirrorPx, uMirrorS; uniform vec3 uFocus; uniform float uTable, uCoc;
+uniform sampler2D tNoise, tMirror, tLaid; uniform sampler2D tHigh; uniform mat4 uMirrorM; uniform vec2 uMirrorPx, uMirrorS; uniform vec3 uFocus; uniform float uTable, uCoc;
 varying vec3 vP;
 vec4 noise(vec2 p, float blur) { return texture2D(tNoise, p, blur); }
 void main() {
@@ -189,16 +190,15 @@ void main() {
   // varnish: a soft shine, broken by the grain, in which the headset stands once more
   vec3 m = normalize(vec3((fibre - 0.5) * 0.020 + (late - 0.36) * 0.006, 1.0, (fibre - 0.5) * 0.050)), r = reflect(-v, m); float F = 0.040 + 0.96 * pow(1.0 - max(0.0, dot(m, v)), 5.0);
   vec3 seen = mirrored(vP, r, vec2(0.24, 0.24)) + around(r);
-  // (how far what is mirrored here is from the table says how soft it is)
-  vec4 q = uMirrorM * vec4(vP, 1.0); vec2 u = q.xy / q.w * 0.5 + 0.5; float t = 0.0, hits = 0.0;
-  for (int i = 0; i < 6; i++) { float a = float(i) * 1.0472; vec4 z = vec4(u + vec2(cos(a), sin(a)) * uMirrorPx * 9.0, 0.0, 1.0); z.z = texture2D(tFar, z.xy).r;
-    if (z.z < 1.0) { z = uMirrorI * vec4(z.xyz * 2.0 - 1.0, 1.0); t += max(0.0, z.y / z.w - uTable) / max(0.12, r.y); hits += 1.0; } }
-  t = hits > 0.0 ? t / hits : 0.3; q = uMirrorM * vec4(vP + vec3(m.x, 0.0, m.z) * t, 1.0); u = q.xy / q.w * 0.5 + 0.5;
-  vec2 wide = (0.004 + t * 0.17) / far * uMirrorS; vec4 img = vec4(0.0); float lod = clamp(log2(1.0 + wide.x * 0.42 / uMirrorPx.x), 0.0, 6.0);
+  // (how high what is mirrored here stands over the table says how soft it is)
+  vec4 q = uMirrorM * vec4(vP, 1.0); vec2 u = q.xy / q.w * 0.5 + 0.5, high = textureLod(tHigh, u, 2.0).rg + textureLod(tHigh, u, 4.0).rg * 0.02 + vec2(0.0003, 0.001);
+  float t = min(0.3, high.x / high.y / max(0.12, r.y));
+  q = uMirrorM * vec4(vP + vec3(m.x, 0.0, m.z) * t, 1.0); u = q.xy / q.w * 0.5 + 0.5;
+  vec2 wide = (0.007 + t * 0.17) / far * uMirrorS; vec4 img = vec4(0.0); float lod = clamp(log2(1.0 + wide.x * 0.42 / uMirrorPx.x), 0.0, 6.0);
   for (int i = 0; i < 10; i++) { float a = float(i) * 2.39996, k = sqrt((float(i) + 0.5) / 10.0); img += textureLod(tMirror, u + vec2(cos(a), sin(a) * 1.5) * wide * k, lod); } img /= 10.0;
   vec2 o = smoothstep(vec2(0.5), vec2(0.42), abs(u - 0.5)); img *= o.x * o.y;
   seen = seen * (1.0 - img.a) + img.rgb;
-  vec3 c = wood * matt * (1.0 - 0.5 * F) + seen * F * (1.0 - 0.6 * pore - 0.8 * gap) * mix(0.55, 1.0, sky);
+  vec3 c = wood * matt * (1.0 - 0.5 * F) + seen * F * (1.0 - 0.6 * pore - 0.8 * gap) * mix(0.25, 1.0, sky);
   // the table goes off into the dark
   float gone = smoothstep(1.35, 0.30, length(vP.xz - vec2(0.10, -0.05))); c *= gone; c += around(vec3(-v.x, max(0.0, -v.y), -v.z)) * (1.0 - gone) * 0.9;
   gl_FragColor = vec4(c, 1.0);
@@ -234,18 +234,19 @@ export async function buildRest({ xr, renderer, pause, coarse, studio, through }
   const keyRT = new THREE.WebGLRenderTarget(1024, 1024, { depthTexture: depth, generateMipmaps: false });
   const headMat = new THREE.ShaderMaterial({ uniforms: { ...U, tMap: { value: src.map }, tOrm: { value: src.roughnessMap }, tNor: { value: src.normalMap }, uNor: { value: src.normalScale }, uOwn: { value: own }, tKey: { value: depth } }, vertexShader: HEAD_VERT, fragmentShader: HEAD, side: THREE.DoubleSide, defines: { EX: EYE[0].toFixed(5), EY: `(${EYE[1].toFixed(5)})`, LZ: LZ.toFixed(5) } });
   const body = hold(new THREE.Mesh(geo, headMat), own);
-  for (const m of xr.panes.children) { m.updateMatrixWorld(true); hold(new THREE.Mesh(m.geometry, m.material), m.matrixWorld); }
+  const pane = xr.panes.children[0].material, glassy = new THREE.ShaderMaterial({ uniforms: { ...pane.uniforms, uScan: { value: -9 }, uLamp: { value: 0 }, uBoxes: { value: 1 } }, vertexShader: pane.vertexShader, fragmentShader: pane.fragmentShader, defines: pane.defines, side: pane.side });
+  for (const m of xr.panes.children) { m.updateMatrixWorld(true); hold(new THREE.Mesh(m.geometry, glassy), m.matrixWorld); }
   await pause();
 
   /* ---- the lenses: a ring round each, smooth over the model's own, and the glass in it ---- */
   const N = 96, one = new THREE.Matrix4(), rings = new THREE.BufferGeometry(), glass = new THREE.BufferGeometry();
   {
-    // (from outside over its lip and down to the glass: [how much of the opening, how far towards the eye, which way it faces])
-    const rows = [...flat([0.965, -0.0030], [0.965, 0.0004]), ...round(0.950, 0.0004, 0.015, 0, Q, 4).map(([r, y, a, b]) => [r, 0.0004 + (y - 0.0004) * 0.05, a, b]), ...flat([0.950, 0.00115], [0.868, 0.00115]), ...round(0.868, 0.0004, 0.015, Q, Math.PI, 4).map(([r, y, a, b]) => [r, 0.0004 + (y - 0.0004) * 0.05, a, b]), ...flat([0.853, 0.0004], [0.800, -0.0030])];
+    // (from the soft part round it, in to its lip and down to the glass: [how much of the opening, how far towards the eye, which way it faces])
+    const rows = [[1.125, 0.0052, -0.8, 0.6], [0.985, 0.0004, -0.8, 0.6], ...round(0.950, 0.0004, 0.015, 0, Q, 4).map(([r, y, a, b]) => [r, 0.0004 + (y - 0.0004) * 0.05, a, b]), ...round(0.905, 0.0004, 0.015, Q, Math.PI, 4).map(([r, y, a, b]) => [r, 0.0004 + (y - 0.0004) * 0.05, a, b]), [0.890, 0.0004, -0.55, 0.83], [0.800, -0.0018, -0.55, 0.83]];
     const P = [], Nn = [], K = [], I = [];
     for (const side of [-1, 1]) {
       const from = P.length / 3;
-      rows.forEach(([k, h, nr, nh], j) => { for (let i = 0; i <= N; i++) { const a = (i / N) * TAU, r = outline(a, side) * k, x = Math.cos(a) * r, y = Math.sin(a) * r; P.push(side * EYE[0] + x, EYE[1] + y, LZ + 0.0004 - h + TILT * y); Nn.push(Math.cos(a) * nr, Math.sin(a) * nr, -nh); K.push(j > rows.length - 4 ? 1 : 0); } });
+      rows.forEach(([k, h, nr, nh], j) => { for (let i = 0; i <= N; i++) { const a = (i / N) * TAU, r = outline(a, side) * k, x = Math.cos(a) * r, y = Math.sin(a) * r; P.push(side * EYE[0] + x, EYE[1] + y, LZ + 0.0004 - h + TILT * y); Nn.push(Math.cos(a) * nr, Math.sin(a) * nr, -nh); K.push(j > rows.length - 3 ? 1 : 0); } });
       for (let j = 0; j < rows.length - 1; j++) for (let i = 0; i < N; i++) { const a = from + j * (N + 1) + i, b = a + N + 1; I.push(a, b, a + 1, a + 1, b, b + 1); }
     }
     rings.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); rings.setAttribute('normal', new THREE.Float32BufferAttribute(Nn, 3)); rings.setAttribute('aKind', new THREE.Float32BufferAttribute(K, 1)); rings.setIndex(I);
@@ -255,7 +256,7 @@ export async function buildRest({ xr, renderer, pause, coarse, studio, through }
     for (const side of [-1, 1]) {
       const from = P.length / 3;
       for (let j = 0; j <= M; j++) for (let i = 0; i <= N; i++) {
-        const f = j / M, a = (i / N) * TAU, r = outline(a, side) * 0.842 * f, x = Math.cos(a) * r, y = Math.sin(a) * r, n = V(x / 0.034, y / 0.034 - TILT, -1).normalize();
+        const f = j / M, a = (i / N) * TAU, r = outline(a, side) * 0.842 * f, x = Math.cos(a) * r, y = Math.sin(a) * r, n = V(x / 0.026, y / 0.026 - TILT, -1).normalize();
         P.push(side * EYE[0] + x, EYE[1] + y, LZ - 0.0003 + TILT * y + 0.0030 * f * f); Nn.push(n.x, n.y, n.z); A.push(x, y, f * 0.842 / 0.81); S.push(side);
       }
       for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) { const a = from + j * (N + 1) + i, b = a + N + 1; I.push(a, a + 1, b, a + 1, b + 1, b); }
@@ -301,7 +302,15 @@ export async function buildRest({ xr, renderer, pause, coarse, studio, through }
 
   /* ---- the table, and the dark behind it ---- */
   const mirrorRT = new THREE.WebGLRenderTarget(512, 512, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, depthTexture: new THREE.DepthTexture(512, 512, THREE.UnsignedIntType) }), mirrorCam = new THREE.PerspectiveCamera();
-  const tableU = { ...U, tNoise: { value: grains() }, tMirror: { value: mirrorRT.texture }, tLaid: { value: laidRT.texture }, uMirrorM: { value: new THREE.Matrix4() }, tFar: { value: mirrorRT.depthTexture }, uMirrorI: { value: new THREE.Matrix4() }, uMirrorPx: { value: new THREE.Vector2(1 / 512, 1 / 512) }, uMirrorS: { value: new THREE.Vector2(1, 1) }, uFocus: { value: V(1, 0, 0) }, uCoc: { value: 5 } };
+  // how high over the table each point of that image is, much smaller
+  const highRT = new THREE.WebGLRenderTarget(128, 128, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), mirrorI = new THREE.Matrix4();
+  const highScene = new THREE.Scene(), highMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { tFar: { value: mirrorRT.depthTexture }, uMirrorI: { value: mirrorI }, uTable: U.uTable }, depthTest: false, depthWrite: false,
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: `uniform highp sampler2D tFar; uniform mat4 uMirrorI; uniform float uTable; varying vec2 vUv; void main() { vec2 s = vec2(0.0);
+      for (int i = 0; i < 16; i++) { vec2 u = vUv + (vec2(i % 4, i / 4) - 1.5) / 512.0; float z = texture2D(tFar, u).r; if (z < 1.0) { vec4 q = uMirrorI * vec4(vec3(u, z) * 2.0 - 1.0, 1.0); s += vec2(max(0.0, q.y / q.w - uTable), 1.0); } }
+      gl_FragColor = vec4(s / 16.0, 0.0, 1.0); }` }));
+  highMesh.frustumCulled = false; highScene.add(highMesh);
+  const tableU = { ...U, tNoise: { value: grains() }, tMirror: { value: mirrorRT.texture }, tLaid: { value: laidRT.texture }, uMirrorM: { value: new THREE.Matrix4() }, tHigh: { value: highRT.texture }, uMirrorPx: { value: new THREE.Vector2(1 / 512, 1 / 512) }, uMirrorS: { value: new THREE.Vector2(1, 1) }, uFocus: { value: V(1, 0, 0) }, uCoc: { value: 5 } };
   const table = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.ShaderMaterial({ uniforms: tableU, vertexShader: 'varying vec3 vP; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }', fragmentShader: TABLE_FRAG }));
   table.rotation.x = -Q; table.position.y = TABLE; table.renderOrder = -4; scene.add(table);
   const dark = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { ...U, uInv: { value: new THREE.Matrix4() } }, depthWrite: false,
@@ -319,7 +328,7 @@ export async function buildRest({ xr, renderer, pause, coarse, studio, through }
     studio.set(0, LAMP[0], LAMP[1], 0.40, 0.40, WARM, 19 * up);
     studio.set(1, p.set(-0.75, 0.70, 0.95), LAMP[1], 0.9, 0.5, [1, 0.94, 0.88], 0.95 * ramp(u, 0.30, 0.66));
     studio.set(2, p.set(-0.95, 0.55, -1.55), LAMP[1], 1.7, 0.42, [1, 0.80, 0.62], 1.7 * up);
-    U.uGlow.value.set(0.80, 0.86, 1).multiplyScalar(glow);
+    U.uGlow.value.set(0.84, 0.91, 1).multiplyScalar(glow);
   }
   // (the lamp's rays start all over it)
   studio.set(0, LAMP[0], LAMP[1], 0.40, 0.40, WARM, 1);
@@ -411,11 +420,11 @@ export async function buildRest({ xr, renderer, pause, coarse, studio, through }
     mirrorCam.near = camera.near; mirrorCam.far = camera.far; mirrorCam.projectionMatrix.copy(camera.projectionMatrix); mirrorCam.projectionMatrix.elements[8] *= -1; mirrorCam.projectionMatrix.elements[9] *= -1;
     mirrorCam.projectionMatrixInverse.copy(mirrorCam.projectionMatrix).invert(); mirrorCam.updateMatrixWorld();
     fitted();
-    tableU.uMirrorM.value.multiplyMatrices(mirrorCam.projectionMatrix, mirrorCam.matrixWorldInverse); tableU.uMirrorI.value.copy(tableU.uMirrorM.value).invert();
+    tableU.uMirrorM.value.multiplyMatrices(mirrorCam.projectionMatrix, mirrorCam.matrixWorldInverse); mirrorI.copy(tableU.uMirrorM.value).invert();
     const was = [hole.visible, glassU.uLive.value, glassU.uCam.value.clone()]; table.visible = dark.visible = hole.visible = false; glassU.uLive.value = 0;
     glassU.uCam.value.copy(mirrorCam.position).applyMatrix4(back);
-    renderer.setRenderTarget(mirrorRT); renderer.render(scene, mirrorCam);
+    renderer.setRenderTarget(mirrorRT); renderer.render(scene, mirrorCam); renderer.setRenderTarget(highRT); renderer.render(highScene, mirrorCam);
     table.visible = dark.visible = true; hole.visible = was[0]; glassU.uLive.value = was[1]; glassU.uCam.value.copy(was[2]);
   }
-  return { scene, camera, share, update, light, before, picture, mirrorRT, laidRT, tableU, headMat, glassU, U, scenes: [scene, layScene, keyScene] };
+  return { scene, camera, share, update, light, before, picture, mirrorRT, laidRT, tableU, headMat, glassU, U, scenes: [scene, layScene, keyScene, highScene] };
 }
