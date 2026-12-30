@@ -85,7 +85,7 @@
     // Chapter 07's words: up as the headset comes to rest on the table, one after another. (On the way
     // back they go with the scroll itself: their page moves on before the picture does.)
     const contact = document.getElementById('chapter-contact');
-    const last = contact ? [...contact.querySelectorAll('.finale > *:not(.reach), .reach > *, .finale-footer')].map((el, i) => ({ el, from: 0.66 + i * 0.020 })) : [];
+    const last = contact ? [...contact.querySelectorAll('.finale > *:not(.reach), .reach > *, .finale-footer')].map((el, i) => ({ el, from: 0.62 + i * 0.022 })) : [];
     contact?.addEventListener('focusin', () => {
       if (u > 0.8 || section.classList.contains('is-plain')) return;
       scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }); jumped = true;
@@ -98,7 +98,7 @@
         const k = smooth(clamp((now - from) / 0.07));
         el.style.opacity = k.toFixed(3); el.style.transform = `translate3d(0, ${((1 - k) * 16).toFixed(1)}px, 0)`;
       }
-      contact?.classList.toggle('is-there', now > 0.74);
+      contact?.classList.toggle('is-there', now > 0.7);
     }
 
     // One part after another, by opacity and place alone.
