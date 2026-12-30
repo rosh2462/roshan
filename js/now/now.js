@@ -86,6 +86,13 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   // (what is mirrored in the floor first, then the floor's own shine over it, then what stands on it)
   machine.under.renderOrder = -3; wafer.under.renderOrder = -2; machine.ground.renderOrder = -1;
   scene.add(machine.under, wafer.under, machine.ground, machine.group, wafer.group);
+  // the wall far behind it all, with a breath of light on it: what is black stands out against it
+  const wall = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+    uniforms: { uMid: { value: new THREE.Vector4(0, 0, 1, 1) }, uWall: { value: 0 } }, depthTest: false, depthWrite: false,
+    vertexShader: 'varying vec2 vQ; void main() { vQ = position.xy; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: 'uniform vec4 uMid; uniform float uWall; varying vec2 vQ; void main() { vec2 d = (vQ - uMid.xy) * uMid.zw; gl_FragColor = vec4(vec3(0.0160, 0.0172, 0.0205) * uWall * exp(-dot(d, d)), 1.0); }',
+  }));
+  const first = new THREE.Group(); first.renderOrder = -10; first.add(wall); wall.frustumCulled = false; scene.add(first);
   mark('machine'); await pause();
 
   // S: the chip in the headset, which is where the wafer hangs. M: where the machine's light meets the
@@ -143,17 +150,19 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     [1.20, [0, -0.012, 0.02], -0.30, 0.10, [0.106, 0.078], 0.10, 1, 0],
     [DIVE[0], [0, -0.018, 0.04], -0.20, 0.10, [0.100, 0.070], 0.09, 1, 0.004],
     [DIVE[1], [S.x, S.y, S.z], 0, 0, null, 0, 0, 0],
-    [2.34, [S.x, S.y, S.z], -0.06, 0.02, [0.156, 0.156], 0.02, 1, 0],
-    [2.62, [S.x, S.y, S.z], -0.02, 0.03, [0.153, 0.153], 0.02, 1, 0],
+    [2.31, [S.x, S.y, S.z], -0.06, 0.02, [0.144, 0.156], 0.02, 1, 0],
+    [2.62, [S.x, S.y, S.z], -0.02, 0.03, [0.142, 0.153], 0.02, 1, 0],
     // (falling, the wafer leaves first, and the camera is there a moment after it)
     [2.74, [S.x, S.y - 0.095, S.z], 0.01, 0.05, [0.165, 0.165], 0.03, 1, 0],
     [2.86, [S.x, floor + 0.175, S.z], 0.03, 0.09, [0.190, 0.180], 0.03, 1, 0],
     [3.02, [S.x, floor + 0.128, S.z], 0.05, 0.11, [0.215, 0.186], 0.05, 1, 0],
     [3.32, [S.x, floor + 0.132, S.z], 0.10, 0.11, [0.205, 0.180], 0.05, 1, 0],
-    [3.80, [HANG.x, HANG.y, HANG.z], 0.02, 0.05, [0.157, 0.157], 0.02, 1, 0],
-    [4.08, [HANG.x, HANG.y, HANG.z], -0.04, 0.05, [0.153, 0.153], 0.02, 1, 0],
-    [4.52, [M.x, M.y + 0.015, M.z + LOAD], -0.40, 0.56, [0.212, 0.150], 0.13, 1, 0],
-    [4.96, [M.x, M.y + 0.005, M.z + LOAD], -0.34, 0.60, [0.196, 0.140], 0.13, 1, 0],
+    [3.48, [S.x, floor + 0.148, S.z], 0.08, 0.10, [0.186, 0.174], 0.04, 1, 0],
+    [3.64, [S.x, floor + 0.302, S.z], 0.05, 0.07, [0.172, 0.166], 0.03, 1, 0],
+    [3.80, [HANG.x, HANG.y, HANG.z], 0.02, 0.05, [0.146, 0.157], 0.02, 1, 0],
+    [4.08, [HANG.x, HANG.y, HANG.z], -0.04, 0.05, [0.143, 0.153], 0.02, 1, 0],
+    [4.52, [M.x, M.y + 0.015, M.z + LOAD], -0.40, 0.56, [0.212, 0.150], 0.13, 1.12, 0],
+    [4.96, [M.x, M.y + 0.005, M.z + LOAD], -0.34, 0.60, [0.196, 0.140], 0.13, 1.12, 0],
     [5.34, [M.x, M.y + 0.165, M.z + 0.02], -0.52, 0.26, [0.215, 0.285], 0.16, 1, 0],
     [5.62, [M.x, M.y + 0.160, M.z + 0.02], -0.47, 0.27, [0.210, 0.272], 0.16, 1, 0],
     [5.98, [M.x, M.y + 0.122, M.z + 0.02], -0.44, 0.32, [0.190, 0.232], 0.16, 1, 0],
@@ -164,7 +173,8 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     const narrow = VW / VH < 1;
     fov = narrow ? 50 : 34; halfV = Math.tan(THREE.MathUtils.degToRad(fov) / 2); halfH = halfV * VW / VH;
     // the part of the picture the words leave free, and its middle
-    const [w, h] = narrow ? [0.93, 0.56] : [0.60, 0.88]; putX = narrow ? 0 : 0.37; putY = narrow ? -0.40 : -0.01;
+    // (on a tall screen under them, wherever they end there; the tower stands a fifth over what is asked to fit)
+    const w = narrow ? 0.93 : 0.60, h = narrow ? clamp((1.93 - 2 * words.low()) / 2.21, 0.36, 0.56) : 0.88; putX = narrow ? 0 : 0.37; putY = narrow ? h - 0.96 : -0.01;
     const far = KEYS.map(([c, , , , fit, deep]) => (fit ? Math.max(fit[0] / (halfH * w), fit[1] / (halfV * h)) + deep
       // (at the end of the dive the chip reaches past every edge of the picture; at the end of all, the machine does)
       : c < 3 ? 0.455 * TILE / Math.max(halfV, halfH) : Math.min(0.72, 0.215 / halfH + 0.12)));
@@ -181,7 +191,8 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     camera.fov = fov; camera.aspect = VW / VH; camera.near = Math.max(0.0003, d * 0.03); camera.far = d * 12 + 3;
     camera.position.set(look.x + Math.sin(az) * Math.cos(el) * d, look.y + Math.sin(el) * d, look.z + Math.cos(az) * Math.cos(el) * d);
     camera.up.set(0, 1, 0); camera.lookAt(look); camera.rotateZ(path.lean(c));
-    aim(putX * path.put(c), putY * path.put(c));
+    const x = putX * path.put(c), y = putY * path.put(c), wide = Math.min(1, VW / VH);
+    aim(x, y); wall.material.uniforms.uMid.value.set(x, y + 0.12, 1.15 * Math.max(1, wide), 1.0 / Math.max(0.62, wide));
   }
   // moves the middle of the picture aside, as a view camera's sliding back does: nothing in it leans
   function aim(x, y) {
@@ -280,7 +291,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
       if (inside) xr.update(ramp(p, 0.94, 1.22), 1 - ramp(p, DIVE[0] + 0.02, DIVE[0] + 0.17), ramp(c, 0.18, 0.48), lamp);
     }
     wafer.group.visible = on > 0 && (!inside || !xr);
-    wafer.U.uLit.value = wake;
+    wafer.U.uLit.value = wake; wall.material.uniforms.uWall.value = on * ramp(c, 0.10, 0.60);
     const low = p > FALL[0] - 0.1, stood = p > OVER[0] - 0.02;
     wafer.under.visible = low && p < OVER[1];
     machine.ground.visible = low; machine.groundU.uPool.value = ramp(p, FALL[0] - 0.1, FALL[1]) * lerp(1.5, 1, ramp(p, RISE[0], OVER[1]));
@@ -460,7 +471,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     ...(xr ? [['xray', () => compileFor(xr.group, camera, false, scene)]] : []),
     ['wafer', () => compileFor(wafer.group, camera, false, scene)],
     ['machine', () => compileFor(machine.group, camera, false, scene)],
-    ['floor', () => compileFor(machine.ground, camera, false, scene)],
+    ['floor', () => compileFor(machine.ground, camera, false, scene)], ['wall', () => compileFor(wall, camera, false, scene)],
     ['post', () => compileFor(postGroup(false), camera).then(() => compileFor(postGroup(true), camera, true))],
   ];
   // (one after another, so the graphics card is never swamped behind someone's scrolling; all at

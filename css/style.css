@@ -3058,6 +3058,8 @@ a:focus-visible, button:focus-visible {
   .has-story .story--now .slate-lede { max-width: 25em; margin-inline: 0; }
   .has-story .story--now .moment { top: clamp(114px, 18vh, 230px); width: clamp(210px, 29vw, 520px); }
 }
+/* (on a very small phone the machine needs that line's place) */
+@media (max-width: 374px), (max-width: 480px) and (max-height: 640px) { .has-story .story--now:not(.is-plain) .moment-small { display: none; } }
 @media (max-height: 500px) and (min-aspect-ratio: 1/1) {
   .has-story .story--now .slate { top: 76px; }
   .has-story .story--now .slate-role { margin-top: 8px; font-size: 1rem; }

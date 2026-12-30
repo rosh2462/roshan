@@ -46,7 +46,7 @@
     const $ = (q) => section.querySelector(q), $$ = (q) => [...section.querySelectorAll(q)];
     const CHIPS = [1.08, 1.17, 1.40, 1.46];   // Inside, it runs on chips.
     const TIMES = [CHIPS,
-      [2.16, 2.26, 2.54, 2.60],   // Chips are made on discs like this.
+      [2.22, 2.31, 2.54, 2.60],   // Chips are made on discs like this.
       [2.92, 3.00, 3.27, 3.33],   // Drop one, and it's gone.
       [3.56, 3.66, 4.03, 4.09],   // In VR, you just try again.
       [4.42, 4.52, 4.98, 5.04],   // Hand tracking
@@ -56,14 +56,16 @@
     let lines = [
       { parts: $$('.slate > *'), at: [0.28, 0.42, 0.90, 0.96] },
       ...$$('.moment').map((m, i) => ({ parts: [...m.children], at: TIMES[i] })),
-      // (the small one in the corner comes once the large one has gone: on a phone it stands in the same place)
-      { parts: $$('.slate-dock'), at: [0.98, 1.06, 5.97, 6.03], dock: true },
+      // (the small one in the corner comes once the large one has gone: on a phone it stands in the same place.
+      // It is away while the chip fills the picture)
+      { parts: $$('.slate-dock'), at: [0.98, 1.06, 5.97, 6.03], away: [1.46, 1.54, 2.22, 2.31], dock: true },
     ];
 
     // One part after another, by opacity and place alone.
     function draw(now) {
       for (const ln of lines) {
-        const [a, b, d, e] = ln.at, up = clamp((now - a) / (b - a)), off = smooth(clamp((now - d) / (e - d)));
+        const [a, b, d, e] = ln.at, up = clamp((now - a) / (b - a)), w = ln.away;
+        const off = Math.max(smooth(clamp((now - d) / (e - d))), w ? smooth(clamp((now - w[0]) / (w[1] - w[0]))) * (1 - smooth(clamp((now - w[2]) / (w[3] - w[2])))) : 0);
         const key = `${up.toFixed(3)}|${off.toFixed(3)}`;
         if (key === ln.last) continue;
         ln.last = key;
@@ -88,7 +90,9 @@
 
     // Where each text is fully up, on the chapter's own 0..1 (js/stops.js).
     window.NowStops = () => lines.filter((ln) => !ln.dock).map((ln) => [ln.at[1] / END, ln.at[2] / END]);
-    return { clock, draw, noHeadset, line, still: () => pace === 0 };
+    // how far down the picture they reach (0..1): on a tall screen it has to keep clear of them
+    const low = () => { const s = canvas.getBoundingClientRect(); return Math.max(...$$('.moment').map((m) => m.getBoundingClientRect().bottom - s.top)) / Math.max(1, s.height); };
+    return { clock, draw, noHeadset, line, low, still: () => pace === 0 };
   })();
 
   // Until the picture is there they run on their own, on the same clock.

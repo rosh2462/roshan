@@ -315,7 +315,7 @@ export async function buildWafer({ studio, coarse, pause, hit, off }) {
     uWork: { value: 0 }, uStep: { value: -1 }, uFrom: { value: new THREE.Vector2() }, uStay: { value: 1 }, uAxis: { value: new THREE.Vector2() }, uLens: { value: new THREE.Vector3() } };
   const make = (flip) => new THREE.ShaderMaterial({
     uniforms: { ...U, uFlip: { value: flip } }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide,
-    defines: { TILE: TILE.toFixed(4), RADIUS: R.toFixed(3), LAMPS: coarse ? 2 : 3 },
+    defines: { TILE: TILE.toFixed(4), RADIUS: R.toFixed(3), LAMPS: 3 },
   });
   const mat = make(0), below = make(1);
   const whole = new THREE.Mesh(mesh([outline(300)]), mat);
