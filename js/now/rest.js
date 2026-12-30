@@ -51,8 +51,8 @@ vec3 eyes(vec3 p, vec3 n) {
 uniform vec3 uWarm; uniform float uRoomLit;
 float bar1(float x, float w, float soft) { return smoothstep(w + soft, w - soft, abs(x)); }
 vec3 around(vec3 d) {
-  float k = max(0.0, dot(normalize(vec3(d.x, d.y * 1.15 - 0.10, d.z)), uWarm)); k *= k;
-  vec3 c = vec3(0.0110, 0.0096, 0.0090) + vec3(0.150, 0.088, 0.048) * k * k * (0.35 + 0.65 * k);
+  float k = max(0.0, dot(normalize(vec3(d.x, d.y * 1.5 - 0.06, d.z)), uWarm)); k *= k * k;
+  vec3 c = vec3(0.0110, 0.0096, 0.0090) + vec3(0.115, 0.066, 0.036) * k * k * (0.4 + 0.6 * k);
   vec2 q = vec2(d.z, d.y) / max(0.05, -d.x) - vec2(0.78, 0.46);
   float pane = bar1(q.x, 0.34, 0.09) * bar1(q.y, 0.40, 0.09) * (1.0 - 0.75 * bar1(q.x, 0.0, 0.09)) * (1.0 - 0.75 * bar1(q.y - 0.06, 0.0, 0.09)) * smoothstep(0.05, 0.30, -d.x);
   c += vec3(0.105, 0.135, 0.185) * pane;
@@ -86,9 +86,9 @@ void main() {
   if (strap > 0.5) { orm.r = texture2D(tOrm, vUv2, 4.0).r; nm = texture2D(tNor, vUv2, 3.0).xyz * 2.0 - 1.0; nm.xy *= 0.3; }
   if (cloth > 0.0) {
     // woven: threads half a millimetre apart (gone where they would be finer than the picture), and a little uneven, as cloth is
-    vec2 q = vUv2 * 1000.0, w = fwidth(q); float fine = (1.0 - smoothstep(0.30, 0.75, max(w.x, w.y))) * cloth; vec2 i = floor(q), f = fract(q) - 0.5; float over_ = mod(i.x + i.y, 2.0) * 2.0 - 1.0;
-    float x = over_ > 0.0 ? f.x : f.y; nm.xy += fine * 0.85 * (over_ > 0.0 ? vec2(x, 0.0) : vec2(0.0, x)); base *= 1.0 - fine * 0.55 * smoothstep(0.30, 0.52, max(abs(f.x), abs(f.y)));
-    base *= 1.0 + cloth * (0.22 * (texture2D(tNoise, vUv2 * 7.0).g - 0.5) + 0.30 * (texture2D(tNoise, vUv2 * vec2(37.0, 31.0)).b - 0.5)); rough = mix(rough, 0.85, cloth);
+    vec2 q = vUv2 * 1500.0, w = fwidth(q); float fine = (1.0 - smoothstep(0.14, 0.40, max(w.x, w.y))) * cloth; vec2 i = floor(q), f = fract(q) - 0.5; float over_ = mod(i.x + i.y, 2.0) * 2.0 - 1.0;
+    float x = over_ > 0.0 ? f.x : f.y; nm.xy += fine * 0.55 * (over_ > 0.0 ? vec2(x, 0.0) : vec2(0.0, x)); base *= 1.0 - fine * 0.30 * smoothstep(0.10, 0.75, length(f));
+    base *= 1.0 + cloth * (0.05 * (texture2D(tNoise, vUv2 * 7.0).g - 0.5) + 0.20 * (texture2D(tNoise, vUv2 * vec2(41.0, 9.0)).b - 0.5) + 0.20 * (texture2D(tNoise, vUv2 * vec2(9.0, 41.0) + 0.37).b - 0.5)); rough = mix(rough, 0.85, cloth);
   }
   n = normalize(T * nm.x * k0 + B * nm.y * k0 + n * nm.z) * side;
   // (where it turns within a point of the picture, a glint would only be a row of white dots)
@@ -108,7 +108,7 @@ void main() {
   vec3 seen = lamp(0, vP, r, wide) * key + lamp(1, vP, r, wide) + lamp(2, vP, r, wide) * open_ + around(r) * open_;
   if (r.y < 0.0) seen = mix(seen, vec3(0.030, 0.018, 0.010) * lE[0] * 0.10, smoothstep(0.0, -0.3, r.y));
   // (cloth catches the light along its edges)
-  vec3 c = min(vec3(3.0), base * (1.0 - metal) * matt * (1.0 + 1.6 * dark_ * pow(1.0 - max(0.0, dot(n, v)), 2.0)) + seen * f * (1.0 - 0.6 * cloth));
+  vec3 c = min(vec3(3.0), base * (1.0 - metal) * matt * (1.0 + 1.6 * dark_ * pow(1.0 - max(0.0, dot(n, v)), 2.0)) + min(vec3(1.2), seen * f) * (1.0 - 0.6 * cloth));
   gl_FragColor = vec4(c * (1.0 - 0.85 * behind * smoothstep(0.0325, 0.0300, length(off))), 1.0);
 }`;
 const RING_VERT = 'attribute float aKind; attribute vec2 aOff; varying vec3 vP, vN; varying vec2 vO; varying float vK; void main() { vK = aKind; vO = aOff; vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }';
@@ -118,8 +118,7 @@ uniform sampler2D tPicture; uniform float uNear; varying vec3 vP, vN; varying ve
 void main() {
   vec3 v = normalize(cameraPosition - vP), n = normalize(vN); if (dot(n, v) < 0.0) n = -n; vec3 r = reflect(-v, n);
   float F = 0.05 + 0.95 * pow(1.0 - max(0.0, dot(n, v)), 5.0);
-  float lip = smoothstep(0.00045, 0.00012, fwidth(length(vO)));
-  vec3 c = (lamp(0, vP, r, vec2(0.16)) + lamp(1, vP, r, vec2(0.16)) + lamp(2, vP, r, vec2(0.16)) + room(r) * 0.4) * (0.04 + 0.5 * F) + (lE[0] * falls(0, vP, n) + lE[1] * falls(1, vP, n)) * 0.007; c *= 0.25 + 0.75 * lip;
+  vec3 c = (lamp(0, vP, r, vec2(0.16)) + lamp(1, vP, r, vec2(0.16)) + lamp(2, vP, r, vec2(0.16)) + room(r) * 0.4) * (0.04 + 0.5 * F) + (lE[0] * falls(0, vP, n) + lE[1] * falls(1, vP, n)) * 0.007; c = min(c, vec3(0.5)) / (1.0 + 14.0 * length(fwidth(n)));   // (where its lip turns within a point of the picture, a glint would be a row of dots)
   c += (textureLod(tPicture, vec2(-vO.x, vO.y) * KEEP_ + 0.5, 4.6).rgb * 0.55 + 0.004) * vK * vK;   // (its inner side stands in the light of the picture)
   gl_FragColor = vec4(c * uNear, 1.0);
 }`;
@@ -176,10 +175,10 @@ void main() {
   vec2 p = turned * vP.xz + vec2(3.0, 0.043);
   float board = floor(p.y / 0.158), y = p.y - (board + 0.5) * 0.158, own = hash1(board + 4.0); p.x += own * 7.3;
   vec4 slow = noise(vec2(p.x * 0.31, own * 3.1 + y * 0.7), 0.0), mid = noise(vec2(p.x * 0.9, p.y * 5.0), blur), low = noise(vec2(p.x * 0.55, p.y * 17.0), blur);
-  // its yearly rings, cut nearly along the trunk: long, steep and never twice as wide
-  float bend = 0.5 + 0.28 * sin(p.x * 2.3 + own * 40.0) + 0.22 * sin(p.x * 5.1 - own * 17.0), deep = 0.010 + 0.125 * bend * bend, c0 = (own - 0.5) * 0.09, away = sqrt((y - c0) * (y - c0) + deep * deep), ring = away / 0.0050 + (mid.r - 0.5) * 1.5 + (low.g - 0.5) * 0.7, px = fwidth(ring) * (1.0 + blur);
-  float f = fract(ring), one = hash1(floor(ring)), late = smoothstep(0.15, 0.93, f) * (1.0 - smoothstep(0.93, 1.0, f)); late = mix(late * (0.35 + 0.9 * one), 0.32, smoothstep(0.25, 0.8, px));
   float fibre = noise(vec2(p.x * 2.3, p.y * 58.0), blur + 0.2).g * 0.5 + noise(vec2(p.x * 6.0, p.y * 150.0), blur + 0.2).b * 0.5;
+  // its yearly rings, cut nearly along the trunk: long, steep and never twice as wide
+  float bend = 0.5 + 0.30 * sin(p.x * 1.3 + own * 40.0) + 0.20 * sin(p.x * 3.1 - own * 17.0), deep = 0.010 + 0.105 * bend * bend, c0 = (own - 0.5) * 0.09, away = sqrt((y - c0) * (y - c0) + deep * deep), ring = away / 0.0050 + (mid.r - 0.5) * 0.7 + (fibre - 0.5) * 0.5, px = fwidth(ring) * (1.0 + blur);
+  float f = fract(ring), one = hash1(floor(ring)), late = smoothstep(0.05, 0.80, f) * (1.0 - smoothstep(0.80, 1.0, f)); late = mix(late * (0.35 + 0.9 * one), 0.32, smoothstep(0.25, 0.8, px));
   float pore = smoothstep(0.60, 0.82, noise(vec2(p.x * 7.0, p.y * 175.0), blur + 0.2).a) * (0.45 + 0.55 * late);
   float tone = 0.44 + 0.75 * (low.r - 0.5) + 0.55 * (slow.g - 0.5) + 0.26 * (own - 0.5) - 0.30 * (late - 0.32) + 1.05 * (fibre - 0.5);
   vec3 wood = mix(vec3(0.040, 0.0215, 0.0125), vec3(0.180, 0.104, 0.058), clamp(tone, 0.0, 1.0)); wood *= 1.0 - 0.55 * pore;
@@ -229,7 +228,7 @@ function grains(N = 256) {
 
 export async function buildRest({ xr, renderer, pause, tick, coarse, studio, through }) {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(34, 1, 0.004, 12), head = new THREE.Group(); scene.add(head); head.matrixAutoUpdate = false;
-  const U = { ...studio.U, uEyeA: { value: V(0, 0, 0) }, uEyeB: { value: V(0, 0, 0) }, uEyeN: { value: V(0, 0, -1) }, uGlow: { value: V(0, 0, 0) }, uWarm: { value: V(0.55, 0.05, -0.83).normalize() }, uRoomLit: { value: 1 },
+  const U = { ...studio.U, uEyeA: { value: V(0, 0, 0) }, uEyeB: { value: V(0, 0, 0) }, uEyeN: { value: V(0, 0, -1) }, uGlow: { value: V(0, 0, 0) }, uWarm: { value: V(-0.42, 0.10, -0.90).normalize() }, uRoomLit: { value: 1 },
     uTable: { value: TABLE }, uLoose: { value: 0 }, uNear: { value: 0 }, uKeyM: { value: new THREE.Matrix4() }, uKeyV: { value: new THREE.Matrix4() } };
 
   /* ---- the headset: chapter 06's own model, in this light ---- */
@@ -317,7 +316,7 @@ export async function buildRest({ xr, renderer, pause, tick, coarse, studio, thr
   await pause();
 
   /* ---- the light: a low warm lamp to one side and behind it, a wide soft one before it, a narrow one over its back ---- */
-  const LAMP = [V(0.62, 0.36, -0.62), V(0, -0.05, 0)], WARM = [1, 0.84, 0.64], DAY = [0.90, 0.95, 1];
+  const LAMP = [V(0.62, 0.36, -0.62), V(0, -0.05, 0)], WARM = [1, 0.87, 0.70], DAY = [0.90, 0.95, 1];
   const keyCam = new THREE.OrthographicCamera(-0.19, 0.19, 0.19, -0.19, 0.5, 1.7); keyCam.position.copy(LAMP[0]); keyCam.lookAt(LAMP[1]); keyCam.updateMatrixWorld();
   U.uKeyM.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(keyCam.projectionMatrix).multiply(keyCam.matrixWorldInverse);
   U.uKeyV.value.copy(keyCam.matrixWorldInverse);
@@ -336,7 +335,7 @@ export async function buildRest({ xr, renderer, pause, tick, coarse, studio, thr
 
   /* ---- the camera's way ----
      [u, what it looks at, how far round it stands and how high, how far away, how far aside it is put] */
-  const LAST = [0.60, 0.20, -0.070], eye = V(0, 0, 0), from = new THREE.Matrix4();   // (how far round and how high it stands at the end, and what it looks at)
+  const LAST = [0.82, 0.18, -0.070], eye = V(0, 0, 0), from = new THREE.Matrix4();   // (how far round and how high it stands at the end, and what it looks at)
   let shape = '', way = null, d0 = 0.03, room = [0.5, 1, 0, 1];
   // (where the words leave room for the headset: js/now/boot.js)
   function place(r) { room = r; shape = ''; }

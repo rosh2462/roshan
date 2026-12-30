@@ -34,7 +34,7 @@ const FLAT = 0.00008;   // (as far as a corner's neighbours may cut the curve sh
 export async function prepare(geo, own, tick) {
   const at = geo.attributes.position, face = geo.attributes.normal, map = geo.attributes.uv, index = geo.index, n = at.count;
   const P = [], N = [], T = [], p = new THREE.Vector3(), turn = new THREE.Matrix3().getNormalMatrix(own);
-  const ids = new Map(), id = new Uint32Array(n);   // (corners in one place, whatever they face)
+  const ids = new Map(), id = [];   // (corners in one place, whatever they face)
   for (let i = 0; i < n; i++) {
     p.fromBufferAttribute(at, i).applyMatrix4(own); P.push(p.x, p.y, p.z);
     const k = (Math.round(p.x * 1e5) + 32768) * 4294967296 + (Math.round(p.y * 1e5) + 32768) * 65536 + Math.round(p.z * 1e5) + 32768;
@@ -42,41 +42,8 @@ export async function prepare(geo, own, tick) {
     p.fromBufferAttribute(face, i).applyMatrix3(turn).normalize(); N.push(p.x, p.y, p.z); T.push(map.getX(i), map.getY(i));
     if (!(i & 2047)) await tick();
   }
-  // how far the middle of each edge must move out to lie on the curve (every face that meets there has its say)
-  const edges = new Map(), move = [];
-  const edge = (a, b) => { const i = id[a], j = id[b]; return i < j ? i * 65536 + j : j * 65536 + i; };
-  for (let t = 0; t < index.count; t += 3) {
-    for (let e = 0; e < 3; e++) {
-      const a = index.getX(t + e) * 3, b = index.getX(t + (e + 1) % 3) * 3, nx = N[a] + N[b], ny = N[a + 1] + N[b + 1], nz = N[a + 2] + N[b + 2], l = Math.hypot(nx, ny, nz);
-      if (l < 1.75) continue;   // (more than 58 degrees between them: that is a corner)
-      const x = P[b] - P[a], y = P[b + 1] - P[a + 1], z = P[b + 2] - P[a + 2], bow = ((N[b] - N[a]) * x + (N[b + 1] - N[a + 1]) * y + (N[b + 2] - N[a + 2]) * z) / 8;
-      if (Math.abs(bow) < FLAT / 3) continue;
-      const k = edge(a / 3, b / 3); let m = edges.get(k); if (m === undefined) { edges.set(k, m = move.length); move.push(0, 0, 0); }
-      const left = (bow - (move[m] * nx + move[m + 1] * ny + move[m + 2] * nz) / l) / l; move[m] += nx * left; move[m + 1] += ny * left; move[m + 2] += nz * left;
-    }
-    if (!(t & 4095)) await tick();
-  }
-  const I = [], made = new Map(), mid = [0, 0, 0];
-  for (let t = 0; t < index.count; t += 3) {
-    const c = [index.getX(t), index.getX(t + 1), index.getX(t + 2)];
-    for (let e = 0; e < 3; e++) {
-      const a = c[e], b = c[(e + 1) % 3], m = edges.get(edge(a, b)); mid[e] = -1;
-      if (m === undefined || Math.hypot(move[m], move[m + 1], move[m + 2]) < FLAT) continue;
-      const k = a < b ? a * 65536 + b : b * 65536 + a; let q = made.get(k);
-      if (q === undefined) {
-        made.set(k, q = P.length / 3); const l = Math.hypot(N[a * 3] + N[b * 3], N[a * 3 + 1] + N[b * 3 + 1], N[a * 3 + 2] + N[b * 3 + 2]) || 1;
-        for (let i = 0; i < 3; i++) { P.push((P[a * 3 + i] + P[b * 3 + i]) / 2 + move[m + i]); N.push((N[a * 3 + i] + N[b * 3 + i]) / l); }
-        T.push((T[a * 2] + T[b * 2]) / 2, (T[a * 2 + 1] + T[b * 2 + 1]) / 2);
-      }
-      mid[e] = q;
-    }
-    // cut at the new corners, whichever of the three there are
-    const s = mid.findIndex((q, i) => q >= 0 && (mid[(i + 2) % 3] < 0 || mid.every((r) => r >= 0)));
-    if (s < 0) { I.push(...c); if (!(t & 4095)) await tick(); continue; }
-    const [a, b, d] = [c[s], c[(s + 1) % 3], c[(s + 2) % 3]], [x, y, z] = [mid[s], mid[(s + 1) % 3], mid[(s + 2) % 3]];
-    if (z >= 0) I.push(a, x, z, x, b, y, z, y, d, x, y, z); else if (y >= 0) I.push(x, b, y, a, x, y, a, y, d); else I.push(a, x, d, x, b, d);
-    if (!(t & 4095)) await tick();
-  }
+  // (twice over: the first time leaves a quarter of what was missing)
+  let I = Array.from(index.array); for (let k = 0; k < 2; k++) I = await rounder(I, P, N, T, id, tick);
   const K = new Float32Array(P.length / 3); for (let i = 0; i < K.length; i++) K[i] = loose(P[i * 3], P[i * 3 + 1], P[i * 3 + 2], T[i * 2], T[i * 2 + 1]);
   const whole = new THREE.BufferGeometry();
   whole.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); whole.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
@@ -90,6 +57,48 @@ export async function prepare(geo, own, tick) {
     if (low > foot) a = drop; else b = drop;
   }
   return { whole, light: lighter(P, K, index), foot, drop };
+}
+
+async function rounder(from, P, N, T, id, tick) {
+  // how far the middle of each edge must move out to lie on the curve (every face that meets there has its say)
+  const edges = new Map(), move = [];
+  const edge = (a, b) => { const i = id[a], j = id[b]; return i < j ? i * 131072 + j : j * 131072 + i; };
+  for (let t = 0; t < from.length; t += 3) {
+    for (let e = 0; e < 3; e++) {
+      const a = from[t + e] * 3, b = from[t + (e + 1) % 3] * 3, nx = N[a] + N[b], ny = N[a + 1] + N[b + 1], nz = N[a + 2] + N[b + 2], l = Math.hypot(nx, ny, nz);
+      if (l < 1.75) continue;   // (more than 58 degrees between them: that is a corner)
+      const x = P[b] - P[a], y = P[b + 1] - P[a + 1], z = P[b + 2] - P[a + 2], bow = ((N[b] - N[a]) * x + (N[b + 1] - N[a + 1]) * y + (N[b + 2] - N[a + 2]) * z) / 8;
+      if (Math.abs(bow) < FLAT / 3) continue;
+      const k = edge(a / 3, b / 3); let m = edges.get(k); if (m === undefined) { edges.set(k, m = move.length); move.push(0, 0, 0, -1); }
+      const left = (bow - (move[m] * nx + move[m + 1] * ny + move[m + 2] * nz) / l) / l; move[m] += nx * left; move[m + 1] += ny * left; move[m + 2] += nz * left;
+    }
+    if (!(t & 4095)) await tick();
+  }
+  const I = [], made = new Map(), mid = [0, 0, 0];
+  for (let t = 0; t < from.length; t += 3) {
+    const c = [from[t], from[t + 1], from[t + 2]];
+    for (let e = 0; e < 3; e++) {
+      const a = c[e], b = c[(e + 1) % 3], m = edges.get(edge(a, b)); mid[e] = -1;
+      if (m === undefined || Math.hypot(move[m], move[m + 1], move[m + 2]) < FLAT) continue;
+      const k = a < b ? a * 131072 + b : b * 131072 + a; let q = made.get(k);
+      if (q === undefined) {
+        made.set(k, q = P.length / 3); const l = Math.hypot(N[a * 3] + N[b * 3], N[a * 3 + 1] + N[b * 3 + 1], N[a * 3 + 2] + N[b * 3 + 2]) || 1;
+        for (let i = 0; i < 3; i++) { P.push((P[a * 3 + i] + P[b * 3 + i]) / 2 + move[m + i]); N.push((N[a * 3 + i] + N[b * 3 + i]) / l); }
+        T.push((T[a * 2] + T[b * 2]) / 2, (T[a * 2 + 1] + T[b * 2 + 1]) / 2);
+        if (move[m + 3] < 0) move[m + 3] = q; id[q] = move[m + 3];
+      }
+      mid[e] = q;
+    }
+    // cut at the new corners, whichever of the three there are
+    const s = mid.findIndex((q, i) => q >= 0 && (mid[(i + 2) % 3] < 0 || mid.every((r) => r >= 0)));
+    if (s < 0) I.push(...c);
+    else {
+      const [a, b, d] = [c[s], c[(s + 1) % 3], c[(s + 2) % 3]], [x, y, z] = [mid[s], mid[(s + 1) % 3], mid[(s + 2) % 3]];
+      if (z >= 0) I.push(a, x, z, x, b, y, z, y, d, x, y, z); else if (y >= 0) I.push(x, b, y, a, x, y, a, y, d); else I.push(a, x, d, x, b, d);
+    }
+    if (!(t & 4095)) await tick();
+  }
+  return I;
 }
 
 // its corners drawn together into cells of 4 mm, and what falls flat left out: [x, y, z of each, how loose it is, the faces]
