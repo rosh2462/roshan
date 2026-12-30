@@ -155,9 +155,9 @@ void main() {
     vec3 seen; float whole = 1.0, bare = 0.0;
     if (uApart > 0.0) {
       whole = 1.0 - 0.10 * own(3, vH.xy) - 0.20 * own(2, vH.xy) - 0.28 * own(1, vH.xy) - 0.42 * own(0, vH.xy); bare = 1.0 - whole;
-      seen = beyond(vec3(vH.xy, 0.0), r * uTurn, vP, r, -1, 0.012, gx, gy, length(cameraPosition - vP), lE[1] * falls(1, vP, -n) * 0.5 + vec3(0.05)) * uGloss;
-    } else seen = mirrored(vP, r, vec2(0.03)) * uGloss;
-    c = seen * mix(F * (0.22 + 1.05 * tone) * tint, vec3(0.60, 0.62, 0.66) * (0.7 + 0.5 * F), bare);
+      seen = beyond(vec3(vH.xy, 0.0), r * uTurn, vP, r, -1, 0.012, gx, gy, length(cameraPosition - vP), lE[1] * falls(1, vP, -n) * 0.5 + vec3(LOW), 0.45);
+    } else seen = mirrored(vP, r, vec2(0.03));
+    c = seen * mix(F * (0.22 + 1.05 * tone) * tint * uGloss, vec3(0.72, 0.74, 0.78) * (0.7 + 0.5 * F), bare);
     // and the rainbows: the memory's even fields have the strongest
     float dx = mix(1.05, 1.75, chip.b), dy = mix(1.35, 2.1, chip.g), power = uPrism * rim * (0.12 + chip.b) * (0.25 + tone);
     vec3 pr = vec3(0.0);
@@ -181,8 +181,8 @@ void main() {
 
 export async function buildWafer({ studio, coarse, pause }) {
   const chip = await paintChip(coarse ? 1024 : 2048, pause);
-  const layers = await buildLayers({ studio, chip: chip.image, coarse, pause });
-  const U = { ...layers.U, tChip: { value: chip }, uBow: { value: 0.035 }, uPrism: { value: 1.12 }, uLit: layers.lit, uGloss: { value: 1 } };
+  const layers = await buildLayers({ studio, chip, coarse, pause });
+  const U = { ...layers.U, uBow: { value: 0.035 }, uPrism: { value: 1.12 }, uLit: layers.lit, uGloss: { value: 1 } };
   const mat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide,
     defines: { TILE: TILE.toFixed(4), RADIUS: R.toFixed(3), NOTCH: NOTCH_R.toFixed(4), LAMPS: 3 } });
   const whole = new THREE.Mesh(disc(), mat), group = new THREE.Group();

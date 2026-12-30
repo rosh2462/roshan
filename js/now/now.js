@@ -156,8 +156,8 @@ export async function startNow({ canvas, stage, state, words, quest, hands: buil
     [4.10, [S.x, S.y - 0.005, S.z], 0.10, 0.20, [0.196, 0.140], 0.09, 1, 0, { put: 0.92 }],
     [4.40, [S.x, S.y + 0.030, S.z], 0.14, 0.42, [0.200, 0.130], 0.12, 1, 0],
     [4.70, [S.x, S.y + 0.080, S.z], 0.02, 0.40, [0.200, 0.165], 0.13, 1, 0],
-    [4.98, [S.x, S.y + 0.106, S.z], -0.20, 0.27, [0.194, 0.160], 0.13, 1, 0],
-    [5.22, [S.x, S.y + 0.108, S.z], -0.34, 0.21, [0.190, 0.158], 0.13, 1, 0],
+    [4.98, [S.x, S.y + 0.112, S.z], -0.20, 0.20, [0.170, 0.160], 0.13, 1, 0],
+    [5.22, [S.x, S.y + 0.112, S.z], -0.34, 0.13, [0.168, 0.158], 0.13, 1, 0],
     [5.52, [S.x, S.y + 0.070, S.z], -0.26, 0.29, [0.192, 0.150], 0.13, 1, 0],
     [5.80, [S.x, S.y + 0.010, S.z], -0.12, 0.38, [0.190, 0.130], 0.12, 1, 0],
     [END, [S.x, S.y - 0.004, S.z], -0.04, 0.36, null, 0, 0, 0],
@@ -171,7 +171,7 @@ export async function startNow({ canvas, stage, state, words, quest, hands: buil
     // (on a tall screen under them, wherever they end there)
     const w = narrow ? 0.96 : 0.60, h = narrow ? clamp((1.93 - 2 * words.low()) / 2, 0.36, 0.60) : 0.88; putX = narrow ? 0 : 0.37; putY = narrow ? h - 0.96 : -0.01;
     const keys = narrow ? KEYS.map((k) => { const o = k[8] || {}; return [...k.slice(0, 6), o.put ?? k[6], k[7]]; }) : KEYS;
-    gap = narrow ? 0.060 : 0.050;
+    gap = narrow ? 0.066 : 0.060;
     const far = keys.map(([c, , , , fit, deep]) => (fit ? Math.max(fit[0] / (halfH * w), fit[1] / (halfV * h)) + deep
       // (at the end of the dive the chip reaches past every edge of the picture; at the end of all, the hands do)
       : c < 3 ? 0.455 * TILE / Math.max(halfV, halfH) : Math.max(0.176 / halfH, 0.112 / halfV) + 0.09));
@@ -207,12 +207,14 @@ export async function startNow({ canvas, stage, state, words, quest, hands: buil
   const HERO = [[from(S, -1.0, 0.9, 0.2), s, 0.4, 1.8, 2.2], [from(S, 0.9, 0.9, 0.9), s, 1.6, 0.12, 2.0], [from(S, 1.3, 0.2, -0.3), s, 0.2, 1.4, 2.0]];
   const CHIP = [HERO[0], [from(S, 0.35, 0.42, 1.0), s, 1.9, 0.9, 1.5], HERO[2]];
   // (in the hands: a long one far back overhead and two tall ones at the sides, for the wafer to turn through)
-  const HELD = [[from(S, -0.9, 0.9, 0.5), s, 0.35, 1.8, 2.6], [from(S, 0.5, 1.2, 0.5), s, 1.7, 0.16, 2.4], [from(S, 1.2, 0.3, -0.2), s, 0.3, 1.6, 2.4]];
+  const HELD = [[from(S, -1.2, 0.5, 0.3), s, 0.14, 1.9, 2.6], [from(S, 0.35, 1.3, 0.15), s, 1.9, 0.10, 2.4], [from(S, 1.3, 0.3, 0.1), s, 0.12, 1.8, 2.6]];
   // (the layers: a wide one low behind them, that each mirrors, and the ones above it are seen against; one at the left for their edges)
-  const APART = [[from(S, -0.25, 0.85, -1.25), s, 1.5, 0.75, 2.4], [from(S, -1.15, 0.25, 0.35), s, 0.5, 1.5, 3.2], [from(S, 1.1, 0.5, -0.55), s, 0.3, 1.5, 3.0]];
+  const LOW = [[from(S, -0.75, 0.95, -1.30), s, 3.0, 1.4, 1.7], [from(S, -1.15, 0.25, 0.35), s, 0.5, 1.5, 3.2], [from(S, 1.1, 0.5, -0.55), s, 0.3, 1.5, 3.0]];
+  const SWEPT = [[from(S, 0.35, 0.92, -1.35), s, 3.0, 1.4, 1.8], LOW[1], LOW[2]];   // (and it goes across, from one side to the other)
+  const HIGH = [[from(S, -0.60, 1.50, -1.00), s, 2.8, 1.6, 1.35], LOW[1], LOW[2]];   // (higher while the camera looks down on them)
   const LIGHTS = [
     [0.90, SLATE], [1.20, SLATE], [1.42, [HERO[0], [from(S, 0.55, 0.35, 1.1), s, 0.5, 1.4, 2.2], HERO[2]]], [1.74, CHIP], [1.86, CHIP], [2.26, HERO], [2.62, HERO],
-    [3.20, HELD], [4.05, HELD], [4.45, APART], [END, APART],
+    [3.20, HELD], [4.05, HELD], [4.40, HIGH], [4.70, HIGH], [4.96, LOW], [5.30, SWEPT], [5.70, HIGH], [END, HIGH],
   ];
   const TINTS = [[1, 0.95, 0.88], [1, 0.97, 0.93], [0.92, 0.96, 1]], la = V(0, 0, 0), lt = V(0, 0, 0);
   function placeLights(c, T, dt) {
@@ -307,6 +309,8 @@ export async function startNow({ canvas, stage, state, words, quest, hands: buil
     }
     wafer.group.visible = on > 0 && (!inside || !xr);
     wafer.U.uLit.value = wake;
+    studio.U.uFade.value = ramp(p, 4.05, 4.45);
+    wafer.U.uGloss.value = lerp(1, 0.35, ramp(p, 3.9, 4.3));
     studio.wall.uWall.value = on * ramp(c, 0.10, 0.60);
     pu.uVig.value = on * ramp(c, LINE, 0.4); pu.uGrain.value = on * ramp(c, LINE, 0.3);
     drawn = on;

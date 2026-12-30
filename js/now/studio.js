@@ -16,6 +16,7 @@ export function makeStudio() {
   const U = {
     lC: { value: list() }, lU: { value: list() }, lV: { value: list() }, lE: { value: list() },
     uRoom: { value: 1 },
+    uFade: { value: 0 },   // (0: a soft box is a little brighter in its middle; 1: it fades out towards its edges)
   };
   const wall = { uMid: { value: new THREE.Vector4(0, 0, 1, 1) }, uWall: { value: 0 }, uPx: { value: new THREE.Vector2(1, 1) } };
   const x = V(0, 0, 0), y = V(0, 0, 0), up = V(0, 1, 0), alt = V(0, 0, 1);
@@ -42,7 +43,7 @@ vec3 wall() { vec2 d = (gl_FragCoord.xy / uPx * 2.0 - 1.0 - uMid.xy) * uMid.zw; 
 `;
 export const STUDIO = /* glsl */ `
 uniform vec3 lC[3], lU[3], lV[3], lE[3];
-uniform float uRoom;
+uniform float uRoom, uFade;
 // how much of a light of half-width 1 is seen by a look that is w wide, x from its middle
 float across(float x, float w) { vec2 q = clamp(vec2(1.0 - x, 1.0 + x) * 0.72 / w, -1.0, 1.0); q *= 1.5 - 0.5 * q * q; return 0.5 * (q.x + q.y); }
 // what is mirrored of one light, from p along r, on a surface this rough
@@ -52,9 +53,8 @@ vec3 lamp(int i, vec3 p, vec3 r, vec2 rough) {
   float t = dot(lC[i] - p, n) / d;
   if (t <= 0.0) return vec3(0.0);
   vec3 q = p + r * t - lC[i]; vec2 h = vec2(length(lU[i]), length(lV[i])), at = vec2(dot(q, lU[i]), dot(q, lV[i])) / (h * h);
-  vec2 s = (rough * t + 0.006) / h;
-  // (a soft box is a little brighter in its middle)
-  float a = across(at.x, s.x) * across(at.y, s.y) * (1.0 - 0.28 * min(1.0, dot(at, at) * 0.5));
+  vec2 s = (rough * t + 0.006) / h; float d2 = dot(at, at);
+  float a = across(at.x, s.x) * across(at.y, s.y) * mix(1.0 - 0.28 * min(1.0, d2 * 0.5), max(0.0, 1.0 - d2) * max(0.0, 1.0 - d2), uFade);
   return lE[i] * a;
 }
 // the room itself: next to nothing, a little more overhead

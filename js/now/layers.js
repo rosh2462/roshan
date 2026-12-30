@@ -27,14 +27,13 @@ async function paint(chip, S, pause) {
   const keep = (n) => { const d = g.getImageData(0, 0, S, S).data; for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) px[((S - 1 - y) * S + x) * 4 + n] = d[(y * S + x) * 4]; };
   const E = 0.05;   // (the street between two chips)
 
-  // the contacts: a field of square pads, and a row of small ones round the edge
+  // the contacts: a field of square pads
   blank();
-  const N = 5, step = (1 - 2 * E - 0.14) / N, pad = step * 0.56;
+  const N = 4, step = (1 - 2 * E - 0.06) / N, pad = step * 0.62;
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-    const x = E + 0.07 + (i + 0.5) * step, y = E + 0.07 + (j + 0.5) * step;
+    const x = E + 0.03 + (i + 0.5) * step, y = E + 0.03 + (j + 0.5) * step;
     g.beginPath(); g.roundRect((x - pad / 2) * S, (y - pad / 2) * S, pad * S, pad * S, pad * 0.2 * S); g.fill();
   }
-  for (let i = 0; i < 18; i++) { const a = E + 0.02 + (i + 0.5) * (1 - 2 * E - 0.04) / 18, s = 0.026; box(a - s / 2, E, s, 0.036); box(a - s / 2, 1 - E - 0.036, s, 0.036); box(E, a - s / 2, 0.036, s); box(1 - E - 0.036, a - s / 2, 0.036, s); }
   keep(0); await pause();
 
   // the broad wires: power, in wide rails up the chip, with straps across and a gap here and there
@@ -47,14 +46,15 @@ async function paint(chip, S, pause) {
   for (const y of [0.17, 0.485, 0.80]) { const a = Math.floor(r() * 3), b = rails - Math.floor(r() * 3); box(E + a * rw + rw * 0.17, y, (b - a) * rw - rw * 0.34, 0.062); }
   keep(1); await pause();
 
-  // the fine ones: across the chip, line under line, each block with a density of its own
+  // the fine ones: across the chip, line under line, in blocks that are wired more closely or less
   blank();
-  const rows = 30, rh = (1 - 2 * E) / rows;
-  for (let j = 0; j < rows; j++) {
-    let x = E; const y = E + j * rh + rh * 0.24;
-    while (x < 1 - E - 0.02) { const w = Math.min(1 - E - x, 0.05 + r() * r() * 0.62); box(x, y, w, rh * 0.52); x += w + 0.014 + 0.05 * r() * r(); }
+  const rows = 40, rh = (1 - 2 * E) / rows;
+  for (const [x0, x1] of [[E, 0.36], [0.375, 0.64], [0.655, 1 - E]]) for (let j = 0, on = 0; j < rows; j++) {
+    if (j % 10 === 0) on = 0.42 + 0.26 * r();
+    if (j % 10 === 9) continue;
+    let x = x0; const y = E + j * rh + rh * (1 - on) / 2;
+    while (x < x1 - 0.03) { const w = Math.min(x1 - x, 0.12 + r() * 0.5); box(x, y, w, rh * on); x += w + 0.016; }
   }
-  for (let i = 0; i < 26; i++) { const j = Math.floor(r() * (rows - 3)), x = E + r() * (1 - 2 * E - 0.02); box(x, E + j * rh + rh * 0.24, 0.013, rh * (1 + Math.floor(1 + r() * 2.5))); }
   keep(2); await pause();
 
   // the transistors
@@ -68,15 +68,15 @@ async function paint(chip, S, pause) {
    wafer's own frame: its face is z = 0. ---- */
 export const STACK = /* glsl */ `
 uniform sampler2D tFoil; uniform vec4 uFoil[4], uBend[4]; uniform mat3 uTurn; uniform float uApart;   // (uFoil: how high it hangs, and its slope; uBend: along what it is bent, by how much, and how far it is bowed)
-const float CLEAR = 0.055;
+const float CLEAR = 0.05, LOW = 0.30;
 float height(int k, vec2 q) { float s = dot(uBend[k].xy, q); return uFoil[k].x + dot(uFoil[k].yz, q) + uBend[k].z * s * s + uBend[k].w * dot(q, q); }
 vec2 slope(int k, vec2 q) { return uFoil[k].yz + uBend[k].xy * (2.0 * uBend[k].z * dot(uBend[k].xy, q)) + 2.0 * uBend[k].w * q; }
 float own(int k, vec2 q) { return smoothstep(0.0003, 0.0030, height(k, q)); }
-float ink(int k, vec4 s) { return k == 3 ? s.r : k == 2 ? s.g : k == 1 ? s.b : 0.60 + 0.40 * s.a; }
-vec3 metal(int k) { return k == 3 ? vec3(1.00, 0.70, 0.30) : k == 2 ? vec3(0.96, 0.53, 0.34) : k == 1 ? vec3(0.80, 0.38, 0.25) : vec3(0.25, 0.22, 0.36); }
+float ink(int k, vec4 s) { return k == 3 ? s.r : k == 2 ? s.g : k == 1 ? s.b : 0.22 + 0.66 * s.a; }
+vec3 metal(int k) { return k == 3 ? vec3(1.20, 0.68, 0.19) : k == 2 ? vec3(0.95, 0.47, 0.27) : k == 1 ? vec3(0.72, 0.30, 0.18) : vec3(0.17, 0.12, 0.30); }
 float inside(vec2 q) { return min(RADIUS - length(q), length(q + vec2(0.0, RADIUS)) - NOTCH); }
-// from p along r (and the same in the world), past the foils over number k, to the lights: \`low\` is what lights the foils from below
-vec3 beyond(vec3 p, vec3 r, vec3 pw, vec3 rw, int k, float rough, vec2 gx, vec2 gy, float far, vec3 low) {
+// from p along r (and the same in the world), past the foils over number k, to the lights: \`low\` is what lights the foils from below, \`shine\` how much of the lights is seen
+vec3 beyond(vec3 p, vec3 r, vec3 pw, vec3 rw, int k, float rough, vec2 gx, vec2 gy, float far, vec3 low, float shine) {
   vec3 c = vec3(0.0); float left = 1.0;
   if (uApart > 0.0 && r.z > 0.02) for (int j = k + 1; j < 4; j++) {
     float t = (height(j, p.xy) - p.z) / r.z; t = max(0.0, (height(j, p.xy + r.xy * t) - p.z) / r.z);
@@ -86,7 +86,7 @@ vec3 beyond(vec3 p, vec3 r, vec3 pw, vec3 rw, int k, float rough, vec2 gx, vec2 
     float a = smoothstep(-w, w, inside(q) - 0.0004) * own(j, q) * mix(CLEAR, 1.0, m * smoothstep(0.0019, 0.0023, inside(q)));
     c += left * a * metal(j) * low; left *= 1.0 - a;
   }
-  return c + left * mirrored(pw, rw, vec2(rough));
+  return c + left * shine * mirrored(pw, rw, vec2(rough));
 }`;
 
 const VERT = /* glsl */ `
@@ -103,24 +103,24 @@ const FRAG = /* glsl */ `
 ${STUDIO}
 ${RAINBOW}
 ${STACK}
-uniform int uK; uniform vec3 uEye; uniform float uLit;
+uniform int uK; uniform vec3 uEye; uniform float uLit; uniform sampler2D tChip;
 varying vec3 vL, vP;
 void main() {
   float is = own(uK, vL.xy); if (is <= 0.0) discard;
   vec2 q = vL.xy, g = q / TILE + 0.5, gx = dFdx(g), gy = dFdy(g); float fine = max(length(gx), length(gy)), in_ = inside(q);
   vec3 eye = uEye - vL; float far = length(eye); vec3 v = eye / far;
   // it is never quite flat: slow waves, a few to the disc
-  float f = float(uK); vec2 wave = 0.0045 * vec2(sin(q.y * 61.0 + f * 2.1 + 2.0 * sin(q.x * 33.0 + f)), sin(q.x * 53.0 - f * 1.7 + 2.0 * sin(q.y * 41.0 + f * 3.0)));
+  float f = float(uK); vec2 wave = 0.010 * vec2(sin(q.y * 61.0 + f * 2.1 + 2.0 * sin(q.x * 33.0 + f)), sin(q.x * 53.0 - f * 1.7 + 2.0 * sin(q.y * 41.0 + f * 3.0)));
   vec3 n = normalize(vec3(-slope(uK, q) + wave, 1.0)); float top = dot(n, v) > 0.0 ? 1.0 : -1.0;
   float m = ink(uK, textureGrad(tFoil, g, gx, gy)), field = smoothstep(0.0019, 0.0023, in_);
   // its wires stand up a little: their edges catch the light
   float e = max(fine * 0.75, 0.004); vec2 d = vec2(ink(uK, textureGrad(tFoil, g + vec2(e, 0.0), gx, gy)), ink(uK, textureGrad(tFoil, g + vec2(0.0, e), gx, gy))) - m;
-  vec3 nb = normalize(n - vec3(d * (uK == 0 ? 0.10 : 0.30), 0.0)) * top; n *= top;
+  vec3 nb = normalize(n - vec3(d * 0.30 * smoothstep(0.06, 0.015, fine), 0.0)) * top; n *= top;
   float cosv = max(0.02, dot(n, v)), graze = pow(1.0 - cosv, 5.0);
-  vec3 low = lE[1] * falls(1, vP, uTurn * vec3(0.0, 0.0, -1.0)) * 0.5 + vec3(0.05);
+  vec3 low = lE[1] * falls(1, vP, uTurn * vec3(0.0, 0.0, -1.0)) * 0.5 + vec3(LOW);
   float rough = uK == 3 ? 0.07 : uK == 2 ? 0.10 : uK == 1 ? 0.16 : 0.09;
   vec3 r = reflect(-v, dot(nb, v) > 0.03 ? nb : n);
-  vec3 seen = beyond(vL, r, vP, uTurn * r, uK, rough, gx, gy, far, low);
+  vec3 seen = beyond(vL, r, vP, uTurn * r, uK, rough, gx, gy, far, low, 1.0);
   // what falls on it, past what hangs over it
   float shade = 1.0; vec3 l = (lC[0] - vP) * uTurn; float len = length(l); l /= len;
   if (l.z > 0.05) for (int j = uK + 1; j < 4; j++) {
@@ -128,16 +128,20 @@ void main() {
     shade *= 1.0 - 0.92 * smoothstep(-w, w, inside(o)) * own(j, o) * mix(CLEAR, 1.0, ink(j, textureGrad(tFoil, o / TILE + 0.5, vec2(wide, 0.0), vec2(0.0, wide))));
   }
   vec3 wn = uTurn * nb, lit = lE[0] * falls(0, vP, wn) * shade + lE[1] * falls(1, vP, wn) + lE[2] * falls(2, vP, wn) * mix(1.0, shade, 0.5);
-  vec3 tint = metal(uK); float tone = uK == 0 ? 0.45 + 0.75 * (m - 0.6) * 2.5 : 1.0;
-  vec3 c = seen * mix(tint, vec3(1.0), graze) * tone + lit * tint * (uK == 0 ? 0.10 : 0.16) * tone;
+  vec3 tint = metal(uK), c; float tone = 1.0;
+  if (uK == 0) {   // (the transistors are the wafer's own chip: its memory violet, its logic grey)
+    vec3 chip = textureGrad(tChip, g, gx, gy).rgb; tone = 0.25 + 1.5 * chip.r;
+    tint = mix(vec3(0.21, 0.21, 0.25), vec3(0.19, 0.11, 0.36), smoothstep(0.35, 0.85, chip.b)) * mix(vec3(1.0), vec3(0.8, 0.95, 1.25), chip.g);
+  }
+  c = seen * mix(tint, vec3(1.0), graze * 0.4) * tone + lit * tint * (uK == 0 ? 0.40 : 0.16) * tone;
   if (uK == 0) {
     vec3 tx = uTurn * vec3(1.0, 0.0, 0.0), ty = uTurn * vec3(0.0, 1.0, 0.0), wv = uTurn * v, wf = uTurn * n, pr = vec3(0.0);
     for (int i = 0; i < 2; i++) pr += rainbow(i, vP, wf, wv, tx, ty, 1.15) + rainbow(i, vP, wf, wv, ty, tx, 1.45);
     c += pr * vec3(0.42, 0.22, 0.62) * tone * 0.35 * shade;
   }
   // where there is no metal it is clear, but for a breath of light
-  vec3 glass = seen * (0.05 + 0.75 * graze);
-  float ga = CLEAR + 0.5 * graze, a = mix(ga, 1.0, m * field); c = mix(glass, c, m * field);
+  vec3 glass = seen * (0.04 + 0.35 * graze);
+  float ga = CLEAR + 0.3 * graze, a = mix(ga, 1.0, m * field); c = mix(glass, c, m * field);
   // its edge
   float hair = fwidth(in_), edge = smoothstep(0.0006 + hair * 2.0, 0.0004 + hair * 0.6, in_);
   if (edge > 0.0) {
@@ -160,7 +164,7 @@ function foil(rings) {
 
 export async function buildLayers({ studio, chip, coarse, pause }) {
   const four = () => Array.from({ length: FOILS }, () => new THREE.Vector4());
-  const U = { ...studio.U, tFoil: { value: await paint(chip, 512, pause) }, uFoil: { value: four() }, uBend: { value: four() }, uTurn: { value: new THREE.Matrix3() }, uPose: { value: new THREE.Matrix4() }, uEye: { value: new THREE.Vector3() }, uApart: { value: 0 } };
+  const U = { ...studio.U, tChip: { value: chip }, tFoil: { value: await paint(chip.image, 512, pause) }, uFoil: { value: four() }, uBend: { value: four() }, uTurn: { value: new THREE.Matrix3() }, uPose: { value: new THREE.Matrix4() }, uEye: { value: new THREE.Vector3() }, uApart: { value: 0 } };
   const defines = { TILE: TILE.toFixed(4), RADIUS: R.toFixed(3), NOTCH: NOTCH_R.toFixed(4), LAMPS: 3 };
   const lit = { value: 1 }, geo = foil(coarse ? 14 : 20), group = new THREE.Group(), meshes = [];
   for (let k = 0; k < FOILS; k++) {
