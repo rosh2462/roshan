@@ -39,11 +39,10 @@ uniform vec4 uDeep;       // the letters' backs and fronts over the wall; under 
 uniform vec4 uSun;        // to the sun
 uniform vec4 uGap;        // the light: its left and right edge, and how soft each is
 uniform vec4 uPane;       // its upper and lower edge (at x = 0), how they slope, how soft
-uniform vec4 uBars;       // the window's bars: an upright one and a level one, half their width, their softness
+uniform vec3 uBar;        // the window's upright bar: where, half its width, how soft
 uniform vec3 uLight;      // the exposure; the light in the room; how much is still only the line
 uniform vec2 uFocus;      // how far away it is sharp, and how soft it gets elsewhere
 uniform vec2 uGlow;       // what spreads from the light: close to it, and wide
-uniform float uSeed;
 
 const vec3 SUNLIGHT = vec3(1.0, 0.735, 0.44), NIGHT = vec3(5.0, 5.0, 7.0) / 255.0;
 
@@ -63,9 +62,7 @@ float window(vec2 p) {
   float x = smoothstep(uGap.x - uGap.z, uGap.x + uGap.z, p.x) * (1.0 - smoothstep(uGap.y - uGap.w, uGap.y + uGap.w, p.x));
   float y = p.y - uPane.z * p.x, s = uPane.w * (1.0 + 0.0009 * max(0.0, p.x - uGap.x));
   float pane = smoothstep(uPane.y - s, uPane.y + s, y) * (1.0 - smoothstep(uPane.x - s, uPane.x + s, y));
-  float bars = 1.0 - smoothstep(uBars.z + uBars.w, uBars.z - uBars.w, abs(p.x - uBars.x));
-  bars *= 1.0 - smoothstep(uBars.z + uBars.w, uBars.z - uBars.w, abs(y - uBars.y));
-  return x * pane * bars;
+  return x * pane * smoothstep(uBar.y - uBar.z, uBar.y + uBar.z, abs(p.x - uBar.x));
 }
 // what the metal sees of the room: a dark one, the floor in front of the wall lit by the window
 vec3 room(vec3 r, float lit) {
@@ -185,14 +182,19 @@ void main() {
     vec3 l = mix(NIGHT, mix(NIGHT + 0.22 * exp(-x / (0.018 * uStage.y)) * vec3(1.0, 0.84, 0.63), vec3(255.0, 243.0, 220.0) / 255.0, core), ends);
     c = mix(c, l, uLight.z);
   }
-  o = vec4(c + (hash(gl_FragCoord.xy + uSeed) + hash(gl_FragCoord.yx + 7.7) - 1.0) / 255.0 * (1.0 - uLight.z), 1.0);
+  o = vec4(c + (hash(gl_FragCoord.xy) + hash(gl_FragCoord.yx + 7.7) - 1.0) / 255.0 * (1.0 - uLight.z), 1.0);
 }`;
 
-export function startDegree({ canvas, state, coarse = false, pause = () => Promise.resolve(), onError, onFrame }) {
+const SIDE = 150;                      // the plaster's fine layer repeats after so many centimetres
+const MOST = 5.4e6;                    // the largest picture, in pixels
+
+/* Draws the wall for a moment of the chapter ({ open, close, rest }, each 0..1); js/story.js has the
+ * clock. The full-size canvas exists only from one draw() to the next release(). */
+export function startDegree({ canvas, state, pause = () => Promise.resolve(), onLost, onFound }) {
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
   if (!gl) throw new Error('WebGL 2 unavailable');
   const parallel = gl.getExtension('KHR_parallel_shader_compile');
-  const none = gl.createVertexArray();
+  let none = gl.createVertexArray();
 
   async function build(vertex, fragment) {
     const program = gl.createProgram();
@@ -207,93 +209,107 @@ export function startDegree({ canvas, state, coarse = false, pause = () => Promi
     return { program, at: (name) => (known[name] ??= gl.getUniformLocation(program, name)) };
   }
 
-  let W = 1, H = 1, dpr = 1, plan = null, disposed = false, built = false;
-  let picture, plaster, sheet, sheetAt;
-  const cm = () => plan.size * 0.7 / 24;    // (a capital is 24 cm high)
+  let picture = null, wall = null;          // the shader; and all that is made for one size of the stage
+  let W = 1, H = 1, plan = null, disposed = false;
 
   /* ---- the camera and the light, at a moment of the chapter ---- */
-  const view = {};
-  function pose(p) {
-    const { open, close } = p, { box } = plan, D = 1.32 * Math.max(W, H * 0.72);
-    const wide = box.x1 - box.x0;
-    // the line stands at the words' beginning, and at their end
+  const view = { eye: [0, 0, 1], look: [1, 0, 1, 0], gap: [0, 0, 1, 1], pane: [0, 0, 0, 1], bar: [0, 1, 1], glow: [0, 0], focus: [1, 0], exposure: 1, room: 1, line: 0 };
+  const set = (to, a, b, c, d) => { to[0] = a; to[1] = b; if (to.length > 2) { to[2] = c; if (to.length > 3) to[3] = d; } };
+  function pose({ open, close, rest }) {
+    const { box, size, tall } = plan, D = 1.32 * Math.max(W, H * 0.72), wide = box.x1 - box.x0, middle = (box.y0 + box.y1) / 2;
+    // the line stands where the words begin, and at the end where they end
     const from = box.x0 - wide * 0.035, to = box.x1 + wide * 0.02;
-    const goes = soft(0.02, 1, open), leaves = soft(0, 0.98, close);
-    const nearness = plan.tall ? 1.45 : 1.7;
-    const away = mix(1 / nearness, 1, goes) * mix(1, 1 / nearness, leaves);
-    const turn = (plan.tall ? 0.62 : 0.70) * (1 - goes) - 0.62 * leaves + (0.5 - p.rest) * 0.05 * goes * (1 - leaves);
-    const lookX = mix(mix(from, 0, goes), to, leaves), lookY = mix(mix((box.y0 + box.y1) / 2, 0, goes), (box.y0 + box.y1) / 2, leaves) * 0.8;
-    const c = Math.cos(turn), sn = Math.sin(turn), far = D * away;
-    view.eye = [lookX - sn * far, lookY, c * far];
-    view.look = [c, sn, D, 0];
-    const scale = D / far;
+    const goes = soft(0.02, 1, open), leaves = soft(0, 0.98, close), near = 1 / (tall ? 1.45 : 1.7);
+    const far = D * mix(near, 1, goes) * mix(1, near, leaves), scale = D / far;
+    const turn = (tall ? 0.62 : 0.70) * (1 - goes) - 0.62 * leaves + (0.5 - rest) * 0.05 * goes * (1 - leaves);
+    const x = mix(mix(from, 0, goes), to, leaves), y = mix(mix(middle, 0, goes), middle, leaves) * 0.8, c = Math.cos(turn), s = Math.sin(turn);
+    set(view.eye, x - s * far, y, c * far);
+    set(view.look, c, s, D, 0);
     // the shutters: the right one opens first, the left one closes after it
     const core = Math.max(1.25, 0.0016 * H) / scale / c;
-    const wideOpen = W * 0.75;
-    view.left = mix(from - core, to - core, soft(0.0, 1, close));
-    view.right = mix(mix(from + core, wideOpen, soft(0, 0.94, open) ** 1.25), to + core, soft(0, 0.8, close));
-    const gap = view.right - view.left;
-    const w = clamp(gap * 0.25, 0.4, 5);
-    view.gap = [view.left, view.right, Math.min(w, 4.5), clamp(gap * 0.25, 0.4, 11)];
-    // its height: the line's own at first
-    const line = H * 0.28 / scale, tallNow = soft(0.0, 0.42, open) * (1 - soft(0.6, 1, close));
-    const slope = -0.085;
-    const top = mix(lookY + line, box.y1 + plan.size * 0.60 - slope * box.x1, tallNow);
-    const bottom = mix(lookY - line, box.y0 - plan.size * 0.5 - slope * box.x0, tallNow);
-    view.pane = [top, bottom, slope * tallNow, clamp(gap * 0.2, 1, 6)];
-    view.bars = [box.x1 + wide * 0.085, 1e5, plan.size * 0.09, 4];
-    // the eye gets used to the light: a thin line is glaring, a sunny wall is not
+    const left = mix(from - core, to - core, soft(0, 1, close));
+    const right = mix(mix(from + core, W * 0.75, soft(0, 0.94, open) ** 1.25), to + core, soft(0, 0.8, close));
+    const gap = right - left;
+    set(view.gap, left, right, clamp(gap * 0.25, 0.4, 4.5), clamp(gap * 0.25, 0.4, 11));
+    // how high it stands: as the line at first, then as the window it is; the sun being where it is, it slopes
+    const line = H * 0.28 / scale, tallNow = soft(0, 0.42, open) * (1 - soft(0.6, 1, close)), slope = -0.085;
+    set(view.pane, mix(y + line, box.y1 + size * 0.60 - slope * box.x1, tallNow), mix(y - line, box.y0 - size * 0.5 - slope * box.x0, tallNow), slope * tallNow, clamp(gap * 0.2, 1, 6));
+    set(view.bar, box.x1 + wide * 0.085, size * 0.09, 4);
+    // the eye gets used to the light: a thin line glares, a sunny wall does not
     const lit = clamp(gap / (wide * 0.55));
     view.exposure = mix(2.1, 1, smooth(0, 0.6, lit));
     view.room = lit ** 0.6 * mix(0.75, 1, lit);
-    view.glow = [mix(0.10, 0.006, smooth(0, 0.22, lit)), mix(0.004, 0.018, smooth(0, 0.3, lit))];
-    view.focus = [far, 5 * smooth(0, 0.08, lit)];
+    set(view.glow, mix(0.10, 0.006, smooth(0, 0.22, lit)), mix(0.004, 0.018, smooth(0, 0.3, lit)));
+    set(view.focus, far, 5 * smooth(0, 0.08, lit));
     view.line = Math.max(1 - smooth(0.0, 0.07, open), smooth(0.93, 1, close));
   }
 
-  function draw(p) {
+  /* ---- made once for a size: the letters' sheet and the plaster ---- */
+  async function make(w, h) {
+    const words = arrange(w, h, state.lip || 0), k = words.size * 0.7 / 24;   // (a capital is 24 cm high: units to a centimetre)
+    const at = await distances(words, Math.min(devicePixelRatio || 1, 2), pause);
+    const sheet = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, sheet);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R16F, at.w, at.h);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, at.w, at.h, gl.RED, gl.FLOAT, at.data);
+    for (const [name, value] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, name, value);
+    at.data = null;
+    const area = { x: -0.62 * w / k, y: -0.6 * h / k, w: 1.24 * w / k, h: 1.2 * h / k };
+    await pause();
+    const { broad, fine } = await makePlaster(gl, { build, area, texel: 1 / k, side: SIDE, size: 1024, toSun, gap: pause });
+    return { w, h, k, plan: words, at, area, sheet, broad, fine, gone() { [sheet, broad, fine].forEach((t) => gl.deleteTexture(t)); } };
+  }
+  /* (one at a time; a stage turned again meanwhile is made again after it) */
+  let making = null;
+  const right = () => wall && wall.w === canvas.clientWidth && wall.h === canvas.clientHeight;
+  function fit() {
+    if (making || disposed || right() || !canvas.clientWidth || !canvas.clientHeight) return making || Promise.resolve();
+    const lost = gl.isContextLost();
+    making = (async () => {
+      const made = await make(canvas.clientWidth, canvas.clientHeight);
+      picture ||= await build(VERTEX, FRAGMENT);
+      if (disposed || lost || gl.isContextLost()) return;
+      wall?.gone(); wall = made; ({ w: W, h: H, plan } = made);
+    })().finally(() => { making = null; });
+    return making.then(() => (right() || gl.isContextLost() ? undefined : fit()));
+  }
+
+  /* ---- the picture ---- */
+  let slow = 0, less = 1, last = 0;
+  function draw(p, still = false) {
+    if (!wall || !picture || gl.isContextLost()) return false;
+    // (a device that can't keep up gets fewer pixels while the picture moves, and all of them when it stands)
+    const now = performance.now(), took = now - last; last = now;
+    if (took < 250) slow = Math.max(0, slow + (took > 27 ? 1 : -1));
+    if (slow > 12 && less > 0.6) { less -= 0.2; slow = 0; }
+    const dpr = Math.min(devicePixelRatio || 1, 2, Math.sqrt(MOST / (W * H))) * (still ? 1 : less);
+    const w = Math.round(W * dpr), h = Math.round(H * dpr);
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     pose(p);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.viewport(0, 0, canvas.width, canvas.height);
-    const u = picture, k = cm();
+    gl.viewport(0, 0, w, h);
+    const u = picture, { k, at, area } = wall;
     gl.useProgram(u.program); gl.bindVertexArray(none);
-    [[plaster.broad, 'uBroad'], [plaster.fine, 'uFine'], [sheet, 'uLetters']].forEach(([texture, name], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, texture); gl.uniform1i(u.at(name), i); });
+    texture(0, wall.broad, 'uBroad'); texture(1, wall.fine, 'uFine'); texture(2, wall.sheet, 'uLetters');
     gl.uniform3f(u.at('uStage'), W, H, dpr);
     gl.uniform3fv(u.at('uEye'), view.eye); gl.uniform4fv(u.at('uLook'), view.look);
     gl.uniform1f(u.at('uCm'), k);
     gl.uniform4f(u.at('uArea'), area.x, area.y, 1 / area.w, 1 / area.h); gl.uniform1f(u.at('uSide'), SIDE);
-    gl.uniform4f(u.at('uSheet'), sheetAt.x, sheetAt.y, 1 / sheetAt.W, 1 / sheetAt.H);
+    gl.uniform4f(u.at('uSheet'), at.x, at.y, 1 / at.W, 1 / at.H);
     gl.uniform4f(u.at('uDeep'), 0.9 * k, 3.3 * k, plan.split, 1.1 * k);
     const e = SUN.height; gl.uniform4f(u.at('uSun'), toSun[0] * Math.cos(e), toSun[1] * Math.cos(e), Math.sin(e), Math.tan(e));
-    gl.uniform4fv(u.at('uGap'), view.gap); gl.uniform4fv(u.at('uPane'), view.pane); gl.uniform4fv(u.at('uBars'), view.bars);
+    gl.uniform4fv(u.at('uGap'), view.gap); gl.uniform4fv(u.at('uPane'), view.pane); gl.uniform3fv(u.at('uBar'), view.bar);
     gl.uniform3f(u.at('uLight'), view.exposure, view.room, view.line);
     gl.uniform2fv(u.at('uGlow'), view.glow); gl.uniform2fv(u.at('uFocus'), view.focus);
-    gl.uniform1f(u.at('uSeed'), 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    return true;
   }
+  function texture(i, t, name) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(picture.at(name), i); }
+  function release() { if (canvas.width > 1) canvas.width = canvas.height = 1; }
 
-  const SIDE = 150;
-  let area = null;
-  function size() {
-    W = Math.max(1, canvas.clientWidth); H = Math.max(1, canvas.clientHeight);
-    dpr = Math.min(devicePixelRatio || 1, coarse && Math.min(W, H) < 500 ? 2 : 2);
-    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
-  }
-  const ready = (async () => {
-    size();
-    plan = arrange(W, H, state.lip || 0);
-    const k = cm();
-    const d = await distances(plan, dpr, pause);
-    sheet = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, sheet);
-    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R16F, d.w, d.h);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, d.w, d.h, gl.RED, gl.FLOAT, d.data);
-    for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, a, b);
-    sheetAt = d;
-    area = { x: -0.62 * W / k, y: -0.6 * H / k, w: 1.24 * W / k, h: 1.2 * H / k };
-    plaster = await makePlaster(gl, { build, area, texel: 1 / k, side: SIDE, size: 1024, toSun, gap: pause });
-    picture = await build(VERTEX, FRAGMENT);
-    built = true;
-  })();
-  ready.catch((error) => { if (!disposed) onError?.(error); });
-  return { ready, draw, gl, view, get plan() { return plan; } };
+  canvas.addEventListener('webglcontextlost', (event) => { event.preventDefault(); picture = wall = null; if (!disposed) onLost?.(); });
+  canvas.addEventListener('webglcontextrestored', () => { if (disposed) return; none = gl.createVertexArray(); fit().then(() => right() && onFound?.()); });
+  return {
+    ready: fit(), draw, fit, release,
+    dispose() { disposed = true; release(); gl.getExtension('WEBGL_lose_context')?.loseContext(); },
+  };
 }
