@@ -147,8 +147,9 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     }
     turned.set(wrx(c), wry(c), wrz(c));
     pose.makeRotationFromEuler(turned);
-    // (while it hangs over the plate it leans a little after the visitor's own finger, or the mouse)
-    const own = ramp(c, 4.24, 4.46) * (1 - ramp(c, 4.58, 4.76)); if (own > 0) pose.premultiply(lean.makeRotationFromEuler(tilt.set(hand.sy * -0.13 * own, 0, hand.sx * -0.13 * own)));
+    // (while it hangs over the plate it leans a little after the visitor's own finger, or the mouse;
+    // less towards them, where it would mirror grey)
+    const own = ramp(c, 4.24, 4.46) * (1 - ramp(c, 4.58, 4.76)); if (own > 0) pose.premultiply(lean.makeRotationFromEuler(tilt.set(Math.max(hand.sy, hand.sy * 0.3) * -0.13 * own, 0, hand.sx * -0.13 * own)));
     pose.setPosition(at.x, at.y + (c > OVER[0] ? THICK * ramp(c, ...OVER) : 0), at.z);
     wafer.place(pose, broke);
   }
@@ -300,7 +301,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     wafer.group.visible = on > 0 && (!inside || !xr);
     wafer.U.uLit.value = wake;
     // (as it turns to lie down it would mirror each light over half its face: less of them then, so its colours stay)
-    wafer.U.uGloss.value = 1 - 0.70 * ramp(p, 4.08, 4.17) * (1 - ramp(p, 5.04, 5.30));
+    wafer.U.uGloss.value = 1 - 0.88 * ramp(p, 4.08, 4.17) * (1 - ramp(p, 5.04, 5.30));
     studio.wall.uWall.value = on * ramp(c, 0.10, 0.60);
     const low = p > FALL[0] - 0.1, stood = p > OVER[0] - 0.02;
     wafer.under.visible = low && p < OVER[1];
