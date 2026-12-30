@@ -84,15 +84,12 @@ const HALL = /* glsl */ `
   const vec2 HALF = vec2(${PANEL.w / 2}, ${PANEL.h / 2});
   const float MID = ${(BASE + PANEL.h / 2).toFixed(4)};
   float outside(vec2 p, float x) { vec2 q = abs(p - vec2(x, MID)) - HALF; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0); }
-  // what the three give to a point behind or beside them
-  vec3 halo(vec3 p) {
-    vec3 c = vec3(0.0);
-    for (int i = 0; i < 3; i++) {
-      float d = max(outside(p.xy, uX[i]), 0.0);
-      c += uCol[i] * (exp(-d * 6.0) * 0.55 + exp(-d * 1.7) * 0.2);
-    }
-    return c;
+  // what the back of one of the three gives to a point of the wall: close round it, wider, and up the ribs
+  float halo(vec2 p, float x) {
+    float d = max(outside(p, x), 0.0), up = max(outside(vec2(p.x, MID + (p.y - MID) * 0.36), x), 0.0);
+    return exp(-d * 7.5) * 0.42 + exp(-d * 2.4) * 0.055 + exp(-up * 4.2) * 0.085;
   }
+  vec3 halos(vec2 p) { return uCol[0] * halo(p, uX.x) + uCol[1] * halo(p, uX.y) + uCol[2] * halo(p, uX.z); }
   // and to one in front of them, facing n
   vec3 front(vec3 p, vec3 n) {
     vec3 c = vec3(0.0);
@@ -110,8 +107,8 @@ const HALL = /* glsl */ `
   vec3 footlight(float s, float y) {
     s = (floor(s / RIB) + 0.5) * RIB;
     float gone = uFoot.x - abs(s), on = smoothstep(0.0, 0.55, gone), first = exp(-pow((gone - 0.35) * 3.4, 2.0));
-    vec3 tint = mix(mix(vec3(0.95, 0.32, 0.27), vec3(1.0, 0.06, 0.15), smoothstep(-0.1, -1.4, s)), vec3(0.32, 0.19, 1.0), smoothstep(0.1, 1.4, s));
-    return tint * uFoot.y * (on + 0.9 * first) * (0.20 * exp(-y * 2.8) + 0.055 * exp(-y * 0.8));
+    vec3 tint = mix(mix(vec3(1.0, 0.40, 0.16), vec3(1.0, 0.05, 0.13), smoothstep(-0.05, -1.0, s)), vec3(0.30, 0.17, 1.0), smoothstep(0.05, 1.0, s));
+    return tint * uFoot.y * (on + 1.2 * first) * (0.24 * exp(-y * 4.2) + 0.07 * exp(-y * 1.15));
   }
   // the ball, lit: the lamp above, the third game beside it, the dark floor below
   vec3 ballLight(vec3 p, vec3 n, vec3 view, float grain, float w) {
@@ -144,20 +141,22 @@ const WALL = {
       float groove = mix(0.72, pow(max(1.0 - f * f, 0.0) + w * 0.9, 0.42), clear);
       vec3 nn = normalize(mix(n, rib, clear));
       float grain = texture2D(uNoise, vec2(vAlong * 3.1, vP.y * 0.35)).r;
-      // (light from the backs of the panels reaches a rib from the side they are on)
-      vec3 c = vec3(0.0);
+      // (light from the backs of the panels reaches a rib from the side they are on; and as the ribs
+      // are lacquered, each of them mirrors it in one thin upright line, which wanders with the eye)
+      vec3 c = vec3(0.0), eye = uEye - uShift - vP;
+      vec2 to = normalize(eye.xz);
+      float shine = 0.0;
       for (int i = 0; i < 3; i++) {
         vec3 v = vec3(uX[i], MID, -0.02) - vP;
-        float d = max(outside(vP.xy, uX[i]), 0.0);
-        float facing = 0.35 + 0.65 * max(dot(nn, normalize(v)), 0.0);
-        // (and climbs it: ribs lit from below, in the colour of each game)
-        float up = max(outside(vec2(vP.x, MID + (vP.y - MID) * 0.38), uX[i]), 0.0);
-        c += uCol[i] * (exp(-d * 6.5) * 0.34 + exp(-d * 1.9) * 0.06 + exp(-up * 3.4) * 0.105) * facing * step(vP.z, 0.0);
+        float facing = 0.30 + 0.70 * max(dot(nn, normalize(v)), 0.0);
+        float line = pow(max(dot(nn.xz, normalize(normalize(v.xz) + to)), 0.0), 220.0);
+        c += uCol[i] * halo(vP.xy, uX[i]) * (facing + 2.6 * mix(0.09, line, clear)) * step(vP.z, 0.0);
       }
       c += front(vP, nn) * step(0.0, vP.z) * 2.0;
-      c += footlight(vAlong, vP.y) * (0.6 + 0.4 * max(dot(nn, n), 0.0));
+      vec3 foot = footlight(vAlong, vP.y);
+      c += foot * (0.5 + 0.4 * max(dot(nn, n), 0.0) + 1.7 * mix(0.09, pow(max(dot(nn.xz, normalize(n.xz + to)), 0.0), 220.0), clear));
       // the lamp above washes down it
-      c += uWarm * (0.25 + 0.75 * max(dot(nn, normalize(vec3(0.35, 0.55, 0.75))), 0.0)) * 0.15 * exp(-pow((vP.y - 1.75) * 1.15, 2.0)) * exp(-pow(vP.x - uHome.x, 2.0) * 0.45 * uHome.y);
+      c += uWarm * (0.25 + 0.75 * max(dot(nn, normalize(vec3(0.35, 0.55, 0.75))), 0.0)) * 0.045 * exp(-pow((vP.y - 1.75) * 1.0, 2.0)) * exp(-pow(vP.x - uHome.x, 2.0) * 0.45 * uHome.y);
       c += uRed * (0.25 + 0.75 * max(nn.z, 0.0)) * (0.012 + 0.05 * exp(-pow(vP.x - uHome.x, 2.0) * 0.35 * uHome.y - vP.y * vP.y * 0.5));
       c *= groove * (0.82 + 0.36 * grain);
       // where it meets the floor
@@ -180,21 +179,23 @@ const FLOOR = {
     uniform float uEdge;
     uniform vec2 uEnd;   // the row's end (x), and how much of the line of light there is mirrored
     varying vec3 vP;
-    const float SOFT[5] = float[5](0.055, 0.12, 0.15, 0.12, 0.055);
-    vec3 game(vec2 q, float blur) {   // the pictures, mirrored: softer up and down than across, as polished stone does it
-      vec3 c = vec3(0.0);
-      float lod = max(blur - 0.35, 0.0), size = exp2(lod);
-      vec2 way = vec2(size * 0.6 / 2688.0, size * 1.1 / 1024.0);
+    // the pictures at one of their smaller sizes, without that size's own squares showing (four looks
+    // between its points, weighed as a soft curve through them)
+    vec3 even(vec2 at, int lod) {
+      vec2 size = vec2(textureSize(uGames, lod)), p = at * size - 0.5, f = fract(p);
+      vec2 a = f * (f * (3.0 - f) - 3.0) + 1.0, b = f * f * (3.0 * f - 6.0) + 4.0, d = f * f * f, l = a + b, h = 6.0 - l;
+      vec2 n = (floor(p) - 0.5 + b / l) / size, m = (floor(p) + 1.5 + d / h) / size;
+      return (l.y * (l.x * textureLod(uGames, n, float(lod)).rgb + h.x * textureLod(uGames, vec2(m.x, n.y), float(lod)).rgb)
+        + h.y * (l.x * textureLod(uGames, vec2(n.x, m.y), float(lod)).rgb + h.x * textureLod(uGames, m, float(lod)).rgb)) / 36.0;
+    }
+    vec3 game(vec2 q, float blur) {   // the pictures, mirrored
       for (int i = 0; i < 3; i++) {
         vec2 u = (q - vec2(uX[i], MID)) / (2.0 * HALF) + 0.5;
-        if (abs(u.x - 0.5) > 0.72 || abs(u.y - 0.5) > 0.72) continue;   // (at most two are near enough to count)
+        if (abs(u.x - 0.5) > 0.56 || abs(u.y - 0.5) > 0.72) continue;   // (none reaches its neighbour's place)
         vec2 at = vec2((float(i) + 0.5 + (u.x - 0.5) * ${(720 / 896).toFixed(5)}) / 3.0, 0.5 + (u.y - 0.5) * ${(900 / 1024).toFixed(5)});
-        for (int k = 0; k < 5; k++) {
-          vec2 to = at + vec2(0.0, (float(k) - 2.0) * way.y);
-          c += (textureLod(uGames, to - vec2(way.x, 0.0), lod).rgb + textureLod(uGames, to + vec2(way.x, 0.0), lod).rgb) * SOFT[k] * uLit[i];
-        }
+        return mix(even(at, int(blur)), even(at, int(blur) + 1), fract(blur)) * uLit[i];
       }
-      return c;
+      return vec3(0.0);
     }
     void main() {
       vec3 pf = vP + uShift;
@@ -217,14 +218,14 @@ const FLOOR = {
       vec3 pw = vP + r * tw;
       float s = along(atan(hit.x, -hit.y)), f = fract(s / RIB) * 2.0 - 1.0;
       float fine = fwidth(s) / RIB, clear = (1.0 - smoothstep(0.25, 0.8, fine)) * exp(-tw * 0.35);
-      vec3 wall = (pw.z < 0.0 ? halo(vec3(pw.xy, pw.z)) * 0.22 : vec3(0.0)) + uWarm * 0.09 * exp(-pow((pw.y - 1.75) * 1.15, 2.0)) * exp(-pow(pw.x - uHome.x, 2.0) * 0.45 * uHome.y);
+      vec3 wall = (pw.z < 0.0 ? halos(pw.xy) * 0.8 : vec3(0.0)) + uWarm * 0.03 * exp(-pow((pw.y - 1.75) * 1.15, 2.0)) * exp(-pow(pw.x - uHome.x, 2.0) * 0.45 * uHome.y);
       wall += footlight(s, pw.y) * 0.85;
       wall *= mix(0.72, pow(max(1.0 - f * f, 0.0) + fine * 0.9, 0.42), clear) * smoothstep(0.55, 0.0, hit.y);
       c += wall * mirror * (0.4 + 0.6 * smoothstep(0.0, 0.1, pw.y));
       if (r.z < -0.02 && vP.z > 0.0) {
         float t = -vP.z / r.z;
         vec3 q = vP + r * t;
-        float blur = clamp(log2(1.0 + t * 26.0 * (0.75 + 0.5 * n1.r)), 0.0, 5.0);
+        float blur = clamp(log2(1.0 + t * 30.0 * (0.8 + 0.4 * n1.r)), 0.0, 5.0);
         float in3 = 0.0;
         for (int i = 0; i < 3; i++) in3 = max(in3, 1.0 - smoothstep(-0.006, 0.006 + t * 0.03, outside(q.xy, uX[i])));
         c = mix(c, vec3(0.0), in3) + game(q.xy, blur) * mirror * 1.15;
@@ -251,8 +252,8 @@ const FLOOR = {
       float touch = length(vP.xz - uBall.xz) / rad;
       // light that the stone itself takes
       vec3 stone = vec3(0.0085, 0.0080, 0.0085) * (0.7 + 0.6 * n2.r);
-      c += stone * (front(vP, vec3(0.0, 1.0, 0.0)) * 9.0 + halo(vec3(vP.x, 0.0, 0.0)) * exp(-abs(vP.z) * 4.0) * 1.2 + uWarm * 0.7 * exp(-(pow(vP.x - uHome.x, 2.0) * uHome.y + vP.z * vP.z) * 0.25));
-      c += uRed * (mirror * 0.05 * exp(-abs(vP.x - uHome.x) * 0.9) + 0.034 * (0.7 + 0.6 * n2.r) * exp(-length((vP - uEye + uShift).xz) * 0.8));
+      c += stone * (front(vP, vec3(0.0, 1.0, 0.0)) * 9.0 + halos(vec2(vP.x, 0.0)) * exp(-abs(vP.z) * 4.0) * 1.6 + uWarm * 0.35 * exp(-(pow(vP.x - uHome.x, 2.0) * uHome.y + vP.z * vP.z) * 0.25));
+      c += uRed * (mirror * 0.05 * exp(-abs(vP.x - uHome.x) * 0.9) + 0.022 * (0.7 + 0.6 * n2.r) * exp(-length((vP - uEye + uShift).xz) * 0.8));
       c *= mix(1.0, smoothstep(0.1, 1.5, touch), step(touch, 1.5) * 0.85);
       c *= exp(-max(far - 3.0, 0.0) * 0.05);
       gl_FragColor = shown(c + veil(pf));
@@ -581,7 +582,7 @@ const over = { transparent: true, depthWrite: false, blending: THREE.CustomBlend
 // (the brighter of the two: a thread that crosses itself is not twice as bright there)
 const brighter = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor };
 
-const COLOURS = [[1.0, 0.10, 0.20], [0.86, 0.34, 0.22], [0.42, 0.26, 1.0]];
+const COLOURS = [[1.0, 0.07, 0.17], [1.0, 0.42, 0.17], [0.36, 0.21, 1.0]];
 
 export function createHall({ renderer, glass, coarse = false, pictures, games = () => null, onPicture = () => {} }) {
   const scene = new THREE.Scene();
@@ -670,10 +671,11 @@ export function createHall({ renderer, glass, coarse = false, pictures, games = 
     const [a, , c] = place.x, middle = (a + c) / 2, half = (c - a + PANEL.w) / 2;
     // from the desk the three fill two thirds of the ring's middle
     const far = half / (0.66 * 0.29 / (dist - RING.z));
+    const near = half / (0.80 * 0.29 / (0.02 - RING.z));   // (and most of it when the glass is behind us)
     place.middle = middle; place.end = c + PANEL.w / 2;
     way = {
-      z: track([[0, dist], [0.20, lerp(place.open, dist, 0.72)], [0.40, place.open * 0.98], [0.52, 0.02], [0.60, RING.z + 0.28], [0.68, RING.z - 0.35], [1, RING.z - 0.4]]),
-      d: track([[0, far], [0.20, far * 0.92], [0.40, lerp(place.rest, far, 0.52)], [0.60, place.rest * 4.0], [0.72, place.rest * 2.55], [0.88, place.rest * 1.28], [1, place.rest]].map(([t, v]) => [t, Math.log(v)])),
+      z: track([[0, dist], [0.20, lerp(place.open, dist, 0.72)], [0.40, place.open * 0.98], [0.53, 0.02], [0.62, RING.z + 0.28], [0.70, RING.z - 0.35], [1, RING.z - 0.4]]),
+      d: track([[0, far], [0.20, far * 0.88], [0.40, near * 1.42], [0.53, near], [0.66, place.rest * 2.0], [0.78, place.rest * 1.45], [0.90, place.rest * 1.09], [0.96, place.rest * 1.015], [1, place.rest]].map(([t, v]) => [t, Math.log(v)])),
     };
     uniforms.uX.value.set(...place.x);
     wall.geometry.dispose();
@@ -765,7 +767,7 @@ export function createHall({ renderer, glass, coarse = false, pictures, games = 
     u.uEdge.value = lerp(0.5, 1, smooth(seg(fold, 0.1, 0.6)));
     u.uEnd.value.y = smooth(seg(fold, 0.1, 0.5)) * (1 - smooth(seg(fold, 0.78, 0.97)));
     // (we are through the ring: the lamps along the wall come on, from the games outward)
-    u.uFoot.value.set(7 * seg(fly, 0.47, 0.86) ** 1.15, dark);
+    u.uFoot.value.set(7 * seg(fly, 0.5, 0.82) ** 1.25, dark);
     u.uLine.value = smooth(seg(fold, 0.9, 1));
     last.visible = u.uLine.value > 0;
     scene.updateMatrixWorld();
