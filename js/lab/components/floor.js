@@ -114,5 +114,7 @@ export function createFloor({ materials }) {
       rug.set(r);
       tapeMat.opacity = smooth(seg(r, 0.4, 1)) * 0.85;
     },
+    // The game's red on the dark rug: on a phone that is a third of the picture.
+    glow(v) { rug.mat.emissive.setRGB(0.035, 0.001, 0.005).multiplyScalar(v); },
   };
 }

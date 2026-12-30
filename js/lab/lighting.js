@@ -66,7 +66,7 @@ export function createLighting(scene, quality) {
     update({ unity = 0, out = 0, lamps = 0, glow = 0, glowAt = null } = {}) {
       hemi.color.copy(sky).lerp(skyRed, glow);
       hemi.groundColor.copy(ground).lerp(groundRed, glow);
-      hemi.intensity = lerp(1.5, 0.62, unity) * (1 - 0.35 * out) + 2.2 * lamps * (1 - lamps) + 0.35 * glow;   // (nor dark between the two)
+      hemi.intensity = lerp(1.5, 0.62, unity) * (1 - 0.35 * out) + 2.2 * lamps * (1 - lamps) + 0.95 * glow;   // (nor dark between the two)
       key.color.copy(cool).lerp(warm, unity);
       key.intensity = lerp(2.3, 3.4, unity) * (1 - out);
       if (hasShadowIntensity) key.shadow.intensity = lerp(0.5, 1, unity);
