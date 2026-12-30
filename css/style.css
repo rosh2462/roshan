@@ -2342,11 +2342,14 @@ a:focus-visible, button:focus-visible {
 .has-story .degree-notes > * { opacity: 0; }
 .has-story .degree-title { font-size: min(8.2vw, 0.165 * (var(--stage-h) - var(--lip))); }
 .has-story .degree-school { font-size: max(1rem, min(3.1vw, 0.062 * (var(--stage-h) - var(--lip)))); }
+@media (max-height: 600px) {
+  .degree-notes .degree-when { margin-top: 7px; }
+  .degree-notes .degree-more { margin-top: 12px; }
+}
 /* a phone on its side: the button stands beside the words, not under them */
 @media (max-height: 560px) and (min-aspect-ratio: 1/1) {
   .has-story .degree-words { top: 13%; }
   .has-story .degree-notes { display: grid; grid-template-columns: auto auto; column-gap: clamp(28px, 6vw, 60px); bottom: calc(5% + var(--lip)); }
-  .degree-notes .degree-when { margin-top: 8px; }
   .degree-notes .degree-more { grid-column: 2; grid-row: 1 / span 3; align-self: end; margin-top: 0; }
 }
 .story--education.is-here .degree-notes { pointer-events: auto; }

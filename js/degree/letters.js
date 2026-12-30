@@ -22,13 +22,13 @@ export function arrange(W, H, lip = 0) {
   const step = tall ? 0.98 : 1.06;
   let size, left, top;
   if (tall) {
-    size = Math.min(W * 0.82 / widest, (see * 0.5) / (step * lines.length));
+    size = Math.min(W * (see < 560 ? 0.78 : 0.82) / widest, (see * 0.5) / (step * lines.length));
     left = (W - size * widest) / 2;
-    top = Math.max(62, see * (H < 900 ? 0.118 : 0.15));
+    top = Math.max(see < 560 ? 48 : 62, see * (H < 900 ? 0.118 : 0.15));
   } else {
-    size = Math.min(W * 0.83 / widest, H * (low ? 0.19 : 0.175));
+    size = Math.min(W * 0.83 / widest, low ? see * 0.18 : H * 0.175);
     left = Math.max(W * 0.075, (W - size * widest) / 2 - W * 0.01);
-    top = see * (low ? 0.16 : 0.2);
+    top = see * (low ? 0.115 : 0.2);
   }
   const small = tall ? Math.min(size * widest / school, size * 0.42) : size * (low ? 0.42 : 0.4);
   const put = [];

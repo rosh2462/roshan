@@ -234,7 +234,7 @@ export function startDegree({ canvas, state, pause = () => Promise.resolve(), on
     const gap = right - left;
     set(view.gap, left, right, clamp(gap * 0.25, 0.4, 4.5), clamp(gap * 0.25, 0.4, 11));
     // how high it stands: as the line at first, then as the window it is; the sun being where it is, it slopes
-    const line = H * 0.28 / scale, tallNow = soft(0, 0.42, open) * (1 - soft(0.6, 1, close)), slope = -0.085;
+    const line = H * 0.28 / scale, tallNow = soft(0, 0.42, open) * (1 - soft(0.6, 1, close)), slope = plan.low ? -0.05 : -0.085;
     set(view.pane, mix(y + line, box.y1 + size * 0.60 - slope * box.x1, tallNow), mix(y - line, box.y0 - size * 0.5 - slope * box.x0, tallNow), slope * tallNow, clamp(gap * 0.2, 1, 6));
     set(view.bar, box.x1 + wide * 0.085, size * 0.09, 4);
     // the eye gets used to the light: a thin line glares, a sunny wall does not

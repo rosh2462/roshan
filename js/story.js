@@ -656,7 +656,7 @@
       if (!at) return;
       notes.style.setProperty('--left', `${at.left.toFixed(1)}px`);
       const room = S - wall.lip - at.low - notes.offsetHeight;
-      notes.style.setProperty('--top', `${(at.low + Math.max(12, room * (at.tall ? 0.5 : 0.42))).toFixed(1)}px`);
+      notes.style.setProperty('--top', `${(at.low + Math.max(4, Math.min(Math.max(12, room * (at.tall ? 0.5 : 0.42)), room - 14))).toFixed(1)}px`);
     }
 
     // ---- what a moment of it looks like
