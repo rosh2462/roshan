@@ -10,7 +10,6 @@
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   if (!bmw || !bosch || motion.matches || !window.BMWDriveLength) return;
   const carURL = new URL('../../assets/bmw-drive/car.glb?v=6', document.currentScript.src).href;
-  const dummyURL = new URL('../../assets/bmw-drive/dummy.glb?v=1', document.currentScript.src).href;
   const displayURL = new URL('../../assets/bmw-drive/display.webp?v=1', document.currentScript.src).href;
   const clamp = (x) => Math.min(1, Math.max(0, x));
   const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -91,10 +90,11 @@
     if (window.SceneIdle) window.SceneIdle.run(load, 300, 1500); else load();
   }
 
-  const got = {};   // the downloads, once: the car, and the dummy head that sits in it
-  const fetched = (url) => (got[url] ||= fetch(url).then((r) => { if (!r.ok) throw new Error(`${url}: ${r.status}`); return r.arrayBuffer(); })
-    .catch((error) => { got[url] = null; throw error; }));
-  const loadCar = () => Promise.all([fetched(carURL), fetched(dummyURL)]);
+  let car = null;   // the download, once
+  function loadCar() {
+    return (car ||= fetch(carURL).then((r) => { if (!r.ok) throw new Error(`the car: ${r.status}`); return r.arrayBuffer(); })
+      .catch((error) => { car = null; throw error; }));
+  }
   // The picture on the display.
   const picture = async (url) => {
     const img = new Image();
@@ -181,9 +181,7 @@
     if (u > .18 && u < .37) experience.laid(u).forEach((k, i) => style(live.layers[i], 'opacity', (.42 + .58 * k).toFixed(3)));
     // (how fast the wind is just now)
     if (u > .65 && u < .79) say(live.wind, String(Math.round(experience.wind(u))));
-    // (on a low screen the dummy head passes where the chapter's name stands: it makes way)
-    const past = innerHeight < 480 ? smooth(.950, .956, u) * (1 - smooth(.972, .977, u)) : 0;
-    style(dock, 'opacity', ((1 - smooth(.985, .994, u)) * (1 - past)).toFixed(3));
+    style(dock, 'opacity', (1 - smooth(.985, .994, u)).toFixed(3));
   }
   // Where each line is fully up, in pixels of the page (js/stops.js).
   window.BMWDriveStops = () => {
@@ -270,8 +268,8 @@
       // Between the steps: a quiet moment while the visitor is far off; once they are near,
       // just the next gap between two frames, so no two steps ever share one.
       const pause = () => idle?.pauseUntil(near, 300, 1000);
-      let bundle, model, dummy, shown;
-      try { [bundle, [model, dummy], shown] = await Promise.all([window.loadScene3D(), loadCar(), loadDisplay(), letters()]); } catch (error) {
+      let bundle, model, shown;
+      try { [bundle, model, shown] = await Promise.all([window.loadScene3D(), loadCar(), loadDisplay(), letters()]); } catch (error) {
         // (a phone going through a tunnel: ask again in a moment)
         if (++misses > 2) throw error;
         setTimeout(() => { loading = false; load(); }, 3000);
@@ -288,7 +286,7 @@
       layer.append(canvas, source, target, words); document.body.append(layer);
       layout(true);
       await pause();
-      experience = bundle.startBMWDrive({ canvas, state, model, dummy, display: shown,
+      experience = bundle.startBMWDrive({ canvas, state, model, display: shown,
         low: matchMedia('(pointer: coarse)').matches || (navigator.deviceMemory || 8) <= 4,
         onFrame: (t) => { paint(t); if (Math.abs(t - state.progress) < .0005 && (t === 0 || t === 1)) sync(); },
         onError: (error) => { if (mine === loads) fallback(error); }, settle: pause });

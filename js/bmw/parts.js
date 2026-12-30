@@ -33,9 +33,8 @@ const FACE = new THREE.Vector3(0, Math.sin(0.275), -Math.cos(0.275));
 const NEEDLE = [24, [0.419, 0.961, 0.423]], shows = (speed) => -(4.6 * Math.min(1, speed / 6) + 0.741 * speed) * Math.PI / 180;
 
 export const PARTS = 30;
-// (the driver's seat, part 29, stands as low as the other one, js/bmw/build-car.mjs, until the dummy
-// head sits in it: uSeat, js/bmw/drive.js)
-export const LOW = 0.7;
+// (the driver's seat, part 29, stands as low as the other one: js/bmw/build-car.mjs)
+const LOW = 0.7;
 export function makeParts() {
   const turns = Array.from({ length: PARTS }, () => new THREE.Vector4(0, 0, 0, 1));
   const moves = Array.from({ length: PARTS }, () => new THREE.Vector3());
@@ -64,8 +63,8 @@ export function makeParts() {
 /* For the shaders: the point (and its direction) moved with its part. (_part.y: how much of its
  * surroundings the car itself hides from it, 0..255.) */
 export const MOVED = `
-attribute vec2 _part; uniform vec4 uTurn[${PARTS}]; uniform vec3 uMove[${PARTS}]; uniform float uSeat;
-vec3 seated(vec3 p) { if (_part.x > 28.5) p.y = 0.35 + (p.y - 0.35) * uSeat; return p; }
+attribute vec2 _part; uniform vec4 uTurn[${PARTS}]; uniform vec3 uMove[${PARTS}];
+vec3 seated(vec3 p) { if (_part.x > 28.5) p.y = 0.35 + (p.y - 0.35) * ${LOW.toFixed(1)}; return p; }
 vec3 turned(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
 vec3 moved(vec3 p) { int i = int(_part.x + 0.5); return turned(uTurn[i], p) + uMove[i]; }
 `;

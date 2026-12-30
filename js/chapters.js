@@ -711,7 +711,7 @@
    */
   // The way round the car and in to this display (js/bmw/drive.js) needs room of its own: this
   // many extra screens of scroll. None where it cannot play; the crane below is what it was.
-  const DRIVE = window.BMWDriveLength = window.WebGL2RenderingContext && location.protocol !== 'file:' ? 2.2 : 0;
+  const DRIVE = window.BMWDriveLength = window.WebGL2RenderingContext && location.protocol !== 'file:' ? 0.75 : 0;
   document.getElementById('chapter-bosch')?.style.setProperty('--drive', DRIVE);
   const BOSCH_SCENE = {
     id: 'chapter-bosch',
