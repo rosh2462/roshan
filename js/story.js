@@ -126,7 +126,7 @@
       // (it opens on the very picture chapter 05 ends on, so it is simply there)
       gsap.set(stage, { autoAlpha: 0 });
       tl.set(stage, { autoAlpha: 1 }, 0.0001);
-    } else {
+    } else if (scene.id !== 'chapter-contact') {   // (that one is clear, over chapter 06's)
       gsap.set(stage, { autoAlpha: 0 });
       // (Creative works comes up slowly, over the lab that has gone dark: its own build)
       if (scene.id !== 'chapter-work') tl.to(stage, { autoAlpha: 1, duration: 0.012, ease: 'none' }, 0);
@@ -527,71 +527,26 @@
   };
 
   /* ---------- Chapter 07 · Contact ----------
-   * The site opens with gold dust gathering into the name; it closes the same
-   * way. The city's light rises as gold dust and gathers into the closing line
-   * (js/contact-light.js, on this timeline), the type comes up out of it, and
-   * one clear way to get in touch follows (the address to copy), over a low gold
-   * glow. It ends on the page's last frame, everything in place.
+   * What chapter 06 showed was in a headset: the camera backs out of its lens, it is put down on a
+   * table, and beside it is how to get in touch. This section lies over chapter 06's last picture, on
+   * whose canvas all of it is drawn (js/now/rest.js), and only says how far the scroll is; how fast
+   * that is followed, and when the words come up, is js/now/boot.js's.
    */
   const CONTACT = {
     id: 'chapter-contact',
-    transitions: [[0, 0.3]],
-    build(tl, { $, $$ }) {
-      const horizon = $('.dawn-horizon');
-      const sky = $('.dawn-sky');
-      const sun = $('.dawn-sun');
-      const index = $('.finale-index');
-      const title = $('.finale-title');
-      const lede = $('.finale-lede');
-      const rows = $$('.reach > *');
-      const footer = $('.finale-footer');
-
-      gsap.set(horizon, { scaleX: 0.3 });
-      gsap.set(sky, { opacity: 0.12 });
-      gsap.set(sun, { opacity: 0.2, yPercent: 12 });
-      gsap.set([index, title, lede, ...rows, footer], { opacity: 0, y: 18 });
-
-      // the light gathers into the title over 0.04-0.34 (js/contact-light.js); the type comes up as it lands
-      gsap.set(title, { y: 0, filter: 'blur(6px)' });
-      tl.to(horizon, { scaleX: 1, duration: 0.3, ease: 'power2.inOut' }, 0.02)
-        .to(sun, { opacity: 1, yPercent: 0, duration: 0.6, ease: 'power2.out' }, 0.05)
-        .to(sky, { opacity: 1, duration: 0.4, ease: 'power1.inOut' }, 0.1)
-        .to(index, { opacity: 1, y: 0, duration: 0.06, ease: 'power2.out' }, 0.06)
-        .to(title, { opacity: 1, filter: 'blur(0px)', duration: 0.1, ease: 'power1.inOut' }, 0.32)
-        .to(lede, { opacity: 1, y: 0, duration: 0.07, ease: 'power2.out' }, 0.44)
-        .to(rows, { opacity: 1, y: 0, duration: 0.07, stagger: 0.05, ease: 'power2.out' }, 0.5)
-        .to(footer, { opacity: 1, y: 0, duration: 0.06, ease: 'power2.out' }, 0.64);
-      // and while the way to get in touch is read, the dawn keeps coming up
-      tl.to(sun, { yPercent: -10, scale: 1.12, duration: 0.35, ease: 'none' }, 0.65)
-        .to(horizon, { scaleX: 1.18, duration: 0.5, ease: 'none' }, 0.5);
-      document.getElementById('chapter-contact')._contactTl = tl;
+    transitions: [[0, 0.75]],
+    build() {
+      const state = (window.NowState = window.NowState || { progress: 0, visible: false });
+      const note = (self) => { state.leave = self.progress; };
+      ScrollTrigger.create({ trigger: '#chapter-contact', start: 'top top', end: 'max', invalidateOnRefresh: true, onUpdate: note, onRefresh: note });
     },
   };
 
-  // The dawn's light survives the cut into the closing chapter. The layer is
-  // fixed only during its short handoff; it never receives input, and
-  // reverses with the rest of the scene.
+  // A light that carries one chapter into the next. The layer is fixed only during that short
+  // handoff; it never receives input, and reverses with the rest of the scene.
   function setupHandoffs(compact) {
-    const target = document.getElementById('chapter-contact');
-    if (compact || !target) return () => {};
-    const layer = document.createElement('div');
-    layer.className = 'scene-bridge scene-bridge--dawn';
-    layer.setAttribute('aria-hidden', 'true');
-    document.body.appendChild(layer);
+    if (compact) return () => {};
     const stageHeight = () => document.querySelector('.chapter-zoom-bg').clientHeight;
-    const boundary = () => target.getBoundingClientRect().top + window.scrollY;
-    const tl = gsap.timeline({ scrollTrigger: {
-      trigger: target,
-      start: () => boundary(),   // (chapter 06 ends on a picture that stands still)
-      end: () => boundary() + stageHeight() * 0.68,
-      scrub: 0.45,
-      invalidateOnRefresh: true,
-    } });
-    gsap.set(layer, { autoAlpha: 0 });
-    tl.to(layer, { autoAlpha: 0.6, duration: 0.22, ease: 'sine.out' }, 0)
-      .to(layer, { autoAlpha: 0, duration: 0.3, ease: 'sine.inOut' }, 0.7)
-      .fromTo(layer, { yPercent: 12, scale: 0.8 },
-        { yPercent: 0, scale: 1.25, duration: 1, ease: 'sine.inOut' }, 0);
 
     // Education → Now: the hall's dawn glow does not go out. It lifts off the
     // floor as a band of gold light and rises up and out of the frame, and
@@ -617,11 +572,11 @@
         .fromTo(rise, { yPercent: 30, scaleX: 1.15 },
           { yPercent: -62, scaleX: 0.7, duration: 1, ease: 'power1.in' }, 0);
     }
-    return () => { layer.remove(); rise?.remove(); };
+    return () => { rise?.remove(); };
   }
 
   /* ---------- Phones · the flowing chapters ----------
-   * Works, Education and Contact are ordinary pages on a phone, and the finger moves them:
+   * Works and Education are ordinary pages on a phone, and the finger moves them:
    * the browser scrolls a page by itself, a picture ahead of any script, so whatever a script
    * moved or scaled on the way shook against it. Each block only comes up out of the dark as
    * it enters and goes back into it as it leaves. All from the scroll position (no layout
@@ -632,7 +587,6 @@
       '#chapter-work .slate', '#chapter-work .shelf',
       '#chapter-education .slate',
       '#chapter-education .degree-block', '#chapter-education .credential-strip',
-      '#chapter-contact .finale-index', '#chapter-contact .reach',
     ];
     const smoothstep = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
     const els = sel.flatMap((q) => [...document.querySelectorAll(q)]);
@@ -684,9 +638,9 @@
     const media = gsap.matchMedia();
     media.add({ compact: '(max-width: 720px), (max-height: 600px)', full: '(min-width: 721px) and (min-height: 601px)' }, (context) => {
       const compact = context.conditions.compact;
-      // Projects and closing chapters read naturally in the normal flow
-      // on phones and short screens; the two signature 3D scenes remain.
-      const scenes = compact ? [BEYOND, NOW] : [BEYOND, WORKS, EDUCATION, NOW, CONTACT];
+      // Projects and Education read naturally in the normal flow on phones
+      // and short screens; the 3D scenes remain.
+      const scenes = compact ? [BEYOND, NOW, CONTACT] : [BEYOND, WORKS, EDUCATION, NOW, CONTACT];
       const cleanup = scenes.map((scene) => setupStory(scene, compact));
       cleanup.push(setupHandoffs(compact));
       if (compact) {

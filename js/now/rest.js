@@ -69,7 +69,7 @@ vec3 eyes(vec3 p, vec3 n) {
 uniform vec3 uWarm; uniform float uRoomLit;
 vec3 around(vec3 d) {
   float k = max(0.0, dot(normalize(vec3(d.x, d.y * 1.5 - 0.10, d.z)), uWarm));
-  return (vec3(0.0105, 0.0090, 0.0084) * (1.0 + 1.3 * exp(-d.y * d.y * 9.0)) + vec3(0.060, 0.034, 0.017) * k * k * k) * uRoomLit * smoothstep(-0.25, 0.25, d.y + 0.12);
+  return (vec3(0.0105, 0.0090, 0.0084) * (1.0 + 0.5 * exp(-d.y * d.y * 9.0)) + vec3(0.085, 0.050, 0.027) * k * k * k * k) * uRoomLit * smoothstep(-0.25, 0.25, d.y + 0.12);
 }`;
 const HEAD_VERT = 'uniform mat4 uOwn; varying vec3 vP, vN, vL; varying vec2 vUv2; void main() { vUv2 = uv; vL = (uOwn * vec4(position, 1.0)).xyz; vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }';
 const HEAD = /* glsl */ `
@@ -95,6 +95,8 @@ void main() {
   vec3 nm = texture2D(tNor, vUv2).xyz * 2.0 - 1.0; nm.xy *= uNor;
   if (strap > 0.5) { orm.r = texture2D(tOrm, vUv2, 4.0).r; rough = 0.62; nm = texture2D(tNor, vUv2, 3.0).xyz * 2.0 - 1.0; nm.xy *= 0.3; }
   n = normalize(T * nm.x * k0 + B * nm.y * k0 + n * nm.z) * side;
+  // (and what shows between that and a lens is black, as all of it is in there)
+  float inside = smoothstep(0.040, 0.036, length(off)) * step(0.0, vL.z) * step(vL.z, 0.09); base *= 1.0 - 0.96 * inside * smoothstep(0.1, 0.2, base.g);
   float open_ = mix(0.35, 1.0, orm.r), metal = orm.b * (1.0 - strap); vec3 r = reflect(-v, n);
   float h = vP.y - uTable, near = 1.0 - 0.72 * exp(-max(0.0, h) / 0.022) * (0.5 - 0.5 * n.y);
   float key = reaches(vP, n);
@@ -230,8 +232,8 @@ export async function buildRest({ xr, renderer, pause, coarse, studio, through }
   let model = null; xr.q3.traverse((o) => { if (o.isMesh) model = o; });
   const src = model.material, geo = model.geometry, own = new THREE.Matrix4().copy(model.matrixWorld);
   const hold = (mesh, matrix) => { mesh.matrixAutoUpdate = false; mesh.matrix.copy(matrix); mesh.frustumCulled = false; head.add(mesh); return mesh; };
-  const depth = new THREE.DepthTexture(1024, 1024, THREE.UnsignedIntType); depth.compareFunction = THREE.LessEqualCompare; depth.minFilter = depth.magFilter = THREE.LinearFilter;
-  const keyRT = new THREE.WebGLRenderTarget(1024, 1024, { depthTexture: depth, generateMipmaps: false });
+  const FINE = coarse ? 768 : 1024, depth = new THREE.DepthTexture(FINE, FINE, THREE.UnsignedIntType); depth.compareFunction = THREE.LessEqualCompare; depth.minFilter = depth.magFilter = THREE.LinearFilter;
+  const keyRT = new THREE.WebGLRenderTarget(FINE, FINE, { depthTexture: depth, generateMipmaps: false });
   const headMat = new THREE.ShaderMaterial({ uniforms: { ...U, tMap: { value: src.map }, tOrm: { value: src.roughnessMap }, tNor: { value: src.normalMap }, uNor: { value: src.normalScale }, uOwn: { value: own }, tKey: { value: depth } }, vertexShader: HEAD_VERT, fragmentShader: HEAD, side: THREE.DoubleSide, defines: { EX: EYE[0].toFixed(5), EY: `(${EYE[1].toFixed(5)})`, LZ: LZ.toFixed(5) } });
   const body = hold(new THREE.Mesh(geo, headMat), own);
   const pane = xr.panes.children[0].material, glassy = new THREE.ShaderMaterial({ uniforms: { ...pane.uniforms, uScan: { value: -9 }, uLamp: { value: 0 }, uBoxes: { value: 1 } }, vertexShader: pane.vertexShader, fragmentShader: pane.fragmentShader, defines: pane.defines, side: pane.side });
@@ -263,7 +265,7 @@ export async function buildRest({ xr, renderer, pause, coarse, studio, through }
     }
     glass.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); glass.setAttribute('normal', new THREE.Float32BufferAttribute(Nn, 3)); glass.setAttribute('aAt', new THREE.Float32BufferAttribute(A, 3)); glass.setAttribute('aSide', new THREE.Float32BufferAttribute(S, 1)); glass.setIndex(I);
   }
-  const picture = new THREE.WebGLRenderTarget(1024, 1024, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  const picture = new THREE.WebGLRenderTarget(coarse ? 704 : 896, coarse ? 704 : 896, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
   picture.texture.anisotropy = 4;
   const ringMesh = hold(new THREE.Mesh(rings, new THREE.ShaderMaterial({ uniforms: U, vertexShader: RING_VERT, fragmentShader: RING, side: THREE.DoubleSide })), one);
   const glassU = { ...U, tPicture: { value: picture.texture }, uCam: { value: V(0, 0, 0) }, uLive: { value: 0 }, uSoft: { value: 0.2 }, uBend: { value: 0 } };
@@ -286,10 +288,10 @@ export async function buildRest({ xr, renderer, pause, coarse, studio, through }
   const [LP, LI] = lighter(at, geo.index, 0.0042 / own.getMaxScaleOnAxis()), laidRT = new THREE.WebGLRenderTarget(coarse ? 512 : 768, coarse ? 512 : 768, { type: THREE.HalfFloatType });
   const laidU = { uTable: U.uTable, uCount: { value: 1 } }, lay = new THREE.InstancedBufferGeometry(); lay.setAttribute('position', new THREE.Float32BufferAttribute(LP, 3)); lay.setIndex(LI);
   // (from outside in, so any first part of them is an even picture of its light)
-  const R2 = (i) => [(0.5 + i * 0.7548776662) % 1, (0.5 + i * 0.5698402910) % 1], RAYS = [32, 48, 16], rays = new THREE.InstancedBufferAttribute(new Float32Array(96 * 4), 4), adds = new THREE.InstancedBufferAttribute(new Float32Array(96 * 3), 3);
-  lay.setAttribute('aRay', rays); lay.setAttribute('aAdd', adds); lay.instanceCount = 96; laidU.uCount.value = 96;
+  const R2 = (i) => [(0.5 + i * 0.7548776662) % 1, (0.5 + i * 0.5698402910) % 1], RAYS = coarse ? [24, 32, 8] : [32, 48, 16], ALL = RAYS[0] + RAYS[1] + RAYS[2], rays = new THREE.InstancedBufferAttribute(new Float32Array(ALL * 4), 4), adds = new THREE.InstancedBufferAttribute(new Float32Array(ALL * 3), 3);
+  lay.setAttribute('aRay', rays); lay.setAttribute('aAdd', adds); lay.instanceCount = laidU.uCount.value = ALL;
   const inv = new THREE.Matrix4().copy(own).invert();
-  for (let i = 0; i < 96; i++) {
+  for (let i = 0; i < ALL; i++) {
     const kind = i < RAYS[0] ? 0 : i < RAYS[0] + RAYS[1] ? 1 : 2, [a, b] = R2(i);
     if (kind === 1) { const r = Math.sqrt(a) * 0.985, t = b * TAU; rays.setXYZW(i, Math.cos(t) * r, Math.sqrt(1 - r * r), Math.sin(t) * r, 0); }
     if (kind === 2) { const r = Math.sqrt(a) * 0.018, t = b * TAU; p.set((i % 2 ? 1 : -1) * EYE[0] + Math.cos(t) * r, EYE[1] + Math.sin(t) * r, LZ - 0.004).applyMatrix4(inv); rays.setXYZW(i, p.x, p.y, p.z, 2); }
@@ -312,10 +314,10 @@ export async function buildRest({ xr, renderer, pause, coarse, studio, through }
   highMesh.frustumCulled = false; highScene.add(highMesh);
   const tableU = { ...U, tNoise: { value: grains() }, tMirror: { value: mirrorRT.texture }, tLaid: { value: laidRT.texture }, uMirrorM: { value: new THREE.Matrix4() }, tHigh: { value: highRT.texture }, uMirrorPx: { value: new THREE.Vector2(1 / 512, 1 / 512) }, uMirrorS: { value: new THREE.Vector2(1, 1) }, uFocus: { value: V(1, 0, 0) }, uCoc: { value: 5 } };
   const table = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.ShaderMaterial({ uniforms: tableU, vertexShader: 'varying vec3 vP; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }', fragmentShader: TABLE_FRAG }));
-  table.rotation.x = -Q; table.position.y = TABLE; table.renderOrder = -4; scene.add(table);
+  table.rotation.x = -Q; table.position.y = TABLE; table.renderOrder = 4; scene.add(table);
   const dark = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { ...U, uInv: { value: new THREE.Matrix4() } }, depthWrite: false,
     vertexShader: 'uniform mat4 uInv; varying vec3 vD; void main() { vec4 a = uInv * vec4(position.xy, 1.0, 1.0); vD = a.xyz / a.w - cameraPosition; gl_Position = vec4(position.xy, 0.99999, 1.0); }', fragmentShader: WALL_FRAG }));
-  dark.renderOrder = -5; dark.frustumCulled = false; scene.add(dark);
+  dark.renderOrder = 5; dark.frustumCulled = false; scene.add(dark);
   await pause();
 
   /* ---- the light: a low warm lamp to one side and behind it, a wide soft one before it, a narrow one over its back ---- */
@@ -336,13 +338,15 @@ export async function buildRest({ xr, renderer, pause, coarse, studio, through }
 
   /* ---- the camera's way ----
      [u, what it looks at, how far round it stands and how high, how far away, how far aside it is put] */
-  let shape = '', way = null, d0 = 0.03;
+  let shape = '', way = null, d0 = 0.03, room = [0.5, 1, 0, 1];
+  // (where the words leave room for the headset: js/now/boot.js)
+  function place(r) { room = r; shape = ''; }
   function layCamera(fov, aspect) {
     const key = `${fov}|${aspect.toFixed(3)}`; if (key === shape) return; shape = key;
-    const halfV = Math.tan(THREE.MathUtils.degToRad(fov) / 2), halfH = halfV * aspect, narrow = aspect < 1;
+    const halfV = Math.tan(THREE.MathUtils.degToRad(fov) / 2), halfH = halfV * aspect, tall = aspect < 1, [l, r, t, b] = room;
     // (at the start the lens reaches past every corner of the picture)
     d0 = 0.0166 / Math.hypot(halfV, halfH);
-    const end = Math.max(0.155 / (halfH * (narrow ? 0.86 : 0.40)), 0.095 / (halfV * (narrow ? 0.30 : 0.42))), x = -EYE[0], y = EYE[1];
+    const end = Math.max(0.121 / (halfH * (r - l) * (tall ? 0.96 : 0.74)), 0.083 / (halfV * (tall ? (b - t) * 0.92 : 0.42))), x = -EYE[0], y = EYE[1];
     const back = Math.max(0.36, 0.118 / halfH);
     const K = [
       [0, x, y, LZ, Math.PI, 0, d0, 0],
@@ -357,7 +361,7 @@ export async function buildRest({ xr, renderer, pause, coarse, studio, through }
       [1, 0, -0.058, 0.0, 0.50, 0.215, end * 0.985, 1],
     ];
     const xs = K.map((k) => k[0]); way = [1, 2, 3, 4, 5, 6, 7].map((n) => through(xs, K.map((k) => (n === 6 ? Math.log(k[n]) : k[n]))));
-    way.put = narrow ? [0, -0.52] : [0.42, 0]; way.end = end;
+    way.put = [l + r - 1 + 0.0136 / (halfH * end), (tall ? 1 - t - b : -0.07) + 0.0119 / (halfV * end)];
   }
 
   // how much of what is kept chapter 06's whole picture is
@@ -416,6 +420,7 @@ export async function buildRest({ xr, renderer, pause, coarse, studio, through }
       renderer.setRenderTarget(laidRT); renderer.render(layScene, camera);
       renderer.setRenderTarget(keyRT); renderer.render(keyScene, keyCam);
     }
+    if (S.live) return;   // (the table can't be seen yet)
     mirrorCam.position.set(camera.position.x, 2 * TABLE - camera.position.y, camera.position.z); mirrorCam.up.set(0, -1, 0); mirrorCam.lookAt(look.x, 2 * TABLE - look.y, look.z);
     mirrorCam.near = camera.near; mirrorCam.far = camera.far; mirrorCam.projectionMatrix.copy(camera.projectionMatrix); mirrorCam.projectionMatrix.elements[8] *= -1; mirrorCam.projectionMatrix.elements[9] *= -1;
     mirrorCam.projectionMatrixInverse.copy(mirrorCam.projectionMatrix).invert(); mirrorCam.updateMatrixWorld();
@@ -426,5 +431,7 @@ export async function buildRest({ xr, renderer, pause, coarse, studio, through }
     renderer.setRenderTarget(mirrorRT); renderer.render(scene, mirrorCam); renderer.setRenderTarget(highRT); renderer.render(highScene, mirrorCam);
     table.visible = dark.visible = true; hole.visible = was[0]; glassU.uLive.value = was[1]; glassU.uCam.value.copy(was[2]);
   }
-  return { scene, camera, share, update, light, before, picture, mirrorRT, laidRT, tableU, headMat, glassU, U, scenes: [scene, layScene, keyScene, highScene] };
+  // what it holds on the graphics card, given back while the visitor is far away
+  function letGo() { posed = ''; for (const t of [picture, keyRT, laidRT, mirrorRT, highRT]) t.dispose(); }
+  return { scene, camera, share, place, letGo, update, light, before, picture, mirrorRT, laidRT, tableU, headMat, glassU, U, scenes: [scene, layScene, keyScene, highScene] };
 }

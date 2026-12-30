@@ -33,12 +33,31 @@
        jump (the dial, a link) it is simply there. */
     const END = 6.3, W = 15;
     let c = null, pace = 0;
+    /* Then chapter 07's way out of the headset (js/now/rest.js): u, how far through it, 0..1. It begins
+       once this chapter has come to its last picture, and on the way back this chapter waits for it.
+       However hard the flick it takes about two seconds, unless the visitor is already far back. */
+    const PACE = 0.42, PUSH = 1.6;
+    let u = 0, run = 0, was = 0, jumped = false;
+    addEventListener('scenesettle', () => { jumped = true; });   // (js/chapters.js: the dial, a link)
     function clock(dt) {
-      const goal = clamp(state.progress || 0) * END;
-      if (c === null || dt >= 1 || Math.abs(goal - c) > 1.4) { c = goal; pace = 0; return c; }
-      const x = c - goal, e = Math.exp(-W * dt), k = (pace + W * x) * dt;
-      c = goal + (x + k) * e; pace = (pace - W * k) * e;
-      if (Math.abs(c - goal) < 1e-4 && Math.abs(pace) < 1e-3) { c = goal; pace = 0; }
+      const told = clamp(state.progress || 0) * END, out = clamp(state.leave || 0), at = told + out * 1.8;
+      const jump = jumped || c === null || dt >= 1 || Math.abs(at - was) > 1.5;
+      was = at; jumped = false;
+      const goal = u > 0 && !jump ? END : told;
+      if (jump || Math.abs(goal - c) > 1.4) { c = goal; pace = 0; } else {
+        const x = c - goal, e = Math.exp(-W * dt), k = (pace + W * x) * dt;
+        c = goal + (x + k) * e; pace = (pace - W * k) * e;
+        if (Math.abs(c - goal) < 1e-4 && Math.abs(pace) < 1e-3) { c = goal; pace = 0; }
+      }
+      const to = c > END - 0.002 ? out : 0, d = to - u;
+      if (jump) { u = to; run = 0; } else {
+        const most = PACE + 3 * clamp(END - told - 0.3), push = PUSH * (most / PACE);
+        const want = Math.sign(d) * Math.min(most, Math.sqrt(1.3 * push * Math.abs(d)), 9 * Math.abs(d));
+        run += clamp(want - run, -push * dt, push * dt);
+        u = clamp(u + run * dt);
+        if (Math.abs(to - u) < 3e-4 && Math.abs(run) < 0.01) { u = to; run = 0; }
+      }
+      state.exit = u;
       return c;
     }
 
@@ -61,8 +80,28 @@
       { parts: $$('.slate-dock'), at: [0.98, 1.06, 5.99, 6.05], away: [1.46, 1.54, 2.22, 2.31], dock: true },
     ];
 
+    // Chapter 07's words: up as the headset comes to rest on the table, one after another. (On the way
+    // back they go with the scroll itself: their page moves on before the picture does.)
+    const contact = document.getElementById('chapter-contact');
+    const last = contact ? [...contact.querySelectorAll('.finale > *:not(.reach), .reach > *, .finale-footer')].map((el, i) => ({ el, from: 0.62 + i * 0.022 })) : [];
+    contact?.addEventListener('focusin', () => {
+      if (u > 0.8 || section.classList.contains('is-plain')) return;
+      scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }); jumped = true;
+    });
+    function reach() {
+      const now = Math.min(u, (state.leave || 0) + 0.25), key = now.toFixed(3);
+      if (key === reach.last) return;
+      reach.last = key;
+      for (const { el, from } of last) {
+        const k = smooth(clamp((now - from) / 0.07));
+        el.style.opacity = k.toFixed(3); el.style.transform = `translate3d(0, ${((1 - k) * 16).toFixed(1)}px, 0)`;
+      }
+      contact?.classList.toggle('is-there', now > 0.7);
+    }
+
     // One part after another, by opacity and place alone.
     function draw(now) {
+      reach();
       for (const ln of lines) {
         const [a, b, d, e] = ln.at, up = clamp((now - a) / (b - a)), w = ln.away;
         const off = Math.max(smooth(clamp((now - d) / (e - d))), w ? smooth(clamp((now - w[0]) / (w[1] - w[0]))) * (1 - smooth(clamp((now - w[2]) / (w[3] - w[2])))) : 0);
@@ -92,7 +131,13 @@
     window.NowStops = () => lines.filter((ln) => !ln.dock).map((ln) => [ln.at[1] / END, ln.at[2] / END]);
     // how far down the picture they reach (0..1), all of them or one: on a tall screen it has to keep clear of them
     const low = (one = '') => { const s = canvas.getBoundingClientRect(); return Math.max(...$$('.moment' + one).map((m) => m.getBoundingClientRect().bottom - s.top)) / Math.max(1, s.height); };
-    return { clock, draw, noHeadset, line, low, still: () => pace === 0 };
+    // and the place chapter 07's words leave for the headset, in shares of the picture: [left, right, top, bottom]
+    function room() {
+      const box = (q) => contact.querySelector(q).getBoundingClientRect(), s = box('.story-stage'), a = box('.finale'), b = box('.finale-footer');
+      const w = Math.max(1, s.width), h = Math.max(1, s.height), end = (a.right - s.left) / w, tall = w < h;
+      return tall ? [0.05, 0.95, (box('.reach').bottom - s.top) / h, (b.top - s.top) / h] : [end, 1, 0, 1];
+    }
+    return { clock, draw, noHeadset, line, low, room, still: () => pace === 0 && run === 0 };
   })();
 
   // Until the picture is there they run on their own, on the same clock.

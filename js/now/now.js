@@ -320,7 +320,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     if (c < LINE && drawn === 0) return;
     // (put down, it lies there: nothing is drawn again until something changes)
     const to = state.reached ? 2.4 : 1; glow.now += (to - glow.now) * (1 - Math.exp(-dt * (state.reached ? 7 : 2.2))); if (Math.abs(glow.now - to) < 0.004) glow.now = to;
-    if (exit > 0) { paused += dt; if (exit === gone && glow.now === shone) return; }
+    if (exit > 0) { paused += dt; if (exit === gone && glow.now === shone) return; if (!(gone > 0)) rest.place(words.room()); }
     gone = exit; shone = glow.now;
     // without the headset the wafer has the first part to itself
     const p = xr || c > 2.34 ? c : 2.34 - (2.34 - c) * 0.04;
@@ -394,7 +394,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     pu.uSize.value.set(VW, VH);
     const sizeKey = `${w}x${h}@${d}`;
     if (sizeKey === sized) return;
-    sized = sizeKey; drawn = gone = -1; kept = false;
+    sized = sizeKey; drawn = gone = -1; kept = false; if (parked) rest?.letGo();
     renderer.setDrawingBufferSize(w, h, d); post.setSize(w, h, d); studio.wall.uPx.value.set(renderer.domElement.width, renderer.domElement.height);
   }
   function letGo() {
@@ -544,6 +544,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   mark('textures'); await pause(true);
   // draw it once off screen at the quality it starts with, so nothing is first made as it is seen
   post.setSamples(lv().samples); showAll(); post.render(scene, camera); await cardDone(renderer); await pause();
+  if (rest) { leave(0.1, () => {}); await cardDone(renderer); await pause(); leave(0.6); await cardDone(renderer); kept = false; await pause(); }
   fit(); ro.observe(stage);
   live = true; drawn = -1;
   render(); mark('ready');
