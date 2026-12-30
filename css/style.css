@@ -2995,7 +2995,7 @@ a:focus-visible, button:focus-visible {
 .slate-more { max-width: 27em; margin: 10px auto 0; font-size: clamp(0.92rem, 1.1vw, 1.02rem); line-height: 1.5; text-wrap: balance; color: #bcc2cf; }
 .story--now .moment-text span { display: block; text-wrap: balance; }
 .slate-place { margin: 14px 0 0; font-size: 0.82rem; line-height: 1.4; color: var(--text-dim); }
-.now-last { margin: 0; font-family: 'Space Grotesk', 'Inter', sans-serif; font-size: clamp(1.35rem, 2.3vw, 2.4rem); font-weight: 600; line-height: 1.15; letter-spacing: -0.015em; text-align: center; text-wrap: balance; color: var(--text); }
+.now-last { margin: 0; font-family: 'Space Grotesk', 'Inter', sans-serif; font-size: clamp(1.35rem, 1.3vw + 1.5vh, 2.4rem); font-weight: 600; line-height: 1.15; letter-spacing: -0.015em; text-align: center; text-wrap: balance; color: var(--text); }
 
 /* (--exit: how many screens longer the next chapter keeps this stage for its own first move) */
 .has-story .story--now { --tail: var(--exit, 0); height: calc((6.1 + 1 + var(--exit, 0)) * var(--stage-h)); }

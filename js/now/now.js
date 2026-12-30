@@ -150,15 +150,15 @@ export async function startNow({ canvas, stage, state, words, quest, hands: buil
     [DIVE[1], [S.x, S.y, S.z], 0, 0, null, 0, 0, 0],
     [2.31, [S.x, S.y, S.z], -0.06, 0.02, [0.144, 0.156], 0.02, 1, 0, { put: 0.56 }],
     [2.62, [S.x, S.y, S.z], -0.02, 0.03, [0.142, 0.153], 0.02, 1, 0, { put: 0.56 }],
-    [3.06, [S.x, S.y - 0.012, S.z], -0.04, 0.08, [0.205, 0.172], 0.05, 1, 0, { put: 0.80 }],
-    [3.34, [S.x, S.y - 0.010, S.z], -0.05, 0.12, [0.200, 0.168], 0.05, 1, 0, { put: 0.80 }],
+    [3.06, [S.x, S.y - 0.012, S.z], -0.04, 0.08, [0.205, 0.172], 0.05, 1, 0, { put: 0.88 }],
+    [3.34, [S.x, S.y - 0.010, S.z], -0.05, 0.12, [0.200, 0.168], 0.05, 1, 0, { put: 0.88 }],
     [3.72, [S.x, S.y - 0.005, S.z], 0.04, 0.14, [0.196, 0.150], 0.08, 1, 0, { put: 0.86 }],
     [4.10, [S.x, S.y - 0.005, S.z], 0.00, 0.20, [0.196, 0.140], 0.09, 1, 0, { put: 0.92 }],
     [4.40, [S.x, S.y + 0.030, S.z], -0.10, 0.42, [0.200, 0.130], 0.12, 1, 0],
-    [4.70, [S.x, S.y + 0.080, S.z], -0.14, 0.41, [0.200, 0.165], 0.13, 1, 0, { put: 0.76, up: 0.105 }],
-    [4.98, [S.x, S.y + 0.112, S.z], 0.02, 0.24, [0.170, 0.160], 0.13, 1, 0, { put: 0.76, up: 0.150 }],
-    [5.22, [S.x, S.y + 0.112, S.z], 0.14, 0.17, [0.168, 0.158], 0.13, 1, 0, { put: 0.76, up: 0.150 }],
-    [5.52, [S.x, S.y + 0.070, S.z], 0.12, 0.30, [0.192, 0.150], 0.13, 1, 0, { put: 0.76, up: 0.088 }],
+    [4.70, [S.x, S.y + 0.080, S.z], -0.14, 0.41, [0.200, 0.165], 0.13, 1, 0, { up: 0.115, tall: 0.235 }],
+    [4.98, [S.x, S.y + 0.106, S.z], 0.02, 0.24, [0.170, 0.160], 0.13, 1, 0, { up: 0.150, tall: 0.215 }],
+    [5.22, [S.x, S.y + 0.106, S.z], 0.14, 0.17, [0.168, 0.158], 0.13, 1, 0, { up: 0.150, tall: 0.215 }],
+    [5.52, [S.x, S.y + 0.078, S.z], 0.12, 0.30, [0.192, 0.172], 0.13, 1, 0, { up: 0.105, tall: 0.250 }],
     [5.80, [S.x, S.y + 0.010, S.z], 0.02, 0.38, [0.190, 0.130], 0.12, 1, 0],
     [END, [S.x, S.y - 0.004, S.z], -0.04, 0.36, null, 0, 0, 0],
   ];
@@ -168,10 +168,11 @@ export async function startNow({ canvas, stage, state, words, quest, hands: buil
     const narrow = VW / VH < 1;
     fov = narrow ? 50 : 34; halfV = Math.tan(THREE.MathUtils.degToRad(fov) / 2); halfH = halfV * VW / VH;
     // the part of the picture the words leave free, and its middle: on a tall screen under them, wherever
-    // they end there (the headset and the first wafer keep some air under them, the layers take all there is)
-    const w = narrow ? 0.96 : 0.60, under = (low, by, most) => clamp((1.93 - 2 * low) / by, 0.36, most);
-    const h1 = narrow ? under(words.low(':nth-child(4)') + 0.042, 2.21, 0.56) : 0.88, h2 = narrow ? under(words.low(), 2, 0.60) : 0.88, high = (c) => (c < 3 ? h1 : h2);
-    const keys = narrow ? KEYS.map((k) => { const o = k[8] || {}; return [k[0], o.up ? [S.x, S.y + o.up, S.z] : k[1], ...k.slice(2, 6), o.put ?? k[6], k[7]]; }) : KEYS;
+    // they end there (the headset and the first wafer keep some air under them; the layers have only their own line over them)
+    const w = narrow ? 0.96 : 0.60, under = (low, by, most) => (narrow ? clamp((1.93 - 2 * low) / by, 0.36, most) : 0.88);
+    const [h1, h2, h3] = [under(words.low(':nth-child(4)') + 0.042, 2.21, 0.56), under(words.low(), 2, 0.60), under(words.low(':nth-child(5)'), 2, 0.66)];
+    const high = (c) => (c < 3 ? h1 : c > 4.6 && c < 5.6 ? h3 : h2);
+    const keys = narrow ? KEYS.map((k) => { const o = k[8] || {}; return [k[0], o.up ? [S.x, S.y + o.up, S.z] : k[1], k[2], k[3], o.tall ? [k[4][0], o.tall] : k[4], k[5], o.put ?? k[6], k[7]]; }) : KEYS;
     gap = narrow ? 0.080 : 0.060;
     const far = keys.map(([c, , , , fit, deep]) => (fit ? Math.max(fit[0] / (halfH * w), fit[1] / (halfV * high(c))) + deep
       // (at the end of the dive the chip reaches past every edge of the picture; at the end of all, the hands do)
