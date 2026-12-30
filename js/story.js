@@ -611,8 +611,8 @@
    */
   const WALL = {
     // in screens: the line; it opens; everything stands and can be read; it closes; the line
-    wide: { line: 0.05, open: 0.63, shut: 0.5, last: 0.12 },
-    phone: { line: 0.05, open: 0.55, shut: 0.38, last: 0.12 },
+    wide: { line: 0.09, open: 0.59, shut: 0.5, last: 0.12 },
+    phone: { line: 0.09, open: 0.51, shut: 0.38, last: 0.12 },
     OPENS: 1.35, SHUTS: 1,                 // seconds, at the least
     SPRING: 15,
     AHEAD: 0.9,                            // the page this far ahead: it hurries after it
@@ -695,7 +695,7 @@
     }
 
     // ---- the clock
-    let s = 0, v = 0, goal = 0, last = 0, raf = 0, waits = 0, touched = false;
+    let s = 0, v = 0, goal = 0, pace = 0, last = 0, raf = 0, waits = 0, touched = false;
     function step(time) {
       raf = 0;
       const dt = Math.min(0.05, Math.max(0, (time - last) / 1000));
@@ -721,12 +721,19 @@
         if (wall.failed || time - waits > WALL.PATIENCE) setPlain(true);
         else to = s <= open[0] ? Math.min(to, open[0]) : Math.max(to, shut[1]);
       } else waits = 0;
-      const out = goal <= open[0] || goal >= shut[1];            // on the way out nothing holds it up
+      const out = goal <= open[0] || goal >= shut[1];            // on the way out nothing holds it up,
+      // and before that it goes as fast as it must to be a line again when the page gets there
+      if (dt) pace += ((goal - before) / dt - pace) * (1 - Math.exp(-dt * 25));
+      let must = 0, aim = to;
+      if (pace > 0.05 && goal > shut[0] - 0.1) must = (shut[1] - s) * pace / Math.max(0.02, end - 0.05 - goal);
+      else if (pace < -0.05 && goal < open[1] + 0.1) must = (open[0] - s) * pace / Math.max(0.02, goal - 0.03);
+      const spring = WALL.SPRING * (out || must ? 1.7 : 1);
+      if (must && !waits) aim = Math.min(end, Math.max(0, to + pace * 2 / spring));   // (a spring is always this much late)
       for (let left = dt; left > 0; left -= 0.008) {
-        const h = Math.min(left, 0.008), gap = to - s, far = Math.abs(gap);
-        v += (WALL.SPRING ** 2 * gap - 2 * WALL.SPRING * v) * h;
+        const h = Math.min(left, 0.008), gap = aim - s, far = Math.abs(gap);
+        v += (spring ** 2 * gap - 2 * spring * v) * h;
         const most = s < open[1] ? part.open / WALL.OPENS : s > shut[0] ? part.shut / WALL.SHUTS : 3;
-        const limit = out ? Infinity : most * (1 + 6 * Math.max(0, far - WALL.AHEAD));
+        const limit = out ? Infinity : Math.max(must, most * (1 + 6 * Math.max(0, far - WALL.AHEAD)));
         v = Math.min(limit, Math.max(-limit, v));
         s += v * h;
       }
@@ -743,7 +750,7 @@
     // At once, where the page is: after a jump (the dial, a link) and when the page is measured anew.
     function jump() {
       goal = Math.min(end, Math.max(0, (window.scrollY - range.start) / S));
-      s = goal; v = 0;
+      s = goal; v = pace = 0;
       touch();
     }
     wall.changed = () => { place(); touch(); };
