@@ -6,8 +6,8 @@
  * FXAA smooths the edges then). A small,
  * blurred copy of its bright parts is the glow: a quarter-size and a
  * sixteenth-size layer, a handful of passes, nearly all of them tiny. One
- * full-size pass then does everything else at once: adds the glow, the vignette
- * and the grain, the tone mapping and the sRGB encode, and over all of that the
+ * full-size pass then does everything else at once: adds the glow and the vignette,
+ * the tone mapping and the sRGB encode, and over all of that the
  * line of light the chapter opens on. FXAA smooths the edges last, where the
  * screen's own pixel density doesn't.
  *
@@ -65,7 +65,7 @@ const BLUR = /* glsl */ `
 const COMPOSITE = /* glsl */ `
   #include <tonemapping_pars_fragment>
   uniform sampler2D tDiffuse, tNear, tFar;
-  uniform float uNear, uFar, uVig, uGrain, uT;
+  uniform float uNear, uFar, uVig, uGrain;
   uniform vec4 uLine;    // the line of light: where its middle is, half its width, its two ends (in the page's own pixels)
   uniform vec2 uGlow;    // how far its glow reaches (there too), and how strong the whole line is
   uniform vec2 uSize; uniform vec3 uBlack;
@@ -73,10 +73,7 @@ const COMPOSITE = /* glsl */ `
   vec3 at(vec2 uv) { return clamp(texture2D(tDiffuse, uv).rgb, vec3(0.0), vec3(24.0)); }
   void main() {
     vec3 c = at(vUv) + texture2D(tNear, vUv).rgb * uNear + texture2D(tFar, vUv).rgb * uFar;
-    // a soft vignette, and a little film grain, so the dark reads as a picture
-    vec2 q = vUv - 0.5; c *= 1.0 - dot(q, q) * 0.9 * uVig;
-    c += (fract(sin(dot(vUv * vec2(1931.0, 1213.0) + uT, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.012 * uGrain;
-    c = max(c, vec3(0.0));
+    vec2 q = vUv - 0.5; c *= 1.0 - dot(q, q) * 0.9 * uVig;   // (a soft vignette)
     #if defined(ACES_FILMIC_TONE_MAPPING)
       c = ACESFilmicToneMapping(c);
     #endif
@@ -86,6 +83,8 @@ const COMPOSITE = /* glsl */ `
     #endif
     // (never darker than the black of the stage it stands on)
     o.rgb = uBlack + o.rgb * (1.0 - uBlack);
+    // (a step's worth of noise, the same one every time: the soft light in the dark has no bands)
+    vec3 k = fract(vec3(gl_FragCoord.xyx) * 0.1031); k += dot(k, k.yzx + 33.33); o.rgb += (fract((k.x + k.y) * k.z) - 0.5) * uGrain / 170.0;
     // the line of light, exactly as the page itself draws it (.light-line, css/style.css): the one takes over from the other
     if (uGlow.y > 0.0) {
       vec2 p = vec2(vUv.x, 1.0 - vUv.y) * uSize; float x = abs(p.x - uLine.x), ends = clamp((p.y - uLine.z) / (0.015 * uSize.y), 0.0, 1.0) * clamp((uLine.w - p.y) / (0.015 * uSize.y), 0.0, 1.0) * uGlow.y;
@@ -143,7 +142,7 @@ export function createNowPost(renderer) {
   const blur = mat(BLUR, { tDiffuse: { value: null }, uDir: { value: new THREE.Vector2() } });
   const composite = mat(COMPOSITE, {
     tDiffuse: { value: sceneRT.texture }, tNear: { value: near[0].texture }, tFar: { value: far[0].texture },
-    uNear: { value: 0 }, uFar: { value: 0 }, uVig: { value: 0 }, uGrain: { value: 0 }, uT: { value: 0 },
+    uNear: { value: 0 }, uFar: { value: 0 }, uVig: { value: 0 }, uGrain: { value: 0 },
     uLine: { value: new THREE.Vector4() }, uGlow: { value: new THREE.Vector2(1, 0) }, uSize: { value: new THREE.Vector2(1, 1) }, uBlack: { value: new THREE.Vector3() },
   });
   composite.defines = { ACES_FILMIC_TONE_MAPPING: '' };

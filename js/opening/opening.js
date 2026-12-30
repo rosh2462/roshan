@@ -707,7 +707,7 @@ async function build({ canvas, quest, pause = () => Promise.resolve(), mark = ()
     floorMat.opacity = 0.7 * room * dark; contact.material.opacity = lit * dark;
     // a softer, wider glow while it is made of light; chapter 06's tight one once it is solid
     post.setGlow(lerp(0.34, 0.3, lit), lerp(0.3, 0.15, lit), lerp(0.9, 1.0, lit));
-    post.uniforms.uVig.value = 0; post.uniforms.uT.value = t;
+    post.uniforms.uVig.value = 0;
 
     // straight in; on the way it dips a little under the lenses' height as it passes the strap
     // (so the head strap goes over the camera, as over your head when you put it on), then

@@ -50,15 +50,15 @@
       [2.92, 3.00, 3.27, 3.33],   // Drop one, and it's gone.
       [3.56, 3.66, 4.03, 4.09],   // In VR, you just try again.
       [4.42, 4.52, 4.98, 5.04],   // Hand tracking
-      [5.18, 5.28, 5.64, 5.70],   // Mixed reality
-      [5.76, 5.83, 5.97, 6.03],   // User studies
+      [5.16, 5.26, 5.62, 5.68],   // Mixed reality
+      [5.73, 5.80, 5.99, 6.05],   // User studies
     ];
     let lines = [
       { parts: $$('.slate > *'), at: [0.28, 0.42, 0.90, 0.96] },
       ...$$('.moment').map((m, i) => ({ parts: [...m.children], at: TIMES[i] })),
       // (the small one in the corner comes once the large one has gone: on a phone it stands in the same place.
       // It is away while the chip fills the picture)
-      { parts: $$('.slate-dock'), at: [0.98, 1.06, 5.97, 6.03], away: [1.46, 1.54, 2.22, 2.31], dock: true },
+      { parts: $$('.slate-dock'), at: [0.98, 1.06, 5.99, 6.05], away: [1.46, 1.54, 2.22, 2.31], dock: true },
     ];
 
     // One part after another, by opacity and place alone.
@@ -90,8 +90,8 @@
 
     // Where each text is fully up, on the chapter's own 0..1 (js/stops.js).
     window.NowStops = () => lines.filter((ln) => !ln.dock).map((ln) => [ln.at[1] / END, ln.at[2] / END]);
-    // how far down the picture they reach (0..1): on a tall screen it has to keep clear of them
-    const low = () => { const s = canvas.getBoundingClientRect(); return Math.max(...$$('.moment').map((m) => m.getBoundingClientRect().bottom - s.top)) / Math.max(1, s.height); };
+    // how far down the picture they reach (0..1), all of them or one: on a tall screen it has to keep clear of them
+    const low = (one = '') => { const s = canvas.getBoundingClientRect(); return Math.max(...$$('.moment' + one).map((m) => m.getBoundingClientRect().bottom - s.top)) / Math.max(1, s.height); };
     return { clock, draw, noHeadset, line, low, still: () => pace === 0 };
   })();
 

@@ -17,6 +17,7 @@ export const R = 0.15;            // its radius, in metres
 export const THICK = 0.0011;      // (a real one: 0.8 mm. A hair more, so its edge still shows on a phone)
 export const TILE = 0.012;        // one chip and its share of the street between them
 export const NOTCH = -Math.PI / 2;
+export const FIELD = 2, ROW = 4;  // the machine prints so many chips at once, across and up; and so many times in a row
 const TAU = Math.PI * 2;
 
 const chance = (seed) => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
@@ -228,7 +229,7 @@ const FRAG = /* glsl */ `
 ${STUDIO}
 uniform sampler2D tChip; uniform float uFloor, uFlip, uFlat, uBow, uPrism, uLit, uWork, uStep; uniform vec2 uOff, uFrom; uniform vec3 uLens;   // (uLens: the last glass over it, its height and its half-width)
 uniform vec2 uAxis; uniform float uStay;
-const vec3 PRINT = vec3(0.88, 0.84, 1.0); const float ROW = 7.0;
+const vec3 PRINT = vec3(0.88, 0.84, 1.0);
 varying vec3 vP, vN, vT; varying vec3 vH;
 vec3 hump(vec3 x, vec3 y) { return clamp(1.0 - x * x - y, 0.0, 1.0); }
 vec3 colour(float l) {   // (of light with waves this long, in thousandths of a millimetre)
@@ -286,13 +287,14 @@ void main() {
     if (edge > 0.0) { vec3 o = normalize(n * 0.75 + (tx * vH.x + ty * vH.y) / far); // (never very bright: a dot of it would show as a white one)
       c = mix(min(c, mix(vec3(9.0), vec3(0.45), edge)), min((mirrored(vP, reflect(-v, o), vec2(0.30)) + 0.05) * 0.55, vec3(0.30)), edge); }
     c *= uLit;
-    // the light it is printed with: one chip at a time, and the last few still glow a little
+    // the light it is printed with: a few chips at a time, and what is printed keeps a little of it
     if (uStep > -0.5 && uFlip < 0.5) {
-      vec2 id = floor(g) - uFrom; float n_ = id.y * ROW + (mod(id.y, 2.0) < 0.5 ? id.x : ROW - 1.0 - id.x), ago = uStep - n_;
+      vec2 h = g / FIELD, id = floor(h) - uFrom; float n_ = id.y * ROW + (mod(id.y, 2.0) < 0.5 ? id.x : ROW - 1.0 - id.x), ago = uStep - n_;
       float has = step(-0.5, id.x) * step(id.x, ROW - 0.5) * step(-0.5, id.y) * step(-0.25, ago);
-      vec2 f = abs(fract(g) - 0.5), w = 0.7 * fwidth(g) + 0.004; float sq = smoothstep(0.482 + w.x, 0.482 - w.x, f.x) * smoothstep(0.482 + w.y, 0.482 - w.y, f.y);
-      float now_ = has * step(ago, 0.5) * uWork, late = has * step(0.5, ago) * exp(-(ago - 1.0) * 0.55) * uStay;
-      c += PRINT * sq * (now_ * (0.55 + 3.4 * chip.r * chip.r) + late * 0.42 * (0.10 + chip.r * chip.r));
+      vec2 f = abs(fract(h) - 0.5), w = 0.7 * fwidth(h) + 0.002; float sq = smoothstep(0.491 + w.x, 0.491 - w.x, f.x) * smoothstep(0.491 + w.y, 0.491 - w.y, f.y);
+      float now_ = has * step(ago, 0.5) * uWork, late = has * step(0.5, ago) * (0.55 * exp(-(ago - 1.0) * 0.9) + 0.45) * uStay;
+      c += sq * late * (c * 0.9 + PRINT * (0.05 + 0.55 * chip.r * chip.r));
+      c += PRINT * sq * now_ * (0.45 + 3.0 * chip.r * chip.r);
       float d = length(vP.xz - uAxis); c += PRINT * uWork * (0.10 + 0.25 * tone) * (exp(-d / 0.0065) * 0.55 + exp(-d / 0.024) * 0.07);
     }
   } else {
@@ -315,7 +317,7 @@ export async function buildWafer({ studio, coarse, pause, hit, off }) {
     uWork: { value: 0 }, uStep: { value: -1 }, uFrom: { value: new THREE.Vector2() }, uStay: { value: 1 }, uAxis: { value: new THREE.Vector2() }, uLens: { value: new THREE.Vector3() } };
   const make = (flip) => new THREE.ShaderMaterial({
     uniforms: { ...U, uFlip: { value: flip } }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide,
-    defines: { TILE: TILE.toFixed(4), RADIUS: R.toFixed(3), LAMPS: 3 },
+    defines: { TILE: TILE.toFixed(4), RADIUS: R.toFixed(3), LAMPS: 3, FIELD: FIELD.toFixed(1), ROW: ROW.toFixed(1) },
   });
   const mat = make(0), below = make(1);
   const whole = new THREE.Mesh(mesh([outline(300)]), mat);

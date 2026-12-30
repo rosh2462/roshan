@@ -12,6 +12,7 @@
  */
 import * as THREE from 'three';
 import { STUDIO } from './studio.js';
+import { FIELD } from './wafer.js';
 import { Q, TAU, flat, round, wall, over, below, shapes } from './shapes.js';
 
 export const FLOOR = 0.186;
@@ -43,7 +44,7 @@ function stillParts() {
   for (let i = 0; i < 3; i++) ring(0.0508, 0.0765 + i * 0.0072, 0.0800 + i * 0.0072, 2, 0.0006);
   ring(0.0590, 0.1000, 0.1500, 3, 0.0020); ring(0.0730, 0.1500, 0.1580, 3, 0.0018);
   for (let i = 0; i < 12; i++) { const a = (i + 0.5) / 12 * TAU; screw(Math.cos(a) * 0.0665, Math.sin(a) * 0.0665, 0.1605, 0.0034); }
-  ring(0.0600, 0.1580, 0.2020, 2, 0.0016); ring(0.0640, 0.2020, 0.2100, 3); ring(0.0555, 0.2100, 0.2260, 2);
+  ring(0.0600, 0.1580, 0.2045, 2, 0.0016); ring(0.0860, 0.2040, 0.2100, 3, 0.0016); ring(0.0555, 0.2100, 0.2260, 2);
   lathe([...flat([0.0555, 0.2260], [0.0455, 0.2440])], 2, 0, 0, 96); ring(0.0480, 0.2440, 0.2520, 3);
   lathe(flat([0.040, 0.2505], [0, 0.2505]), 5, 0, 0, 64);
   // the mask's holder: a frame on four short posts
@@ -77,11 +78,12 @@ const HEAD = /* glsl */ `
 ${STUDIO}
 uniform float uFlip, uFloor, uEdge, uLit, uWork; uniform vec3 uAt, uStage, uField;
 varying vec3 vP, vN, vL; varying float vKind;
+float grain(vec2 p) { vec2 i = floor(p), f = p - i; f *= f * (3.0 - 2.0 * f); float n = i.x + i.y * 57.0; return mix(mix(hash1(n), hash1(n + 1.0), f.x), mix(hash1(n + 57.0), hash1(n + 58.0), f.x), f.y); }
 float edge(vec3 q) { return q.x + 0.13 * q.y + 0.10 * q.z - uEdge; }
 `;
 const FRAG = /* glsl */ `
 ${HEAD}
-uniform vec4 uDisc; uniform vec3 uDiscN, uSpot; uniform float uDim, uStand;
+uniform vec4 uDisc; uniform vec3 uDiscN, uSpot; uniform float uDim; uniform vec2 uTop;   // (uTop: how high up the screen its tower is lit, and how soon that goes)
 // how much of a look the wafer covers (o, d; the look opens by k)
 float wafer(vec3 o, vec3 d, float k) {
   float e = dot(d, uDiscN); if (abs(e) < 1e-3) return 0.0;
@@ -151,7 +153,7 @@ void main() {
       // satin steel, brushed along
       vec3 g = top > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0); float k = (top > 0.5 ? at.z : at.y) / 0.00055, f = smoothstep(0.9, 0.25, fwidth(k)), q = top > 0.5 ? at.x : at.x + at.z;
       float lean = (hash1(floor(k) + floor(q * 9.0 + hash1(floor(k)) * 7.0) * 3.7) - 0.5) * 0.045 * f;
-      c = brushed(vP, v, normalize(n + g * lean), g, 0.30, 0.13, w, w) * vec3(0.33, 0.335, 0.345) + (matt + thrown) * vec3(0.090, 0.091, 0.094);
+      c = brushed(vP, v, normalize(n + g * lean), g, 0.30, 0.13, w, w) * vec3(0.42, 0.425, 0.435) + (matt + thrown) * vec3(0.150, 0.152, 0.156);
     } else if (kind == 2) {
       float F = 0.045 + 0.95 * pow(1.0 - max(0.0, dot(n, v)), 5.0);
       c = (stage || y < 0.0 ? seen(vP, reflect(-v, n), 0.2, 0.0) : brushed(vP, v, n, vec3(0.0, 1.0, 0.0), 0.35, 0.14, 0.0, 0.0)) * (0.115 + 0.5 * F) + (matt + thrown * 1.6) * vec3(0.024, 0.0245, 0.0260);
@@ -161,11 +163,11 @@ void main() {
       c = seen(vP, rr, 0.03, 0.0) * vec3(0.16, 0.10, 0.20) + vec3(0.004, 0.003, 0.006);
       c += vec3(0.86, 0.82, 1.0) * uWork * (y > 0.2 ? 0.5 : 1.0) * (0.35 + 1.5 * exp(-q * q * 5.0)) * smoothstep(1.02, 0.86, q);
     } else if (kind == 6) {
-      // black granite, polished: fine crystals under a hard shine
-      vec3 g = floor(vP / 0.0016), h = fract(sin(vec3(dot(g, vec3(127.1, 311.7, 74.7)), dot(g, vec3(269.5, 183.3, 246.1)), dot(g, vec3(113.5, 271.9, 124.6)))) * 43758.5453);
-      float px = length(fwidth(vP)) / 0.0016, near = smoothstep(1.3, 0.35, px), grit = mix(0.35, step(0.86, h.x) * (0.5 + 1.8 * h.y) + 0.15 * h.z, near);
+      // dark granite, polished: pale and black crystals under a hard shine (told apart only from near)
+      vec2 g = (top > 0.5 ? big.xz : vec2(big.x + big.z, big.y)) / 0.0010; float px = length(fwidth(g));
+      float grit = 1.0 + smoothstep(1.1, 0.35, px) * (smoothstep(0.62, 0.95, grain(g)) * 1.1 - smoothstep(0.50, 0.90, grain(g * 0.71 + 31.0)) * 0.55) + smoothstep(3.0, 1.0, px) * (grain(g * 0.31 + 7.0) - 0.5) * 0.22;
       vec3 rr = reflect(-v, n); float F = 0.045 + 0.955 * pow(1.0 - max(0.0, dot(n, v)), 5.0);
-      c = matt * vec3(0.030, 0.031, 0.034) * (0.5 + 1.2 * grit) + (seen(vP, rr, 0.05, 1.0) - lamp(2, vP, rr, vec2(0.05))) * (1.0 - 0.9 * barred(vP, rr, 0.05)) * F * 1.3 + thrown * 0.05;
+      c = matt * vec3(0.075, 0.077, 0.082) * grit + vec3(0.42, 0.44, 0.49) * exp(-rr.y * rr.y * 7.0) * max(0.0, -rr.z) * F + (seen(vP, rr, 0.05, 1.0) - lamp(2, vP, rr, vec2(0.05))) * (1.0 - 0.9 * barred(vP, rr, 0.05)) * F * 1.3 + thrown * 0.05;
     } else if (kind == 3) {
       vec3 g = top > 0.5 ? e : vec3(0.0, 1.0, 0.0);
       c = brushed(vP, v, n, g, 0.13, 0.05, w, w) * vec3(0.60, 0.59, 0.575) + (matt + thrown * 2.0) * 0.07;
@@ -182,13 +184,13 @@ void main() {
     vec3 l = vec3(0.0); for (int i = 0; i < 3; i++) l += falls(i, vP, m) * lE[i] * (i == 0 ? 1.0 - hid : i == 1 ? 1.25 : 0.55);
     l = (l + room(n) * 1.2) * (1.0 - 0.75 * roof);
     float own = 1.0 + 0.09 * (hash1(floor(k)) - 0.5) * fa;   // (each layer a hair lighter or darker than the next)
-    p = l * vec3(0.40, 0.405, 0.415) * seam * own;
+    p = l * vec3(0.68, 0.68, 0.67) * seam * own;
     if (kind == 0 && up > 0.7) p *= 1.0 - 0.80 * mark(at, r);
     p += seen(vP, reflect(-v, m), 0.42, 0.0) * (0.04 + 0.5 * pow(1.0 - max(0.0, dot(m, v)), 5.0)) * 0.8 * seam;
   }
   c = mix(p, c, real) * shade;
   // it stands in a pool of light, round where the wafer is; the rest of it goes off into the dark
-  c *= mix(0.10, 1.0, exp(-dot(vP - uSpot, vP - uSpot) * uDim)); if (!low) c *= uStand;
+  c *= mix(0.10, 1.0, exp(-dot(vP - uSpot, vP - uSpot) * uDim)); if (!low) { float k = clamp((uTop.x - gl_FragCoord.y) * uTop.y, 0.0, 1.0); c *= k * k * (3.0 - 2.0 * k); }
   // where one gives way to the other: an edge as of a cut, which catches the light
   float px = fwidth(s_), lip = smoothstep(0.0011 + px, 0.0, abs(s_ - 0.0008)), under = exp(-max(0.0, -s_) / 0.006) * step(s_, 0.0);
   c *= 1.0 - 0.45 * under; c += vec3(1.0, 0.93, 0.82) * lip * 0.34 * (0.25 + 0.75 * shade);
@@ -206,9 +208,9 @@ void main() {
   vec3 v = normalize(cameraPosition - vP), n = normalize(vN); if (dot(n, v) < 0.0) n = -n;
   float F = 0.05 + 0.95 * pow(1.0 - max(0.0, dot(n, v)), 5.0); vec3 c = mirrored(vP, reflect(-v, n), vec2(0.03)) * F;
   if (n.y > 0.7) {
-    vec2 q = vL.xz / 0.084 + 0.5; float in_ = step(abs(q.x - 0.5), 0.5) * step(abs(q.y - 0.5), 0.5);
-    vec3 t = texture2D(tChip, vec2(q.x, 1.0 - q.y)).rgb; float open_ = smoothstep(0.42, 0.50, t.r);
-    c += in_ * (vec3(0.86, 0.82, 1.0) * uWork * (0.20 + 1.15 * open_) * 0.62 + (1.0 - open_) * mirrored(vP, reflect(-v, n), vec2(0.08)) * 0.28);
+    vec2 q = vL.xz / 0.094 + 0.5; float in_ = step(abs(q.x - 0.5), 0.5) * step(abs(q.y - 0.5), 0.5);
+    vec3 t = texture2D(tChip, vec2(q.x, 1.0 - q.y) * FIELD).rgb; float open_ = smoothstep(0.36, 0.56, t.r);
+    c += in_ * (vec3(0.86, 0.82, 1.0) * uWork * (0.05 + 0.85 * open_) * (0.55 + 0.45 * exp(-dot(vL.xz, vL.xz) * 900.0)) + (1.0 - open_) * mirrored(vP, reflect(-v, n), vec2(0.08)) * 0.20);
   } else c += vec3(0.50, 0.55, 0.56) * (falls(0, vP, vec3(0.0, 1.0, 0.0)) * 0.5 + 0.05) + vec3(0.80, 0.78, 1.0) * uWork * 0.30;   // (its cut edge gathers the light)
   gl_FragColor = vec4(c * uLit, 1.0);
 }`;
@@ -230,7 +232,7 @@ void main() {
 export function buildMachine({ studio, coarse, chip }) {
   const v3 = () => new THREE.Vector3();
   const U = { ...studio.U, uFloor: { value: 0 }, uEdge: { value: -9 }, uLit: { value: 1 }, uWork: { value: 0 }, uAt: { value: v3() }, uStage: { value: v3() }, uField: { value: v3() },
-    uSpot: { value: v3() }, uDim: { value: 5 }, uStand: { value: 1 }, uDisc: { value: new THREE.Vector4(0, 9, 0, 0.15) }, uDiscN: { value: new THREE.Vector3(0, 1, 0) } };
+    uSpot: { value: v3() }, uDim: { value: 5 }, uTop: { value: new THREE.Vector2(1e6, 1) }, uDisc: { value: new THREE.Vector4(0, 9, 0, 0.15) }, uDiscN: { value: new THREE.Vector3(0, 1, 0) } };
   const make = (stage, flip) => new THREE.ShaderMaterial({ uniforms: { ...U, uFlip: { value: flip } }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide,
     defines: { TAPS: coarse ? 4 : 6, STAGE: stage ? '1.0' : '0.0', PLATE_R: PLATE.toFixed(4), GLASS_R: GLASS.toFixed(4), BACK_Z: BACK.toFixed(4) } });
   const group = new THREE.Group(), under = new THREE.Group(), body = stillParts(), stage = stageParts(), still = [], moving = [];
@@ -238,7 +240,7 @@ export function buildMachine({ studio, coarse, chip }) {
     const m = new THREE.Mesh(geo, make(s, flip)); m.frustumCulled = false; (flip ? under : group).add(m); list.push(m);
   }
   const clear = shapes(); clear.slab(0.106, 0.106, 0.0015, [...wall(0.2982, 0.3042)], 7, 0, 0, 3);
-  const mask = new THREE.Mesh(clear.done(), new THREE.ShaderMaterial({ uniforms: { ...U, uFlip: { value: 0 }, tChip: { value: chip } }, vertexShader: VERT, fragmentShader: MASK, side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  const mask = new THREE.Mesh(clear.done(), new THREE.ShaderMaterial({ uniforms: { ...U, uFlip: { value: 0 }, tChip: { value: chip } }, vertexShader: VERT, fragmentShader: MASK, defines: { FIELD: FIELD.toFixed(1) }, side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
   mask.frustumCulled = false; group.add(mask); still.push(mask);
   const groundU = { ...studio.U, uFloor: U.uFloor, uLit: U.uLit, uPool: { value: 1 }, uFoot: { value: new THREE.Vector4(0, 0, 0, 0) } };
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), new THREE.ShaderMaterial({ uniforms: groundU, blending: THREE.AdditiveBlending, depthWrite: false,

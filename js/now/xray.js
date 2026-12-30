@@ -21,6 +21,8 @@ import { TAU, Q, flat, round, wall, over, shapes } from './shapes.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const chance = (seed) => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
 const LINE = 'vec3(1.0, 0.93, 0.80)';
+// the three windows in the visor: where the middle of each is, and how it leans (the model's own are plain black, with corners)
+const WINDOWS = [[-0.0316, 0.12389, -0.036], [0.0001, 0.12592, 0], [0.0317, 0.12390, 0.036]], WINDOW_Y = -0.0229, DOWN = 0.310;
 
 // where things are on the board, in metres from its middle (x to the right, y up)
 const A = 0.0690, B = 0.0372;                                         // half its width and height
@@ -119,9 +121,18 @@ function parts() {
   return g;
 }
 
+// a camera's own glass, q from its middle (1: its edge), seen along v: deep, with a coat that mirrors the lights small and round
+const CAMERA = /* glsl */ `
+vec3 camera(vec3 p, vec3 v, vec2 q) {
+  float d = length(q); vec3 m = normalize(vec3(q * 0.62, 1.0)), k = normalize(vec3(-q * 0.80, 1.0));
+  vec3 c = mirrored(p, reflect(-v, m), vec2(0.05)) * vec3(0.17, 0.10, 0.24) + mirrored(p, reflect(-v, k), vec2(0.12)) * vec3(0.030, 0.055, 0.040);
+  c *= smoothstep(1.02, 0.90, d); c += vec3(0.010, 0.008, 0.014) * smoothstep(0.35, 0.95, d);
+  return c * (1.0 - 0.75 * smoothstep(0.50, 0.46, d) * smoothstep(0.38, 0.42, d));
+}`;
 const VERT = 'attribute float aKind; varying vec3 vP, vN, vL; varying float vKind; void main() { vL = position; vKind = aKind; vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }';
 const INSIDE = /* glsl */ `
 ${STUDIO}
+${CAMERA}
 uniform sampler2D tBoard; uniform float uLit; varying vec3 vP, vN, vL; varying float vKind;
 void main() {
   vec3 v = normalize(cameraPosition - vP), n = normalize(vN); if (dot(n, v) < 0.0) n = -n;
@@ -134,10 +145,19 @@ void main() {
     c = matt * mix(vec3(0.026, 0.030, 0.033) * (0.3 + 1.6 * t.g), vec3(0.44, 0.25, 0.090), smoothstep(0.1, 0.4, t.r) * 0.62) + mirrored(vP, r, vec2(0.10)) * F * 0.7;
     c = mix(c, mirrored(vP, r, vec2(0.20)) * vec3(1.0, 0.70, 0.34) * 0.75 + matt * vec3(0.34, 0.20, 0.07), bare);
   } else if (kind == 1) c = matt * vec3(0.022, 0.0225, 0.024) + mirrored(vP, r, vec2(0.34)) * (F * 0.7 + 0.012);
-  else if (kind == 2) c = mirrored(vP, r, vec2(0.24)) * vec3(0.52, 0.52, 0.51) + matt * vec3(0.16, 0.16, 0.158);
+  else if (kind == 2) {
+    // (the shields: drawn from sheet, with a step near the edge and a few rows of holes)
+    vec2 q = vec2(abs(vL.x) - ${CANS[1][0].toFixed(4)}, vL.y - ${CANS[1][1].toFixed(4)}), g = abs(q) - vec2(${(CANS[1][2] / 2).toFixed(5)}, ${(CANS[1][3] / 2).toFixed(5)}), h = q / 0.0029; float e = max(g.x, g.y), px = fwidth(e), tin = step(e, 0.0) * step(0.0018, vL.z) * up, hole = 0.0;
+    vec3 m = n;
+    if (tin > 0.5) {
+      m = normalize(n + (g.x > g.y ? vec3(sign(q.x), 0.0, 0.0) : vec3(0.0, sign(q.y), 0.0)) * smoothstep(0.0004 + px, 0.0, abs(e + 0.0019)) * 0.55);
+      vec2 o = floor(h + 0.5); hole = step(abs(o.x), 2.1) * step(abs(o.y), 2.1) * smoothstep(0.17 + px / 0.0029, 0.17 - px / 0.0029, length(h - o));
+    }
+    c = (mirrored(vP, reflect(-v, m), vec2(0.24)) * mix(0.52, 0.30, tin) + matt * mix(0.16, 0.12, tin)) * vec3(1.0, 1.0, 0.985) * (1.0 - 0.93 * hole);
+  }
   else if (kind == 3) c = mirrored(vP, r, vec2(0.16)) * vec3(1.0, 0.71, 0.34) * 0.9 + matt * vec3(0.32, 0.19, 0.07);
   else if (kind == 4) c = matt * vec3(0.33, 0.235, 0.15) + mirrored(vP, r, vec2(0.22)) * F * 0.6;
-  else if (kind == 5) { vec3 m = mirrored(vP, r, vec2(0.02)); c = m * vec3(0.20, 0.11, 0.26) + vec3(0.002, 0.002, 0.003); }
+  else if (kind == 5) c = camera(vP, v, vec2(vL.x - 0.032 * floor(vL.x / 0.032 + 0.5), abs(vL.y + 0.0222) - 0.0057) / 0.0034);
   else if (kind == 6) c = matt * vec3(0.016, 0.0165, 0.018) + mirrored(vP, r, vec2(0.22)) * F * 0.8;
   else if (kind == 7) c = mirrored(vP, r, vec2(0.20)) * vec3(0.66, 0.66, 0.64) + matt * 0.12;
   else if (kind == 8) { float l = abs(fract(vL.y / 0.00062) - 0.5), w = fwidth(vL.y / 0.00062); c = matt * mix(vec3(0.30, 0.150, 0.030), vec3(0.62, 0.36, 0.11), smoothstep(0.22 + w, 0.22 - w, l) * (1.0 - smoothstep(0.4, 1.2, w))) + mirrored(vP, r, vec2(0.08)) * F * 1.2; }
@@ -153,6 +173,23 @@ void main() {
   c /= 1.0 + 0.35 * max(c.r, max(c.g, c.b));
   gl_FragColor = vec4(c, 1.0);
 }`;
+/* A window of the visor: black glass, with two cameras a little way behind it. */
+const PANE = /* glsl */ `
+${STUDIO}
+${CAMERA}
+uniform float uScan, uLamp, uBoxes; uniform vec3 uScanAx, uLampA, uLampB; varying vec3 vP, vN, vL, vE;
+void main() {
+  if (dot(vP, uScanAx) < uScan) discard;
+  vec3 v = normalize(cameraPosition - vP), n = normalize(vN), r = reflect(-v, n); float F = 0.045 + 0.955 * pow(1.0 - max(0.0, dot(n, v)), 5.0);
+  vec2 q = vL.xy - vE.xy / vE.z * 0.0022; q.y = abs(q.y) - 0.0057; q /= 0.0044; float d = length(q);
+  vec3 c = vec3(0.0025) + uBoxes * (d < 0.80 ? camera(vP, v, q / 0.80) * 1.3
+    : (mirrored(vP, reflect(-v, normalize(vec3(q / d * (d < 0.92 ? -0.5 : 0.45), 1.0))), vec2(0.35)) * 0.045 + 0.004) * smoothstep(1.03, 0.99, d));
+  c += mirrored(vP, r, vec2(0.015 + min(0.6, length(fwidth(n))))) * F * 1.4 * uBoxes;
+  // (and the tall lamp, as it goes by)
+  vec3 a = uLampA - vP, ab = uLampB - uLampA; float ra = dot(r, ab), t = clamp((dot(r, a) * ra - dot(a, ab)) / max(dot(ab, ab) - ra * ra, 1e-6), 0.0, 1.0);
+  c += ${LINE} * uLamp * F * 9.0 * smoothstep(0.99990, 0.99998, dot(normalize(a + ab * t), r));
+  gl_FragColor = vec4(c, 1.0);
+}`;
 /* The shell, clear: only its shine, and its edges, over what is behind it. */
 const SHELL = /* glsl */ `
 ${STUDIO}
@@ -162,7 +199,7 @@ void main() {
   vec3 v = normalize(cameraPosition - vP), n = normalize(vN); if (dot(n, v) < 0.0) n = -n;
   float e = 1.0 - max(0.0, dot(n, v)), F = 0.035 + 0.965 * e * e * e * e * e;
   vec3 c = mirrored(vP, reflect(-v, n), vec2(0.10)) * F * 0.55 + vec3(0.92, 0.95, 1.0) * 0.085 * e * e * e;
-  c += ${LINE} * exp(-s * 1100.0) * 0.9;
+  c += ${LINE} * exp(-s / max(0.06, 1.0 - abs(dot(n, uScanAx))) * 1000.0) * 0.8;
   gl_FragColor = vec4(c * uClear, 1.0);
 }`;
 
@@ -198,7 +235,7 @@ export async function buildXray({ quest, renderer, pause, coarse, studio, wafer 
   group.add(shell);
 
   /* ---------------- the headset as it was first seen: solid, in its studio light ----------------
-   * Its own materials, lit lit by the studio's soft boxes, and by the lamp. The line of light takes it away. */
+   * Its own materials, lit by the studio's soft boxes, and by the lamp. The line of light takes it away. */
   await pause(true);
   const envTex = await bakeEnvironment(renderer, new RoomEnvironment(), 0.04);
   await pause();
@@ -232,12 +269,18 @@ export async function buildXray({ quest, renderer, pause, coarse, studio, wafer 
           vec3 scL = mirrored(vScW, reflect(-scV, scN), vec2(material.roughness * material.roughness * 0.9 + 0.04)) * scF;
           for (int i = 0; i < 3; i++) scL += material.diffuseColor * lE[i] * falls(i, vScW, scN);
           outgoingLight += scL * uBoxes;
-          outgoingLight += ${LINE} * exp(-scS * 900.0) * 1.1;
+          outgoingLight += ${LINE} * exp(-scS / max(0.06, 1.0 - abs(dot(scN, uScanAx))) * 900.0) * 0.9;
           #include <opaque_fragment>`);
     };
     mat.customProgramCacheKey = () => 'now-headset';
   }
   group.add(q3);
+  const pane = shapes(); pane.slab(0.0139, 0.0287, 0.00694, [...wall(-0.0010, 0.0002), ...over(0.0003, 0.0005)], 0, 0, 0, 18);
+  const paneGeo = pane.done(); paneGeo.rotateX(Q);
+  const paneMat = new THREE.ShaderMaterial({ uniforms: { ...studio.U, ...U }, fragmentShader: PANE,
+    vertexShader: 'varying vec3 vP, vN, vL, vE; void main() { vL = position; vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vN = mat3(modelMatrix) * normal; vE = transpose(mat3(modelMatrix)) * (cameraPosition - vP); gl_Position = projectionMatrix * viewMatrix * w; }' });
+  const panes = new THREE.Group(); group.add(panes);
+  for (const [x, z, turn] of WINDOWS) { const m = new THREE.Mesh(paneGeo, paneMat); m.position.set(VC.x + x, VC.y + WINDOW_Y, z); m.rotation.set(DOWN, turn, 0, 'YXZ'); panes.add(m); }
   // (a little light from everywhere; the rest is the studio's)
   const lights = new THREE.Group(), dim = [];
   group.add(lights);
@@ -274,11 +317,11 @@ export async function buildXray({ quest, renderer, pause, coarse, studio, wafer 
   const from = -size.x * 0.62, to = size.x * 0.62;
   function update(scan, clear, studioLight, lamp) {
     U.uScan.value = scan <= 0 ? -1 : from + (to - from) * scan; U.uClear.value = clear; U.uLamp.value = lamp; U.uBoxes.value = studioLight;
-    q3.visible = lenses.visible = scan < 1;
+    q3.visible = panes.visible = lenses.visible = scan < 1;
     shell.visible = scan > 0 && clear > 0.002; inside.visible = die.visible = scan > 0;
     for (const [l, k] of dim) l.intensity = k * studioLight;
     for (const m of seen) m.envMapIntensity = 0.12 * studioLight;
   }
-  function showAll() { q3.visible = lenses.visible = shell.visible = inside.visible = die.visible = true; }
+  function showAll() { q3.visible = panes.visible = lenses.visible = shell.visible = inside.visible = die.visible = true; }
   return { group, update, showAll, U, SOCW, q3, lights, lenses, lensPins, VC, LY, size, shell, inside, die };
 }
