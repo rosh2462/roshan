@@ -310,6 +310,8 @@ export function startDegree({ canvas, state, pause = () => Promise.resolve(), on
   canvas.addEventListener('webglcontextrestored', () => { if (disposed) return; none = gl.createVertexArray(); fit().then(() => right() && onFound?.()); });
   return {
     ready: fit(), draw, fit, release,
+    // where the words and the light stand on the stage, for the page's own text: the words' left edge, the light's lower one there
+    get place() { return plan && { left: plan.box.x0 + W / 2, low: H / 2 - plan.box.y0 + plan.size * 0.5, tall: plan.tall }; },
     dispose() { disposed = true; release(); gl.getExtension('WEBGL_lose_context')?.loseContext(); },
   };
 }

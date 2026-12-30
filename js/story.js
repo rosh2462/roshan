@@ -79,8 +79,7 @@
     measure();
     ScrollTrigger.addEventListener('refreshInit', measure);
 
-    // (05 begins where 03 and 04 end: one clock for both, or they drift apart)
-    const shared = scene.id === 'chapter-beyond' || (!compact && scene.id === 'chapter-education');
+    const shared = scene.id === 'chapter-beyond';
     const scrollConfig = {
         trigger: section,
         start: 'top top',
@@ -602,73 +601,173 @@
   }
 
   /* ---------- Chapter 05 · Education ----------
-   * Type and light, like a film's title card. The one overhead beam comes
-   * up on the dark stage; a place card ("Weimar, Germany"); then a bar of
-   * light crosses the dark and leaves the degree behind it, a line of light
-   * is drawn out beneath, and the foil catches the light once. The school
-   * and the details settle in while the camera eases back. At the end the
-   * line draws in, the words go, and the floor light opens into dawn.
+   * My degree in metal letters on a wall (js/degree/degree.js). It begins with the line of light that
+   * chapter 04 ends in: the gap between two shutters. One opens, and the sun goes over the letters while
+   * the camera goes back from the wall; the page's words come up in the shade under them; then the other
+   * shutter closes the light to a line again, for chapter 06.
+   *
+   * The scroll says where in it the visitor is; the picture follows as the car's camera does, and takes
+   * its time to open however hard the swipe was.
    */
-  // The title's light crossing, shared by the pinned scene and the phones' flow.
-  function degreeLight(tl, $, at, len) {
-    const type = $('.degree-type');
-    const foil = $('.foil');
-    const rule = $('.degree-rule');
-    gsap.set(type, { '--reveal': 0, '--light': 0 });
-    gsap.set(foil, { '--foil-x': '-40%' });
-    gsap.set(rule, { scaleX: 0, opacity: 0 });
-    tl.to(type, { '--light': 1, duration: len * 0.12, ease: 'sine.out' }, at)
-      .to(type, { '--reveal': 1, duration: len, ease: 'power1.inOut' }, at)
-      .to(type, { '--light': 0, duration: len * 0.25, ease: 'sine.in' }, at + len * 0.82)
-      .to(rule, { scaleX: 1, opacity: 1, duration: len * 0.55, ease: 'power2.out' }, at + len * 0.8)
-      .to(foil, { '--foil-x': '80%', duration: len * 1.3, ease: 'power1.inOut' }, at + len * 0.9);
-  }
-
-  const EDUCATION = {
-    id: 'chapter-education',
-    transitions: [[0, 0.18], [0.88, 1]],
-    reads: [[0.12, 0.16, 0.5], [0.53, 0.86, 0.3]],
-    stops: [[0.115, 0.16], [0.51, 0.87]],
-    build(tl, { $, $$ }) {
-      const beam = $('.grad-beam');
-      const floorGlow = $('.grad-floor-glow');
-      const block = $('.degree-block');
-      const camera = $('.degree-camera');
-      const place = $('.degree-place');
-      const rule = $('.degree-rule');
-      const institution = $('.degree-institution');
-      const focus = $('.degree-focus');
-      const strip = $('.credential-strip');
-      const cells = $$('.credential-strip > *');
-
-      gsap.set([beam, floorGlow], { opacity: 0 });
-      gsap.set(place, { opacity: 0, letterSpacing: '0.6em' });
-      gsap.set([institution, focus], { opacity: 0, y: 14 });
-      gsap.set(strip, { opacity: 0, y: 16 });
-      gsap.set(cells, { opacity: 0 });
-      gsap.set(camera, { scale: 1.07 });
-
-      tl.to(beam, { opacity: 1, duration: 0.14, ease: 'sine.inOut' }, 0.02)
-        .to(floorGlow, { opacity: 1, duration: 0.14, ease: 'sine.inOut' }, 0.06);
-      const dock = slateBeats(tl, $, { at: 0.03, dockAt: 0.18 });
-
-      // the camera eases back over the whole reveal, then keeps drifting, barely
-      tl.to(camera, { scale: 1, duration: 0.4, ease: 'power2.out' }, 0.18)
-        .to(camera, { scale: 0.975, duration: 0.3, ease: 'none' }, 0.58);
-      tl.to(place, { opacity: 1, letterSpacing: '0.34em', duration: 0.08, ease: 'power2.out' }, 0.185);
-      degreeLight(tl, $, 0.22, 0.17);
-      tl.to(institution, { opacity: 1, y: 0, duration: 0.05, ease: 'power2.out' }, 0.39)
-        .to(focus, { opacity: 1, y: 0, duration: 0.05, ease: 'power2.out' }, 0.42)
-        .to(strip, { opacity: 1, y: 0, duration: 0.05, ease: 'power2.out' }, 0.46)
-        .to(cells, { opacity: 1, duration: 0.03, stagger: 0.012 }, 0.48);
-
-      // The line draws in, the words go, and the floor light opens into dawn.
-      tl.to(floorGlow, { scaleX: 1.7, opacity: 0.65, duration: 0.18, ease: 'sine.inOut' }, 0.78)
-        .to(rule, { scaleX: 0, duration: 0.06, ease: 'power2.in' }, 0.86)
-        .to([block, strip, dock], { opacity: 0, duration: 0.07, ease: 'power1.in' }, 0.9)
-        .to(beam, { opacity: 0, duration: 0.1 }, 0.9);
-    },
+  const WALL = {
+    // in screens: the line; it opens; everything stands and can be read; it closes; the line
+    wide: { line: 0.05, open: 0.63, shut: 0.5, last: 0.12 },
+    phone: { line: 0.05, open: 0.55, shut: 0.38, last: 0.12 },
+    OPENS: 1.35, SHUTS: 1,                 // seconds, at the least
+    SPRING: 15,
+    AHEAD: 0.9,                            // the page this far ahead: it hurries after it
+    PATIENCE: 2500,                        // ms the line stands for a wall that is not made yet
   };
+  function setupWall(compact) {
+    const section = document.getElementById('chapter-education');
+    const stage = section?.querySelector('.story-stage');
+    if (!stage) return null;
+    const $ = (sel) => section.querySelector(sel);
+    const canvas = $('.degree-wall'), line = $('.light-line'), words = $('.degree-words'), notes = $('.degree-notes');
+    const rows = [...notes.children], part = compact ? WALL.phone : WALL.wide;
+    const wall = (window.DegreeState = window.DegreeState || { shown: false });
+    const scenery = { id: 'chapter-education', transitions: [[0, 0.3], [0.72, 1]] };
+    const range = ScrollTrigger.create({
+      trigger: section, start: 'top top', end: () => `bottom ${stage.clientHeight}px`, invalidateOnRefresh: true,
+      onUpdate: (self) => trackTransitions(scenery, self), onToggle: (self) => trackTransitions(scenery, self),
+    });
+    section._sceneRange = range;
+
+    let S = 1, end = 2.3, open = [0, 1], shut = [1, 2], plain = false;
+    function measure() {
+      S = stage.clientHeight || 1;
+      end = (range.end - range.start) / S;
+      open = [part.line, part.line + part.open];
+      shut = [end - part.last - part.shut, end - part.last];
+      // the chapter's own measure, for the dial and the stops: 0.5 is where everything can be read
+      const rest = (open[1] + 0.3 * (shut[0] - open[1])) / end;
+      range._unmap = (t) => (t < 0.5 ? rest * t * 2 : rest + (1 - rest) * (t * 2 - 1));
+      range._remap = (p) => (p < rest ? p / rest / 2 : 0.5 + (p - rest) / (1 - rest) / 2);
+      section._stops = [[range._remap((open[1] + 0.02) / end), range._remap((shut[0] - 0.05) / end)]];
+      wall.lip = parseFloat(getComputedStyle(canvas).scrollMarginBottom) || 0;
+      wall.scene?.fit().then(() => { place(); touch(); });
+      place();
+      jump();
+    }
+    // the page's words stand under the letters, in the shade
+    function place() {
+      const at = plain ? null : wall.scene?.place;
+      notes.classList.toggle('is-placed', Boolean(at));
+      if (!at) return;
+      notes.style.setProperty('--left', `${at.left.toFixed(1)}px`);
+      const room = S - wall.lip - at.low - notes.offsetHeight;
+      notes.style.setProperty('--top', `${(at.low + Math.max(12, room * (at.tall ? 0.5 : 0.42))).toFixed(1)}px`);
+    }
+
+    // ---- what a moment of it looks like
+    const now = { open: 0, close: 0, rest: 0 };
+    let shown = null, lineOn = null, drawn = NaN, here = null;
+    function show(s, still) {
+      now.open = seg(s, open[0], open[1]);
+      now.close = seg(s, shut[0], shut[1]);
+      now.rest = seg(s, open[1], shut[0]);
+      const lit = now.open > 0 && now.close < 1;
+      wall.drawing = shown && lit && !plain;
+      if (wall.drawing) {
+        if (lineOn !== false) window.SceneIdle?.claim('degree');
+        if (!wall.scene.draw(now, still)) setPlain(true);        // (the graphics card has let it go)
+      }
+      const on = !lit;
+      if (on !== lineOn) { lineOn = on; line.style.visibility = on ? 'visible' : 'hidden'; }
+      const there = smooth(seg(now.open, 0.25, 0.7)) * (1 - smooth(seg(now.close, 0.3, 0.75)));
+      if (plain) words.style.opacity = there.toFixed(3);
+      if (plain) section.style.setProperty('--lit', there.toFixed(3));
+      rows.forEach((row, i) => {
+        const up = smooth(seg(now.open, 0.7 + i * 0.05, 0.86 + i * 0.05)), v = up * (1 - smooth(seg(now.close, 0, 0.26)));
+        row.style.opacity = v.toFixed(3);
+        row.style.transform = up < 1 ? `translate3d(0, ${((1 - up) * 14).toFixed(1)}px, 0)` : 'none';
+      });
+      const reach = shown && now.open > 0.95 && now.close < 0.1;
+      if (reach !== here) { here = reach; section.classList.toggle('is-here', reach); }
+    }
+    // without the wall: the same words, on a page of the same light (css/style.css, .is-plain)
+    function setPlain(on) {
+      if (plain === on) return;
+      plain = on;
+      wall.drawing = false;
+      section.classList.toggle('is-plain', on);
+      if (!on) { words.style.opacity = ''; }
+      place();
+    }
+
+    // ---- the clock
+    let s = 0, v = 0, goal = 0, last = 0, raf = 0, waits = 0, touched = false;
+    function step(time) {
+      raf = 0;
+      const dt = Math.min(0.05, Math.max(0, (time - last) / 1000));
+      last = time;
+      const y = window.scrollY - range.start, before = goal;
+      goal = Math.min(end, Math.max(0, y / S));
+      // (chapter 04 has closed to its line first; and once the page is well past it, in any case)
+      const closed = window.HiWiLabState?.over !== false || y > 0.06 * S;
+      const on = y >= 0 && y < (end + 1) * S && closed;
+      if (on !== shown) {
+        shown = wall.shown = on;
+        stage.style.opacity = on ? '1' : '0';
+        stage.style.pointerEvents = on ? '' : 'none';
+        touched = true;
+      }
+      let to = goal;
+      const idle = s <= open[0] || s >= shut[1];
+      if (idle && plain && wall.scene && !wall.failed) setPlain(false);
+      if (idle && !plain && shown && to > open[0] && to < shut[1] && !wall.scene) {
+        // it is not made yet: the line stands a moment longer
+        waits ||= time;
+        if (wall.failed || time - waits > WALL.PATIENCE) setPlain(true);
+        else to = s <= open[0] ? Math.min(to, open[0]) : Math.max(to, shut[1]);
+      } else waits = 0;
+      const out = goal <= open[0] || goal >= shut[1];            // on the way out nothing holds it up
+      for (let left = dt; left > 0; left -= 0.008) {
+        const h = Math.min(left, 0.008), gap = to - s, far = Math.abs(gap);
+        v += (WALL.SPRING ** 2 * gap - 2 * WALL.SPRING * v) * h;
+        const most = s < open[1] ? part.open / WALL.OPENS : s > shut[0] ? part.shut / WALL.SHUTS : 3;
+        const limit = out ? Infinity : most * (1 + 6 * Math.max(0, far - WALL.AHEAD));
+        v = Math.min(limit, Math.max(-limit, v));
+        s += v * h;
+      }
+      if (Math.abs(to - s) < 3e-4 && Math.abs(v) < 3e-3) { s = to; v = 0; }
+      if (!shown) { s = goal; v = 0; }                            // (nobody sees it: it is where the page is)
+      const still = s === to && goal === before;
+      if (s !== drawn || touched) { drawn = s; touched = false; show(s, still); settled = still; }
+      else if (still && !settled) { settled = true; show(s, true); }
+      if (!still || waits) wake();
+    }
+    let settled = false;
+    function wake() { if (!raf) raf = requestAnimationFrame(step); }
+    function touch() { touched = true; wake(); }
+    // At once, where the page is: after a jump (the dial, a link) and when the page is measured anew.
+    function jump() {
+      goal = Math.min(end, Math.max(0, (window.scrollY - range.start) / S));
+      s = goal; v = 0;
+      touch();
+    }
+    wall.changed = () => { place(); touch(); };
+    // (the link reached by keyboard from elsewhere: to where it can be seen)
+    const onFocus = () => {
+      if (here) return;
+      window.scrollTo({ top: Math.round(range.start + range._unmap(0.5) * (range.end - range.start)), behavior: 'instant' });
+      window.SceneKit.settle();
+    };
+    const on = [[window, 'scroll', wake], [window, 'scenesettle', jump], [notes, 'focusin', onFocus]];
+    on.forEach(([el, type, fn]) => el.addEventListener(type, fn, { passive: true }));
+    ScrollTrigger.addEventListener('refresh', measure);
+    return () => {
+      cancelAnimationFrame(raf);
+      on.forEach(([el, type, fn]) => el.removeEventListener(type, fn));
+      ScrollTrigger.removeEventListener('refresh', measure);
+      range.kill();
+      trackTransitions(scenery, { isActive: false, progress: 0 });
+      section._sceneRange = section._stops = wall.changed = null;
+      wall.shown = wall.drawing = false;
+      section.classList.remove('is-here');
+      [stage, line, words, ...rows].forEach((el) => ['opacity', 'visibility', 'transform', 'pointer-events'].forEach((name) => el.style.removeProperty(name)));
+    };
+  }
 
   /* ---------- Chapter 06 · Now ----------
    * The current role. Out of the dark, the slate; behind it light comes down
@@ -787,36 +886,11 @@
       .to(layer, { autoAlpha: 0, duration: 0.3, ease: 'sine.inOut' }, 0.7)
       .fromTo(layer, { yPercent: 12, scale: 0.8 },
         { yPercent: 0, scale: 1.25, duration: 1, ease: 'sine.inOut' }, 0);
-
-    // Education → Now: the hall's dawn glow does not go out. It lifts off the
-    // floor as a band of gold light and rises up and out of the frame, and
-    // chapter 06's light then comes down out of the dark above.
-    const now = document.getElementById('chapter-now');
-    let rise = null;
-    if (now) {
-      rise = document.createElement('div');
-      rise.className = 'scene-bridge scene-bridge--rise';
-      rise.setAttribute('aria-hidden', 'true');
-      document.body.appendChild(rise);
-      const top = () => now.getBoundingClientRect().top + window.scrollY;
-      const tl2 = gsap.timeline({ scrollTrigger: {
-        trigger: now,
-        start: () => top() - stageHeight() * 0.42,
-        end: () => top() + stageHeight() * 0.3,
-        scrub: 0.45,
-        invalidateOnRefresh: true,
-      } });
-      gsap.set(rise, { autoAlpha: 0 });
-      tl2.to(rise, { autoAlpha: 1, duration: 0.25, ease: 'sine.out' }, 0)
-        .to(rise, { autoAlpha: 0, duration: 0.3, ease: 'sine.inOut' }, 0.45)
-        .fromTo(rise, { yPercent: 30, scaleX: 1.15 },
-          { yPercent: -62, scaleX: 0.7, duration: 1, ease: 'power1.in' }, 0);
-    }
-    return () => { layer.remove(); rise?.remove(); };
+    return () => layer.remove();
   }
 
-  /* ---------- Phones · the flowing chapters ----------
-   * Education and Contact are ordinary pages on a phone, and the finger moves them:
+  /* ---------- Phones · the flowing chapter ----------
+   * Contact is an ordinary page on a phone, and the finger moves it:
    * the browser scrolls a page by itself, a picture ahead of any script, so whatever a script
    * moved or scaled on the way shook against it. Each block only comes up out of the dark as
    * it enters and goes back into it as it leaves. All from the scroll position (no layout
@@ -824,8 +898,6 @@
    */
   function setupCompactLight() {
     const sel = [
-      '#chapter-education .slate',
-      '#chapter-education .degree-block', '#chapter-education .credential-strip',
       '#chapter-contact .finale-index', '#chapter-contact .reach',
     ];
     const smoothstep = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
@@ -852,42 +924,18 @@
     };
   }
 
-  // Phones: chapter 05 is an ordinary page, so its title's light crossing follows the
-  // block's own way up the screen.
-  function setupCompactDegree() {
-    const section = document.getElementById('chapter-education');
-    const title = section && section.querySelector('.degree-title');
-    if (!title) return null;
-    const $ = (sel) => section.querySelector(sel);
-    const place = $('.degree-place');
-    gsap.set(place, { opacity: 0 });
-    const tl = gsap.timeline({
-      scrollTrigger: { trigger: title, start: 'top 88%', end: 'top 42%', scrub: 0.3 },
-    });
-    tl.to({}, { duration: 1 }, 0)
-      .to(place, { opacity: 1, duration: 0.25, ease: 'power1.out' }, 0);
-    degreeLight(tl, $, 0.12, 0.6);
-    return () => {
-      tl.scrollTrigger?.kill();
-      tl.kill();
-      gsap.set([place, $('.degree-type'), $('.degree-rule'), $('.foil')], { clearProps: 'all' });
-    };
-  }
-
   function init() {
     const media = gsap.matchMedia();
     media.add({ compact: '(max-width: 720px), (max-height: 600px)', full: '(min-width: 721px) and (min-height: 601px)' }, (context) => {
       const compact = context.conditions.compact;
       // Projects and closing chapters read naturally in the normal flow
       // on phones and short screens; the two signature 3D scenes remain.
-      const scenes = compact ? [BEYOND, NOW] : [BEYOND, EDUCATION, NOW, CONTACT];
+      const scenes = compact ? [BEYOND, NOW] : [BEYOND, NOW, CONTACT];
       const cleanup = scenes.map((scene) => setupStory(scene, compact));
       cleanup.push(setupWalk(compact));
+      cleanup.push(setupWall(compact));
       cleanup.push(setupHandoffs(compact));
-      if (compact) {
-        cleanup.push(setupCompactLight());
-        cleanup.push(setupCompactDegree());
-      }
+      if (compact) cleanup.push(setupCompactLight());
       ScrollTrigger.refresh();
       return () => cleanup.forEach((dispose) => dispose?.());
     });

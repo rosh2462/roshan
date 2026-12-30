@@ -17,10 +17,7 @@
   const root = document.documentElement;
   if (!root.classList.contains('has-story') || typeof ScrollTrigger === 'undefined') return;
   const touch = matchMedia('(hover: none) and (pointer: coarse)');
-  const compact = matchMedia('(max-width: 720px), (max-height: 600px)');
   const PINNED = ['bmw-chapter', 'chapter-bosch', 'chapter-beyond', 'chapter-work', 'chapter-education', 'chapter-now'];
-  // (on phones these are ordinary pages: their blocks, brought to the middle of the screen)
-  const FLOWING = [['#chapter-education .degree-block', '#chapter-education .credential-strip']];
   const REACH = 0.6;        // how far before a text the page may still glide on to it, in screens
   const REST_MS = 200;      // no scrolling for this long: it has stopped
   const MIN_MOVE = 60;      // px; less than this wasn't going anywhere
@@ -41,15 +38,6 @@
     // (round the car the lines have places of their own: js/bmw/boot.js)
     const drive = window.BMWDriveStops?.();
     if (drive) out.splice(0, out.length, ...out.filter(([a]) => a < drive.from || a > drive.to), ...drive.zones);
-    if (compact.matches) {
-      for (const sel of FLOWING) {
-        const els = sel.map((q) => document.querySelector(q)).filter(Boolean);
-        if (!els.length) continue;
-        const first = els[0], last = els[els.length - 1];
-        const mid = (pageTop(first) + pageTop(last) + last.offsetHeight) / 2 - H / 2;
-        out.push([mid - H * 0.12, mid + H * 0.12]);
-      }
-    }
     out.push([max - H * 0.12, max]);
     return out.map(([a, b]) => [Math.max(0, a), Math.min(max, b)]).filter(([a, b]) => b > a).sort((p, q) => p[0] - q[0]);
   }

@@ -73,7 +73,7 @@
       window.OpeningActive = true; window.HeroHold = true; window.HeroFromOpening = true;
       // what it needs, fetched from the start; the headset is handed to js/scene-idle.js
       // (as a preload link Safari downloaded it twice, and it then came too late to play)
-      const pre = document.createElement('link'); pre.rel = 'preload'; pre.as = 'script'; pre.href = 'js/lab/lab.bundle.js?v=141';
+      const pre = document.createElement('link'); pre.rel = 'preload'; pre.as = 'script'; pre.href = 'js/lab/lab.bundle.js?v=142';
       document.head.appendChild(pre);
       if (location.protocol !== 'file:') window.QuestFetch = fetch('assets/now/quest3-packed.glb?v=1').catch(() => null);
       // If its script never comes, the page must not stay dark behind it.
@@ -131,7 +131,7 @@
   }
 </script>
 <link id="portfolioFonts" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="css/style.css?v=205" />
+<link rel="stylesheet" href="css/style.css?v=206" />
 <link rel="stylesheet" href="css/portrait-mask.css?v=8" />
 <link rel="stylesheet" href="css/bmw-drive.css?v=5" />
 <link rel="stylesheet" href="css/hero-particles.css?v=19" />
@@ -768,43 +768,25 @@
       </div>
     </section>
 
-    <!-- CHAPTER 05: EDUCATION — type and light, like a film's title card:
-         under the one overhead beam, a bar of light crosses the dark and
-         leaves the degree behind it, a line of light is drawn beneath, and
-         the school and the details settle in. A thin credential strip holds
-         the one link out. Driven by js/story.js (EDUCATION). -->
+    <!-- CHAPTER 05: EDUCATION — my degree in metal letters on a wall: a shutter opens and the sun
+         goes over them, and closes again. The wall is real-time (js/degree/), driven by js/story.js
+         (setupWall); without it the words below stand in the same light (css/style.css). -->
     <section class="story story--education" id="chapter-education">
-      <span class="scene-anchor" id="education" style="--at: calc(var(--stage-h) * 0.6)"></span>
+      <span class="scene-anchor" id="education"></span>
       <div class="story-stage">
-        <div class="grad-hall" aria-hidden="true">
-          <div class="grad-beam"></div>
-          <div class="grad-floor-glow"></div>
-          <div class="grad-vignette"></div>
+        <canvas class="degree-wall" aria-hidden="true"></canvas>
+        <h2 class="slate-org">Education</h2>
+        <div class="degree-words">
+          <h3 class="degree-title">MSc Computer Science <br>for Digital Media</h3>
+          <p class="degree-school">Bauhaus-Universität Weimar</p>
         </div>
-
-        <header class="slate">
-          <p class="slate-index">Chapter 05</p>
-          <h2 class="slate-org">Education</h2>
-          <p class="slate-role">The foundation the journey stands on.</p>
-        </header>
-        <p class="slate-dock" aria-hidden="true"><b>05</b>Education<span>The foundation</span></p>
-
-        <div class="degree-block">
-          <div class="degree-camera">
-            <p class="degree-place">Weimar, Germany</p>
-            <h3 class="degree-title"><span class="degree-type"><span class="foil">MSc, Computer Science<br>for Digital Media</span><span class="degree-light" aria-hidden="true"></span></span></h3>
-            <span class="degree-rule" aria-hidden="true"></span>
-            <p class="degree-institution">Bauhaus-Universität Weimar</p>
-            <p class="degree-focus">Specialization in immersive systems and real-time 3D interaction — the graduate research that pointed straight at every chapter before this one.</p>
-          </div>
+        <div class="degree-notes">
+          <p class="degree-mark" aria-hidden="true"><b>05</b>Education</p>
+          <p class="degree-when">Master's degree · 2022 – 2025</p>
+          <p class="degree-line">I studied virtual reality in Weimar.</p>
+          <p class="degree-more"><a class="degree-link magnetic" href="https://www.uni-weimar.de/en/media/news/gallery/graduierungsfeiern/graduierungsfeier-2025/" target="_blank" rel="noopener noreferrer">Graduation day <i aria-hidden="true">→</i></a></p>
         </div>
-
-        <div class="credential-strip">
-          <p><i>Years</i>2022 – 2025</p>
-          <p><i>Degree</i>MSc</p>
-          <p><i>Focus</i>Real-time 3D &amp; Immersive Systems</p>
-          <a class="credential-link magnetic" href="https://www.uni-weimar.de/en/media/news/gallery/graduierungsfeiern/graduierungsfeier-2025/" target="_blank" rel="noopener noreferrer">Graduation day <i aria-hidden="true">→</i></a>
-        </div>
+        <i class="light-line" aria-hidden="true"></i>
       </div>
     </section>
 
@@ -1004,7 +986,7 @@
   </section>
 
   <!-- First, so the opening never waits for the rest: deferred scripts run in order. -->
-  <script src="js/scene-idle.js?v=25" defer fetchpriority="high"></script>
+  <script src="js/scene-idle.js?v=26" defer fetchpriority="high"></script>
   <script src="js/opening.js?v=52" defer fetchpriority="high"></script>
   <!-- Local particles initialize independently of the chapter animation library. -->
   <script src="assets/hero-bmw-points.js?v=1" defer></script>
@@ -1014,14 +996,14 @@
   <script src="js/vendor/gsap-3.12.5.min.js" defer></script>
   <script src="js/vendor/ScrollTrigger-3.12.5.min.js" defer></script>
   <script src="js/chapters.js?v=101" defer></script>
-  <script src="js/story.js?v=92" defer></script>
+  <script src="js/story.js?v=93" defer></script>
   <script src="js/contact-light.js?v=6" defer></script>
   <script src="js/works.js?v=11" defer></script>
   <script src="js/dial-feel.js?v=6" defer></script>
   <script src="js/court.js?v=1" defer></script>
   <script src="js/quick.js?v=2" defer></script>
-  <script src="js/dial.js?v=17" defer></script>
-  <script src="js/stops.js?v=4" defer></script>
+  <script src="js/dial.js?v=18" defer></script>
+  <script src="js/stops.js?v=5" defer></script>
   <script src="js/face/boot.js?v=102" defer></script>
   <script src="js/bmw/boot.js?v=28" defer></script>
   <script src="js/bmw/goggles.js?v=25" defer></script>
@@ -1032,6 +1014,7 @@
        loads js/lab/lab.bundle.js (the lab + three.js, one classic script)
        only once the visitor nears that chapter. -->
   <script src="js/lab/boot.js?v=102" defer></script>
+  <script src="js/degree/boot.js?v=1" defer></script>
   <script src="js/now/boot.js?v=61" defer></script>
 </body>
 </html>
