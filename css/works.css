@@ -80,7 +80,7 @@ html.is-player-open body { overflow: hidden; }
    story (its last half screen is the flight's first: the flight takes --walk and that together).
    --rest: where in it the camera comes to rest before the games (#work, the link target).
    The hall's panels take their places from the cards here, so this is where they are arranged. */
-.has-story { --walk: 4.62; --rest: 2.22; }
+.has-story { --walk: 4.42; --rest: 2.22; }
 .has-story .story--works {
   height: calc((1 + var(--walk)) * var(--stage-h));
   margin-top: calc(-1 * (1 + var(--walk)) * var(--stage-h));
@@ -127,7 +127,7 @@ html.is-player-open body { overflow: hidden; }
 }
 /* A phone on its side, or a very low window. */
 @media (max-height: 600px) and (min-aspect-ratio: 9/10) {
-  .has-story { --walk: 4.68; --rest: 2.28; }
+  .has-story { --walk: 4.48; --rest: 2.28; }
   .has-story .story--works {
     --card-w: min(27vw, calc((var(--stage-h) - var(--lip) - 158px) * 0.8));
     --row-top: 112px;

@@ -303,7 +303,7 @@ const GAME = {
         // its glass: a little of the hall in it, more from the side
         vec3 r = reflect(view, n);
         float edge = pow(1.0 - max(dot(n, -view), 0.0), 5.0);
-        c += uWarm * (0.012 + 0.5 * edge) * smoothstep(0.35, 0.8, r.y + 0.35 * r.x + 0.25) + vec3(0.9, 0.95, 1.0) * edge * 0.02 + vec3(1.0, 0.88, 0.76) * 0.048 * lamp(r);
+        c += uWarm * (0.012 + 0.5 * edge) * smoothstep(0.35, 0.8, r.y + 0.35 * r.x + 0.25) + vec3(0.9, 0.95, 1.0) * edge * 0.02 + vec3(1.0, 0.88, 0.76) * 0.038 * lamp(r);
         c = c * 1.18;
       } else {
         // dark metal: it shows the wall, the lamp above and its neighbours
@@ -371,7 +371,7 @@ const SHARD = {
       float deep = clamp((${(RING.z + 0.062).toFixed(3)} - vP.z) / 0.15, 0.0, 1.0);
       vec2 out2 = normalize(vP.xy), side = vec2(-out2.y, out2.x);
       // fine threads in the glass, along the ring
-      float thread = texture2D(uNoise, vec2(dot(vP.xy, side) * 1.1 + 0.3, length(vP.xy) * 23.0)).r;
+      float away = length(vP.xy), thread = mix(texture2D(uNoise, vec2(dot(vP.xy, side) * 1.1 + 0.3, away * 23.0)).r, 0.5, smoothstep(0.0006, 0.002, fwidth(away)));
       vec3 c;
       if (vFace > 1.5) {
         // looked into from the front: the light sits in the middle of the slab, behind clear glass,
@@ -384,10 +384,10 @@ const SHARD = {
         c *= 0.78 + 0.45 * thread;
       } else if (vFace > 0.5) {
         // the cut round it: a bright edge where it meets the side, and each of them catches something else
-        float t = vEdge.x, toward = max(dot(n.xy, -out2), 0.0);
+        float t = vEdge.x, near = 1.0 - smoothstep(0.1, 0.45, fwidth(t)), toward = max(dot(n.xy, -out2), 0.0);
         c = mix(vec3(0.95, 0.10, 0.36), vec3(0.50, 0.012, 0.12), smoothstep(0.0, 0.8, t)) * (0.7 + 0.6 * thread);
         c += vec3(0.9, 0.42, 0.66) * toward * (0.35 + 0.65 * exp(-t * 5.0)) * (0.35 + 1.1 * thread);
-        c += vec3(0.6, 0.5, 0.55) * smoothstep(0.82, 1.0, t);
+        c = mix(vec3(0.9, 0.14, 0.40), c + vec3(0.6, 0.5, 0.55) * smoothstep(0.82, 1.0, t), near);   // (from afar the cut is too thin for that)
       } else {
         // its sides: deep red, clearer toward the back, with the light from within along the front
         vec3 into = refract(view, n, 0.66), q = vP + into * ((${RING.back.toFixed(2)} - vP.z) / min(into.z, -0.12));
@@ -810,6 +810,8 @@ export function createHall({ renderer, glass, coarse = false, pictures, games = 
 
   return {
     scene, camera, place, ready, layout, view, onPage, update,
+    // (for the desk before the monitor, which mirrors it: components/desk-glow.js)
+    pictures: { room: uRoom, noise: uniforms.uNoise.value, back: RING.back, scale: 370 / RING.r / 1920 },
     textures: () => [uGames, uRoom, uniforms.uNoise.value, ...(glass ? glass.textures : [])],
     dispose() {
       scene.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });

@@ -110,6 +110,17 @@ export async function createWorkstation({ materials, rest }) {
   return {
     group,
     target,
+    // what the light of the screen meets on the way over the desk (desk-glow.js)
+    desk: {
+      top: { x: tx, y: top, z: tz, w: 1.392, d: 0.642 },
+      things: [
+        { x: mx, z: mz, w: 0.17, d: 0.11, h: 0.02 }, { x: tx - 0.8, z: tz - 0.38, w: 0.17, d: 0.11, h: 0.02, turn: 0.25 },
+        { x: tx - 0.15, z: tz + 0.12, w: 0.23, d: 0.08, h: 0.022 }, { x: tx + 0.34, z: tz + 0.14, w: 0.03, d: 0.05, h: 0.028, turn: 0.1 },
+        { x: tx + 1.02, z: tz + 0.1, w: 0.18, d: 0.12, h: 0.22, turn: -0.5 }, { x: tx - 0.62, z: tz + 0.32, w: 0.11, d: 0.15, h: 0.025, turn: 0.25 },
+        { x: tx + 0.9, z: tz + 0.46, w: 0.025, d: 0.07, h: 0.05, turn: 0.6 }, { x: tx + 1.1, z: tz + 0.41, w: 0.025, d: 0.07, h: 0.05, turn: 1.05 },
+        { x: tx - 1.02, z: tz + 0.2, w: 0.035, d: 0.035, h: 0.1 },
+      ],
+    },
     lampPosition: new THREE.Vector3(tx - 1.1, top + 0.75, tz - 0.5),
     bulb,
     update(L) {

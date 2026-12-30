@@ -16,6 +16,7 @@ import { createStorage } from './components/storage.js';
 import { createIsland } from './components/island.js';
 import { createWorkstation } from './components/workstation.js';
 import { createProps } from './components/props.js';
+import { createDeskGlow } from './components/desk-glow.js';
 import { createInteraction, LIFT } from './components/interaction.js';
 import { createAtmosphere } from './components/atmosphere.js';
 import { releaseRoundedBoxes } from './kit.js';
@@ -218,6 +219,8 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
     },
     onPicture: () => { stale = true; },
   });
+  const deskGlow = createDeskGlow({ ...workstation.desk, glass: monitorAt, pictures: hall.pictures });
+  scene.add(deskGlow.group);
   let stale = true;      // (the hall has to be drawn again although nothing in it has moved)
   let inRoom = true, inHall = false; // which of the two are to be drawn
   await piece('hall');
@@ -411,6 +414,7 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
       dim(out);
       scene.background.setHex(PALETTE.bg).lerp(RED_AIR, glow);
       floor.glow(glow);
+      deskGlow.update(out, glow);
       lighting.update({ unity, out, lamps, glow, glowAt });
     }
     if (inRoom) {
