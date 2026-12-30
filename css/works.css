@@ -84,7 +84,7 @@ html.is-player-open body { overflow: hidden; }
 .has-story .story--works {
   height: calc((1 + var(--walk)) * var(--stage-h));
   margin-top: calc(-1 * (1 + var(--walk)) * var(--stage-h));
-  --card-w: min(25.5vw, 400px, calc((var(--stage-h) - 340px) * 0.8));
+  --card-w: min(25.5vw, 480px, calc((var(--stage-h) - 340px) * 0.8));
   --row-top: calc(50% - var(--card-w) * 0.625 + 5.5 * var(--stage-h) / 100);
 }
 .has-story .story--works .story-stage { pointer-events: none; overflow: clip; background: none; }
@@ -104,7 +104,10 @@ html.is-player-open body { overflow: hidden; }
 
 /* An upright screen: wider cards. A phone: one game at a time, the next one looking in. */
 @media (max-aspect-ratio: 9/10) {
-  .has-story .story--works { --card-w: min(29vw, 400px); }
+  .has-story .story--works { --card-w: min(28.5vw, 400px); }
+  .has-story .story--works .slate { top: calc(var(--row-top) - 210px); }
+  .has-story .game-card__title { font-size: 1.2rem; }
+  .has-story .game-card__genre { font-size: 0.58rem; letter-spacing: 0.1em; }
 }
 @media (max-width: 720px) and (max-aspect-ratio: 9/10) {
   .has-story { --walk: 4.36; --rest: 1.9; }
@@ -117,8 +120,10 @@ html.is-player-open body { overflow: hidden; }
   .has-story .story--works .slate-org { font-size: clamp(2.3rem, 11vw, 3.2rem); }
   .has-story .story--works .slate-role { margin-top: 8px; font-size: 1.05rem; }
   .has-story .story--works .slate-dock { top: 70px; left: 0; right: 0; justify-content: center; }
-  .has-story .shelf-hint { top: calc(var(--row-top) + var(--card-w) * 1.25 + 26px); font-size: 0.64rem; letter-spacing: 0.14em; }
-  .game-card__title { font-size: 1.45rem; }
+  .has-story .story--works .slate-dock span { display: none; }
+  .has-story .shelf-hint { top: calc(var(--row-top) + var(--card-w) * 1.25 + 26px); font-size: min(0.64rem, 2.6vw); letter-spacing: 0.14em; }
+  .has-story .game-card__title { font-size: min(1.45rem, 6.2vw); }
+  .has-story .game-card__genre { font-size: 0.64rem; letter-spacing: 0.16em; }
 }
 /* A phone on its side, or a very low window. */
 @media (max-height: 600px) and (min-aspect-ratio: 9/10) {
@@ -132,18 +137,24 @@ html.is-player-open body { overflow: hidden; }
   .has-story .story--works .slate-org { margin: 0; font-size: 1.7rem; }
   .has-story .story--works .slate-role { margin-top: 2px; font-size: 0.86rem; }
   .has-story .shelf-hint { top: calc(var(--row-top) + var(--card-w) * 1.25 + 16px); font-size: 0.58rem; }
+  .has-story .game-card__meta { left: 14px; right: 14px; bottom: 19px; }
+  .has-story :is(.game-card__index, .game-card__genre) { display: none; }
+  .has-story .game-card__title { margin: 0; font-size: 1.05rem; white-space: nowrap; }
+  .has-story .game-card__play { width: 34px; height: 34px; right: 12px; bottom: 12px; }
 }
+/* (where the 3D can't run, there is no flight) */
+.has-story.has-no-lab { --walk: 2.3; --rest: 0.45; }
+@media (max-width: 720px) and (max-aspect-ratio: 9/10) { .has-story.has-no-lab { --walk: 2.65; --rest: 0.5; } }
 
-/* In the hall the panels are real: a card keeps its words, its link and its footage, and the
-   picture and frame are the panel's. */
+/* In the hall the panels are real: a card keeps its words and its link, and the picture and
+   frame are the panel's. */
 .is-in-hall .game-card { border-radius: 0; }
 .is-in-hall .game-card::after { content: none; }
 .is-in-hall .game-card__tilt { background: none; box-shadow: none !important; transform: none; }
 .is-in-hall .game-card__tilt::before { content: none; }
 .is-in-hall .game-card__art { inset: calc(var(--card-w) * 0.015); background-size: 0 0 !important; transform: none; }
 .is-in-hall .game-card__shine { display: none; }
-.is-in-hall .game-card__tilt::after { opacity: 0; transition: opacity 0.6s ease; }
-.is-in-hall .game-card.is-playing .game-card__tilt::after { opacity: 1; }
+.is-in-hall .game-card__tilt::after { content: none; }
 .is-in-hall .game-card.is-called .game-card__tilt { animation: none; }
 /* the ball on the floor beside the last one (js/court.js): the way into the hoop game */
 .is-in-hall .shelf-ball__ball {
@@ -257,21 +268,6 @@ html.is-player-open body { overflow: hidden; }
   transform: translate3d(calc((0.5 - var(--px)) * 18px), calc((0.5 - var(--py)) * 14px), 0) scale(var(--zoom, 1));
   transition: transform 0.9s var(--ease-fluid);
 }
-/* The game's own footage, inside its card (js/works.js): it fades in over
-   the still only once it is really playing, and back out when it stops. */
-.game-card__clip {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.6s ease;
-}
-.game-card.is-playing .game-card__clip { opacity: 1; }
-/* (NeuroMaze's capture carries a subtitle low in the frame: it stays below the card's title) */
-.game-card--neuromaze .game-card__clip { height: 126%; object-position: 50% 0; }
 .game-card__shine {
   position: absolute;
   inset: 0;

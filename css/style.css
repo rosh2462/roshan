@@ -2715,7 +2715,7 @@ a:focus-visible, button:focus-visible {
   .intro-pull { font-size: 1.7rem; line-height: 1.2; }
 
   .has-story .console-kicker { top: 10.5%; }
-  .has-story .console-role { top: calc(10.5% + 26px); font-size: 1.5rem; }
+  .has-story .console-role { top: calc(10.5% + 26px); font-size: 1.5rem; text-wrap: balance; }
   .has-story .console-beats { bottom: calc(8.5% + var(--lip)); height: 4.7rem; padding: 0 20px; }
   .has-story .lab-steps { bottom: calc(4.5% + var(--lip)); }
   .lab-steps li { width: 34px; }

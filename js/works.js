@@ -8,8 +8,8 @@
    * close button or a swipe down sends the player back into its card.
    *
    * The shelf is the one place the games open from. The lab's monitor
-   * (chapter 03) is a signpost to it: tapping it glides down to the shelf
-   * with NeuroMaze in front. Scrolling is never held back.
+   * (chapter 03) is a signpost to it: tapping it takes the visitor on to
+   * the games, where NeuroMaze waits. Scrolling is never held back.
    *
    * The player is built to fit a phone's memory: only the game on screen is
    * rendered (its neighbour joins only while a swipe shows it), and once the
@@ -561,109 +561,6 @@
     });
   });
 
-  /* ---- the cards' own footage --------------------------------------------- */
-  // A game with gameplay footage plays a few seconds of it, muted, inside its
-  // card, over the still: the card under the cursor, or the one the light is
-  // on (js/story.js). One at a time. Nothing is fetched until a card first needs its clip, and
-  // the clips are let go once the shelf is off screen. The card stays a card:
-  // nothing grows or moves. (NeuroMaze's capture opens on a bright flash and
-  // a title, so its card loops from the foggy walk, data-from.)
-  const CARD_FROM = [7, 0, 0];
-  const cardClips = cards.map((card, i) => {
-    const src = clips[i]?.dataset.src;
-    const art = card.querySelector('.game-card__art');
-    if (!src || !art || reduceMotion) return null;
-    const clip = document.createElement('video');
-    clip.className = 'game-card__clip';
-    clip.muted = true;
-    clip.playsInline = true;
-    clip.preload = 'none';
-    clip.disablePictureInPicture = true;
-    ['muted', 'playsinline', 'disableremoteplayback'].forEach((name) => clip.setAttribute(name, ''));
-    clip.setAttribute('aria-hidden', 'true');
-    const from = CARD_FROM[i] || 0;
-    clip.loop = !from;
-    if (from) {
-      clip.addEventListener('loadedmetadata', () => { if (clip.currentTime < from) clip.currentTime = from; });
-      clip.addEventListener('ended', () => { clip.currentTime = from; clip.play()?.catch?.(() => {}); });
-    }
-    // (shown once it is really playing, and from where it should be)
-    clip.addEventListener('timeupdate', () => {
-      if (clip.currentTime >= from - 0.05 && cardPlaying === i) card.classList.add('is-playing');
-    });
-    clip.dataset.src = from ? `${src}#t=${from}` : src;
-    art.appendChild(clip);
-    return clip;
-  });
-  let hovered = -1;
-  let spotlit = -1;
-  let shelfShown = false;
-  let cardPlaying = -1;
-  function updateCardClip() {
-    const want = !shelfShown || state !== 'closed' ? -1
-      : hovered >= 0 ? hovered : spotlit;
-    if (want === cardPlaying) return;
-    cardPlaying = want;
-    cardClips.forEach((clip, j) => {
-      if (!clip || j === want) return;
-      clip.pause();
-      cards[j].classList.remove('is-playing');
-    });
-    const clip = cardClips[want];
-    if (!clip) return;
-    if (!clip.getAttribute('src')) clip.src = clip.dataset.src;
-    clip.play()?.catch?.(() => {});
-  }
-  function releaseCardClips() {
-    cardClips.forEach((clip, j) => {
-      if (!clip?.getAttribute('src')) return;
-      clip.pause();
-      cards[j].classList.remove('is-playing');
-      clip.removeAttribute('src');
-      clip.load();
-    });
-    cardPlaying = -1;
-  }
-  if (cardClips.some(Boolean) && typeof IntersectionObserver !== 'undefined') {
-    cards.forEach((card, i) => {
-      card.addEventListener('pointerenter', (event) => {
-        if (event.pointerType !== 'mouse' || !finePointer.matches) return;
-        hovered = i;
-        updateCardClip();
-      });
-      card.addEventListener('pointerleave', () => {
-        if (hovered === i) hovered = -1;
-        updateCardClip();
-      });
-      card.addEventListener('focus', () => { hovered = i; updateCardClip(); });
-      card.addEventListener('blur', () => { if (hovered === i) hovered = -1; updateCardClip(); });
-    });
-    // The light (js/story.js) goes from game to game, raising its --lit to 1; that game is the
-    // one that plays.
-    let spotFrame = 0;
-    const readSpot = () => {
-      spotFrame = shelfShown ? requestAnimationFrame(readSpot) : 0;
-      const lit = cards.map((card) => parseFloat(card.style.getPropertyValue('--lit')));
-      const full = lit.map((v, i) => (v > 0.9 ? i : -1)).filter((i) => i >= 0);
-      const next = full.length === 1 ? full[0] : -1;
-      if (next !== spotlit) { spotlit = next; updateCardClip(); }
-    };
-    new IntersectionObserver(([entry]) => {
-      shelfShown = entry.isIntersecting;
-      if (shelfShown) {
-        if (!spotFrame && root.classList.contains('has-story')) spotFrame = requestAnimationFrame(readSpot);
-        updateCardClip();
-      } else {
-        cancelAnimationFrame(spotFrame);
-        spotFrame = 0;
-        hovered = spotlit = -1;
-        releaseCardClips();
-      }
-    }, { rootMargin: '100px 0px' }).observe(shelf);
-    // (after the player has finished opening or closing: its state is set last)
-    window.addEventListener('worksplayer', () => setTimeout(updateCardClip, 0));
-  }
-
   /* ---- from the lab's monitor: on to the games ---------------------------- */
   // The monitor is a signpost, not a second way in: it takes the visitor to
   // the games, where the one it was showing waits and lights up once.
@@ -673,21 +570,26 @@
     const card = cards[i];
     calling?.disconnect();
     calling = null;
+    const call = () => {
+      card.classList.remove('is-called');
+      void card.offsetWidth;
+      card.classList.add('is-called');
+      setTimeout(() => card.classList.remove('is-called'), 1600);
+    };
+    if (section._show) {   // (the camera flies there on a clock of its own: js/story.js, WALK)
+      section._show(i, 'smooth', call);
+      return true;
+    }
     if (card && typeof IntersectionObserver !== 'undefined') {
       calling = new IntersectionObserver(([entry]) => {
         if (!entry.isIntersecting) return;
         calling.disconnect();
         calling = null;
-        card.classList.remove('is-called');
-        void card.offsetWidth;
-        card.classList.add('is-called');
-        setTimeout(() => card.classList.remove('is-called'), 1600);
+        call();
       }, { threshold: 0.75 });
       calling.observe(card);
     }
-    // (the camera flies there on its own clock, js/story.js: the page only has to be there)
-    if (section._show) section._show(i);
-    else document.getElementById('work')?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+    document.getElementById('work')?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
     return true;
   }
 

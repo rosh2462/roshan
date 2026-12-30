@@ -328,8 +328,11 @@
     // games; round the end of the row; the line stands still for the last `line`
     wide: { fly: 2.6, rest: [2.62, 3.1], fold: 0.9, line: 0.12 },
     tall: { fly: 2.2, rest: [2.24, 2.5], fold: 0.7, line: 0.12 },
-    SPEED: 1.35, BRAKE: 1.6, SPRING: 15,   // screens a second, a second squared; as the car's camera (js/bmw/drive.js)
-    AHEAD: 2,                              // the page this far ahead: the camera hurries after it
+    // without the 3D there is nothing to fly through: the cards come up at once
+    flat: { fly: 0.8, rest: [0.82, 1.3], fold: 0.35, line: 0.12 },
+    TIME: 2.05,                            // the whole flight takes this many seconds at least (and a moment to slow down)
+    BRAKE: 1.6, SPRING: 15,                // screens a second squared; as the car's camera (js/bmw/drive.js)
+    AHEAD: 2.4,                            // the page this far ahead: the camera hurries after it
   };
   let walk = null;
   function setupWalk(compact) {
@@ -352,19 +355,20 @@
     section._sceneRange = range;
 
     // ---- measured with the page: where the flight begins, and how long each part of it is
-    let S = 1, y0 = 0, plan = WALK.wide, tall = false, end = 5, visits = [3, 4], fold = [4, 5], at = [];
+    let S = 1, y0 = 0, plan = WALK.wide, tall = false, flat = false, end = 5, visits = [3, 4], fold = [4, 5], at = [], low = { x: 0, y: 0 };
     const pose = { fly: 0, side: 0, fold: 0, drift: 0, lit: [0.75, 0.75, 0.75], step: 0 };
     // (the row as it comes to rest, from the layout alone, so no movement of its own counts)
     const place = (el) => { let x = 0, y = 0; for (let n = el; n && n !== stage; n = n.offsetParent) { x += n.offsetLeft; y += n.offsetTop; } return { x, y, w: el.offsetWidth, h: el.offsetHeight }; };
     lab.games = () => cards.map(place);
     function measure() {
+      flat = document.documentElement.classList.contains('has-no-lab');
       const from = beyond._sceneRange;
       if (!from || !(from.end > from.start)) return;
       S = stage.clientHeight || 1;
       y0 = from.start + from._unmap(LEAVE_AT) * (from.end - from.start);
       end = (range.end - y0) / S;
       tall = cards[2].offsetLeft + cards[2].offsetWidth > stage.clientWidth;
-      plan = tall ? WALK.tall : WALK.wide;
+      plan = flat ? WALK.flat : tall ? WALK.tall : WALK.wide;
       fold = [end - plan.line - plan.fold, end - plan.line];
       visits = tall ? [plan.fly, fold[0]] : [plan.rest[1], fold[0]];
       // an upright phone: the camera stands before each game in turn
@@ -376,13 +380,16 @@
       range._remap = (q) => (q < rest ? q / rest / 2 : 0.5 + (q - rest) / (1 - rest) / 2);
       const t = (s) => range._remap(p(s));
       section._stops = tall ? at.map((a, i) => [t(a + (i ? 0.42 : 0.04) * each), t(a + (i < 2 ? 0.55 : 0.95) * each)]) : [[t(plan.rest[0]), t(plan.rest[1])]];
+      low = place(hint);
+      // (a hard swipe on from the games: round the row to the line, and not past it in the same breath)
+      if (matchMedia('(hover: none) and (pointer: coarse)').matches) section._stops.push([t(end - plan.line + 0.02), t(end - 0.02)]);
       row.style.transformOrigin = `50% ${S / 2 - row.offsetTop}px`;
       lab.hall?.layout();
       jump();
     }
 
     // ---- what a moment of the flight looks like
-    let drawn = NaN, words = NaN, lineOn = null, withHall = null, here = null;
+    let drawn = NaN, words = NaN, lineOn = null, withHall = null, here = null, arrive = null;
     const lit = cards.map(() => 0.75), over = cards.map(() => 0);
     function show(s) {
       pose.fly = clamp01(s / plan.fly);
@@ -407,30 +414,31 @@
       });
       pose.step++;
 
-      const hall = lab.hall && labStage.classList.contains('is-live') ? lab.hall : null;
+      const hall = lab.hall && live ? lab.hall : null;
       if (Boolean(hall) !== withHall) {
         withHall = Boolean(hall);
         section.classList.toggle('is-in-hall', withHall);
       }
       const on = lab.hall ? lab.hall.onPage(pose) : null;
       // the row of links goes with the panels (without the 3D the cards are the panels)
-      const k = on ? on.k : 0.14 + 0.86 * smooth(pose.fly) ** 1.6;
+      const k = on ? on.k : flat ? 0.8 + 0.2 * smooth(pose.fly) : 0.14 + 0.86 * smooth(pose.fly) ** 1.6;
       const x = on ? on.x : tall ? -pose.side * (cards[1].offsetLeft - cards[0].offsetLeft) : 0;
       row.style.transform = Math.abs(k - 1) < 1e-4 && Math.abs(x) < 0.01 ? 'none' : `translate3d(${x.toFixed(3)}px, 0, 0) scale(${k.toFixed(5)})`;
       if (on) {
-        section.style.setProperty('--ball', `${on.ball.x.toFixed(2)}px ${on.ball.y.toFixed(2)}px`);
+        section.style.setProperty('--ball', `${(on.ball.x - low.x).toFixed(2)}px ${(on.ball.y - low.y).toFixed(2)}px`);
         section.style.setProperty('--ball-size', `${(on.ball.r * 2).toFixed(2)}px`);
       }
 
       // the words
       const gone = 1 - smooth(seg(s, fold[0], fold[0] + 0.14));
-      const names = smooth(seg(pose.fly, withHall ? 0.8 : 0.45, withHall ? 0.95 : 0.7)) * gone;
-      const head = smooth(seg(pose.fly, 0.74, 0.92)) * gone * (tall ? 1 - smooth(seg(pose.side, 0.1, 0.4)) : 1);
+      const names = smooth(withHall ? seg(pose.fly, 0.8, 0.95) : flat ? seg(pose.fly, 0.3, 0.7) : seg(pose.fly, 0.45, 0.7)) * gone;
+      const head = smooth(flat ? seg(pose.fly, 0.55, 0.9) : seg(pose.fly, 0.74, 0.92)) * gone * (tall ? 1 - smooth(seg(pose.side, 0.1, 0.4)) : 1);
       const small = tall ? smooth(seg(pose.side, 0.45, 0.75)) * gone : 0;
       const last = smooth(seg(pose.fly, 0.9, 1)) * gone;
       fade(row, names); fade(title, head, 14); fade(dock, small); fade(hint, last, 10);
       const reach = pose.fly > 0.97 && gone > 0.6;
       if (reach !== here) { here = reach; section.classList.toggle('is-here', reach); }
+      if (arrive && s === goal && reach) { arrive(); arrive = null; }
 
       // chapter 03's own words, and the shade under them, go as the camera leaves
       const left = smooth(seg(s, 0, 0.42));
@@ -496,7 +504,7 @@
       if (hurried && goal >= end) { s = end; v = 0; }                        // (the next chapter covers it)
       for (let left = dt; left > 0; left -= 0.008) {
         const h = Math.min(left, 0.008), gap = to - s, far = Math.abs(gap);
-        const most = WALK.SPEED * (s > plan.fly + 0.02 && to > plan.fly ? 1.5 : 1) * (1 + 2.5 * Math.max(0, far - WALK.AHEAD) ** 2);
+        const most = plan.fly / WALK.TIME * (1 + 2.5 * Math.max(0, far - WALK.AHEAD) ** 2);
         const limit = Math.min(most, Math.sqrt(2 * WALK.BRAKE * far) * (1 + Math.max(0, far - WALK.AHEAD)));
         const pull = (WALK.SPRING ** 2 * gap - 2 * WALK.SPRING * v) * h;
         v = Math.min(limit, Math.max(-limit, v + Math.min(8 * h, Math.max(-8 * h, pull))));
@@ -505,7 +513,7 @@
       if (Math.abs(to - s) < 2e-4 && Math.abs(v) < 2e-3) { s = to; v = 0; }
       s = Math.min(end, Math.max(0, s));
       build(dt);
-      let busy = s !== to || held || (to === 0 && goal > 0);
+      let busy = s !== to || (held && s <= 0.0005) || (to === 0 && goal > 0);
       cards.forEach((card, i) => {
         const want = card.classList.contains('is-hover') || card.matches(':focus-visible') || card.classList.contains('is-called') ? 1 : 0;
         if (over[i] === want) return;
@@ -533,7 +541,8 @@
 
     // the games by hand: a swipe across goes to the next one, a link reached by keyboard comes to the front
     const yOf = (i) => (tall ? y0 + (at[i] + (i ? 0.5 : 0.1) * (visits[1] - visits[0]) / 3) * S : y0 + (plan.rest[0] + 0.1) * S);
-    section._show = (i, how = 'smooth') => {
+    section._show = (i, how = 'smooth', then = null) => {
+      arrive = then;
       window.scrollTo({ top: Math.round(yOf(i)), behavior: how });
       if (how === 'instant') window.SceneKit.settle();
     };
@@ -550,7 +559,18 @@
       [row, 'focusin', onFocus], [row, 'focusout', touch], [row, 'pointerover', touch], [row, 'pointerout', touch]];
     on.forEach(([el, type, fn]) => el.addEventListener(type, fn, { passive: true }));
     // (the lab may come alive, or fail, while this is already on the screen)
-    const watch = new MutationObserver(touch);
+    // (and its canvas fades in, .lab-canvas: until that is done the cards keep their own pictures)
+    let live = labStage.classList.contains('is-live'), coming = 0;
+    const watch = new MutationObserver(() => {
+      const now = labStage.classList.contains('is-live');
+      clearTimeout(coming);
+      if (labStage.classList.contains('is-failed') && !flat) {
+        document.documentElement.classList.add('has-no-lab');   // (css/works.css: a shorter chapter)
+        ScrollTrigger.refresh();
+      }
+      if (now && !live) coming = setTimeout(() => { live = true; touch(); }, 850);
+      else { live = now; touch(); }
+    });
     watch.observe(labStage, { attributes: true, attributeFilter: ['class'] });
     ScrollTrigger.addEventListener('refresh', measure);
     walk = { build, look };
@@ -558,6 +578,7 @@
       walk = null;
       cancelAnimationFrame(raf);
       watch.disconnect();
+      clearTimeout(coming);
       on.forEach(([el, type, fn]) => el.removeEventListener(type, fn));
       ScrollTrigger.removeEventListener('refresh', measure);
       range.kill();

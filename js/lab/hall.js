@@ -52,7 +52,7 @@ const COMMON = /* glsl */ `
     if (abs(g.x) > uPortal.x || abs(g.y) > uPortal.y * uPortal.z) discard;
   }
   void portal(vec3 p) {
-    if (uEye.z > ${RING.back.toFixed(2)} && p.z > ${RING.back.toFixed(2)}) discard;   // (the hall begins behind the ring)
+    if (uEye.z > ${RING.back.toFixed(2)} && p.z > ${(RING.back - 0.01).toFixed(2)}) discard;   // (the hall begins behind the ring)
     glass(p);
   }
   vec2 roomUv(vec2 p) { return vec2(0.5, 0.5) + p * vec2(${(370 / RING.r / 1920).toFixed(5)}, ${(370 / RING.r / 1080).toFixed(5)}); }
@@ -138,7 +138,9 @@ const WALL = {
         vec3 v = vec3(uX[i], MID, -0.02) - vP;
         float d = max(outside(vP.xy, uX[i]), 0.0);
         float facing = 0.35 + 0.65 * max(dot(nn, normalize(v)), 0.0);
-        c += uCol[i] * (exp(-d * 6.5) * 0.36 + exp(-d * 1.9) * 0.085) * facing * step(vP.z, 0.0);
+        // (and climbs it: ribs lit from below, in the colour of each game)
+        float up = max(outside(vec2(vP.x, MID + (vP.y - MID) * 0.38), uX[i]), 0.0);
+        c += uCol[i] * (exp(-d * 6.5) * 0.34 + exp(-d * 1.9) * 0.06 + exp(-up * 3.4) * 0.105) * facing * step(vP.z, 0.0);
       }
       c += front(vP, nn) * step(0.0, vP.z) * 2.0;
       // the lamp above washes down it
@@ -147,6 +149,7 @@ const WALL = {
       c *= groove * (0.82 + 0.36 * grain);
       // where it meets the floor
       c *= 0.35 + 0.65 * smoothstep(0.0, 0.12, vP.y);
+      c *= smoothstep(-0.55, 0.0, n.z);   // (its two ends are in the dark)
       gl_FragColor = shown(c + veil(vP + uShift));
       ${OUT}
     }`,
@@ -291,10 +294,10 @@ const ROOM = {
       // (the picture is smaller than the room: past its edges it goes on with other parts of itself)
       vec2 p = vP.xy, a = abs(p), way = sign(p), ragged = (texture2D(uNoise, p * 0.9).gb - 0.5) * 0.24;
       vec3 c = texture2D(uRoom, roomUv(p)).rgb;
-      c = mix(c, texture2D(uRoom, roomUv(vec2(0.05 - p.x * 0.93, way.y * (0.66 - a.y * 0.6)))).rgb, smoothstep(0.34, 0.45, a.y + ragged.x * 0.5));
-      c = mix(c, texture2D(uRoom, roomUv(vec2(way.x * (a.x * 0.6 - 1.17), 0.03 - p.y * 0.8))).rgb, smoothstep(0.62, 0.80, a.x + ragged.y * 0.5));
+      c = mix(c, texture2D(uRoom, roomUv(vec2(0.05 - p.x * 0.93, way.y * (0.20 + abs(mod(a.y * 0.7 - 0.28, 0.48) - 0.24)))), 1.5).rgb * 0.55, smoothstep(0.34, 0.45, a.y + ragged.x * 0.5));
+      c = mix(c, texture2D(uRoom, roomUv(vec2(way.x * (a.x * 0.6 - 1.17), 0.03 - p.y * 0.8)), 1.5).rgb * 0.8, smoothstep(0.62, 0.80, a.x + ragged.y * 0.5));
       c *= 0.92 + 0.16 * texture2D(uNoise, vP.xy * 9.0).r;
-      c *= 1.0 - smoothstep(1.9, 4.2, r);
+      c = c * (1.0 - 0.9 * smoothstep(1.5, 4.0, r)) + vec3(0.013, 0.0004, 0.0026) * (0.4 + 1.2 * texture2D(uNoise, p * 1.3).r);
       gl_FragColor = vec4(film(c * 1.35) * cover, cover);
       gl_FragColor = linearToOutputTexel(gl_FragColor);
       gl_FragColor.rgb *= 1.0;
@@ -357,7 +360,7 @@ const NERVES = {
       ends *= 0.25 + 1.5 * texture2D(uNoise, vP.xy * 2.3).r * texture2D(uNoise, vP.yx * 5.1).r;
       float core = exp(-x * x * mix(3.0, 9.0, vSoft)), glow = exp(-x * 3.2) * 0.35;
       float near = exp(-(length(vP.xy) - ${RING.r}) * 1.3) * mix(1.1, 0.7, clamp(1.0 + vP.z / 1.2, 0.0, 1.0));
-      vec3 c = (vec3(1.0, 0.075, 0.10) * core + vec3(0.7, 0.0, 0.05) * glow) * (1.0 - x) * ends * vSoft * near * (0.45 + 1.3 * vAt.z * vAt.z);
+      vec3 c = (vec3(1.0, 0.035, 0.13) * core + vec3(0.7, 0.0, 0.06) * glow) * (1.0 - x) * ends * vSoft * near * (0.45 + 1.3 * vAt.z * vAt.z);
       gl_FragColor = vec4(c, 0.0);
       ${OUT}
     }`,
@@ -402,8 +405,8 @@ const LAST = {
       float ends = clamp((y - 0.22) / 0.015, 0.0, 1.0) * clamp((0.78 - y) / 0.015, 0.0, 1.0);
       float core = clamp((max(1.25, 0.0016 * uStage.y) - x) * uStage.z + 0.5, 0.0, 1.0);
       vec3 night = vec3(5.0, 5.0, 7.0) / 255.0;
-      vec3 c = night + 0.22 * exp(-x / (0.018 * uStage.y)) * vec3(1.0, 0.84, 0.63) * ends;
-      c = mix(c, vec3(255.0, 243.0, 220.0) / 255.0, core * ends);
+      vec3 c = night + 0.22 * exp(-x / (0.018 * uStage.y)) * vec3(1.0, 0.84, 0.63);
+      c = mix(night, mix(c, vec3(255.0, 243.0, 220.0) / 255.0, core), ends);
       vec4 out4 = linearToOutputTexel(vec4(linear(c), 1.0));
       gl_FragColor = vec4(out4.rgb * uLine, uLine);
     }`,
@@ -536,7 +539,8 @@ function nerveGeometry(count) {
 
 // (light laid over light; the picture's alpha stays as it is)
 const over = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor };
-const added = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
+// (the brighter of the two: a thread that crosses itself is not twice as bright there)
+const brighter = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor };
 
 const COLOURS = [[1.0, 0.10, 0.20], [0.86, 0.34, 0.22], [0.42, 0.26, 1.0]];
 
@@ -587,7 +591,7 @@ export function createHall({ renderer, glass, coarse = false, pictures, games = 
   const ball = put(hall, new THREE.SphereGeometry(1, 40, 28), material(BALL, true), 2);
   const inside = put(room, new THREE.PlaneGeometry(4.6, 4.2).translate(0, 0, RING.back), material(ROOM, false, over), 5);
   const shards = put(room, shardGeometry(), material(SHARD), 6);
-  const nerves = put(room, nerveGeometry(coarse ? 380 : 460), material(NERVES, false, { ...added, side: THREE.DoubleSide }), 7);
+  const nerves = put(room, nerveGeometry(coarse ? 380 : 460), material(NERVES, false, { ...brighter, side: THREE.DoubleSide }), 7);
   // the black border every screen has round its picture: it also covers the cut edge of ours
   const border = new THREE.Shape([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => new THREE.Vector2(x * (GLASS.w / 2 + 0.012), y * (GLASS.h / 2 + 0.012))));
   border.holes.push(new THREE.Path([[-1, -1], [-1, 1], [1, 1], [1, -1]].map(([x, y]) => new THREE.Vector2(x * (GLASS.w / 2 - 0.004), y * (GLASS.h / 2 - 0.004)))));
@@ -604,10 +608,14 @@ export function createHall({ renderer, glass, coarse = false, pictures, games = 
   // ---- where everything stands, worked out from the page
   const place = { f: 1003, rest: 1.7, eye: 0.42, x: [-0.56, 0, 0.56], line: 1.45, start: 3.6, open: 0.8, one: false, W: 1180, H: 770 };
   let way = null;
+  let laid = '';
   function layout(W, H, fov, dist, dpr = 1) {
+    let cards = games();
+    const same = JSON.stringify([W, H, fov, dist, dpr, cards]);
+    if (same === laid) return;
+    laid = same;
     Object.assign(place, { W, H, start: dist });
     const f = place.f = H / 2 / Math.tan(fov * Math.PI / 360);
-    let cards = games();
     if (!cards) {   // (the page as it is without its scroll story: only looked at from the desk)
       const w = Math.min(W * 0.25, 336, (H - 300) * 0.8);
       cards = [-1, 0, 1].map((i) => ({ x: W / 2 + i * w * 1.12 - w / 2, y: H * 0.34, w, h: w * 1.25 }));
@@ -631,10 +639,14 @@ export function createHall({ renderer, glass, coarse = false, pictures, games = 
     wall.geometry.dispose();
     wall.geometry = wallGeometry(middle, Math.max(3.2, half + place.line + 1.3));
     uniforms.uHome.value.set(middle, 1 / Math.max(1, half / 0.8) ** 2, 0);
-    const r = 0.036 * (place.one ? 1.15 : 1);
-    const right = cards[2].x + cards[2].w, z = 0.17, free = place.one ? cards[0].x : W - right;
-    const px = right + Math.min(free * 0.46, cards[2].w * 0.34) - W / 2;
-    ball.position.set(px * u * (place.rest - z) / place.rest, r, z); ball.scale.setScalar(r);
+    // the ball: beside the last game; on an upright screen, where there is no room beside it, nearer
+    // to us (on a phone under the line of words that stands below the games)
+    const right = cards[2].x + cards[2].w, foot = cards[2].y + cards[2].h - H / 2, r = 0.036;
+    const beside = W - right > 90;
+    const z = place.rest - place.eye * f / (foot + (place.one ? 74 + 2 * r / u : beside ? (H / 2 - foot) * 0.18 : 30 + 2 * r / u));
+    // (across: from the middle of what is seen then)
+    const px = place.one ? cards[2].w * 0.27 : right - W / 2 + (beside ? Math.min((W - right) * 0.46, cards[2].w * 0.34) : -cards[2].w * 0.18);
+    ball.position.set((place.one ? place.x[2] : 0) + px * u * (place.rest - z) / place.rest, r, z); ball.scale.setScalar(r);
     uniforms.uBall.value.set(...ball.position, r);
     uniforms.uView.value.set(W, H);
     uniforms.uStage.value.set(W, H, dpr);
@@ -676,7 +688,7 @@ export function createHall({ renderer, glass, coarse = false, pictures, games = 
   function update(walk, from, at, open) {
     const { fly = 0, lit, fold = 0 } = walk;
     view(walk);
-    const u = uniforms, inHall = smooth(seg(fly, 0.5, 0.9)), dark = 1 - smooth(seg(fold, 0.45, 0.97));
+    const u = uniforms, inHall = smooth(seg(fly, 0.45, 0.8)), dark = 1 - smooth(seg(fold, 0.45, 0.97));
     // the glass holds the picture until its frame has left the screen
     const held = cam.z > place.open;
     const seen = u.uEye.value.setFromMatrixPosition(from.matrixWorld).sub(at);

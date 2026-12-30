@@ -216,7 +216,7 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
       await new Promise((done) => document.head.appendChild(Object.assign(document.createElement('script'), { src: 'assets/works/hall-pictures.js', onload: done, onerror: done })));
       return window.HallPictures || [];
     },
-    onPicture: () => { stale = true; if (!driven) drawFrame(); },
+    onPicture: () => { stale = true; },
   });
   let stale = true;      // (the hall has to be drawn again although nothing in it has moved)
   let inRoom = true, inHall = false; // which of the two are to be drawn
@@ -224,8 +224,16 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
   function drawHall() {
     renderer.autoClear = false;
     if (inRoom) renderer.clearDepth();
-    else { renderer.setClearColor(0x050507, 0); renderer.clear(); renderer.setClearColor(PALETTE.bg, 1); }
+    else {   // (#050507: for post.js as light, with alpha 0, which leaves it alone; else as the screen's own number)
+      renderer.state.buffers.color.setClear(...(post ? [0.00152, 0.00152, 0.00212, 0] : [5 / 255, 5 / 255, 7 / 255, 1]), false);
+      renderer.clear();
+      renderer.setClearColor(PALETTE.bg, 1);
+    }
+    // (straight to the canvas, the hall's alpha of 0 would let the page shine through)
+    const gl = renderer.getContext();
+    if (!post) gl.colorMask(true, true, true, false);
     renderer.render(hall.scene, hall.camera);
+    if (!post) gl.colorMask(true, true, true, true);
     renderer.autoClear = true;
   }
   const post = quality.bloom ? createPost(renderer, scene, camera, drawHall) : null;
@@ -260,7 +268,8 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
       cameraRig.resize(w, h);
       poseRevision++;
     }
-    if (!parked) { layoutHall(); state.sharp = false; }
+    layoutHall();
+    state.sharp = false;
     // A new size clears the picture: draw it again at once. (Driven mode has nothing
     // to keep until it has drawn once: its first draw waits for the visitor.)
     if (!driven || (drawn > 0 && primed)) drawFrame();
@@ -268,7 +277,7 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
   }
   function layoutHall() {
     const { fov, dist } = cameraRig.end();
-    hall.layout(size.w, size.h, fov, dist, renderer.getPixelRatio());
+    hall.layout(size.w, size.h, fov, dist, dpr);
     stale = true;
   }
   /* Parked about three seconds after the visitor has gone, and back at full size, and drawn, before
@@ -358,7 +367,7 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
 
   // What shines or reflects by itself goes down with the lamps: the pictures (window, whiteboard,
   // the other screens) and the room's reflection in metal and plastic.
-  const RED_AIR = new THREE.Color(0x080103);
+  const RED_AIR = new THREE.Color(0x1b030b);
   let shining = null, dimmed = 0;
   function dim(out) {
     if (out === dimmed && !out) return;   // (the window sets its own daylight with every pose)
@@ -904,6 +913,7 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
   // The page's own things over the hall (the games' names and links) are placed by this: js/story.js
   state.hall = { onPage: hall.onPage, layout: layoutHall };
   const warm = driven ? prepare() : Promise.resolve(false);
+  if (!driven) hall.ready.then(() => drawFrame());
   warm.then(() => { prepared = true; fit(); });
   let nearIo = null;
   if (typeof IntersectionObserver !== 'undefined') {
