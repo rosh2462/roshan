@@ -73,7 +73,7 @@
       window.OpeningActive = true; window.HeroHold = true; window.HeroFromOpening = true;
       // what it needs, fetched from the start; the headset is handed to js/scene-idle.js
       // (as a preload link Safari downloaded it twice, and it then came too late to play)
-      const pre = document.createElement('link'); pre.rel = 'preload'; pre.as = 'script'; pre.href = 'js/lab/lab.bundle.js?v=135';
+      const pre = document.createElement('link'); pre.rel = 'preload'; pre.as = 'script'; pre.href = 'js/lab/lab.bundle.js?v=136';
       document.head.appendChild(pre);
       if (location.protocol !== 'file:') window.QuestFetch = fetch('assets/now/quest3-packed.glb?v=1').catch(() => null);
       // If its script never comes, the page must not stay dark behind it.
@@ -246,8 +246,8 @@
          chapter slate names the company and role; then the camera sets off round
          it, and the car itself shows what each line of the work means: new paint
          runs over it (shaders), it opens into its parts (assets), it stands in the
-         wind (sound), and inside, on its own display, the AI character answers
-         (voice). That is one 3D scene (js/bmw/drive.js) which
+         wind (sound), and at its wheel a dummy head puts on a VR headset and
+         headphones (the test). That is one 3D scene (js/bmw/drive.js) which
          ends in the next chapter. Driven by js/chapters.js (BMW_SCENE). -->
 <section class="chapter-container chapter-container--handoff chapter-container--opening" id="bmw-chapter">
   <!-- Where "the journey" starts for links: the car lit, the hero gone.
@@ -302,7 +302,7 @@
       <p class="slate-index">Chapter 01</p>
       <h2 class="slate-org">BMW</h2>
       <p class="slate-role">VR Developer</p>
-      <p class="slate-lede">I helped build a virtual car you can see, hear and talk to, so engineers can judge its sound in VR.</p>
+      <p class="slate-lede">I helped build a virtual car you can see and hear, so engineers can judge its sound in VR.</p>
     </header>
     <p class="slate-dock" aria-hidden="true"><b>01</b>BMW<span>VR Developer</span></p>
 
@@ -328,10 +328,9 @@
           <span class="moment-live">Wind <b data-live="wind">120</b> km/h</span>
         </li>
         <li class="moment">
-          <span class="moment-kicker">Voice AI</span>
-          <span class="moment-text">I built an AI character you can talk to</span>
-          <span class="moment-note">It answers spoken questions about the car and its sound.</span>
-          <span class="visually-hidden">“What am I hearing?” “The wind, at 120 km/h.” “Who built you?” “Roshan did.”</span>
+          <span class="moment-kicker">The test</span>
+          <span class="moment-text">I tested it on a dummy head</span>
+          <span class="moment-note">Microphones in its ears checked that it sounds the same in VR as in real life.</span>
         </li>
       </ol>
     </div>
@@ -973,7 +972,7 @@
               </li>
               <li class="quick__job">
                 <p class="quick__org">BMW</p>
-                <p class="quick__what"><b>VR Developer</b><span>I helped build a virtual car you can see, hear and talk to, so engineers can judge its sound in VR.</span><em>Custom shaders · Optimized Blender assets · Acoustic validation in VR · Voice-controlled AI character</em></p>
+                <p class="quick__what"><b>VR Developer</b><span>I helped build a virtual car you can see and hear, so engineers can judge its sound in VR.</span><em>Custom shaders · Optimized Blender assets · Acoustic validation in VR · Voice-controlled AI character</em></p>
               </li>
               <li class="quick__job">
                 <p class="quick__org">Bosch</p>
@@ -1013,7 +1012,7 @@
   </section>
 
   <!-- First, so the opening never waits for the rest: deferred scripts run in order. -->
-  <script src="js/scene-idle.js?v=19" defer fetchpriority="high"></script>
+  <script src="js/scene-idle.js?v=20" defer fetchpriority="high"></script>
   <script src="js/opening.js?v=52" defer fetchpriority="high"></script>
   <!-- Local particles initialize independently of the chapter animation library. -->
   <script src="assets/hero-bmw-points.js?v=1" defer></script>
@@ -1032,7 +1031,7 @@
   <script src="js/dial.js?v=16" defer></script>
   <script src="js/stops.js?v=3" defer></script>
   <script src="js/face/boot.js?v=102" defer></script>
-  <script src="js/bmw/boot.js?v=25" defer></script>
+  <script src="js/bmw/boot.js?v=26" defer></script>
   <script src="js/bmw/goggles.js?v=25" defer></script>
   <script src="js/bmw-smoke.js?v=59" defer></script>
   <script src="js/main.js?v=14" defer></script>

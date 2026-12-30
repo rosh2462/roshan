@@ -10,6 +10,7 @@
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   if (!bmw || !bosch || motion.matches || !window.BMWDriveLength) return;
   const carURL = new URL('../../assets/bmw-drive/car.glb?v=6', document.currentScript.src).href;
+  const dummyURL = new URL('../../assets/bmw-drive/dummy.glb?v=1', document.currentScript.src).href;
   const displayURL = new URL('../../assets/bmw-drive/display.webp?v=1', document.currentScript.src).href;
   const clamp = (x) => Math.min(1, Math.max(0, x));
   const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -90,11 +91,10 @@
     if (window.SceneIdle) window.SceneIdle.run(load, 300, 1500); else load();
   }
 
-  let car = null;   // the download, once
-  function loadCar() {
-    return (car ||= fetch(carURL).then((r) => { if (!r.ok) throw new Error(`the car: ${r.status}`); return r.arrayBuffer(); })
-      .catch((error) => { car = null; throw error; }));
-  }
+  const got = {};   // the downloads, once: the car, and the dummy head that sits in it
+  const fetched = (url) => (got[url] ||= fetch(url).then((r) => { if (!r.ok) throw new Error(`${url}: ${r.status}`); return r.arrayBuffer(); })
+    .catch((error) => { got[url] = null; throw error; }));
+  const loadCar = () => Promise.all([fetched(carURL), fetched(dummyURL)]);
   // The picture on the display.
   const picture = async (url) => {
     const img = new Image();
@@ -158,7 +158,6 @@
   function makeWords(holder) {
     dock = bmw.querySelector('.slate-dock').cloneNode(true);
     const moments = bmw.querySelector('.moments').cloneNode(true);
-    moments.querySelectorAll('.visually-hidden').forEach((el) => el.remove());   // (its display shows that)
     for (const el of [dock, ...moments.querySelectorAll('.moment > *')]) el.removeAttribute('style');
     dock.style.opacity = '1';
     holder.append(dock, moments);
@@ -250,7 +249,7 @@
     experience.setActive(state.visible);
   }
 
-  // The car's display and its number plate are written once, in the page's own letters: they come
+  // The car's number plate is written once, in the page's own letters: they come
   // with the car. (A connection that doesn't bring them isn't waited for.)
   const letters = () => {
     const sheet = document.getElementById('portfolioFonts');
@@ -269,8 +268,8 @@
       // Between the steps: a quiet moment while the visitor is far off; once they are near,
       // just the next gap between two frames, so no two steps ever share one.
       const pause = () => idle?.pauseUntil(near, 300, 1000);
-      let bundle, model, shown;
-      try { [bundle, model, shown] = await Promise.all([window.loadScene3D(), loadCar(), loadDisplay(), letters()]); } catch (error) {
+      let bundle, model, dummy, shown;
+      try { [bundle, [model, dummy], shown] = await Promise.all([window.loadScene3D(), loadCar(), loadDisplay(), letters()]); } catch (error) {
         // (a phone going through a tunnel: ask again in a moment)
         if (++misses > 2) throw error;
         setTimeout(() => { loading = false; load(); }, 3000);
@@ -287,7 +286,7 @@
       layer.append(canvas, source, target, words); document.body.append(layer);
       layout(true);
       await pause();
-      experience = bundle.startBMWDrive({ canvas, state, model, display: shown,
+      experience = bundle.startBMWDrive({ canvas, state, model, dummy, display: shown,
         low: matchMedia('(pointer: coarse)').matches || (navigator.deviceMemory || 8) <= 4,
         onFrame: (t) => { paint(t); if (Math.abs(t - state.progress) < .0005 && (t === 0 || t === 1)) sync(); },
         onError: (error) => { if (mine === loads) fallback(error); }, settle: pause });
