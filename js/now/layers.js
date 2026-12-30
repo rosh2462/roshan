@@ -107,7 +107,7 @@ uniform int uK; uniform vec3 uEye; uniform float uLit; uniform sampler2D tChip;
 varying vec3 vL, vP;
 void main() {
   float is = own(uK, vL.xy); if (is <= 0.0) discard;
-  vec2 q = vL.xy, g = q / TILE + 0.5, gx = dFdx(g), gy = dFdy(g); float fine = max(length(gx), length(gy)), in_ = inside(q);
+  vec2 q = vL.xy, g = q / TILE + 0.5, gx = dFdx(g) * 1.2, gy = dFdy(g) * 1.2; float fine = max(length(gx), length(gy)), in_ = inside(q);
   vec3 eye = uEye - vL; float far = length(eye); vec3 v = eye / far;
   // it is never quite flat: slow waves, a few to the disc
   float f = float(uK); vec2 wave = 0.006 * vec2(sin(q.y * 61.0 + f * 2.1 + 2.0 * sin(q.x * 33.0 + f)), sin(q.x * 53.0 - f * 1.7 + 2.0 * sin(q.y * 41.0 + f * 3.0)));
@@ -146,7 +146,7 @@ void main() {
   float hair = fwidth(in_), edge = smoothstep(0.0006 + hair * 2.0, 0.0004 + hair * 0.6, in_);
   if (edge > 0.0) {
     vec3 o = normalize(n * 0.6 + vec3(q / length(q), 0.0)); vec3 ec = (mirrored(vP, uTurn * reflect(-v, o), vec2(0.30)) + 0.05) * mix(vec3(0.8), tint, 0.5);
-    c = mix(c, min(ec, vec3(1.2)), edge); a = mix(a, 0.95, edge);
+    c = mix(c, min(ec, vec3(0.75)), edge); a = mix(a, 0.95, edge);
   }
   gl_FragColor = vec4(c * uLit * is, a * is);
 }`;
