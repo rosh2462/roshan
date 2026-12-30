@@ -182,6 +182,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     [5.98, [M.x, M.y + 0.122, M.z + 0.02], -0.44, 0.32, [0.186, 0.226], 0.16, 1, 0, { at: [M.x, M.y + 0.120, M.z + 0.02], az: -0.42, el: 0.29, fit: [0.143, 0.140], put: 0.86 }],
     [6.20, [M.x, M.y + 0.078, M.z + 0.02], -0.42, 0.34, null, 0, 0, 0, { put: 0.42 }],
   ];
+  if (!xr) KEYS[5][8].put = 0.9;   // (without the headset the wafer stands under the chapter's name, which reaches further down)
   let VW = 1, VH = 1, halfV = 0.3, halfH = 0.4, fov = 34, path = null, putX = 0, putY = 0;
   function layCamera() {
     const narrow = VW / VH < 1;
