@@ -547,5 +547,5 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   fit(); ro.observe(stage);
   live = true; drawn = -1;
   render(); mark('ready');
-  return { wake, fit, render, renderer, view, scene, camera, stats: () => ({ frameMs: gov.m, dpr: baseDpr, level: Z.level, samples: lv().samples, gpu: gpuName(), programs: renderer.info.programs.length }) };
+  return { rest, wake, fit, render, renderer, view, scene, camera, stats: () => ({ frameMs: gov.m, dpr: baseDpr, level: Z.level, samples: lv().samples, gpu: gpuName(), programs: renderer.info.programs.length }) };
 }
