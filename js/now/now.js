@@ -101,7 +101,8 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   const wry = through([1.80, 2.32, 2.62, 2.86, 3.32, 3.80, 4.08, 4.50, END], [0, 0.50, 0.60, 0.50, 0.50, 0.42, 0.66, 0, 0]);
   const wrz = through([1.80, 2.32, 2.62, 2.86, 3.32, 3.80, 4.08, 4.40], [0, 0.10, 0.12, -Math.PI / 2 - HIT, -Math.PI / 2 - HIT, 0.62, 0.66, 0.92]);
   // the stage's own place while it prints: chip after chip, a row to the right and the next one back
-  const count = (c) => Math.max(0, (c - WORK[0] - 0.02) / STEP);
+  // (and in the last picture it stands, in the middle of printing one)
+  const count = (c) => Math.min(15.3, Math.max(0, (c - WORK[0] - 0.02) / STEP));
   const chipX = (n) => { const i = n % ROW, j = Math.floor(n / ROW); return ((j % 2 ? ROW - 1 - i : i) - 3) * TILE; };
   const chipY = (n) => (Math.floor(n / ROW) - 1) * TILE;
   let stageX = 0, stageZ = 0, lit = 0, chip = -1;
@@ -275,7 +276,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     const lamp = placeLamp(c);
     if (xr) {
       xr.group.visible = inside && on > 0;
-      if (inside) xr.update(ramp(p, 0.94, 1.22), 1 - ramp(p, DIVE[0] + 0.08, DIVE[1] - 0.10), ramp(c, 0.18, 0.48), lamp);
+      if (inside) xr.update(ramp(p, 0.94, 1.22), 1 - ramp(p, DIVE[0] + 0.02, DIVE[0] + 0.17), ramp(c, 0.18, 0.48), lamp);
     }
     wafer.group.visible = on > 0 && (!inside || !xr);
     wafer.U.uLit.value = wake;

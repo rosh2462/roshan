@@ -41,7 +41,7 @@ export const STUDIO = /* glsl */ `
 uniform vec3 lC[3], lU[3], lV[3], lE[3], bA[3], bB[3], bR;
 uniform float uRoom;
 // how much of a light of half-width 1 is seen by a look that is w wide, x from its middle
-float across(float x, float w) { float k = 1.25 / w; return 0.5 * (tanh((1.0 - x) * k) + tanh((1.0 + x) * k)); }
+float across(float x, float w) { vec2 q = clamp(vec2(1.0 - x, 1.0 + x) * 0.72 / w, -1.0, 1.0); q *= 1.5 - 0.5 * q * q; return 0.5 * (q.x + q.y); }
 // what is mirrored of one light, from p along r, on a surface this rough
 vec3 lamp(int i, vec3 p, vec3 r, vec2 rough) {
   vec3 n = cross(lU[i], lV[i]); float d = dot(r, n);
@@ -58,12 +58,16 @@ vec3 lamp(int i, vec3 p, vec3 r, vec2 rough) {
 vec3 room(vec3 r) { return vec3(0.0100, 0.0104, 0.0112) * uRoom * (0.35 + 1.5 * smoothstep(-0.3, 1.0, r.y)); }
 vec3 mirrored(vec3 p, vec3 r, vec2 rough) { return lamp(0, p, r, rough) + lamp(1, p, r, rough) + lamp(2, p, r, rough) + room(r); }
 // what falls on a matt surface from one light (the exact share of its view the light's four corners enclose)
-float side_(vec3 a, vec3 b, vec3 n) { float c = clamp(dot(a, b), -0.9999, 0.9999); return dot(n, cross(a, b)) * acos(c) * inversesqrt(1.0 - c * c); }
+// (one side of it: the angle over its sine, by a fit; Heitz and Hill's)
+float side_(vec3 a, vec3 b, vec3 n) {
+  float x = dot(a, b), y = abs(x), v = (0.8543985 + (0.4965155 + 0.0145206 * y) * y) / (3.4175940 + (4.1616724 + y) * y);
+  return dot(n, cross(a, b)) * (x > 0.0 ? v : 0.5 * inversesqrt(max(1.0 - x * x, 1e-7)) - v);
+}
 float falls(int i, vec3 p, vec3 n) {
   if (dot(lE[i], vec3(1.0)) < 1e-4) return 0.0;
   vec3 c = lC[i] - p; if (dot(c, cross(lU[i], lV[i])) > 0.0) return 0.0;
   vec3 a = normalize(c - lU[i] - lV[i]), b = normalize(c + lU[i] - lV[i]), d = normalize(c + lU[i] + lV[i]), e = normalize(c - lU[i] + lV[i]);
-  return max(0.0, side_(b, a, n) + side_(d, b, n) + side_(e, d, n) + side_(a, e, n)) * 0.159155;
+  return max(0.0, side_(b, a, n) + side_(d, b, n) + side_(e, d, n) + side_(a, e, n));
 }
 // how much of a look from o along d (which opens by k) one of the machine's bars covers; and how far away
 float bar(vec3 o, vec3 d, int i, float r, float k, out float t) {

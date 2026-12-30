@@ -131,7 +131,7 @@ void main() {
   if (kind == 0) {
     // lacquer over copper; where the lacquer is left out, gold
     vec3 t = texture2D(tBoard, vec2(vL.x / ${(2 * A).toFixed(4)} + 0.5, vL.y / ${(2 * B).toFixed(4)} + 0.5)).rgb; float bare = smoothstep(0.55, 0.85, t.r) * up;
-    c = matt * mix(vec3(0.026, 0.030, 0.033) * (0.3 + 1.6 * t.g), vec3(0.44, 0.25, 0.090), smoothstep(0.1, 0.4, t.r) * 0.62) + mirrored(vP, r, vec2(0.10)) * F * 1.1;
+    c = matt * mix(vec3(0.026, 0.030, 0.033) * (0.3 + 1.6 * t.g), vec3(0.44, 0.25, 0.090), smoothstep(0.1, 0.4, t.r) * 0.62) + mirrored(vP, r, vec2(0.10)) * F * 0.7;
     c = mix(c, mirrored(vP, r, vec2(0.20)) * vec3(1.0, 0.70, 0.34) * 0.75 + matt * vec3(0.34, 0.20, 0.07), bare);
   } else if (kind == 1) c = matt * vec3(0.022, 0.0225, 0.024) + mirrored(vP, r, vec2(0.34)) * (F * 0.7 + 0.012);
   else if (kind == 2) c = mirrored(vP, r, vec2(0.24)) * vec3(0.52, 0.52, 0.51) + matt * vec3(0.16, 0.16, 0.158);
@@ -198,7 +198,7 @@ export async function buildXray({ quest, renderer, pause, coarse, studio, wafer 
   group.add(shell);
 
   /* ---------------- the headset as it was first seen: solid, in its studio light ----------------
-   * Its own materials, lit as the site's opening lit it, and by the lamp. The line of light takes it away. */
+   * Its own materials, lit lit by the studio's soft boxes, and by the lamp. The line of light takes it away. */
   await pause(true);
   const envTex = await bakeEnvironment(renderer, new RoomEnvironment(), 0.04);
   await pause();
@@ -238,16 +238,11 @@ export async function buildXray({ quest, renderer, pause, coarse, studio, wafer 
     mat.customProgramCacheKey = () => 'now-headset';
   }
   group.add(q3);
-  // the opening's lights, where they stood for its first shot (the headset turned 0.42 to its left)
-  const rot = (v) => v.applyAxisAngle(V(0, 1, 0), -0.42), lights = new THREE.Group(), dim = [];
+  // (a little light from everywhere; the rest is the studio's)
+  const lights = new THREE.Group(), dim = [];
   group.add(lights);
-  const add = (l, power) => { dim.push([l, power]); lights.add(l); if (l.target) lights.add(l.target); };
-  const key = new THREE.SpotLight(0xfff1e2, 1, 4, 0.55, 1, 1.4);
-  key.position.copy(rot(V(Math.sin(-0.62) * 0.85, 0.55, Math.cos(-0.62) * 0.85))); key.target.position.set(0, -0.02, 0); add(key, 1.15);
-  for (const [c, at, k] of [[0xffffff, V(0.05, 0.62, 0.42), 0.09], [0xdbe6ff, V(-0.55, 0.25, -0.45), 0.26], [0xdbe6ff, V(0.55, 0.25, -0.45), 0.26]]) {
-    const l = new THREE.DirectionalLight(c, k); l.position.copy(rot(at)); l.target.position.set(0, 0.02, 0); add(l, k);
-  }
-  add(new THREE.HemisphereLight(0xdfe6f0, 0x16140f, 1), 0.04);
+  const add = (l, power) => { dim.push([l, power]); lights.add(l); };
+  add(new THREE.HemisphereLight(0xe9edf2, 0x1a1813, 1), 0.035);
 
   /* the lenses, from the face side: plain dark glass (they are first seen in the next chapter) */
   await pause(true);
@@ -275,13 +270,13 @@ export async function buildXray({ quest, renderer, pause, coarse, studio, wafer 
   await pause();
 
   /* how far the line has come across it (0..1), how much of the clear shell is there, and how
-     strong the opening's lights and the lamp are on it */
+     strong the studio's lights and the lamp are on it */
   const from = -size.x * 0.62, to = size.x * 0.62;
   function update(scan, clear, studioLight, lamp) {
     U.uScan.value = scan <= 0 ? -1 : from + (to - from) * scan; U.uClear.value = clear; U.uLamp.value = lamp; U.uBoxes.value = studioLight;
     q3.visible = lenses.visible = scan < 1;
     shell.visible = scan > 0 && clear > 0.002; inside.visible = die.visible = scan > 0;
-    for (const [l, k] of dim) l.intensity = k * studioLight * 0.22;
+    for (const [l, k] of dim) l.intensity = k * studioLight;
     for (const m of seen) m.envMapIntensity = 0.12 * studioLight;
   }
   function showAll() { q3.visible = lenses.visible = shell.visible = inside.visible = die.visible = true; }
