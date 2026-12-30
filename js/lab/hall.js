@@ -353,16 +353,20 @@ const SHARD = {
       vec3 view = normalize(vP - uEye), n = normalize(vN);
       float grain = texture2D(uNoise, vP.xy * 21.0 + vP.z * 5.0).a;
       vec3 c;
+      float cloud = texture2D(uNoise, vP.xy * 1.9 + 0.2).r;
       if (vFace > 0.5) {
-        // milky glass, lit from inside: fullest in its middle, a thin bright line only where the edge catches
-        float rim = min(vEdge.x, min(vEdge.y, vEdge.z)), body = smoothstep(0.0, 0.022, rim);
-        float cloud = texture2D(uNoise, vP.xy * 1.9 + 0.2).r;
-        c = mix(vec3(0.86, 0.075, 0.42), vec3(1.0, 0.36, 0.78), body * (0.45 + 0.8 * cloud)) * (0.74 + 0.46 * grain);
-        c += vec3(1.0, 0.62, 0.9) * 0.34 * (1.0 - smoothstep(0.0002, 0.0016, rim)) * (0.35 + 0.65 * cloud);
+        // milky glass, lit from inside: almost white in its middle, pink where it gets thin
+        float rim = min(vEdge.x, min(vEdge.y, vEdge.z)), body = smoothstep(0.0, 0.026, rim);
+        c = mix(vec3(0.95, 0.09, 0.42), vec3(1.0, 0.62, 0.86), body * (0.55 + 0.7 * cloud)) * (0.86 + 0.28 * grain);
+        c += vec3(1.0, 0.72, 0.9) * 0.5 * (1.0 - smoothstep(0.0003, 0.0018, rim)) * (0.35 + 0.65 * cloud);
       } else {
+        // clear at its sides: the light runs out in it, and polished as they are they mirror the room
         float deep = clamp((${(RING.z + 0.05).toFixed(2)} - vP.z) / 0.14, 0.0, 1.0);
-        float edge = pow(1.0 - abs(dot(n, view)), 4.0);
-        c = mix(vec3(0.80, 0.030, 0.20), vec3(0.085, 0.0, 0.012), pow(deep, 0.6)) * (0.70 + 0.5 * grain) + vec3(0.9, 0.16, 0.42) * edge * 0.30 * (1.0 - deep);
+        vec3 r = reflect(view, n), q = vP + r * ((${RING.back.toFixed(2)} - vP.z) / min(r.z, -0.1));
+        float edge = 0.10 + 0.90 * pow(1.0 - abs(dot(n, view)), 5.0);
+        c = mix(vec3(0.085, 0.0, 0.012), vec3(1.0, 0.10, 0.36), exp(-deep * 3.4)) * (0.55 + 0.9 * texture2D(uNoise, vec2(dot(vP.xy, vec2(-n.y, n.x)) * 2.6, vP.z * 0.7)).r);
+        c += (texture2D(uRoom, roomUv(q.xy), 2.5).rgb * 0.8 + vec3(0.20, 0.07, 0.13) * smoothstep(0.34, 0.12, length(q.xy))) * edge;
+        c += vec3(1.0, 0.62, 0.85) * 0.75 * exp(-deep * 30.0);
       }
       gl_FragColor = vec4(c, 0.0);
       ${OUT}
