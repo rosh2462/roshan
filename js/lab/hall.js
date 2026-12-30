@@ -687,9 +687,9 @@ export function createHall({ renderer, glass, coarse = false, pictures, games = 
     // to us (on a phone under the line of words that stands below the games)
     const right = cards[2].x + cards[2].w, foot = cards[2].y + cards[2].h - H / 2, r = 0.036;
     const beside = W - right > 90;
-    const z = place.rest - place.eye * f / (foot + (place.one ? 74 + 2 * r / u : beside ? (H / 2 - foot) * 0.18 : 30 + 2 * r / u));
-    // (across: from the middle of what is seen then)
-    const px = place.one ? cards[2].w * 0.27 : right - W / 2 + (beside ? Math.min((W - right) * 0.46, cards[2].w * 0.34) : -cards[2].w * 0.18);
+    const z = place.rest - place.eye * f / (foot + (place.one ? 74 + 2 * r / u : beside ? (H / 2 - foot) * 0.18 : (H < 600 ? 8 : 30) + 2 * r / u));
+    // (across: from the middle of what is seen then; on a phone on its side, clear of the dial in the corner)
+    const px = place.one ? cards[2].w * 0.27 : right - W / 2 + (beside ? Math.min((W - right) * (H < 600 ? 0.32 : 0.46), cards[2].w * 0.34) : -cards[2].w * 0.18);
     ball.position.set((place.one ? place.x[2] : 0) + px * u * (place.rest - z) / place.rest, r, z); ball.scale.setScalar(r);
     uniforms.uBall.value.set(...ball.position, r);
     uniforms.uView.value.set(W, H);

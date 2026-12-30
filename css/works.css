@@ -93,7 +93,7 @@ html.is-player-open body { overflow: hidden; }
 .has-story .story--works .slate-role { margin-top: 10px; color: var(--text); }
 .has-story .story--works :is(.slate, .slate-dock, .shelf-cards, .shelf-hint) { visibility: hidden; will-change: opacity, transform; }
 .has-story .shelf { position: absolute; inset: 0; display: block; padding: 0; }
-.has-story .shelf-cards { position: absolute; left: 0; right: 0; top: var(--row-top); }
+.has-story .shelf-cards { position: absolute; left: 0; right: 0; top: var(--row-top); flex-direction: row; }
 .has-story .shelf-hint {
   position: absolute;
   left: 0;
@@ -139,7 +139,7 @@ html.is-player-open body { overflow: hidden; }
   .has-story .shelf-hint { top: calc(var(--row-top) + var(--card-w) * 1.25 + 16px); font-size: 0.58rem; }
   .has-story .game-card__meta { left: 14px; right: 14px; bottom: 19px; }
   .has-story :is(.game-card__index, .game-card__genre) { display: none; }
-  .has-story .game-card__title { margin: 0; font-size: 1.05rem; white-space: nowrap; }
+  .has-story .game-card__title { margin: 0; font-size: min(1.05rem, 2.2vw); white-space: nowrap; }
   .has-story .game-card__play { width: 34px; height: 34px; right: 12px; bottom: 12px; }
 }
 /* (where the 3D can't run, there is no flight) */
@@ -189,6 +189,7 @@ html.is-player-open body { overflow: hidden; }
   background: #050507;
 }
 @media (min-resolution: 1.5dppx) { .has-story .light-line { --soft: 0.25px; } }
+@media (min-resolution: 2.5dppx) { .has-story .light-line { --soft: 0.5px; } }   /* (the scenes draw two pixels to a unit, not three) */
 .light-line::before {
   --h: calc(var(--stage-h) / 100);
   content: '';
