@@ -96,7 +96,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   const first = new THREE.Group(); first.renderOrder = -10; first.add(wall); wall.frustumCulled = false; scene.add(first);
   mark('machine'); await pause();
   // what comes after this chapter's last picture: out of the headset's lens, and it is put down (chapter 07)
-  const rest = xr ? await buildRest({ xr, renderer, pause, coarse, studio, through }) : null;
+  const rest = xr ? await buildRest({ xr, renderer, pause, tick, coarse, studio, through }) : null;
   mark('rest'); await pause();
 
   // S: the chip in the headset, which is where the wafer hangs. M: where the machine's light meets the
