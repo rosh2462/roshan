@@ -233,7 +233,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   const WORKING = [[from(M, 0.1, 1.3, -0.9), m, 1.7, 0.7, 3.3], [from(M, -1.1, 0.2, 0.75), m, 0.4, 2.4, 3.0], [from(M, 1.1, 0.2, -0.35), m, 0.3, 2.4, 4.0]];
   const LIGHTS = [
     [0.90, SLATE], [1.20, SLATE], [1.42, [HERO[0], [from(S, 0.55, 0.35, 1.1), s, 0.5, 1.4, 2.2], HERO[2]]], [1.74, CHIP], [1.86, CHIP], [2.26, HERO], [2.62, HERO],
-    [2.90, BROKEN], [3.36, BROKEN], [3.80, AGAIN], [4.20, AGAIN], [4.46, SWING], [4.62, PLATE], [4.98, PLATE], [5.36, WORKING], [END, WORKING],
+    [2.90, BROKEN], [3.36, BROKEN], [3.80, AGAIN], [4.20, AGAIN], [4.42, SWING], [4.54, PLATE], [4.98, PLATE], [5.36, WORKING], [END, WORKING],
   ];
   const TINTS = [[1, 0.95, 0.88], [1, 0.97, 0.93], [0.92, 0.96, 1]], la = V(0, 0, 0), lt = V(0, 0, 0);
   function placeLights(c, T, dt) {
