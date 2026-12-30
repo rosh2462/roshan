@@ -43,7 +43,7 @@ uniform vec4 uPane;       // its upper and lower edge (at x = 0), how they slope
 uniform vec3 uBar;        // the window's upright bar: where, half its width, how soft
 uniform vec3 uLight;      // the exposure; the light in the room; how much is still only the line
 uniform vec2 uFocus;      // how far away it is sharp, and how soft it gets elsewhere
-uniform float uAir;       // how much the dust in the air takes from the sun
+uniform vec2 uAir;        // how much the dust in the air takes from the sun; how far the sun has moved
 uniform vec2 uGlow;       // what spreads from the light: close to it, and wide
 
 const vec3 SUNLIGHT = vec3(1.42, 1.07, 0.69), NIGHT = vec3(5.0, 5.0, 7.0) / 255.0;
@@ -151,13 +151,16 @@ void main() {
       if (base < front * 1.8) thrown = max(0.0, dot(outward(p, 1.5), uSun.xy) / length(uSun.xy)) * exp(-pow(max(base, 0.0) / (front * 0.7), 2.0)) * smoothstep(-1.0, 2.0, base) * shade;
     }
     float beam = window(p);
-    vec2 pane = vec2(p.x + 0.45 * p.y, p.y - 0.2 * p.x) / uStage.y;
-    beam *= 0.84 + 0.32 * (0.6 * noise(pane * vec2(2.1, 5.0) + 3.0) + 0.4 * noise(pane * vec2(5.0, 13.0)));   // (old glass is not even)
-    vec3 stone = vec3(0.150, 0.152, 0.156) * (1.0 + clamp(tone, -0.8, 0.9) * vec3(0.62, 0.64, 0.66));
+    // (old glass is not even: it gathers the light in soft veins, which wander as the sun does)
+    vec2 pane = vec2(p.x + 0.55 * p.y, p.y - 0.25 * p.x) / uStage.y * 1.15 + vec2(uAir.y, 0.0);
+    vec2 bent = pane + 0.22 * vec2(noise(pane * 2.3 + 5.0), noise(pane * 2.3 + 17.0));
+    float vein = 1.0 - abs(noise(bent * vec2(3.4, 6.2)) * 2.0 - 1.0), thread = 1.0 - abs(noise(bent * vec2(7.5, 13.0) + 31.0) * 2.0 - 1.0);
+    beam *= 0.80 + 0.30 * vein * vein * vein + 0.20 * thread * thread * thread * vein + 0.16 * noise(pane * vec2(1.4, 2.6) + 3.0);
+    vec3 stone = vec3(0.158, 0.158, 0.160) * (1.0 + clamp(tone, -0.8, 0.9) * vec3(0.62, 0.64, 0.66));
     float falls = max(0.0, dot(n, uSun.xyz)) / uSun.z;
     c = stone * SUNLIGHT * 1.02 * beam * ground * (falls * shade + 0.55 * thrown);
     c += stone * SUNLIGHT * 0.075 * beam * (1.0 - 0.55 * shade) * close * open;   // (the bright wall lights its own shadows)
-    c += stone * around * 2.6 * (0.72 + 0.28 * n.z + 0.55 * dot(n.xy, vec2(-0.4, 0.5))) * close * open;
+    c += stone * around * 2.25 * (0.72 + 0.28 * n.z + 0.55 * dot(n.xy, vec2(-0.4, 0.5))) * close * open;
 
     /* ---- the letters' sides: bare metal, turned to the sun or away from it; near the wall they mirror it ---- */
     if (near && base < front * length(lean) + aa + 1.0) {
@@ -195,7 +198,7 @@ void main() {
     float b = window(f - along * front), glad = max(0.0, dot(m, uSun.xyz));
     vec3 off_ = vec3(h.xy / h.z - m.xy / m.z, 1.0) / vec3(0.62, 0.115, 1.0); float drawn = 1.0 / (dot(off_, off_) * dot(off_, off_));
     vec3 e = BRASS * room(r, uLight.y) * (1.0 + 0.14 * grain) * (1.0 - 0.45 * cut) + BRASS * around * 0.35 * (1.0 - 0.6 * cut);
-    e += BRASS * SUNLIGHT * b * glad * mix(0.36 + 2.3 * drawn * (1.0 + 0.2 * grain), 0.06 + 1.3 * sheen(m, h, 0.34), cut);
+    e += BRASS * SUNLIGHT * b * glad * mix(0.42 + 2.2 * drawn * (1.0 + 0.2 * grain), 0.06 + 1.3 * sheen(m, h, 0.34), cut);
     c = mix(c, e, faced);
   }
 
@@ -203,12 +206,13 @@ void main() {
   // (a little dust in the air shows the sun's way through the room: how much of the look goes through it)
   vec2 goes = lean - along; float slope = goes.y - uPane.z * goes.x, level = p.y - uPane.z * p.x;
   goes.x = abs(goes.x) < 1e-3 ? 1e-3 : goes.x; slope = abs(slope) < 1e-3 ? 1e-3 : slope;
-  vec2 zx = (uGap.xy - p.x) / goes.x; float through = 0.0, step_ = (uPane.x - uPane.y) * 0.05;
-  for (int k = -2; k < 3; k++) {   // (its edges are soft)
-    vec2 zy = (uPane.yx + vec2(step_, -step_) * float(k) - level) / slope;
-    through += max(0.0, min(min(max(zx.x, zx.y), max(zy.x, zy.y)), uEye.z * 0.85) - max(max(min(zx.x, zx.y), min(zy.x, zy.y)), 0.0));
+  vec2 zx = (uGap.xy - p.x) / goes.x, thin = vec2(uPane.x - uPane.y) * vec2(0.05, -0.05); float through = 0.0;
+  for (int k = -2; k < 3; k++) {   // (its edges are soft, and it is thinner towards the camera)
+    vec2 zy = (uPane.yx + thin * float(k) - level) / slope;
+    vec2 part = clamp(vec2(max(min(zx.x, zx.y), min(zy.x, zy.y)), min(max(zx.x, zx.y), max(zy.x, zy.y))) / uEye.z, 0.0, 1.0);
+    part = (1.0 - part) * (1.0 - part) * (1.0 - part); through += max(0.0, part.x - part.y);
   }
-  c += SUNLIGHT * uAir * through / (5.0 * uEye.z);
+  c += SUNLIGHT * uAir.x * through / 5.0;
   // (so much light spreads a little in the lens, over what lies in the dark beside it)
   float beside = max(max(uGap.x - p.x, p.x - uGap.y), 0.0), over = max(max(uPane.y - level, level - uPane.x), 0.0);
   float off = length(vec2(beside, over)) / t;
@@ -341,7 +345,7 @@ export function startDegree({ canvas, state, pause = () => Promise.resolve(), on
     const e = SUN.height; gl.uniform4f(u.at('uSun'), toSun[0] * Math.cos(e), toSun[1] * Math.cos(e), Math.sin(e), Math.tan(e));
     gl.uniform4fv(u.at('uGap'), view.gap); gl.uniform4fv(u.at('uPane'), view.pane); gl.uniform3fv(u.at('uBar'), view.bar);
     gl.uniform3f(u.at('uLight'), view.exposure, view.room, view.line);
-    gl.uniform1f(u.at('uAir'), 0.055); gl.uniform2fv(u.at('uGlow'), view.glow); gl.uniform2fv(u.at('uFocus'), view.focus);
+    gl.uniform2f(u.at('uAir'), 0.046, p.open * 0.05 + p.rest * 0.10 + p.close * 0.05); gl.uniform2fv(u.at('uGlow'), view.glow); gl.uniform2fv(u.at('uFocus'), view.focus);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     return true;
   }

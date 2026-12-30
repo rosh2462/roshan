@@ -2293,7 +2293,7 @@ a:focus-visible, button:focus-visible {
 /* ================= 05 · Education =================
    Letters on a wall in the sun (js/degree/, the chapter's clock is setupWall in js/story.js), and
    under them, in the shade, a few words. Where these stand comes from the wall (--left, --top).
-   Without the wall (.is-plain, or no .has-story) the same words stand in a patch of the same light. */
+   Without the wall (.is-plain, or no .has-story) the same words stand on a plain page like it. */
 .story--education { --accent: #e8b566; --accent-rgb: 232, 181, 102; --left: clamp(24px, 7.5vw, 160px); --sun: #ecdcb8; }
 .has-story #education { top: calc(0.98 * var(--stage-h)); }   /* (everything can be read) */
 .degree-wall { display: none; }
@@ -2308,14 +2308,16 @@ a:focus-visible, button:focus-visible {
 }
 .has-story .story--education .story-stage { background: #050507; opacity: 0; pointer-events: none; }
 .story--education .slate-org { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.degree-words { position: relative; color: #2b211a; }
+.degree-words { position: relative; color: #ecd6a4; }
+/* brushed brass */
+.degree-words > * { background: linear-gradient(96deg, #f4e8c4, #d3ae6a 38%, #f1e2b6 62%, #c79e5c); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
 .degree-title { margin: 0; font-size: clamp(2.3rem, 7.4vw, 7rem); font-weight: 600; line-height: 1.06; letter-spacing: -0.01em; }
 .degree-school { margin: 0.75em 0 0; font-size: clamp(1rem, 3.1vw, 2.7rem); font-weight: 500; }
 .degree-notes { position: relative; }
 .degree-notes p { margin: 0; }
 .degree-mark { display: flex; gap: 12px; font-size: 0.74rem; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; color: #cbb999; }
 .degree-mark b { color: var(--accent); }
-.degree-notes .degree-when { margin-top: 14px; font-size: 1rem; color: #d3c8b8; }
+.degree-notes .degree-when { margin-top: 14px; font-size: 1.05rem; color: #d8d0c4; }
 .degree-notes .degree-line { margin-top: 4px; font-family: 'Space Grotesk', 'Inter', sans-serif; font-size: clamp(1rem, max(2vw, min(4.6vw, 1.3rem)), 1.9rem); font-weight: 500; line-height: 1.25; color: #f7efdf; }
 .degree-notes .degree-more { margin-top: 20px; }
 .degree-link {
@@ -2336,7 +2338,7 @@ a:focus-visible, button:focus-visible {
 .degree-link i { font-style: normal; transition: transform 0.25s ease; }
 .degree-link:hover i { transform: translateX(3px); }
 
-.has-story .degree-words { position: absolute; z-index: 0; left: var(--left); top: 17%; opacity: 0; }
+.has-story .degree-words { position: absolute; left: var(--left); top: 17%; opacity: 0; }
 .has-story .degree-notes { position: absolute; left: var(--left); bottom: calc(9% + var(--lip)); width: max-content; max-width: calc(100% - var(--left) - 12px); }
 .has-story .degree-notes.is-placed { top: var(--top); bottom: auto; }
 .has-story .degree-notes > * { opacity: 0; }
@@ -2354,17 +2356,9 @@ a:focus-visible, button:focus-visible {
 }
 .story--education.is-here .degree-notes { pointer-events: auto; }
 
-/* the plain page of it, and the scene without its wall: a patch of sun on the shaded wall */
-.has-story .story--education.is-plain .story-stage { background: radial-gradient(ellipse 90% 80% at 50% 45%, #54493f, #2c241f 100%) #2c241f; }
+/* the plain page of it, and the scene without its wall: the same brass on the same wall, in the shade */
+.has-story .story--education.is-plain .story-stage { background: radial-gradient(ellipse 100% 90% at 45% 35%, #4b4742, #2b2a2c 70%, #232226 100%) #2b2a2c; }
 .is-plain .degree-wall { visibility: hidden; }
-.degree-words::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: -1.6rem -100vw -2.4rem -1.8rem;
-  background: linear-gradient(100deg, #eadab5, #e6d3aa);
-  clip-path: polygon(0 0, 100% 3.6rem, 100% 100%, 0 calc(100% - 1.4rem));
-}
 /* held upright: a word or two to a line, as on the wall */
 @media (max-aspect-ratio: 9/10) {
   .degree-words { max-width: 84vw; }
@@ -2373,11 +2367,9 @@ a:focus-visible, button:focus-visible {
   .story--education .degree-school { font-size: min(5.9vw, 3.4rem); }
   .has-story .degree-words { top: 11%; }
 }
-.has-story .story--education:not(.is-plain) .degree-words::before { display: none; }
-html:not(.has-story) .story--education { min-height: 0; background: linear-gradient(var(--bg), #2c241f 16%, #3d342d 55%, #2c241f 88%, var(--bg)); }
+html:not(.has-story) .story--education { min-height: 0; background: linear-gradient(var(--bg), #2b2a2c 16%, #474340 55%, #2b2a2c 88%, var(--bg)); }
 html:not(.has-story) .story--education .story-stage { background: none; padding: 150px var(--left) 130px; }
-html:not(.has-story) .story--education .degree-words { z-index: 0; }
-html:not(.has-story) .story--education .degree-notes { margin-top: 84px; }
+html:not(.has-story) .story--education .degree-notes { margin-top: 56px; }
 
 /* ================= 07 · Contact =================
    The closing line is written in gold light (js/contact-light.js), as the name is at the
