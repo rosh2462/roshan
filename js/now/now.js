@@ -232,7 +232,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   const BROKEN = [[from(LAND, -1.0, 0.9, 0.2), l, 0.4, 1.8, 2.2], [from(LAND, 0.9, 0.9, 0.9), l, 1.6, 0.12, 2.0], [from(LAND, 1.3, 0.2, -0.3), l, 0.2, 1.4, 2.0]];
   const AGAIN = [[from(HANG, -1.0, 0.8, 0.35), h, 0.4, 1.8, 2.2], [from(HANG, 0.9, 0.9, 0.9), h, 1.6, 0.12, 2.0], [from(HANG, 1.3, 0.2, -0.3), h, 0.2, 1.4, 2.0]];
   const PLATE = [[from(M, 0.0, 1.3, LOAD - 0.9), q, 2.2, 0.6, 2.7], [from(M, -1.2, 0.55, LOAD - 0.05), q, 0.5, 2.0, 4.6], [from(M, 1.1, 0.3, LOAD - 0.35), q, 0.3, 2.2, 3.0]];
-  const SWING = PLATE.map(([at_, to, w, h, e], i) => [at_, to, w, h, e * (i ? 0.55 : 0.15)]);   // (less, while the wafer turns by: it would mirror them all at once, the one overhead over its whole face)
+  const SWING = [[...PLATE[0].slice(0, 4), 0.8], PLATE[1], PLATE[2]];   // (less from overhead while the wafer turns by: it would mirror that one over its whole face)
   const WORKING = [[from(M, 0.1, 1.3, -0.9), m, 1.7, 0.7, 3.3], [from(M, -1.1, 0.2, 0.75), m, 0.4, 2.4, 3.0], [from(M, 1.1, 0.2, -0.35), m, 0.3, 2.4, 4.0]];
   const LIGHTS = [
     [0.90, SLATE], [1.20, SLATE], [1.42, [HERO[0], [from(S, 0.55, 0.35, 1.1), s, 0.5, 1.4, 2.2], HERO[2]]], [1.74, CHIP], [1.86, CHIP], [2.26, HERO], [2.62, HERO],
