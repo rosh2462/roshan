@@ -84,7 +84,7 @@ html.is-player-open body { overflow: hidden; }
 .has-story .story--works {
   height: calc((1 + var(--walk)) * var(--stage-h));
   margin-top: calc(-1 * (1 + var(--walk)) * var(--stage-h));
-  --card-w: min(25.5vw, 480px, calc((var(--stage-h) - 340px) * 0.8));
+  --card-w: min(25.5vw, 480px, calc((var(--stage-h) - 375px) * 0.8));
   --row-top: calc(50% - var(--card-w) * 0.625 + 5.5 * var(--stage-h) / 100);
 }
 .has-story .story--works .story-stage { pointer-events: none; overflow: clip; background: none; }

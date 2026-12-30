@@ -330,7 +330,7 @@
     tall: { fly: 2.2, rest: [2.24, 2.5], fold: 0.7, line: 0.12 },
     // without the 3D there is nothing to fly through: the cards come up at once
     flat: { fly: 0.8, rest: [0.82, 1.3], fold: 0.35, line: 0.12 },
-    TIME: 2.05,                            // the whole flight takes this many seconds at least (and a moment to slow down)
+    TIME: 2.15,                            // the whole flight takes this many seconds at least (and a moment to slow down)
     BRAKE: 1.6, SPRING: 15,                // screens a second squared; as the car's camera (js/bmw/drive.js)
     AHEAD: 2.4,                            // the page this far ahead: the camera hurries after it
   };
@@ -342,7 +342,7 @@
     if (!stage || !beyond) return null;
     const $ = (sel) => section.querySelector(sel);
     const cards = [...section.querySelectorAll('.game-card')];
-    const row = $('.shelf-cards'), title = $('.slate'), dock = $('.slate-dock'), hint = $('.shelf-hint');
+    const row = $('.shelf-cards'), title = $('.slate'), dock = $('.slate-dock'), hint = $('.shelf-hint'), ball = $('.shelf-ball__ball');
     const shelf = $('.shelf'), line = $('.light-line'), scene = beyond.querySelector('.lab-scene');
     const labStage = beyond.querySelector('.labspace'), consoleRoot = beyond.querySelector('.console');
     const lab = (window.HiWiLabState = window.HiWiLabState || { progress: 0 });
@@ -390,7 +390,7 @@
 
     // ---- what a moment of the flight looks like
     let drawn = NaN, words = NaN, lineOn = null, withHall = null, here = null, arrive = null;
-    const lit = cards.map(() => 0.75), over = cards.map(() => 0);
+    const lit = cards.map(() => 0.75), over = cards.map(() => 0), told = [];
     function show(s) {
       pose.fly = clamp01(s / plan.fly);
       pose.fold = seg(s, fold[0], fold[1]);
@@ -410,7 +410,8 @@
         lit[i] = v + (0.85 - v) * going;
         // (under the cursor: full light. While the player has it, it is not on the wall.)
         pose.lit[i] = card.classList.contains('is-lifted') ? 0.05 : lit[i] + (1.06 - lit[i]) * over[i];
-        card.style.setProperty('--lit', lit[i].toFixed(3));
+        const said = lit[i].toFixed(2);
+        if (said !== told[i]) card.style.setProperty('--lit', told[i] = said);
       });
       pose.step++;
 
@@ -425,8 +426,8 @@
       const x = on ? on.x : tall ? -pose.side * (cards[1].offsetLeft - cards[0].offsetLeft) : 0;
       row.style.transform = Math.abs(k - 1) < 1e-4 && Math.abs(x) < 0.01 ? 'none' : `translate3d(${x.toFixed(3)}px, 0, 0) scale(${k.toFixed(5)})`;
       if (on) {
-        section.style.setProperty('--ball', `${(on.ball.x - low.x).toFixed(2)}px ${(on.ball.y - low.y).toFixed(2)}px`);
-        section.style.setProperty('--ball-size', `${(on.ball.r * 2).toFixed(2)}px`);
+        ball.style.setProperty('--ball', `${(on.ball.x - low.x).toFixed(2)}px ${(on.ball.y - low.y).toFixed(2)}px`);
+        ball.style.setProperty('--ball-size', `${(on.ball.r * 2).toFixed(2)}px`);
       }
 
       // the words
