@@ -240,11 +240,16 @@ vec3 colour(float l) {   // (of light with waves this long, in thousandths of a 
 vec3 rainbow(int i, vec3 p, vec3 n, vec3 v, vec3 g, vec3 k, float d) {
   vec3 a = lC[i] - p, ax = dot(lV[i], lV[i]) > dot(lU[i], lU[i]) ? lV[i] : lU[i], wd = dot(lV[i], lV[i]) > dot(lU[i], lU[i]) ? lU[i] : lV[i];
   float vk = dot(v, k), bk = dot(ax, k), ak = dot(a, k), len = length(a), t = 0.0;
-  bk = abs(bk) < 1e-4 ? 1e-4 : bk;
-  for (int j = 0; j < 2; j++) { t = clamp((-vk * len - ak) / bk, -1.0, 1.0); len = length(a + ax * t); }
+  // (where on it the light comes from. Of one that lies along the lines, all of it at once: then its colours run into each other, to white)
+  float soft = bk / (bk * bk + 0.012), all = 0.09 * abs(dot(ax, g)) / (abs(bk) + 0.09);
+  for (int j = 0; j < 2; j++) { t = clamp((-vk * len - ak) * soft, -1.0, 1.0); len = length(a + ax * t); }
   vec3 l = (a + ax * t) / len; float off = dot(l + v, k), u = abs(dot(l + v, g)), c = max(0.0, dot(l, n));
   vec3 s = vec3(0.0); float wide = length(wd) / len;
-  for (int m = 1; m <= ORDERS; m++) { float q = d / float(m), z = wide * q * 0.5; s += (colour((u) * q - z) + colour(u * q + z)) * (m == 1 ? 0.5 : 0.24); }
+  for (int m = 1; m <= ORDERS; m++) {
+    float q = d / float(m), z = wide * q * 0.5, w = z + all * q / len, x = u * q;
+    vec3 white = vec3(0.42) * max(0.0, min(x + w, 0.705) - max(x - w, 0.395)) / w;
+    s += mix(colour(x - z) + colour(x + z), white, smoothstep(0.05, 0.25, w - z)) * (m == 1 ? 0.5 : 0.24);
+  }
   return lE[i] * s * exp(-off * off * 26.0) * c;
 }
 void main() {
@@ -311,7 +316,7 @@ void main() {
 
 export async function buildWafer({ studio, coarse, pause, hit, off }) {
   const chip = await paintChip(coarse ? 1024 : 2048, pause);
-  const U = { ...studio.U, tChip: { value: chip }, uFloor: { value: -9 }, uFlat: { value: 0 }, uBow: { value: 0.035 }, uPrism: { value: 1 }, uLit: { value: 1 },
+  const U = { ...studio.U, tChip: { value: chip }, uFloor: { value: -9 }, uFlat: { value: 0 }, uBow: { value: 0.035 }, uPrism: { value: 1.12 }, uLit: { value: 1 },
     uOff: { value: off }, uBreak: { value: 0 }, uHit: { value: new THREE.Vector2(Math.cos(hit) * R, Math.sin(hit) * R) }, 
     // the machine at work on it: how bright, which chip it is at, where the row begins, how much of the last ones still glows
     uWork: { value: 0 }, uStep: { value: -1 }, uFrom: { value: new THREE.Vector2() }, uStay: { value: 1 }, uAxis: { value: new THREE.Vector2() }, uLens: { value: new THREE.Vector3() } };
