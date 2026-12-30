@@ -181,7 +181,9 @@
     if (u > .18 && u < .37) experience.laid(u).forEach((k, i) => style(live.layers[i], 'opacity', (.42 + .58 * k).toFixed(3)));
     // (how fast the wind is just now)
     if (u > .65 && u < .79) say(live.wind, String(Math.round(experience.wind(u))));
-    style(dock, 'opacity', (1 - smooth(.985, .994, u)).toFixed(3));
+    // (on a low screen the dummy head passes where the chapter's name stands: it makes way)
+    const past = innerHeight < 480 ? smooth(.950, .956, u) * (1 - smooth(.972, .977, u)) : 0;
+    style(dock, 'opacity', ((1 - smooth(.985, .994, u)) * (1 - past)).toFixed(3));
   }
   // Where each line is fully up, in pixels of the page (js/stops.js).
   window.BMWDriveStops = () => {
