@@ -703,10 +703,11 @@ export function createHall({ renderer, glass, coarse = false, pictures, games = 
     // from the desk the three fill two thirds of the ring's middle
     const far = half / (0.66 * 0.29 / (dist - RING.z));
     const near = half / (0.74 * 0.29 / (0.02 - RING.z));   // (and most of it when the glass is behind us)
+    const still = (part) => place.rest * Math.min(near / place.rest, 2.75) ** part;   // (what is left of the way from there)
     place.middle = middle; place.end = c + PANEL.w / 2;
     way = {
       z: track([[0, dist], [0.20, lerp(place.open, dist, 0.72)], [0.40, place.open * 0.98], [0.53, 0.02], [0.62, RING.z + 0.28], [0.70, RING.z - 0.35], [1, RING.z - 0.4]]),
-      d: track([[0, far], [0.20, far * 0.88], [0.40, near * 1.42], [0.53, near], [0.66, place.rest * 2.0], [0.78, place.rest * 1.45], [0.90, place.rest * 1.09], [0.96, place.rest * 1.015], [1, place.rest]].map(([t, v]) => [t, Math.log(v)])),
+      d: track([[0, far], [0.20, far * 0.88], [0.40, near * 1.42], [0.53, near], [0.66, still(0.69)], [0.78, still(0.37)], [0.90, still(0.085)], [0.96, still(0.015)], [1, place.rest]].map(([t, v]) => [t, Math.log(v)])),
     };
     uniforms.uX.value.set(...place.x);
     wall.geometry.dispose();
