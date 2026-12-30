@@ -19,7 +19,6 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { MeshSurfaceSampler } from 'three/addons/math/MeshSurfaceSampler.js';
-import { POINT_VS, POINT_FS } from '../now/city.js';
 import { createNowPost } from '../now/post.js';
 import { unpackModel } from './unpack.js';
 
@@ -30,6 +29,24 @@ const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const lerp = (a, b, t) => a + (b - a) * t;
 const rand = (i) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
+/* Points of light that move smoothly. A point a pixel or so across snaps from one
+   pixel to the next as it moves and flickers as its size crosses whole pixels, which
+   reads as jitter. So each is drawn as a small round spot a couple of pixels across,
+   positioned to a fraction of a pixel, its light spread so it keeps its brightness:
+   softPoint(size, e) sets the sprite and returns the brightness factor (e: how much
+   light a very small point carries); softPointA() is the spot's shape. */
+const POINT_VS = `
+  varying float vPx, vS;
+  float softPoint(float size, float e) {
+    float sig = max(size * 0.19, 0.42);
+    e = max(size * 0.19, e);
+    vPx = max(size, sig * 5.0); vS = 1.0 / (2.0 * sig * sig);
+    gl_PointSize = vPx;
+    return (e * e) / (sig * sig);
+  }`;
+const POINT_FS = `
+  varying float vPx, vS;
+  float softPointA() { vec2 d = (gl_PointCoord - 0.5) * vPx; return exp(-dot(d, d) * vS); }`;
 function lerpAngle(a, b, t) {
   const d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
   return a + d * t;
@@ -690,7 +707,7 @@ async function build({ canvas, quest, pause = () => Promise.resolve(), mark = ()
     floorMat.opacity = 0.7 * room * dark; contact.material.opacity = lit * dark;
     // a softer, wider glow while it is made of light; chapter 06's tight one once it is solid
     post.setGlow(lerp(0.34, 0.3, lit), lerp(0.3, 0.15, lit), lerp(0.9, 1.0, lit));
-    post.uniforms.uVig.value = 0; post.uniforms.uRew.value = 0; post.uniforms.uT.value = t;
+    post.uniforms.uVig.value = 0; post.uniforms.uT.value = t;
 
     // straight in; on the way it dips a little under the lenses' height as it passes the strap
     // (so the head strap goes over the camera, as over your head when you put it on), then

@@ -1,4 +1,4 @@
-/* Chapter 06's post-processing, built for integrated GPUs (the way js/lab/post.js is).
+/* Chapter 06's post-processing (and the opening's), built for integrated GPUs (the way js/lab/post.js is).
  *
  * The scene draws once into a half-float target, multisampled for clean edges
  * wherever the graphics card can afford it (now.js decides, and drops it on
@@ -6,10 +6,10 @@
  * FXAA smooths the edges then). A small,
  * blurred copy of its bright parts is the glow: a quarter-size and a
  * sixteenth-size layer, a handful of passes, nearly all of them tiny. One
- * full-size pass then does everything else at once: adds the glow, the grade
- * (the vignette and grain inside the lens, the cold, ghosted look of the
- * rewind), the tone mapping and the sRGB encode. FXAA smooths the edges last,
- * where the screen's own pixel density doesn't.
+ * full-size pass then does everything else at once: adds the glow, the vignette
+ * and the grain, the tone mapping and the sRGB encode, and over all of that the
+ * line of light the chapter opens on. FXAA smooths the edges last, where the
+ * screen's own pixel density doesn't.
  *
  * Fewer, smaller programs also means less to compile while the page loads.
  */
@@ -65,23 +65,17 @@ const BLUR = /* glsl */ `
 const COMPOSITE = /* glsl */ `
   #include <tonemapping_pars_fragment>
   uniform sampler2D tDiffuse, tNear, tFar;
-  uniform float uNear, uFar, uRew, uVig, uT;
+  uniform float uNear, uFar, uVig, uGrain, uT;
+  uniform vec4 uLine;    // the line of light: where its middle is, half its width, its two ends (in the page's own pixels)
+  uniform vec2 uGlow;    // how far its glow reaches (there too), and how strong the whole line is
+  uniform vec2 uSize; uniform vec3 uBlack;
   varying vec2 vUv;
   vec3 at(vec2 uv) { return clamp(texture2D(tDiffuse, uv).rgb, vec3(0.0), vec3(24.0)); }
   void main() {
-    vec3 c;
-    if (uRew > 0.001) {                       // the rewind: the colours drift apart a little
-      vec2 o = vec2(0.0035 * uRew, 0.0);
-      c = vec3(at(vUv + o).r, at(vUv).g, at(vUv - o).b);
-    } else c = at(vUv);
-    c += texture2D(tNear, vUv).rgb * uNear + texture2D(tFar, vUv).rgb * uFar;
-    // the rewind's cold, ghosted picture
-    float l = dot(c, vec3(0.299, 0.587, 0.114));
-    c = mix(c, vec3(l) * vec3(0.78, 0.92, 1.12), 0.75 * uRew);
-    c *= 1.0 - 0.06 * uRew * (0.5 + 0.5 * sin(vUv.y * 900.0 + uT * 40.0));
-    // inside the lens: a soft vignette, and a little film grain, so the dark reads as a picture
+    vec3 c = at(vUv) + texture2D(tNear, vUv).rgb * uNear + texture2D(tFar, vUv).rgb * uFar;
+    // a soft vignette, and a little film grain, so the dark reads as a picture
     vec2 q = vUv - 0.5; c *= 1.0 - dot(q, q) * 0.9 * uVig;
-    c += (fract(sin(dot(vUv * vec2(1931.0, 1213.0) + uT, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.012 * uVig;
+    c += (fract(sin(dot(vUv * vec2(1931.0, 1213.0) + uT, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.012 * uGrain;
     c = max(c, vec3(0.0));
     #if defined(ACES_FILMIC_TONE_MAPPING)
       c = ACESFilmicToneMapping(c);
@@ -90,6 +84,14 @@ const COMPOSITE = /* glsl */ `
     #ifdef SRGB_TRANSFER
       o = sRGBTransferOETF(o);
     #endif
+    // (never darker than the black of the stage it stands on)
+    o.rgb = uBlack + o.rgb * (1.0 - uBlack);
+    // the line of light, exactly as the page itself draws it (.light-line, css/style.css): the one takes over from the other
+    if (uGlow.y > 0.0) {
+      vec2 p = vec2(vUv.x, 1.0 - vUv.y) * uSize; float x = abs(p.x - uLine.x), ends = clamp((p.y - uLine.z) / (0.015 * uSize.y), 0.0, 1.0) * clamp((uLine.w - p.y) / (0.015 * uSize.y), 0.0, 1.0) * uGlow.y;
+      o.rgb = mix(o.rgb, vec3(1.0, 0.8392, 0.6314), 0.22 * exp(-x / uGlow.x) * ends);
+      o.rgb = mix(o.rgb, vec3(1.0, 0.9529, 0.8627), clamp(uLine.y + 0.5 - x, 0.0, 1.0) * ends);
+    }
     gl_FragColor = o;
   }`;
 
@@ -141,7 +143,8 @@ export function createNowPost(renderer) {
   const blur = mat(BLUR, { tDiffuse: { value: null }, uDir: { value: new THREE.Vector2() } });
   const composite = mat(COMPOSITE, {
     tDiffuse: { value: sceneRT.texture }, tNear: { value: near[0].texture }, tFar: { value: far[0].texture },
-    uNear: { value: 0 }, uFar: { value: 0 }, uRew: { value: 0 }, uVig: { value: 0 }, uT: { value: 0 },
+    uNear: { value: 0 }, uFar: { value: 0 }, uVig: { value: 0 }, uGrain: { value: 0 }, uT: { value: 0 },
+    uLine: { value: new THREE.Vector4() }, uGlow: { value: new THREE.Vector2(1, 0) }, uSize: { value: new THREE.Vector2(1, 1) }, uBlack: { value: new THREE.Vector3() },
   });
   composite.defines = { ACES_FILMIC_TONE_MAPPING: '' };
   if (THREE.ColorManagement.getTransfer(renderer.outputColorSpace) === THREE.SRGBTransfer) composite.defines.SRGB_TRANSFER = '';

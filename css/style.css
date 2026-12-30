@@ -3003,125 +3003,97 @@ a:focus-visible, button:focus-visible {
   #bmw-chapter .slate-role { font-size: 1rem; line-height: 1.2; margin-top: 6px; }
   #bmw-chapter .slate-lede { max-width: none; font-size: .82rem; line-height: 1.4; margin-top: 6px; }
 }
+/* ---- The line of light ----
+   Chapter 04 folds up into it, chapter 05 opens from it and closes to it, and in chapter 06 it is a
+   lamp. Where one hands over to the next it is this element, above the canvas, so that both sides show
+   the very same line: the 3D scenes bring their picture to it, and it is then switched on (.is-on). Half
+   the width of its core: max(1.25px, 0.0016 of the stage's height); its glow: 0.22 * exp(-x / 0.018 of
+   that height); the ends go soft over 0.015 of it. (js/now/post.js draws it by the same numbers.) */
+.light-line {
+  display: none;
+  --w: max(1.25px, 0.0016 * var(--stage-h));
+  position: absolute;
+  top: calc(0.22 * var(--stage-h));
+  left: calc(50% - 0.14 * var(--stage-h));
+  width: calc(0.28 * var(--stage-h));
+  height: calc(0.56 * var(--stage-h));
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, rgba(255, 243, 220, 0) calc(50% - var(--w) - 0.5px), #fff3dc calc(50% - var(--w) + 0.5px), #fff3dc calc(50% + var(--w) - 0.5px), rgba(255, 243, 220, 0) calc(50% + var(--w) + 0.5px)),
+    linear-gradient(90deg, rgba(255, 214, 161, 0) 0, rgba(255, 214, 161, 0.0005) calc(50% - 0.108 * var(--stage-h)), rgba(255, 214, 161, 0.0015) calc(50% - 0.09 * var(--stage-h)), rgba(255, 214, 161, 0.0040) calc(50% - 0.072 * var(--stage-h)), rgba(255, 214, 161, 0.0110) calc(50% - 0.054 * var(--stage-h)), rgba(255, 214, 161, 0.0181) calc(50% - 0.045 * var(--stage-h)), rgba(255, 214, 161, 0.0298) calc(50% - 0.036 * var(--stage-h)), rgba(255, 214, 161, 0.0491) calc(50% - 0.027 * var(--stage-h)), rgba(255, 214, 161, 0.0809) calc(50% - 0.018 * var(--stage-h)), rgba(255, 214, 161, 0.1039) calc(50% - 0.0135 * var(--stage-h)), rgba(255, 214, 161, 0.1334) calc(50% - 0.009 * var(--stage-h)), rgba(255, 214, 161, 0.1713) calc(50% - 0.0045 * var(--stage-h)), rgba(255, 214, 161, 0.22) 50%, rgba(255, 214, 161, 0.1713) calc(50% + 0.0045 * var(--stage-h)), rgba(255, 214, 161, 0.1334) calc(50% + 0.009 * var(--stage-h)), rgba(255, 214, 161, 0.1039) calc(50% + 0.0135 * var(--stage-h)), rgba(255, 214, 161, 0.0809) calc(50% + 0.018 * var(--stage-h)), rgba(255, 214, 161, 0.0491) calc(50% + 0.027 * var(--stage-h)), rgba(255, 214, 161, 0.0298) calc(50% + 0.036 * var(--stage-h)), rgba(255, 214, 161, 0.0181) calc(50% + 0.045 * var(--stage-h)), rgba(255, 214, 161, 0.0110) calc(50% + 0.054 * var(--stage-h)), rgba(255, 214, 161, 0.0040) calc(50% + 0.072 * var(--stage-h)), rgba(255, 214, 161, 0.0015) calc(50% + 0.09 * var(--stage-h)), rgba(255, 214, 161, 0.0005) calc(50% + 0.108 * var(--stage-h)), rgba(255, 214, 161, 0) 100%);
+  -webkit-mask-image: linear-gradient(transparent, #000 calc(0.015 * var(--stage-h)), #000 calc(100% - 0.015 * var(--stage-h)), transparent);
+  mask-image: linear-gradient(transparent, #000 calc(0.015 * var(--stage-h)), #000 calc(100% - 0.015 * var(--stage-h)), transparent);
+}
+.has-story .light-line.is-on { display: block; }
+
 /* ================= 06 · Now =================
-   The current role: the headset the site opened with, X-rayed; the chip inside
-   it, which is a city of light (js/now/). Its accent is a chip lab's yellow
-   light, as BMW's is blue and Bosch's red. Without .has-story the words read
-   as an ordinary page and the 3D stays hidden. */
+   The current role: the headset the site opened with, the chip inside it, the wafer that chip is made
+   on, and the machine that prints it (js/now/). Its accent is a chip lab's yellow light, as BMW's is
+   blue and Bosch's red. The words stand as BMW's do: beside the picture on a wide screen, above it on a
+   tall one (js/now/now.js keeps the picture clear of them). Without .has-story they read as an ordinary
+   page and the 3D stays hidden. */
 .story--now { --accent: #ffcc4d; --accent-rgb: 255, 204, 77; }
 .now-scene { display: none; }
-.now-hint, .now-dots { display: none; }
-.now-cards { padding: 0 24px 64px; text-align: center; }
-.now-card { margin: 0 0 18px; font: 600 1.4rem/1.2 'Space Grotesk', 'Inter', sans-serif; color: var(--text); }
-.now-card--ok span { color: #5fe39a; }
 .now-live { display: inline-flex; align-items: center; gap: 8px; color: var(--accent); }
 .now-live::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px rgba(var(--accent-rgb), .9); }
+.slate-place { margin: 14px 0 0; font-size: 0.82rem; line-height: 1.4; color: var(--text-faint); }
+.moment-small { margin-top: 12px; font-size: clamp(0.84rem, 1vw, 0.96rem); line-height: 1.45; color: var(--text-dim); }
 
-.has-story .story--now { height: calc((11.5 + var(--reads, 0)) * var(--stage-h)); }
-.has-story .story--now .story-stage { background: #030304; }
-/* the slate reads over the light coming down behind it */
-.story--now .slate { text-shadow: 0 0 14px rgba(3, 3, 4, .95), 0 0 32px rgba(3, 3, 4, .8); }
-.story--now .slate-lede { text-wrap: balance; color: #c9cedb; }
-/* a soft dark pool under the title, so the dust streaming past never crosses the job's one sentence */
-.has-story .story--now .slate-index::before { content: ''; position: absolute; z-index: -1; left: 50%; top: -56px; width: min(150vw, 860px); height: 300px;
-  transform: translateX(-50%); background: radial-gradient(50% 50% at 50% 50%, rgba(3,3,4,.92) 0%, rgba(3,3,4,.8) 55%, rgba(3,3,4,0) 100%); }
+/* (--exit: how many screens longer the next chapter keeps this stage for its own first move) */
+.has-story .story--now { --tail: var(--exit, 0); height: calc((6.3 + 1 + var(--exit, 0)) * var(--stage-h)); }
+.has-story .story--now .story-stage { background: #050507; }
 .has-story .now-scene { display: block; position: absolute; inset: 0; }
-.has-story .now-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block;
-  touch-action: pan-y; cursor: grab; -webkit-user-select: none; user-select: none; }
-.has-story .now-canvas.is-grabbing { cursor: grabbing; }
-/* a quiet note while the models arrive */
-.now-scene.is-loading::after { content: 'Loading…'; position: absolute; left: 0; right: 0; top: 54%; text-align: center;
-  font-size: .8rem; letter-spacing: .18em; text-transform: uppercase; color: var(--text-faint); animation: nowPulse 1.6s ease-in-out infinite; }
-@keyframes nowPulse { 50% { opacity: .35; } }
-/* ... and the picture, when it comes, fades up behind the words instead of cutting in
-   (to whatever opacity the scroll has it at, so there is no end key) */
-.now-scene.is-ready .now-canvas { animation: nowIn .9s ease-out; }
+.has-story .now-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+/* (if it comes while the visitor is already here, the picture fades up behind the words) */
+.now-scene.is-late .now-canvas { opacity: 0; }
+.now-scene.is-late.is-ready .now-canvas { opacity: 1; animation: nowIn .9s ease-out; }
 @keyframes nowIn { from { opacity: 0; } }
 .now-scene.is-failed .now-canvas { display: none; }
-.has-story .now-scrim { position: absolute; inset: auto 0 0 0; height: 46%; pointer-events: none; opacity: 0;
-  background: linear-gradient(0deg, rgba(5,5,7,.88) 0%, rgba(5,5,7,.55) 45%, rgba(5,5,7,0) 100%); }
-
-/* the rewind: a quiet mark while the picture runs backwards */
-.now-rew { display: none; }
-.has-story .now-rew { display: flex; position: absolute; left: 50%; top: 18%; width: 60px; height: 60px; margin-left: -30px; border-radius: 50%;
-  align-items: center; justify-content: center; font-size: 30px; line-height: 1; color: #e6f0ff; opacity: 0; pointer-events: none;
-  background: rgba(10,14,20,.5); border: 1.5px solid rgba(200,225,255,.75); }
-.now-scene.is-failed .now-rew { display: none; }
-
-/* each word moves on its own (js/now/now.js) */
-.has-story .now-card .w { display: inline-block; opacity: 0; will-change: transform, opacity, filter; }
-.now-card small { display: block; margin-top: .45em; font-size: .55em; font-weight: 500; letter-spacing: .01em; color: var(--accent); }
-
-/* one short line at a time, in the same place */
-.has-story .now-cards { position: absolute; left: 0; right: 0; bottom: calc(clamp(36px, 10vh, 110px) + var(--lip)); padding: 0 20px; pointer-events: none; }
-.has-story .now-card { position: absolute; left: 20px; right: 20px; bottom: 0; margin: 0; opacity: 0; text-wrap: balance;
-  font-size: clamp(1.7rem, 3.2vw, 2.7rem); line-height: 1.15; letter-spacing: -.015em; text-shadow: 0 2px 22px rgba(5,5,7,.95); }
-.now-scene.is-failed ~ .now-hint { display: none; }
-
-/* a glowing dot on what each line is about */
-.has-story .now-dots { display: block; position: absolute; inset: 0; pointer-events: none; }
-.now-dots i { position: absolute; left: 0; top: 0; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; opacity: 0;
-  background: var(--accent); box-shadow: 0 0 0 4px rgba(var(--accent-rgb), .18), 0 0 14px rgba(var(--accent-rgb), .8); }
-.now-dots i::before { content: ''; position: absolute; inset: -7px; border-radius: 50%; border: 1px solid rgba(var(--accent-rgb), .55); animation: nowPing 2.4s ease-out infinite; }
-.now-dots i.is-ok { background: #5fe39a; box-shadow: 0 0 0 4px rgba(95,227,154,.2), 0 0 14px rgba(95,227,154,.8); }
-@keyframes nowPing { from { transform: scale(.7); opacity: 1; } to { transform: scale(1.5); opacity: 0; } }
-
-/* how to handle it: a small pill under the headset */
-.has-story .now-hint { display: flex; justify-content: center; position: absolute; left: 0; right: 0; bottom: calc(clamp(30px, 8vh, 84px) + var(--lip)); margin: 0; opacity: 0; pointer-events: none; }
-.now-hint > span { display: none; align-items: center; gap: 10px; padding: 10px 18px; border-radius: 999px; font-size: .86rem; font-weight: 500; color: var(--text);
-  background: rgba(14,14,18,.55); border: 1px solid rgba(255,255,255,.1); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
-.now-hint__mouse { display: inline-flex !important; }
-@media (pointer: coarse) { .now-hint__mouse { display: none !important; } .now-hint__touch { display: inline-flex !important; } }
-.now-hint b { width: 1px; height: 14px; margin: 0 6px; background: rgba(255,255,255,.2); }
-.now-hint .g { position: relative; width: 22px; height: 14px; }
-.now-hint .g-swipe::before, .now-hint .g-swipe::after { content: ''; position: absolute; top: 6px; width: 7px; height: 2px; background: var(--accent); border-radius: 1px; }
-.now-hint .g-swipe::before { left: 0; animation: nowNudgeL 1.8s ease-in-out infinite; }
-.now-hint .g-swipe::after { right: 0; animation: nowNudgeR 1.8s ease-in-out infinite; }
-.now-hint .g-pinch::before, .now-hint .g-pinch::after { content: ''; position: absolute; top: 3px; width: 8px; height: 8px; border-radius: 50%; border: 2px solid var(--accent); box-sizing: border-box; }
-.now-hint .g-pinch::before { left: 4px; animation: nowNudgeL 1.8s ease-in-out infinite; }
-.now-hint .g-pinch::after { right: 4px; animation: nowNudgeR 1.8s ease-in-out infinite; }
-@keyframes nowNudgeL { 50% { transform: translateX(-3px); } }
-@keyframes nowNudgeR { 50% { transform: translateX(3px); } }
-
+/* (each comes and goes by js/now/boot.js) */
+.has-story .story--now :is(.slate > *, .slate-dock, .moment > *) { opacity: 0; }
+.has-story .story--now .slate-lede { color: #c9cedb; }
+@media (min-aspect-ratio: 1/1) {
+  .has-story .story--now .slate { top: clamp(84px, 15vh, 190px); left: clamp(20px, 4.5vw, 64px); right: auto; width: 30vw; max-width: 470px; margin: 0; text-align: left; }
+  .has-story .story--now .slate-org { margin-left: -0.05em; font-size: clamp(2.6rem, min(7vw, 11vh), 5.5rem); }
+  .has-story .story--now .slate-lede { max-width: 25em; margin-inline: 0; }
+  .has-story .story--now .moment { top: clamp(114px, 18vh, 230px); width: clamp(210px, 29vw, 520px); }
+}
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+  .has-story .story--now .slate { top: 76px; }
+  .has-story .story--now .slate-role { margin-top: 8px; font-size: 1rem; }
+  .has-story .story--now .slate-lede { margin-top: 8px; font-size: 0.84rem; line-height: 1.4; }
+  .has-story .story--now .slate-place { margin-top: 8px; font-size: 0.72rem; }
+  .moment-small { margin-top: 8px; font-size: 0.74rem; }
+}
+/* Phones: the same story in a tenth less scrolling. */
 @media (max-width: 720px), (max-height: 600px) {
-  /* Phones keep this chapter pinned (it is handled by touch); it follows Education's ordinary flow. */
-  .has-story .story--now { height: calc((10.5 + var(--reads, 0)) * var(--stage-h)); margin-top: 0; }
-  .has-story .now-card { font-size: 1.6rem; }
-  .has-story .now-cards { bottom: calc(max(40px, 7vh) + var(--lip)); }
+  .has-story .story--now { height: calc((5.67 + 1 + var(--exit, 0)) * var(--stage-h)); }
 }
 
-/* on a short screen the note goes under the words: at mid-height it printed over the slate */
-@media (max-height: 600px) { .now-scene.is-loading::after { top: auto; bottom: 12px; } }
-
-/* If the 3D can't start (js/now/boot.js) the words are the chapter: a short ordinary page of
-   them all, in the page's own flow, over the same dark, which comes up out of Education's and goes
-   back into Contact's. (The timeline still runs; what it hides is held up here.) */
+/* As an ordinary page: when nothing here moves with the scroll (no .has-story), or when the 3D can't
+   start (.is-plain, js/now/boot.js). The words are the chapter then, in the page's own flow, over the
+   same dark, which comes up out of Education's and goes back into Contact's. */
+html:not(.has-story) .story--now .moments, .has-story .story--now.is-plain .moments { position: static; display: grid; gap: 30px; width: min(100%, 560px); margin: 0 auto; }
+html:not(.has-story) .story--now .moments { padding: 0 24px 64px; box-sizing: border-box; }
+html:not(.has-story) .story--now .moment, .has-story .story--now.is-plain .moment { position: static; width: auto; }
 .has-story .story--now.is-plain { height: auto; margin-top: 0; background: none; }
 .has-story .story--now.is-plain .story-stage {
   position: relative; height: auto; min-height: var(--stage-h); box-sizing: border-box;
   padding: max(104px, 13vh) 24px max(80px, 12vh); opacity: 1 !important; visibility: visible !important;
-  background: linear-gradient(to bottom, var(--bg) 0, #030304 30vh, #030304 calc(100% - 30vh), var(--bg) 100%);
+  background: linear-gradient(to bottom, var(--bg) 0, #050507 30vh, #050507 calc(100% - 30vh), var(--bg) 100%);
 }
 .has-story .story--now.is-plain::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 30vh; pointer-events: none;
   background: linear-gradient(to bottom, transparent, var(--bg)); }
 .story--now.is-plain .scene-anchor { top: 0; }
-.story--now.is-plain .now-scene,
-.has-story .story--now.is-plain .slate-dock { display: none; }
-.has-story .story--now.is-plain .slate { position: relative; inset: auto; width: auto; margin: 0 auto clamp(36px, 7vh, 64px); }
-.has-story .story--now.is-plain .slate > * { opacity: 1 !important; transform: none !important; }
-.has-story .story--now.is-plain .now-cards { position: static; padding: 0; opacity: 1 !important; }
-.has-story .story--now.is-plain .now-card { position: static; margin: 0 0 18px; font-size: 1.4rem; line-height: 1.2; opacity: 1 !important; transform: none !important; }
-.has-story .story--now.is-plain .now-card:last-child { margin-bottom: 0; }
-.has-story .story--now.is-plain .now-card .w { opacity: 1 !important; transform: none !important; filter: none !important; will-change: auto; }
+.has-story .story--now.is-plain :is(.now-scene, .light-line, .slate-dock) { display: none; }
+.has-story .story--now.is-plain .slate { position: relative; inset: auto; width: auto; max-width: 560px; margin: 0 auto clamp(36px, 7vh, 64px); text-align: center; }
+.has-story .story--now.is-plain .slate-lede { margin-inline: auto; }
+.has-story .story--now.is-plain :is(.slate > *, .moment > *) { opacity: 1 !important; transform: none !important; will-change: auto; }
 /* (the lights that carry one full-screen picture into the next would only cross the words) */
 .now-is-plain :is(.scene-bridge--rise, .scene-bridge--dawn) { display: none; }
 /* (and Contact follows it, rather than coming up over its last screen) */
 .has-story .story--now.is-plain + .story--contact { margin-top: 0; }
 .has-story .story--now.is-plain + .story--contact .story-stage { opacity: 1 !important; visibility: visible !important; }
-@media (max-width: 720px), (max-height: 600px) {   /* (phones: the chapters on either side end and start in its own black) */
-  .has-story .story--now.is-plain .story-stage { background: #030304; }
-  .has-story .story--now.is-plain::before { display: none; }
-}
 
 /* ---------- The opening (js/opening.js): the headset forms from light, the camera goes
    through its lens to the name. Over everything, dark from the first paint. ---------- */
@@ -3252,8 +3224,6 @@ a:focus-visible, button:focus-visible {
   .has-story .story--works .shelf-floor,
   .has-story .story--works .shelf-spot { display: none; }
   .poster + .poster { border-top: 0; }
-  /* chapter 06's black is there before its stage fades up, so Education ends into it */
-  .has-story .story--now { background: #030304; }
   /* the lab's picture goes dark toward its foot, under the words there (a shade over it: a mask
      on a picture drawn anew every frame costs a pass of its own) */
   .has-story .story--beyond .labspace::before {

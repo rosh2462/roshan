@@ -122,7 +122,11 @@
       // The display now covers the viewport. The stage beneath it has the
       // same black surface, so release the bridge without another fade.
       tl.set(portraitHandoff.layer, { autoAlpha: 0 }, 0.016);
-    } else if (!(compact && scene.id === 'chapter-now')) {   // (on phones chapter 06 arrives already lit: its build)
+    } else if (scene.id === 'chapter-now') {
+      // (it opens on the very picture chapter 05 ends on, so it is simply there)
+      gsap.set(stage, { autoAlpha: 0 });
+      tl.set(stage, { autoAlpha: 1 }, 0.0001);
+    } else {
       gsap.set(stage, { autoAlpha: 0 });
       // (Creative works comes up slowly, over the lab that has gone dark: its own build)
       if (scene.id !== 'chapter-work') tl.to(stage, { autoAlpha: 1, duration: 0.012, ease: 'none' }, 0);
@@ -490,45 +494,27 @@
   };
 
   /* ---------- Chapter 06 · Now ----------
-   * The current role. Out of the dark, the slate; behind it light comes down
-   * and becomes a city at night, a story anyone can follow (a city of light
-   * that turns out to be a microchip, a mistake that puts its lights out, a
-   * rewind), and the camera rises over the whole lit city: a flight simulator,
-   * for chips. Real-time 3D (js/now/), driven by one number written here.
-   * The scene's own pacing (js/now/now.js, PACE) says where the story lingers.
+   * The current role. The line of light that chapter 05 closes to is a lamp: it moves aside and lights
+   * the headset; into its chip, out over the wafer that chip was made on, which drops, breaks and is
+   * whole again, and is set down on the machine that prints on it. Real-time 3D (js/now/), driven by one
+   * number written here; what happens when, the words' comings and goings with it, is js/now/boot.js's.
    */
   const NOW = {
     id: 'chapter-now',
-    transitions: [[0, 0.062], [0.955, 1]],
-    reads: [[0.066, 0.105, 0.3]],
-    stops: [[0.062, 0.105]],   // the title card (the story's lines: NowStops, js/now/boot.js)
-    build(tl, { $, compact }) {
-      const state = (window.NowState = window.NowState || { progress: 0, reveal: 0, visible: false });
-      state.progress = 0;
+    transitions: [[0, 0.06], [0.975, 1]],
+    stops: [],   // (its words: NowStops, js/now/boot.js)
+    build(tl) {
+      const state = (window.NowState = window.NowState || { progress: 0, visible: false });
       state.visible = state.soon = false;   // (the triggers below say so again if it is on screen)
-      const scene = $('.now-scene');
       const section = document.getElementById('chapter-now');
-      // The slate comes up over the dark as the light begins to come down behind it.
-      // (each line is fully up before any of them starts to go)
-      slateBeats(tl, $, { at: 0.004, dockAt: 0.125, duration: 0.03, stagger: 0.01 });
-      tl.fromTo(state, { progress: 0 }, { progress: 1, duration: 1, ease: 'none', immediateRender: false }, 0);
-      if (compact) {
-        // Phones: Contact follows in the page's ordinary flow. The lit city goes up with the page,
-        // its light sinking as Contact's dust rises under it, so no empty black screen comes between.
-        const out = { trigger: section, start: 'bottom bottom', end: () => `bottom ${innerHeight * 0.3}px`, scrub: true, invalidateOnRefresh: true };
-        // ... and it arrives the same way: the dust is already streaming as Education leaves.
-        gsap.fromTo($('.now-canvas'), { opacity: 0 }, { opacity: 1, ease: 'none', scrollTrigger: {
-          trigger: section, start: 'top 85%', end: 'top 25%', scrub: true, invalidateOnRefresh: true } });
-        gsap.fromTo($('.now-scene'), { opacity: 1 }, { opacity: 0, ease: 'none', immediateRender: false, scrollTrigger: out });
-        tl.to($('.slate-dock'), { opacity: 0, duration: 0.03 }, 0.97);
-      } else {
-        tl.to([scene, $('.now-cards'), $('.slate-dock')], { opacity: 0, duration: 0.032, ease: 'power1.in' }, 0.968);
-        // ... flying on into the city as it goes dark, rather than just fading
-        tl.fromTo(scene, { scale: 1 }, { scale: 1.45, duration: 0.045, ease: 'power2.in', immediateRender: false }, 0.955);
-      }
-      // Draw only while the chapter is on screen. (`changed` tells js/now/boot.js.)
+      const tail = () => parseFloat(getComputedStyle(section).getPropertyValue('--exit')) || 0;
+      // where the scroll is; js/now/boot.js follows it at the pace of a camera
+      const note = (self) => { state.progress = self.progress; };
+      ScrollTrigger.create({ trigger: section, start: 'top top', end: () => `bottom ${section.querySelector('.story-stage').clientHeight * (1 + tail())}px`, invalidateOnRefresh: true, onUpdate: note, onRefresh: note });
+      // Draw only while the chapter is on screen. (`changed` tells js/now/boot.js.) If the next chapter
+      // keeps this stage for its own first move (--exit), that is until the page ends.
       ScrollTrigger.create({
-        trigger: section, start: 'top bottom', end: 'bottom top',
+        trigger: section, start: 'top bottom', end: () => (tail() ? 'max' : 'bottom top'), invalidateOnRefresh: true,
         onToggle: (self) => { state.visible = self.isActive; state.changed?.(); },
       });
       // Within a few screens: finish preparing it without waiting for pauses, and hold its full-size
@@ -596,7 +582,7 @@
     const boundary = () => target.getBoundingClientRect().top + window.scrollY;
     const tl = gsap.timeline({ scrollTrigger: {
       trigger: target,
-      start: () => boundary() - stageHeight() * 0.48,
+      start: () => boundary(),   // (chapter 06 ends on a picture that stands still)
       end: () => boundary() + stageHeight() * 0.68,
       scrub: 0.45,
       invalidateOnRefresh: true,

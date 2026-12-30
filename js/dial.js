@@ -64,8 +64,8 @@
   // Where each chapter is best seen, as progress through its own scroll range:
   // BMW lit with its slate in, Bosch's display booted under its slate, the
   // introduction beside the portrait, the shelf settled, the credential in,
-  // the headset waiting to be handled with its slate in.
-  const LAND_P = [0, 0.41, 0.35, 0.34, 0.42, 0.53, 0.085, 1];
+  // the headset lit, with its slate in.
+  const LAND_P = [0, 0.41, 0.35, 0.34, 0.42, 0.53, 0.103, 1];
   const ACCENT = ['#e2a24e', '#6db2ff', '#ff5a4e', '#e8b566', '#f4cf8e', '#e8b566', '#ffcc4d', '#f4cf8e'];
 
   /* ---- the dial's constants ---- */
