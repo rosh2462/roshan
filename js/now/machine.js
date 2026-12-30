@@ -141,16 +141,18 @@ void main() {
   }
   if (!stage && kind != 6 && y < 0.0) shade = mix(0.5, 1.0, smoothstep(-0.058, 0.0, y));
   // what falls on it, less what the lens, the tower and the wafer keep away
-  vec3 matt = vec3(0.0); float hid = 0.0, w = low ? 1.0 : 0.0;
-  for (int i = 0; i < 2; i++) { vec3 l = normalize(lC[i] - vP); float s = low ? max(barred(vP + n * 0.0006, l, 0.20) * 0.85, wafer(vP + n * 0.0004, l, 0.30)) : 0.0; matt += falls(i, vP, n) * lE[i] * (1.0 - s); if (i == 0) hid = s; }
-  matt += falls(2, vP, n) * lE[2] + room(n) * 2.0;
-  float roof = low ? wafer(vP, n, 0.9) : 0.0; matt *= 1.0 - 0.75 * roof;
+  vec3 keep = vec3(1.0, 1.0, 1.0); float w = low ? 1.0 : 0.0, open_ = 1.0;
+  if (low) {
+    for (int i = 0; i < 2; i++) { vec3 l = normalize(lC[i] - vP); keep[i] = 1.0 - max(barred(vP + n * 0.0006, l, 0.20) * 0.85, wafer(vP + n * 0.0004, l, 0.30)); }
+    open_ = 1.0 - 0.75 * wafer(vP, n, 0.9);
+  }
   // the light it prints with, thrown back by the wafer
   vec3 fl = uField - vP; float fd = dot(fl, fl); vec3 fn = fl * inversesqrt(fd);
   vec3 thrown = vec3(0.86, 0.83, 1.0) * uWork * max(0.0, dot(n, fn)) * max(0.0, -fn.y) * 0.00030 / (fd + 0.00008);
   float s_ = edge(big), wide_ = 0.7 * fwidth(s_) + 1e-5, real = smoothstep(-wide_, wide_, s_);
   vec3 c = vec3(0.0);
   if (real > 0.0) {
+    vec3 matt = room(n) * 2.0; for (int i = 0; i < 3; i++) matt += falls(i, vP, n) * lE[i] * keep[i]; matt *= open_;
     if (kind == 0) {
       if (top > 0.5) {
         // turned: fine rings, each cut a hair differently; and a few deeper ones that hold a wafer down
@@ -197,13 +199,13 @@ void main() {
     vec3 across_ = mix(vec3(0.7071, 0.0, 0.7071), in_, round_), g = mix(vec3(0.0, 1.0, 0.0), across_, flat_);
     vec3 m = normalize(n + vec3(0.0, 1.0, 0.0) * a * 1.7 * fa + across_ * b * 0.9 * fb);
     float seam = 1.0 - 0.55 * fa * smoothstep(0.24 - 0.5 * px, 0.5 + 0.5 * px, abs(a)) - 0.38 * fb * smoothstep(0.28 - 0.5 * pr, 0.5 + 0.5 * pr, abs(b));
-    vec3 l = vec3(0.0); for (int i = 0; i < 3; i++) l += falls(i, vP, m) * lE[i] * (i == 0 ? 1.0 - hid : i == 1 ? 1.25 : 0.55);
-    l = (l + room(n) * 1.2) * (1.0 - 0.75 * roof);
+    vec3 l = vec3(0.0); for (int i = 0; i < 3; i++) l += falls(i, vP, m) * lE[i] * keep[i] * (i == 1 ? 1.25 : i == 2 ? 0.55 : 1.0);
+    l = (l + room(n) * 1.2) * open_;
     float own = 1.0 + 0.10 * (hash1(floor(k)) - 0.5) * fa + 0.07 * (hash1(floor(row) + 40.0 * round_) - 0.5) * fb;   // (no two are quite alike)
     p = (l + vec3(0.095, 0.098, 0.106) * max(0.0, dot(m, vec3(-0.40, 0.25, 0.88)))) * vec3(0.90, 0.885, 0.86) * seam * own;
     if (kind == 0 && up > 0.7) p = mix(p, l * vec3(1.0, 0.52, 0.06), mark(at, r));
     // (and each cord shines a little, so a wall of them has the sheen of silk)
-    p += brushed(vP, v, m, g, 0.75, 0.26, 0.0, 0.0) * (0.055 + 0.5 * pow(1.0 - max(0.0, dot(n, v)), 5.0)) * seam;
+    p += seen(vP, reflect(-v, normalize(m - g * dot(m, g) * 0.8)), 0.40, 0.0) * (0.055 + 0.5 * pow(1.0 - max(0.0, dot(n, v)), 5.0)) * seam;
     // the layers just laid are still warm
     float fresh = uGrown - vP.y; p += vec3(1.0, 0.62, 0.30) * (exp(-fresh / 0.016) * 0.16 + exp(-fresh / 0.0022) * 0.9) * step(uGrown - uAt.y, 0.46);
   }
