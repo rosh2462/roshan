@@ -104,7 +104,7 @@
     }
 
     // One line stands under the two lenses for a moment, before the camera goes round the headset.
-    const lastLine = $('.now-last'), SAID = [0.205, 0.235, 0.325, 0.355];
+    const lastLine = $('.now-last'), SAID = [0.215, 0.245, 0.325, 0.355];
     function say() {
       const k = smooth(clamp((u - SAID[0]) / (SAID[1] - SAID[0]))) * (1 - smooth(clamp((u - SAID[2]) / (SAID[3] - SAID[2])))), key = k.toFixed(3);
       if (key !== say.last) lastLine.style.opacity = say.last = key;

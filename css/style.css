@@ -2993,6 +2993,7 @@ a:focus-visible, button:focus-visible {
 .now-live::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px rgba(var(--accent-rgb), .9); }
 .story--now .slate-lede { max-width: 21em; font-size: clamp(1.08rem, 1.5vw, 1.5rem); font-weight: 500; line-height: 1.35; color: var(--text); }
 .slate-more { max-width: 27em; margin: 10px auto 0; font-size: clamp(0.92rem, 1.1vw, 1.02rem); line-height: 1.5; text-wrap: balance; color: #bcc2cf; }
+.story--now .moment-text span { display: block; text-wrap: balance; }
 .slate-place { margin: 14px 0 0; font-size: 0.82rem; line-height: 1.4; color: var(--text-dim); }
 .now-last { margin: 0; font-family: 'Space Grotesk', 'Inter', sans-serif; font-size: clamp(1.35rem, 2.3vw, 2.4rem); font-weight: 600; line-height: 1.15; letter-spacing: -0.015em; text-align: center; text-wrap: balance; color: var(--text); }
 
