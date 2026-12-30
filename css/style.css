@@ -1410,7 +1410,7 @@ html.has-soft-stop { scroll-snap-type: y mandatory; }
    games stand on this chapter's canvas. --walk: css/works.css) */
 .has-story .story--beyond { --portrait-stretch: 1.6; --tail: var(--walk); height: calc((6 + var(--portrait-stretch) + var(--reads, 0) + var(--tail)) * var(--stage-h)); }
 .has-story .story--beyond .story-stage { background: #000; }
-.has-story .story--education { height: calc(3.3 * var(--stage-h)); }
+.has-story .story--education { height: calc(3.1 * var(--stage-h)); }
 .has-story .story--contact { height: calc(2.6 * var(--stage-h)); }
 .has-story .story-stage {
   pointer-events: auto;
@@ -2295,7 +2295,7 @@ a:focus-visible, button:focus-visible {
    under them, in the shade, a few words. Where these stand comes from the wall (--left, --top).
    Without the wall (.is-plain, or no .has-story) the same words stand on a plain page like it. */
 .story--education { --accent: #e8b566; --accent-rgb: 232, 181, 102; --left: clamp(24px, 7.5vw, 160px); --sun: #ecdcb8; }
-.has-story #education { top: calc(0.98 * var(--stage-h)); }   /* (everything can be read) */
+.has-story #education { top: calc(0.92 * var(--stage-h)); }   /* (everything can be read) */
 .degree-wall { display: none; }
 .has-story .degree-wall {
   display: block;

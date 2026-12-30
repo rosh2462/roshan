@@ -47,7 +47,7 @@ uniform vec2 uAir;        // how much the dust in the air takes from the sun; ho
 uniform vec2 uGlow;       // what spreads from the light: close to it, and wide
 
 const vec3 SUNLIGHT = vec3(1.42, 1.07, 0.69), NIGHT = vec3(5.0, 5.0, 7.0) / 255.0;
-const vec3 BRASS = vec3(0.98, 0.735, 0.42);
+const vec3 BRASS = vec3(1.0, 0.725, 0.375);
 
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
@@ -98,7 +98,7 @@ void main() {
   float face = near ? letters(f) : 1e3, faced = 1.0 - smoothstep(-aa, aa, face);
   vec2 corner = s / uStage.xy;
   // the light in the room: a little of the sky, and what the lit floor in front of the wall sends back
-  vec3 around = vec3(0.128, 0.137, 0.158) * (1.0 - 1.1 * dot(corner, corner));
+  vec3 around = vec3(0.132, 0.137, 0.146) * (1.0 - 1.1 * dot(corner, corner));
   vec2 floor_ = (corner - vec2(0.12, -0.70)) * vec2(1.3, 2.2);
   around += vec3(0.190, 0.130, 0.080) * exp(-dot(floor_, floor_) * 1.9);
   around *= uLight.y;
@@ -139,9 +139,17 @@ void main() {
       tone -= 0.16 * (1.0 - inside) * smoothstep(3.4, R, rad);
     }
     vec3 n = normalize(vec3(tilt, 1.0));
+    float beam = window(p);
+    if (beam > 0.0) {
+      // (old glass is not even: it gathers the light in soft veins, which wander as the sun does)
+      vec2 pane = vec2(p.x + 0.55 * p.y, p.y - 0.25 * p.x) / uStage.y * 1.15 + vec2(uAir.y, 0.0);
+      vec2 bent = pane + 0.22 * vec2(noise(pane * 2.3 + 5.0), noise(pane * 2.3 + 17.0));
+      float vein = 1.0 - abs(noise(bent * vec2(3.4, 6.2)) * 2.0 - 1.0), thread = 1.0 - abs(noise(bent * vec2(7.5, 13.0) + 31.0) * 2.0 - 1.0);
+      beam *= 0.80 + 0.30 * vein * vein * vein + 0.20 * thread * thread * thread * vein + 0.16 * noise(pane * vec2(1.4, 2.6) + 3.0);
+    }
     if (near) {
       // the letters' shadow: the way to the sun leads through them; the farther off, the softer
-      for (int k = 0; k < 9; k++) {
+      if (beam > 0.0) for (int k = 0; k < 9; k++) {
         float z = mix(back, front, float(k) / 8.0), w = 0.35 + 0.075 * z / uSun.z + px;
         shade = min(shade, smoothstep(-w, w, letters(p + along * z)));
       }
@@ -150,17 +158,11 @@ void main() {
       // (and what their polished sides throw back on to the wall)
       if (base < front * 1.8) thrown = max(0.0, dot(outward(p, 1.5), uSun.xy) / length(uSun.xy)) * exp(-pow(max(base, 0.0) / (front * 0.7), 2.0)) * smoothstep(-1.0, 2.0, base) * shade;
     }
-    float beam = window(p);
-    // (old glass is not even: it gathers the light in soft veins, which wander as the sun does)
-    vec2 pane = vec2(p.x + 0.55 * p.y, p.y - 0.25 * p.x) / uStage.y * 1.15 + vec2(uAir.y, 0.0);
-    vec2 bent = pane + 0.22 * vec2(noise(pane * 2.3 + 5.0), noise(pane * 2.3 + 17.0));
-    float vein = 1.0 - abs(noise(bent * vec2(3.4, 6.2)) * 2.0 - 1.0), thread = 1.0 - abs(noise(bent * vec2(7.5, 13.0) + 31.0) * 2.0 - 1.0);
-    beam *= 0.80 + 0.30 * vein * vein * vein + 0.20 * thread * thread * thread * vein + 0.16 * noise(pane * vec2(1.4, 2.6) + 3.0);
-    vec3 stone = vec3(0.158, 0.158, 0.160) * (1.0 + clamp(tone, -0.8, 0.9) * vec3(0.62, 0.64, 0.66));
+    vec3 stone = vec3(0.145, 0.149, 0.156) * (1.0 + clamp(tone, -0.8, 0.9) * vec3(0.64));
     float falls = max(0.0, dot(n, uSun.xyz)) / uSun.z;
     c = stone * SUNLIGHT * 1.02 * beam * ground * (falls * shade + 0.55 * thrown);
     c += stone * SUNLIGHT * 0.075 * beam * (1.0 - 0.55 * shade) * close * open;   // (the bright wall lights its own shadows)
-    c += stone * around * 2.25 * (0.72 + 0.28 * n.z + 0.55 * dot(n.xy, vec2(-0.4, 0.5))) * close * open;
+    c += stone * around * 2.4 * (0.72 + 0.28 * n.z + 0.55 * dot(n.xy, vec2(-0.4, 0.5))) * close * open;
 
     /* ---- the letters' sides: bare metal, turned to the sun or away from it; near the wall they mirror it ---- */
     if (near && base < front * length(lean) + aa + 1.0) {
@@ -266,7 +268,7 @@ export function startDegree({ canvas, state, pause = () => Promise.resolve(), on
     const from = box.x0 - wide * 0.035, to = box.x1 + wide * 0.02;
     const goes = soft(0.02, 1, open), leaves = soft(0, 0.98, close), near = 1 / (tall ? 1.45 : 1.7);
     const far = D * mix(near, 1, goes) * mix(1, near, leaves), scale = D / far;
-    const turn = (tall ? 0.62 : 0.70) * (1 - goes) - 0.62 * leaves + (-0.15 + (0.5 - rest) * 0.07) * goes * (1 - leaves);
+    const turn = (tall ? 0.62 : 0.70) * (1 - goes) - 0.62 * leaves + (-0.15 + (0.5 - rest) * 0.12) * goes * (1 - leaves);
     const x = mix(mix(from, 0, goes), to, leaves), y = mix(mix(middle, 0, goes), middle, leaves) * 0.8, c = Math.cos(turn), s = Math.sin(turn);
     set(view.eye, x - s * far, y, c * far);
     set(view.look, c, s, D, 0);
@@ -345,7 +347,7 @@ export function startDegree({ canvas, state, pause = () => Promise.resolve(), on
     const e = SUN.height; gl.uniform4f(u.at('uSun'), toSun[0] * Math.cos(e), toSun[1] * Math.cos(e), Math.sin(e), Math.tan(e));
     gl.uniform4fv(u.at('uGap'), view.gap); gl.uniform4fv(u.at('uPane'), view.pane); gl.uniform3fv(u.at('uBar'), view.bar);
     gl.uniform3f(u.at('uLight'), view.exposure, view.room, view.line);
-    gl.uniform2f(u.at('uAir'), 0.046, p.open * 0.05 + p.rest * 0.10 + p.close * 0.05); gl.uniform2fv(u.at('uGlow'), view.glow); gl.uniform2fv(u.at('uFocus'), view.focus);
+    gl.uniform2f(u.at('uAir'), 0.046, p.open * 0.05 + p.rest * 0.16 + p.close * 0.05); gl.uniform2fv(u.at('uGlow'), view.glow); gl.uniform2fv(u.at('uFocus'), view.focus);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     return true;
   }
