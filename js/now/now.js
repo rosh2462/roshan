@@ -163,20 +163,21 @@ export async function startNow({ canvas, stage, state, words, quest, hands: buil
     [END, [S.x, S.y - 0.004, S.z], -0.04, 0.36, null, 0, 0, 0],
   ];
   if (!xr) KEYS[5][8].put = 0.9;   // (without the headset the wafer stands under the chapter's name, which reaches further down)
-  let VW = 1, VH = 1, halfV = 0.3, halfH = 0.4, fov = 34, path = null, putX = 0, putY = 0;
+  let VW = 1, VH = 1, halfV = 0.3, halfH = 0.4, fov = 34, path = null;
   function layCamera() {
     const narrow = VW / VH < 1;
     fov = narrow ? 50 : 34; halfV = Math.tan(THREE.MathUtils.degToRad(fov) / 2); halfH = halfV * VW / VH;
-    // the part of the picture the words leave free, and its middle
-    // (on a tall screen under them, wherever they end there)
-    const w = narrow ? 0.96 : 0.60, h = narrow ? clamp((1.93 - 2 * words.low()) / 2, 0.36, 0.60) : 0.88; putX = narrow ? 0 : 0.37; putY = narrow ? h - 0.96 : -0.01;
+    // the part of the picture the words leave free, and its middle: on a tall screen under them, wherever
+    // they end there (the headset and the first wafer keep some air under them, the layers take all there is)
+    const w = narrow ? 0.96 : 0.60, under = (low, by, most) => clamp((1.93 - 2 * low) / by, 0.36, most);
+    const h1 = narrow ? under(words.low(':nth-child(4)') + 0.042, 2.21, 0.56) : 0.88, h2 = narrow ? under(words.low(), 2, 0.60) : 0.88, high = (c) => (c < 3 ? h1 : h2);
     const keys = narrow ? KEYS.map((k) => { const o = k[8] || {}; return [k[0], o.up ? [S.x, S.y + o.up, S.z] : k[1], ...k.slice(2, 6), o.put ?? k[6], k[7]]; }) : KEYS;
     gap = narrow ? 0.080 : 0.060;
-    const far = keys.map(([c, , , , fit, deep]) => (fit ? Math.max(fit[0] / (halfH * w), fit[1] / (halfV * h)) + deep
+    const far = keys.map(([c, , , , fit, deep]) => (fit ? Math.max(fit[0] / (halfH * w), fit[1] / (halfV * high(c))) + deep
       // (at the end of the dive the chip reaches past every edge of the picture; at the end of all, the hands do)
       : c < 3 ? 0.455 * TILE / Math.max(halfV, halfH) : Math.max((narrow ? 0.152 : 0.176) / halfH, 0.112 / halfV) + 0.09));
     const cs = keys.map((k) => k[0]), one = (f) => through(cs, keys.map(f));
-    path = { x: one((k) => k[1][0]), y: one((k) => k[1][1]), z: one((k) => k[1][2]), az: one((k) => k[2]), el: one((k) => k[3]), d: one((k, i) => Math.log(far[i])), put: one((k) => k[6]), lean: one((k) => k[7]), far };
+    path = { x: one((k) => k[1][0]), y: one((k) => k[1][1]), z: one((k) => k[1][2]), az: one((k) => k[2]), el: one((k) => k[3]), d: one((k, i) => Math.log(far[i])), putX: one((k) => (narrow ? 0 : 0.37 * k[6])), putY: one((k) => (narrow ? high(k[0]) - 0.96 : -0.01) * k[6]), lean: one((k) => k[7]), far };
   }
   const look = V(0, 0, 0);
   function placeCamera(c) {
@@ -187,7 +188,7 @@ export async function startNow({ canvas, stage, state, words, quest, hands: buil
     camera.fov = fov; camera.aspect = VW / VH; camera.near = Math.max(0.0003, d * 0.03); camera.far = d * 12 + 3;
     camera.position.set(look.x + Math.sin(az) * Math.cos(el) * d, look.y + Math.sin(el) * d, look.z + Math.cos(az) * Math.cos(el) * d);
     camera.up.set(0, 1, 0); camera.lookAt(look); camera.rotateZ(path.lean(c));
-    const x = putX * path.put(c), y = putY * path.put(c), wide = Math.min(1, VW / VH);
+    const x = path.putX(c), y = path.putY(c), wide = Math.min(1, VW / VH);
     aim(x, y); studio.wall.uMid.value.set(x, y + 0.12, 1.15 * Math.max(1, wide), 1.0 / Math.max(0.62, wide));
   }
   // moves the middle of the picture aside, as a view camera's sliding back does: nothing in it leans
