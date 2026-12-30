@@ -57,6 +57,9 @@ by the page: change one and change `LAST` in `hall.js` too).
   (`HiWiLabState.walk`); `hall.view()` turns that into a place for the camera, and
   `hall.onPage()` into places for the page's own links and names over the panels.
 - The panels stand where the cards of chapter 04 are laid out (`css/works.css`).
+- The hall is lit by the panels, by a lamp at the foot of each rib of the wall (they
+  come on from the middle outward, `uFoot`) and, near the end, by the row's own line of
+  light. The floor mirrors all of it by calculation, without a second drawing.
 - The pictures are in `assets/works/`. WebGL cannot read image files when the site
   is opened from disk, so there `hall-pictures.js` (the same pictures as text) is
   used instead: run `python3 js/lab/build-hall-pictures.py` after changing one.

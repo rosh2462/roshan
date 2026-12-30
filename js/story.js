@@ -462,6 +462,8 @@
         line.style.visibility = want ? 'visible' : 'hidden';
         consoleRoot.style.visibility = want ? 'hidden' : '';
       }
+      // (without the 3D nothing folds into it: it comes up when the cards have gone)
+      if (flat) fade(line, smooth(seg(s, fold[0] + 0.11, fold[1])));
       look();
     }
     const fades = new Map();
