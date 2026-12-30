@@ -48,9 +48,7 @@ export function threads(air, clouds) {
       void main() {
         float s = v.y - uAir.z, torn = smoothstep(0.0, 1.8, v.w);
         // (fine strands, drawn out along the way; broken up where it is torn)
-        // (how far along the pattern this is: it lies three times as close where the thread is torn)
-        float q = min(v.w / 1.8, 1.0), way = 0.05 * v.y + 0.11 * (1.8 * q * q * q * (1.0 - 0.5 * q) + max(0.0, v.w - 1.8)) - 0.08 * uAir.z;
-        float strands = texture2D(uClouds, vec2(v.x * mix(0.05, 0.12, torn) + v.z * 0.37, way)).g, puff = texture2D(uClouds, vec2(v.x * 0.03 + v.z * 0.19, s * 0.09 + 0.4)).r;
+        float strands = texture2D(uClouds, vec2(v.x * mix(0.05, 0.12, torn) + v.z * 0.37, s * mix(0.05, 0.16, torn))).g, puff = texture2D(uClouds, vec2(v.x * 0.03 + v.z * 0.19, s * 0.09 + 0.4)).r;
         float body = exp(-v.x * v.x * mix(5.5, 3.2, torn)) * smoothstep(1.0, 0.75, abs(v.x));
         float d = body * mix(0.65 + 0.5 * strands, 1.7 * strands * (0.35 + 0.9 * puff), torn) * mix(1.0, 0.42, torn);
         d *= smoothstep(uAir.x, uAir.x + 0.7, at) * smoothstep(uAir.y, uAir.y - 0.7, at) * smoothstep(uFrom, uFrom * 0.55 + 0.4, at) * smoothstep(-4.1, -2.9, at);

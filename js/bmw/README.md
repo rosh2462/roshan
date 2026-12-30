@@ -1,7 +1,7 @@
 # BMW to Bosch: the drive
 
 One camera move, on the scroll, from the front of the BMW to the Bosch display. On the way it rests
-four times (`MOMENTS`), each time showing on the car itself what the words beside it say:
+three times (`MOMENTS`), each time showing on the car itself what the words beside it say:
 
 1. how it looks, custom shaders: close to the nose, one surface built up in five bands that stand on
    the car side by side, under one light that passes over them: its triangles, its normals, metal flakes, clear
@@ -11,12 +11,10 @@ four times (`MOMENTS`), each time showing on the car itself what the words besid
 3. how it sounds: the car in the wind tunnel, from 50 to 120 km/h (`wind`). Threads of smoke show the
    air (`wind.js`); its sound spreads as one wave all round the car in the water it stands in,
    higher and closer together the faster the wind is, over the steel of the turntable (`waves`,
-   `below` in `drive.js`);
-4. how it was tested: a dummy head sits in the driver's seat, with microphones in its ears, and a VR
-   headset and headphones are put on it (`dummy.js`: `pose`), while the wind still blows. The seat is
-   raised for it (`uSeat`; `LOW` in `parts.js` is how low it stands otherwise, so that it doesn't
-   hide the cabin), and its light comes and goes with it (`uGuest`). Then the camera passes behind
-   the seat and between the two to the display, where the red line of the Bosch picture is drawn.
+   `below` in `drive.js`).
+
+Then it goes in through the rear side window and between the seats to the display, where one bright point
+draws the red line of the Bosch picture, and the rest of that picture comes on (`uOn`).
 
 - `boot.js`: when it is prepared and shown, and exchanged for the chapters' own pictures at the
   very ends. Both pictures are taken of this same 3D car, so nothing is seen to change.
@@ -59,9 +57,6 @@ four times (`MOMENTS`), each time showing on the car itself what the words besid
 - `build-car.mjs`: makes `assets/bmw-drive/car.glb` from the full model (not in the repository).
   If the camera's way changes, the car has to be made again: parts it never showed are left out. It
   also works out how deep in shadow every point lies, and which part it belongs to (`_PART`).
-- `build-dummy.mjs`: makes `assets/bmw-drive/dummy.glb` (the head, the microphones, the headphones; the
-  headset is chapter 06's own, `assets/now/quest3.glb`, its straps laid round this head). It is
-  loaded with the car, and dressed in the same light (`dress`).
 - `css/bmw-drive.css`: the overlay.
 - Its length in screens of scroll is `DRIVE` in `js/chapters.js`.
 
