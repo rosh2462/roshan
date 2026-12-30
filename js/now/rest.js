@@ -1,6 +1,6 @@
 /* The end of the page (chapter 07): taking the headset off.
  *
- *   chapter 06's last picture, the machine at work, is what the headset shows: a soft dark rim closes in
+ *   chapter 06's last picture, the wafer in two hands, is what the headset shows: a soft dark rim closes in
  *   round it, and it is a picture in a lens; the camera backs out of it, a second lens comes up beside
  *   the first, and it goes round to the front while the headset is put down on a table
  *
