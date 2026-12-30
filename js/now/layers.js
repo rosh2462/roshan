@@ -81,21 +81,28 @@ vec3 beyond(vec3 p, vec3 r, vec3 pw, vec3 rw, int k, float rough, vec2 gx, vec2 
   if (uApart > 0.0 && r.z > 0.02) for (int j = k + 1; j < 4; j++) {
     float t = (height(j, p.xy) - p.z) / r.z; t = max(0.0, (height(j, p.xy + r.xy * t) - p.z) / r.z);
     vec2 q = p.xy + r.xy * t; float wide = rough * t, grow = 1.0 + t / far, fine = max(length(gx), length(gy));
-    grow = max(grow, wide / TILE / fine);
-    vec4 s = textureGrad(tFoil, q / TILE + 0.5, gx * grow, gy * grow); float m = ink(j, s), w = wide + fine * TILE + 0.0002;
+    grow = max(grow, wide / TILE / fine); float w = wide + fine * TILE + 0.0002;
+    if (left < 0.04 || inside(q) < -w) continue;
+    // (blurred by a rough metal it has the same blur both ways, which costs a quarter)
+    float even = fine * grow; vec4 s = rough > 0.05 ? textureGrad(tFoil, q / TILE + 0.5, vec2(even, 0.0), vec2(0.0, even)) : textureGrad(tFoil, q / TILE + 0.5, gx * grow, gy * grow); float m = ink(j, s);
     float a = smoothstep(-w, w, inside(q) - 0.0004) * own(j, q) * mix(CLEAR, 1.0, m * smoothstep(0.0019, 0.0023, inside(q)));
     c += left * a * metal(j) * low; left *= 1.0 - a;
   }
   return c + left * shine * mirrored(pw, rw, vec2(rough));
 }`;
 
+// (what falls on it from the lights changes slowly over a disc: worked out at its corners)
 const VERT = /* glsl */ `
-uniform vec4 uFoil[4], uBend[4]; uniform int uK; uniform mat4 uPose;
-varying vec3 vL, vP;
+${STUDIO}
+uniform vec4 uFoil[4], uBend[4]; uniform int uK; uniform mat4 uPose; uniform mat3 uTurn; uniform vec3 uEye;
+varying vec3 vL, vP, vLow, vKey, vRest;
 void main() {
   vec2 q = position.xy; float s = dot(uBend[uK].xy, q);
   vL = vec3(q, uFoil[uK].x + dot(uFoil[uK].yz, q) + uBend[uK].z * s * s + uBend[uK].w * dot(q, q));
-  vec4 w = uPose * vec4(vL, 1.0); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w;
+  vec4 w = uPose * vec4(vL, 1.0); vP = w.xyz;
+  vec3 n = normalize(vec3(-uFoil[uK].yz - uBend[uK].xy * (2.0 * uBend[uK].z * s) - 2.0 * uBend[uK].w * q, 1.0)); n = uTurn * n * sign(dot(n, uEye - vL));
+  vLow = lE[1] * falls(1, vP, uTurn * vec3(0.0, 0.0, -1.0)); vKey = lE[0] * falls(0, vP, n); vRest = lE[1] * falls(1, vP, n) + lE[2] * falls(2, vP, n);
+  gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 
 const FRAG = /* glsl */ `
@@ -104,7 +111,7 @@ ${STUDIO}
 ${RAINBOW}
 ${STACK}
 uniform int uK; uniform vec3 uEye; uniform float uLit; uniform sampler2D tChip;
-varying vec3 vL, vP;
+varying vec3 vL, vP, vLow, vKey, vRest;
 void main() {
   float is = own(uK, vL.xy); if (is <= 0.0) discard;
   vec2 q = vL.xy, g = q / TILE + 0.5, gx = dFdx(g) * 1.2, gy = dFdy(g) * 1.2; float fine = max(length(gx), length(gy)), in_ = inside(q);
@@ -114,20 +121,22 @@ void main() {
   vec3 n = normalize(vec3(-slope(uK, q) + wave, 1.0)); float top = dot(n, v) > 0.0 ? 1.0 : -1.0;
   float m = ink(uK, textureGrad(tFoil, g, gx, gy)), field = smoothstep(0.0019, 0.0023, in_);
   // its wires stand up a little: their edges catch the light
-  float e = max(fine * 0.75, 0.004); vec2 d = vec2(ink(uK, textureGrad(tFoil, g + vec2(e, 0.0), gx, gy)), ink(uK, textureGrad(tFoil, g + vec2(0.0, e), gx, gy))) - m;
-  vec3 nb = normalize(n - vec3(d * 0.30 * smoothstep(0.06, 0.015, fine), 0.0)) * top; n *= top;
+  vec2 d = vec2(0.0); float up = 0.30 * smoothstep(0.06, 0.015, fine);
+  if (up > 0.0) { float e = max(fine * 0.75, 0.004); vec2 a = vec2(fine, 0.0), b = a.yx; d = up * (vec2(ink(uK, textureGrad(tFoil, g + vec2(e, 0.0), a, b)), ink(uK, textureGrad(tFoil, g + vec2(0.0, e), a, b))) - ink(uK, textureGrad(tFoil, g, a, b))); }
+  vec3 nb = normalize(n - vec3(d, 0.0)) * top; n *= top;
   float cosv = max(0.02, dot(n, v)), graze = pow(1.0 - cosv, 5.0);
-  vec3 low = lE[1] * falls(1, vP, uTurn * vec3(0.0, 0.0, -1.0)) * 1.2 + vec3(LOW);
+  vec3 low = vLow * 1.2 + vec3(LOW);
   float rough = uK == 3 ? 0.07 : uK == 2 ? 0.10 : uK == 1 ? 0.16 : 0.09;
   vec3 r = reflect(-v, dot(nb, v) > 0.03 ? nb : n);
   vec3 seen = beyond(vL, r, vP, uTurn * r, uK, rough, gx, gy, far, low, 1.0);
   // what falls on it, past what hangs over it
   float shade = 1.0; vec3 l = (lC[0] - vP) * uTurn; float len = length(l); l /= len;
   if (l.z > 0.05) for (int j = uK + 1; j < 4; j++) {
-    float t = (height(j, q) - vL.z) / l.z; vec2 o = q + l.xy * t; float w = t * 0.30 + 0.0006, wide = max(w / TILE, fine); 
+    float t = (height(j, q) - vL.z) / l.z; vec2 o = q + l.xy * t; float w = t * 0.30 + 0.0006, wide = max(w / TILE, fine);
+    if (inside(o) < -w) continue;
     shade *= 1.0 - 0.92 * smoothstep(-w, w, inside(o)) * own(j, o) * mix(CLEAR, 1.0, ink(j, textureGrad(tFoil, o / TILE + 0.5, vec2(wide, 0.0), vec2(0.0, wide))));
   }
-  vec3 wn = uTurn * nb, lit = lE[0] * falls(0, vP, wn) * shade + lE[1] * falls(1, vP, wn) + lE[2] * falls(2, vP, wn) * mix(1.0, shade, 0.5);
+  vec3 lit = vKey * shade + vRest;
   vec3 tint = metal(uK), c; float tone = 1.0;
   if (uK == 0) {   // (the transistors are the wafer's own chip: its memory violet, its logic grey)
     vec3 chip = textureGrad(tChip, g, gx, gy).rgb; tone = 0.25 + 1.5 * chip.r;
