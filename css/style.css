@@ -2830,9 +2830,10 @@ html:not(.has-story) .story--education .degree-notes { margin-top: 56px; }
 .has-story .story--now .story-stage { background: #050507; }
 .has-story .now-scene { display: block; position: absolute; inset: 0; }
 .has-story .now-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-/* (if it comes while the visitor is already here, the picture fades up behind the words) */
-.now-scene.is-late .now-canvas { opacity: 0; }
-.now-scene.is-late.is-ready .now-canvas { opacity: 1; animation: nowIn .9s ease-out; }
+/* (until it is ready it draws its first pictures a few points small, not to be seen. If that is while the
+   visitor is already here, the picture fades up behind the words) */
+.now-scene:not(.is-ready) .now-canvas { opacity: 0; }
+.now-scene.is-late .now-canvas { animation: nowIn .9s ease-out; }
 @keyframes nowIn { from { opacity: 0; } }
 .now-scene.is-failed .now-canvas { display: none; }
 /* (each comes and goes by js/now/boot.js) */

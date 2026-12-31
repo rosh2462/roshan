@@ -209,10 +209,10 @@
           return step(heavy);
         };
         const quest = await model;
-        // (someone already in it sees the picture come up behind the words instead of cutting in)
-        if (state.visible) stage.classList.add('is-late');
         api = await bundle.startNow({ canvas, stage, state, words, quest, pause });
         window.NowScene = api;
+        // (someone already in it sees the picture come up behind the words instead of cutting in)
+        stage.classList.toggle('is-late', Boolean(state.visible));
         stage.classList.add('is-ready');
         api.wake();
       } catch (err) {

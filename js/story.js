@@ -711,6 +711,7 @@
         if (wall.failed || time - waits > WALL.PATIENCE) setPlain(true);
         else to = s <= open[0] ? Math.min(to, open[0]) : Math.max(to, shut[1]);
       } else waits = 0;
+      if (!wall.scene && !plain && (to <= open[0] || to >= shut[1])) { s = to; v = 0; }   // (gone past before it is made: there is nothing to play)
       const out = goal <= open[0] || goal >= shut[1];            // on the way out nothing holds it up,
       // and before that it goes as fast as it must to be a line again when the page gets there
       if (dt) pace += ((goal - before) / dt - pace) * (1 - Math.exp(-dt * 25));
