@@ -269,7 +269,6 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     layCamera();
     post.setSamples(lv().samples);
     const [w, h, d] = parked ? [4, 4, 1] : [VW, VH, baseDpr];
-    pu.uSize.value.set(VW, VH);
     const sizeKey = `${w}x${h}@${d}`;
     if (sizeKey === sized) return;
     sized = sizeKey; drawn = gone = -1; kept = false; if (parked) rest?.letGo();

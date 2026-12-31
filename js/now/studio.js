@@ -1,7 +1,6 @@
-/* The light in chapter 06's studio, worked out for every point of what stands in it (the wafer,
- * what is inside the headset): three soft boxes, given by where they hang and how large they are. A
- * polished thing mirrors them where they really are, so their shapes run over it as it moves; a rough
- * one spreads them; and the wafer's fine lines take them apart into their colours (js/now/wafer.js).
+/* The light in chapter 06's studio, worked out for every point of what stands in it (what is inside the
+ * headset): three soft boxes, given by where they hang and how large they are. A polished thing mirrors
+ * them where they really are, so their shapes run over it as it moves; a rough one spreads them.
  *
  * Nothing here is a texture: it stays sharp however near the camera goes, and costs no memory.
  */
