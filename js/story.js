@@ -791,10 +791,11 @@
         trigger: section, start: start(() => 'bottom'), end: () => (screens('--exit') ? ScrollTrigger.maxScroll(window) + 99 : 'bottom top'), invalidateOnRefresh: true,
         onToggle: (self) => { state.visible = self.isActive; state.changed?.(); },
       });
-      // Within a few screens: finish preparing it without waiting for pauses, and hold its full-size
-      // buffers (still, a screen past its end, for someone turning back from Contact).
+      // From the line of light before chapter 05 (a still picture, once the games' hall has let its own
+      // go): finish preparing it without waiting for pauses, and hold its full-size buffers (still, a
+      // screen past its end, for someone turning back from Contact).
       ScrollTrigger.create({
-        trigger: section, start: start(() => `${innerHeight * 3}px`), end: () => `bottom ${-innerHeight}px`, invalidateOnRefresh: true,
+        trigger: '#chapter-education', start: 'top top', endTrigger: section, end: () => `bottom ${-innerHeight}px`, invalidateOnRefresh: true,
         onToggle: (self) => { state.soon = self.isActive; state.changed?.(); },
       });
       /* Chapter 05 ends and this one begins with the same line of light, and the one takes over from the
