@@ -143,7 +143,7 @@
     async function shut() {
       if (!lines.some((ln) => ln.at === SWITCHES)) return;
       if (!state.visible) await window.SceneIdle.quiet(200, 2500);
-      const range = section._sceneRange, told = clamp(state.progress || 0) * END;
+      const range = section._sceneRange, told = clamp(state.progress || 0) * END, y = scrollY;
       const past = range ? clamp(told - SHUT, 0, OPEN) / END * (range.end - range.start) : 0;
       for (const ln of lines) if (ln.at === SWITCHES) ln.parts[0].parentNode.hidden = true;
       lines = lines.filter((ln) => ln.at !== SWITCHES);
@@ -154,7 +154,7 @@
       }
       END -= OPEN; jumped = true;
       section.classList.add('is-shut');
-      if (past) scrollTo({ top: scrollY - past, behavior: 'instant' });
+      if (past) scrollTo({ top: y - past, behavior: 'instant' });
       window.ScrollTrigger?.refresh();
     }
     /* The line of light the chapter opens on is the page's own (.light-line): the very one chapter 05
