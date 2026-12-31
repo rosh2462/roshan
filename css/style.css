@@ -2377,6 +2377,10 @@ a:focus-visible, button:focus-visible {
 @media (max-aspect-ratio: 9/10) and (min-width: 700px) {
   .has-story .story--education .degree-title { font-size: min(16vw, 8.6rem, 0.16 * (var(--stage-h) - var(--lip)) - 58px); }
 }
+/* the plain page: the lab's name above its picture, and some air before chapter 04 */
+html:not(.has-story) .lab-scene { display: flex; flex-direction: column; padding: 44px 0 72px; }
+html:not(.has-story) .lab-scene .console-kicker { order: -2; }
+html:not(.has-story) .lab-scene .console-role { order: -1; margin-bottom: 0; }
 html:not(.has-story) .story--education { min-height: 0; background: linear-gradient(var(--bg), #2b2a2c 16%, #474340 55%, #2b2a2c 88%, var(--bg)); }
 html:not(.has-story) .story--education .story-stage { background: none; padding: 150px var(--left) 130px; }
 html:not(.has-story) .story--education .degree-notes { margin-top: 56px; }
