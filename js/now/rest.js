@@ -122,7 +122,8 @@ void main() {
   float F = 0.05 + 0.95 * pow(1.0 - max(0.0, dot(n, v)), 5.0);
   vec3 c = (lamp(0, vP, r, vec2(0.16)) + lamp(1, vP, r, vec2(0.16)) + lamp(2, vP, r, vec2(0.16)) + room(r) * 0.4) * (0.04 + 0.5 * F) + (lE[0] * falls(0, vP, n) + lE[1] * falls(1, vP, n)) * 0.007;
   c += (textureLod(tPicture, vec2(-vO.x, vO.y) * KEEP_ + 0.5, 4.6).rgb * 0.55 + 0.004) * vK * vK;   // (its inner side stands in the light of the picture)
-  gl_FragColor = vec4(c * uNear, 1.0);
+  // (its outermost part lies in the soft stuff round it, and shows through it here and there: black, or that would glitter)
+  gl_FragColor = vec4(c * uNear * (1.0 - 0.97 * smoothstep(0.0250, 0.0257, length(vO))), 1.0);
 }`;
 const GLASS_VERT = 'attribute vec3 aAt; attribute float aSide; varying vec3 vP, vL, vN, vAt; varying float vSide; void main() { vL = position; vAt = aAt; vSide = aSide; vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }';
 /* A lens: the picture stands a little way behind it, so it moves in it as the camera does, and is gone
@@ -133,7 +134,8 @@ uniform sampler2D tPicture; uniform vec3 uCam; uniform float uLive, uSoft, uNear
 void main() {
   vec3 d = normalize(vL - uCam), v = normalize(cameraPosition - vP), n = normalize(vN);
   float rim = 1.0 - smoothstep(1.0 - uSoft, 1.0, vAt.z), aside = smoothstep(0.50, 0.90, d.z);
-  vec2 hit = vL.xy + d.xy * (${(LZ + DEEP).toFixed(4)} - vL.z) / max(0.08, d.z) - vec2(vSide * ${EYE[0]}, ${EYE[1]}), q = vec2(-hit.x, hit.y) / ${KEEP.toFixed(4)};
+  vec2 hit = vL.xy + d.xy * (${(LZ + DEEP).toFixed(4)} - vL.z) / max(0.08, d.z) - vec2(vSide * (${EYE[0]} + uBend * 0.0034), ${EYE[1]}), q = vec2(-hit.x, hit.y) / ${KEEP.toFixed(4)};
+  // (uBend also moves the two apart a little, so that seen from between them each stands in the middle of its lens)
   q *= 1.0 + uBend * 0.06 * dot(q, q);
   vec3 c = vec3(0.0); float a = 1.0;
   if (uLive > 0.5 && vSide < 0.0) a = 1.0 - rim * aside;
@@ -144,7 +146,7 @@ void main() {
   }
   // the coats on it mirror the lights violet and green
   float F = 0.03 + 0.97 * pow(1.0 - max(0.0, dot(n, v)), 5.0); vec3 r = reflect(-v, n), m = reflect(-v, normalize(n * vec3(-0.6, -0.6, 1.0)));
-  c += (mirrored(vP, r, vec2(0.03)) * vec3(0.92, 0.82, 1.05) * F * 0.36 + mirrored(vP, m, vec2(0.10)) * vec3(0.006, 0.014, 0.011)) * uNear;
+  c += (mirrored(vP, r, vec2(0.03)) * vec3(0.92, 0.82, 1.05) * F * 0.20 + mirrored(vP, m, vec2(0.10)) * vec3(0.004, 0.0075, 0.0065)) * uNear;
   c += vec3(0.006, 0.0055, 0.008) * uNear * (1.0 - aside);
   gl_FragColor = vec4(c, a);
 }`;
