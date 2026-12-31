@@ -471,7 +471,7 @@
     }
 
     // ---- the clock
-    let s = 0, v = 0, goal = 0, last = 0, raf = 0, held = false, hurried = false;
+    let s = 0, v = 0, goal = 0, last = 0, raf = 0, held = false, hurried = false, more = false;
     const seek = () => { const y = window.scrollY; goal = Math.min(end, Math.max(0, (y - y0) / S)); hurried = y > y0 + (end + under) * S; };
     /* The lab's own number. It is chapter 03's, but the lab stands finished for as long as the camera
      * is away from it; when a quick hand is back in chapter 03 before the camera is back in the lab,
@@ -488,7 +488,7 @@
       lab.progress = g;
     }
     function step(now) {
-      if (now === last) return;
+      if (now === last) return more;   // (the lab's loop has already done this frame; if it stops, this one goes on)
       const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
       last = now;
       seek();
@@ -517,7 +517,7 @@
       });
       const holds = lineOn && withHall && goal < fold[1];                    // (the line, until the hall's picture is there)
       if (s !== drawn || busy || touched || holds || lineOn === null) { drawn = s; touched = false; show(s); }
-      return busy || (lineOn && holds);
+      return (more = Boolean(busy || (lineOn && holds)));
     }
     let touched = false;
     const frame = (now) => { raf = 0; if (step(now)) wake(); };

@@ -668,9 +668,9 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
       if (!disposed) poll();
     };
     if (typeof IntersectionObserver !== 'undefined') {
-      io = new IntersectionObserver(([e]) => {
+      io = new IntersectionObserver((entries) => {
         if (disposed) return;
-        inView = e.isIntersecting;
+        inView = entries[entries.length - 1].isIntersecting;   // (a busy page is told of several moments at once: the last one counts)
         if (inView) poll();
         else stop();
       });
@@ -917,7 +917,8 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
     return preparation;
   }
   // The page's own things over the hall (the games' names and links) are placed by this: js/story.js
-  state.hall = { onPage: hall.onPage, layout: layoutHall };
+  // (measured by the page before the observer has told of the new size, in a slow turn of the device)
+  state.hall = { onPage: hall.onPage, layout: () => { if (!resize()) layoutHall(); } };
   const warm = driven ? prepare() : Promise.resolve(false);
   if (!driven) hall.ready.then(() => drawFrame());
   warm.then(() => { prepared = true; fit(); });

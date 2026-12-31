@@ -581,8 +581,8 @@
       return true;
     }
     if (card && typeof IntersectionObserver !== 'undefined') {
-      calling = new IntersectionObserver(([entry]) => {
-        if (!entry.isIntersecting) return;
+      calling = new IntersectionObserver((entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
         calling.disconnect();
         calling = null;
         call();
