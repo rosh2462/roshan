@@ -97,9 +97,9 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     [0.60, [0, -0.004, 0], -FACE + 0.02, 0.075, [0.111, 0.091], 0.10, 1, 0],
     [0.96, [0, -0.010, 0.02], -0.40, 0.09, [0.107, 0.080], 0.10, 1, 0, 0.8],
     [DIVE[0], [0, -0.014, 0.03], -0.34, 0.10, [0.104, 0.074], 0.09, 1, 0, 0.7],
-    [DIVE[1], [S.x, S.y, S.z], -0.22, 0.14, null, [1.32, 1.13], 0, 0, 0, 0.12],
-    [PRINTED[0] - 0.055, [S.x, S.y, S.z], -0.22, 0.14, null, [1.32, 1.13], 0, 0, 0, 0.12],   // (it sets off as the last rows are printed)
-    [PRINTED[1], [S.x, S.y, S.z], -0.285, 0.23, null, [0.66, 0.65], 0, 0, 0, 0.02],
+    [DIVE[1], [S.x, S.y, S.z], -0.36, 0.30, null, [1.32, 1.10], 0, 0, 0, 0.11],
+    [PRINTED[0] - 0.055, [S.x, S.y, S.z], -0.36, 0.30, null, [1.32, 1.10], 0, 0, 0, 0.11],   // (it sets off as the last rows are printed)
+    [PRINTED[1], [S.x, S.y, S.z], -0.315, 0.262, null, [0.66, 0.65], 0, 0, 0, 0.02],
     [LAST, [S.x, S.y, S.z], -0.30, 0.25, null, [0.60, 0.60], 0, 0],
   ];
   // (without the headset the chip stands there alone from the beginning)
@@ -237,11 +237,13 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     const front = state.front ?? 2, U = chip.U;
     U.uFront.value = front; U.uFresh.value = state.fresh || 0; U.uTouch.value = hand.sx;
     U.uPack.value = lerp(1 - 0.97 * ramp(c, DIVE[0] + 0.10, DIVE[1] - 0.06), 1, ramp(c, PRINTED[0] + 0.02, PRINTED[1] - 0.005));
-    // (it leans a little after the finger, as long as there is nothing else in the picture)
-    chip.mesh.rotation.y = 0.05 * hand.sx * ramp(c, DIVE[1] - 0.2, DIVE[1]) * (1 - ramp(c, PRINTED[0], PRINTED[1]));
-    // (finished, a light goes over all of it once, and comes to rest on it; it never stands quite still)
-    U.uSweep.value = lerp(-1.9, 0.10, seg(c, PRINTED[0], PRINTED[1] + 0.02) ** 0.8) + 0.10 * Math.sin((T - paused) * 0.45) * ramp(c, PRINTED[0], PRINTED[1] + 0.02);
-    studio.wall.uWall.value = 1; pu.uVig.value = 1; pu.uGrain.value = 1;
+    // (it leans a little to where the finger is, as long as there is only its silicon in the picture)
+    const only = ramp(c, DIVE[1] - 0.2, DIVE[1]) * (1 - ramp(c, PRINTED[0], PRINTED[1])); chip.lean(hand.sx * only, hand.sy * only);
+    // (a long soft light follows it up the chip; finished, it goes over all of it, and comes to rest there; it never stands quite still)
+    const over = ramp(c, PRINTED[0], PRINTED[1] + 0.02);
+    U.uSweep.value = lerp(lerp(lerp(-1.9, -1.2, ramp(c, DIVE[0], DIVE[1])), -0.7, seg(front, 0.2, 1.0)), 0.10, over) + 0.10 * Math.sin((T - paused) * 0.45) * over;
+    // (no light behind it while it is printed, or its dark frame would stand there as a black square)
+    studio.wall.uWall.value = 1 - 0.8 * only; pu.uVig.value = 1; pu.uGrain.value = 1;
     drawn = 1;
     if (exit > 0) leave(exit, () => placeLights(c, T - paused, 0), c > LAST - 0.002); else { kept = false; post.render(scene, camera); }
     worked = true;

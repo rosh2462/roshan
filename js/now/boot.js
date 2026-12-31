@@ -136,9 +136,9 @@
        it once the last row is printed, and it is gone before the light takes the pattern away again (`front`); the next
        two on the way out (u): over the headset, and under it when both lenses can be seen. */
     const said = [
-      { el: $('.now-light'), by: () => c, at: [1.60, 1.76], gone: [0.02, 0.08] },
-      { el: $('.now-self'), by: () => state.front, at: [1.20, 1.75], gone: [0.02, 0.08] },
-      { el: $('.now-why'), by: () => u, at: [0.10, 0.16], gone: [0.362, 0.42] },
+      { el: $('.now-light'), by: () => c, at: [1.60, 1.76], gone: [0.02, 0.07] },
+      { el: $('.now-self'), by: () => state.front, at: [1.20, 1.75], gone: [0.02, 0.07] },
+      { el: $('.now-why'), by: () => u, at: [0.07, 0.13], gone: [0.362, 0.42] },
       { el: $('.now-last'), by: () => u, at: [0.29, 0.34], gone: [0.362, 0.42] },
     ];
     function say() {
