@@ -131,7 +131,7 @@ const FRAG = /* glsl */ `
 ${STUDIO}
 ${RAINBOW}
 ${STACK}
-uniform sampler2D tChip; uniform float uBow, uPrism, uLit, uGloss;
+uniform sampler2D tChip; uniform float uBow, uPrism, uLit, uGloss, uRim;
 varying vec3 vP, vN, vT, vH;
 void main() {
   vec3 v = normalize(cameraPosition - vP);
@@ -155,7 +155,7 @@ void main() {
     vec3 seen; float whole = 1.0, bare = 0.0;
     if (uApart > 0.0) {
       whole = 1.0 - 0.10 * own(3, vH.xy) - 0.20 * own(2, vH.xy) - 0.28 * own(1, vH.xy) - 0.42 * own(0, vH.xy); bare = 1.0 - whole;
-      seen = beyond(vec3(vH.xy, 0.0), r * uTurn, vP, r, -1, 0.012, gx, gy, length(cameraPosition - vP), lE[1] * falls(1, vP, -n) * 1.2 + vec3(LOW), 0.45);
+      seen = beyond(vec3(vH.xy, 0.0), r * uTurn, vP, r, -1, 0.012, gx, gy, length(cameraPosition - vP), lE[1] * falls(1, vP, -n) * 1.2 + vec3(LOW), 0.12);
     } else seen = mirrored(vP, r, vec2(0.03));
     c = seen * mix(F * (0.22 + 1.05 * tone) * tint * uGloss, vec3(0.72, 0.74, 0.78) * (0.7 + 0.5 * F), bare);
     // and the rainbows: the memory's even fields have the strongest
@@ -168,12 +168,12 @@ void main() {
     // its rounded edge, a hair wide: drawn here as well, as wide as a pixel at least, so that it never breaks up into dots
     float hair = fwidth(far), edge = smoothstep(RADIUS - 0.0009 - hair * 2.2, RADIUS - 0.0008 - hair * 0.6, far);
     if (edge > 0.0) { vec3 o = normalize(n * 0.75 + (tx * vH.x + ty * vH.y) / far); // (never very bright: a dot of it would show as a white one)
-      c = mix(min(c, mix(vec3(9.0), vec3(0.45), edge)), min((mirrored(vP, reflect(-v, o), vec2(0.30)) + 0.05) * 0.55, vec3(0.30)), edge); }
+      c = mix(min(c, mix(vec3(9.0), vec3(0.45), edge)), clamp((mirrored(vP, reflect(-v, o), vec2(0.30)) + 0.05) * 0.55, vec3(0.045 + 0.035 * bare) * uRim, vec3(0.30 + 0.3 * bare)), edge); }
     c *= uLit;
   } else {
     vec3 al = kind == 2 ? vec3(0.42, 0.43, 0.45) : vec3(0.24, 0.245, 0.255), r = reflect(-v, n); float F = pow(1.0 - max(0.0, dot(n, v)), 5.0);
     c = mirrored(vP, r, vec2(kind == 2 ? 0.22 : 0.32)) * mix(al * 0.8, vec3(1.0), F * 0.5);
-    if (kind == 2) c = min(c + 0.02, vec3(0.30)); else for (int i = 0; i < 3; i++) c += falls(i, vP, n) * lE[i] * al * 0.3;
+    if (kind == 2) c = clamp(c + 0.02, vec3(0.045) * uRim, vec3(mix(0.30, 0.18, uRim))); else for (int i = 0; i < 3; i++) c += falls(i, vP, n) * lE[i] * al * 0.3;
     c *= uLit;
   }
   gl_FragColor = vec4(c, 1.0);
@@ -182,7 +182,7 @@ void main() {
 export async function buildWafer({ studio, coarse, pause }) {
   const chip = await paintChip(coarse ? 1024 : 2048, pause);
   const layers = await buildLayers({ studio, chip, coarse, pause });
-  const U = { ...layers.U, uBow: { value: 0.035 }, uPrism: { value: 1.12 }, uLit: layers.lit, uGloss: { value: 1 } };
+  const U = { ...layers.U, uBow: { value: 0.035 }, uPrism: { value: 1.12 }, uLit: layers.lit, uGloss: { value: 1 }, uRim: { value: 0 } };
   const mat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide,
     defines: { TILE: TILE.toFixed(4), RADIUS: R.toFixed(3), NOTCH: NOTCH_R.toFixed(4), LAMPS: 3 } });
   const whole = new THREE.Mesh(disc(), mat), group = new THREE.Group();

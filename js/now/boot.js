@@ -31,7 +31,7 @@
        tenth less, css/style.css). It follows the scroll as js/bmw/drive.js does, like a camera on a
        spring: a jerky or hard scroll still reads as one smooth move, and a still page is still. After a
        jump (the dial, a link) it is simply there. */
-    const END = 6.3, W = 15;
+    const END = 5.8, W = 15;
     let c = null, pace = 0;
     /* Then chapter 07's way out of the headset (js/now/rest.js): u, how far through it, 0..1. It begins
        once this chapter has come to its last picture, and on the way back this chapter waits for it.
@@ -70,18 +70,18 @@
     const CHIPS = [1.08, 1.17, 1.40, 1.46];   // Inside, it runs on chips.
     const TIMES = [CHIPS,
       [2.22, 2.31, 2.54, 2.60],   // Chips are made on discs like this.
-      [2.82, 2.92, 3.38, 3.46],   // Why VR
-      [3.54, 3.64, 4.10, 4.18],   // Hand tracking
-      [4.34, 4.46, 5.56, 5.66],   // Training
+      [2.70, 2.80, 3.22, 3.30],   // Why VR
+      [3.42, 3.54, 4.70, 4.80],   // Training
+      [4.96, 5.06, 5.46, 5.54],   // Hand tracking
     ];
-    // (that one stays through all its layers do; the page comes to rest where all of them hang there)
-    const APART = [5.00, 5.24];
+    // (Training stays through all its layers do; the page comes to rest where all of them hang there)
+    const APART = [4.14, 4.38];
     let lines = [
       { parts: $$('.slate > *'), at: [0.28, 0.42, 0.90, 0.96] },
-      ...$$('.moment').map((m, i) => ({ parts: [...m.children], at: TIMES[i], rest: i === 4 ? APART : null })),
+      ...$$('.moment').map((m, i) => ({ parts: [...m.children], at: TIMES[i], rest: i === 3 ? APART : null })),
       // (the small one in the corner comes once the large one has gone: on a phone it stands in the same place.
       // It is away while the chip fills the picture)
-      { parts: $$('.slate-dock'), at: [0.98, 1.06, 5.66, 5.76], away: [1.46, 1.54, 2.22, 2.31], dock: true },
+      { parts: $$('.slate-dock'), at: [0.98, 1.06, 5.52, 5.62], away: [1.46, 1.54, 2.22, 2.31], dock: true },
     ];
 
     // Chapter 07's words: up as the headset comes to rest on the table, one after another. (On the way

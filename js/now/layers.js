@@ -72,8 +72,8 @@ const float CLEAR = 0.05, LOW = 0.17;
 float height(int k, vec2 q) { float s = dot(uBend[k].xy, q); return uFoil[k].x + dot(uFoil[k].yz, q) + uBend[k].z * s * s + uBend[k].w * dot(q, q); }
 vec2 slope(int k, vec2 q) { return uFoil[k].yz + uBend[k].xy * (2.0 * uBend[k].z * dot(uBend[k].xy, q)) + 2.0 * uBend[k].w * q; }
 float own(int k, vec2 q) { return smoothstep(0.0003, 0.0030, height(k, q)); }
-float ink(int k, vec4 s) { return k == 3 ? s.r : k == 2 ? s.g : k == 1 ? s.b : 0.22 + 0.66 * s.a; }
-vec3 metal(int k) { return k == 3 ? vec3(1.22, 0.60, 0.13) : k == 2 ? vec3(0.95, 0.40, 0.20) : k == 1 ? vec3(0.74, 0.25, 0.13) : vec3(0.17, 0.12, 0.30); }
+float ink(int k, vec4 s) { return k == 3 ? s.r : k == 2 ? s.g : k == 1 ? s.b : 0.36 + 0.58 * s.a; }
+vec3 metal(int k) { return k == 3 ? vec3(1.22, 0.60, 0.13) : k == 2 ? vec3(0.95, 0.40, 0.20) : k == 1 ? vec3(0.74, 0.25, 0.13) : vec3(0.20, 0.10, 0.44); }
 float inside(vec2 q) { return min(RADIUS - length(q), length(q + vec2(0.0, RADIUS)) - NOTCH); }
 // from p along r (and the same in the world), past the foils over number k, to the lights: \`low\` is what lights the foils from below, \`shine\` how much of the lights is seen
 vec3 beyond(vec3 p, vec3 r, vec3 pw, vec3 rw, int k, float rough, vec2 gx, vec2 gy, float far, vec3 low, float shine) {
@@ -86,7 +86,10 @@ vec3 beyond(vec3 p, vec3 r, vec3 pw, vec3 rw, int k, float rough, vec2 gx, vec2 
     // (blurred by a rough metal it has the same blur both ways, which costs a quarter)
     float even = fine * grow; vec4 s = rough > 0.05 ? textureGrad(tFoil, q / TILE + 0.5, vec2(even, 0.0), vec2(0.0, even)) : textureGrad(tFoil, q / TILE + 0.5, gx * grow, gy * grow); float m = ink(j, s);
     float a = smoothstep(-w, w, inside(q) - 0.0004) * own(j, q) * mix(CLEAR, 1.0, m * smoothstep(0.0019, 0.0023, inside(q)));
-    c += left * a * metal(j) * low; left *= 1.0 - a;
+    vec3 lit = metal(j) * low;
+    // (in the bare silicon: each fainter than the one before, with its edge as a fine line)
+    if (k < 0) lit = lit * (j == 0 ? 0.95 : 0.80) / (1.0 + 0.45 * float(j)) + vec3(0.30, 0.29, 0.34) * smoothstep(0.0010 + w, 0.0003, inside(q)) / (1.0 + float(j));
+    c += left * a * lit; left *= 1.0 - a;
   }
   return c + left * shine * mirrored(pw, rw, vec2(rough));
 }`;
@@ -140,13 +143,13 @@ void main() {
   vec3 tint = metal(uK), c; float tone = 1.0;
   if (uK == 0) {   // (the transistors are the wafer's own chip: its memory violet, its logic grey)
     vec3 chip = textureGrad(tChip, g, gx, gy).rgb; tone = 0.25 + 1.5 * chip.r;
-    tint = mix(vec3(0.21, 0.21, 0.25), vec3(0.19, 0.11, 0.36), smoothstep(0.35, 0.85, chip.b)) * mix(vec3(1.0), vec3(0.8, 0.95, 1.25), chip.g);
+    tint = mix(vec3(0.17, 0.15, 0.31), vec3(0.27, 0.11, 0.52), smoothstep(0.35, 0.85, chip.b)) * mix(vec3(1.0), vec3(0.8, 0.95, 1.25), chip.g);
   }
-  c = seen * mix(tint, vec3(1.0), graze * 0.15) * tone + lit * tint * (uK == 0 ? 0.40 : 0.16) * tone;
+  c = seen * mix(tint, vec3(1.0), graze * 0.15) * tone + lit * tint * (uK == 0 ? 0.55 : 0.16) * tone;
   if (uK == 0) {
     vec3 tx = uTurn * vec3(1.0, 0.0, 0.0), ty = uTurn * vec3(0.0, 1.0, 0.0), wv = uTurn * v, wf = uTurn * n, pr = vec3(0.0);
     for (int i = 0; i < 2; i++) pr += rainbow(i, vP, wf, wv, tx, ty, 1.15) + rainbow(i, vP, wf, wv, ty, tx, 1.45);
-    c += pr * vec3(0.42, 0.22, 0.62) * tone * 0.35 * shade;
+    c += pr * vec3(0.50, 0.24, 0.80) * tone * 0.55 * shade;
   }
   // where there is no metal it is clear, but for a breath of light
   vec3 glass = seen * (0.02 + 0.14 * graze);
