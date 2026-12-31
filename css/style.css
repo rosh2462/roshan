@@ -2821,8 +2821,10 @@ html:not(.has-story) .story--education .degree-notes { margin-top: 56px; }
 .slate-place { margin: 14px 0 0; font-size: 0.82rem; line-height: 1.4; color: var(--text-dim); }
 .now-last { margin: 0; font-family: 'Space Grotesk', 'Inter', sans-serif; font-size: clamp(1.35rem, 1.3vw + 1.5vh, 2.4rem); font-weight: 600; line-height: 1.15; letter-spacing: -0.015em; text-align: center; text-wrap: balance; color: var(--text); }
 
-/* (--exit: how many screens longer the next chapter keeps this stage for its own first move) */
-.has-story .story--now { --tail: var(--exit, 0); height: calc((6.3 + 1 + var(--exit, 0)) * var(--stage-h)); }
+/* (--early: its stage is there so many screens before the chapter begins, unseen over the end of
+   chapter 05: js/story.js, NOW. --exit: how many screens longer the next chapter keeps it for its own first move) */
+.has-story .story--now { --early: 1; --tail: var(--exit, 0); margin-top: calc(-1 * (1 + var(--early)) * var(--stage-h)); height: calc((6.3 + 1 + var(--early) + var(--exit, 0)) * var(--stage-h)); }
+.has-story .story--now .scene-anchor { margin-top: calc(var(--early) * var(--stage-h)); }
 .has-story .story--now .story-stage { background: #050507; }
 .has-story .now-scene { display: block; position: absolute; inset: 0; }
 .has-story .now-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
@@ -2850,7 +2852,7 @@ html:not(.has-story) .story--education .degree-notes { margin-top: 56px; }
 }
 /* Phones: the same story in a tenth less scrolling. */
 @media (max-width: 720px), (max-height: 600px) {
-  .has-story .story--now { height: calc((5.67 + 1 + var(--exit, 0)) * var(--stage-h)); }
+  .has-story .story--now { height: calc((5.67 + 1 + var(--early) + var(--exit, 0)) * var(--stage-h)); }
 }
 
 /* As an ordinary page: when nothing here moves with the scroll (no .has-story), or when the 3D can't
@@ -2861,7 +2863,7 @@ html:not(.has-story) .story--now .moments { padding: 0 24px 64px; box-sizing: bo
 html:not(.has-story) .story--now .slate { padding-top: 88px; }
 html:not(.has-story) .story--now .moment, .has-story .story--now.is-plain .moment { position: static; width: auto; text-align: center; }
 html:not(.has-story) .story--now .moment > *, .has-story .story--now.is-plain .moment > * { max-width: none; margin-inline: auto; }
-.has-story .story--now.is-plain { height: auto; margin-top: 0; background: none; }
+.has-story .story--now.is-plain { --early: 0; height: auto; margin-top: 0; background: none; }
 .has-story .story--now.is-plain .story-stage {
   position: relative; height: auto; min-height: var(--stage-h); box-sizing: border-box;
   padding: max(104px, 13vh) 24px max(80px, 12vh); opacity: 1 !important; visibility: visible !important;

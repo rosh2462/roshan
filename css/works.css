@@ -197,7 +197,7 @@ html.is-player-open body { overflow: hidden; }
 }
 @media (min-resolution: 1.5dppx) { .has-story .light-line { --soft: 0.25px; } }
 @media (min-resolution: 2.5dppx) { .has-story .light-line { --soft: 0.5px; } }   /* (the scenes draw two pixels to a unit, not three) */
-.has-story .light-line.is-on { visibility: visible; }   /* (chapter 06, js/now/boot.js) */
+.has-story .light-line.is-on { visibility: inherit; }   /* (chapter 06, js/now/boot.js) */
 .light-line::before {
   --h: calc(var(--stage-h) / 100);
   content: '';

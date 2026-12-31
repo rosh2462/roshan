@@ -80,11 +80,13 @@
     ScrollTrigger.addEventListener('refreshInit', measure);
 
     const shared = scene.id === 'chapter-beyond';
+    const screens = (name) => (parseFloat(getComputedStyle(section).getPropertyValue(name)) || 0) * stage.clientHeight;
     const scrollConfig = {
         trigger: section,
-        start: 'top top',
+        // (--early: chapter 06's stage is there that much before the chapter begins, css/style.css)
+        start: () => `top+=${screens('--early')} top`,
         // (--tail: chapter 03 is over that much before its stage lets go, css/style.css)
-        end: () => `bottom ${stage.clientHeight * (1 + (parseFloat(getComputedStyle(section).getPropertyValue('--tail')) || 0))}px`,
+        end: () => `bottom ${stage.clientHeight + screens('--tail')}px`,
         scrub: shared ? false : compact ? 0.28 : 0.45,
         invalidateOnRefresh: true,
         onUpdate: (self) => trackTransitions(scene, self),
@@ -108,16 +110,12 @@
       // The display now covers the viewport. The stage beneath it has the
       // same black surface, so release the bridge without another fade.
       tl.set(portraitHandoff.layer, { autoAlpha: 0 }, 0.016);
-    } else if (scene.id === 'chapter-now') {
-      // (it opens on the very picture chapter 05 ends on, so it is simply there)
-      gsap.set(stage, { autoAlpha: 0 });
-      tl.set(stage, { autoAlpha: 1 }, 0.0001);
-    } else if (scene.id !== 'chapter-contact') {   // (that one is clear, over chapter 06's)
+    } else if (shared) {   // (chapter 06 says itself when it is seen; 07 is clear, over 06's picture)
       gsap.set(stage, { autoAlpha: 0 });
       tl.to(stage, { autoAlpha: 1, duration: 0.012, ease: 'none' }, 0);
     }
 
-    scene.build(tl, { $, $$, geo, compact });
+    const undo = scene.build(tl, { $, $$, geo, compact, screens });
     const render = () => {
       if (!shared) return;
       section._sceneProgress = tl.progress();
@@ -142,6 +140,7 @@
     const stopShared = shared ? driveSharedScene(section, tl, range) : null;
     // Keep refresh listeners from accumulating when responsive layouts change.
     return () => {
+      undo?.();
       stopShared?.();
       stopReads?.();
       stopHold?.();
@@ -649,6 +648,7 @@
       now.close = seg(s, shut[0], shut[1]);
       now.rest = seg(s, open[1], shut[0]);
       const lit = now.open > 0 && now.close < 1;
+      wall.closed = shown && now.close === 1;                     // (chapter 06 may take over)
       wall.drawing = shown && lit && !plain;
       if (wall.drawing) {
         if (lineOn !== false) window.SceneIdle?.claim('degree');
@@ -695,7 +695,8 @@
       }
       let to = goal;
       if (!wall.scene && !plain && s > open[0] && s < shut[1]) { s = open[0]; v = 0; }   // (jumped into, before it is made)
-      const idle = s <= open[0] || s >= shut[1];
+      const idle = s <= open[0] || s >= shut[1], held = window.NowState?.covers && goal < shut[1];
+      if (held) to = Math.max(to, shut[1]);                      // (chapter 06 has not closed to its line yet)
       if (idle && plain && wall.scene && !wall.failed) setPlain(false);
       if (idle && !plain && shown && to > open[0] && to < shut[1] && !wall.scene) {
         // it is not made yet: the line stands a moment longer
@@ -710,7 +711,7 @@
       if (pace > 0.05 && goal > shut[0] - 0.1) must = (shut[1] - s) * pace / Math.max(0.02, end - 0.05 - goal);
       else if (pace < -0.05 && goal < open[1] + 0.1) must = (open[0] - s) * pace / Math.max(0.02, goal - 0.03);
       const spring = WALL.SPRING * (out || must ? 1.7 : 1);
-      if (must && !waits) aim = Math.min(end, Math.max(0, to + pace * 2 / spring));   // (a spring is always this much late)
+      if (must && !waits && !held) aim = Math.min(end, Math.max(0, to + pace * 2 / spring));   // (a spring is always this much late)
       for (let left = dt; left > 0; left -= 0.008) {
         const h = Math.min(left, 0.008), gap = aim - s, far = Math.abs(gap);
         v += (spring ** 2 * gap - 2 * spring * v) * h;
@@ -724,7 +725,7 @@
       const still = s === to && goal === before;
       if (s !== drawn || touched) { drawn = s; touched = false; show(s, still); settled = still; }
       else if (still && !settled) { settled = true; show(s, true); }
-      if (!still || waits) wake();
+      if (!still || waits || held) wake();
     }
     let settled = false;
     function wake() { if (!raf) raf = requestAnimationFrame(step); }
@@ -752,7 +753,7 @@
       range.kill();
       trackTransitions(scenery, { isActive: false, progress: 0 });
       section._sceneRange = section._stops = wall.changed = null;
-      wall.shown = wall.drawing = false;
+      wall.shown = wall.drawing = wall.closed = false;
       section.classList.remove('is-here');
       [stage, line, words, ...rows].forEach((el) => ['opacity', 'visibility', 'transform', 'pointer-events'].forEach((name) => el.style.removeProperty(name)));
     };
@@ -768,27 +769,51 @@
     id: 'chapter-now',
     transitions: [[0, 0.06], [0.975, 1]],
     stops: [],   // (its words: NowStops, js/now/boot.js)
-    build(tl) {
+    build(tl, { $, screens }) {
       const state = (window.NowState = window.NowState || { progress: 0, visible: false });
       state.visible = state.soon = false;   // (the triggers below say so again if it is on screen)
-      const section = document.getElementById('chapter-now');
-      const tail = () => parseFloat(getComputedStyle(section).getPropertyValue('--exit')) || 0;
+      const section = document.getElementById('chapter-now'), stage = $('.story-stage'), lamp = $('.light-line');
+      const start = (at) => () => `top+=${screens('--early')} ${at()}`;
       // where the scroll is; js/now/boot.js follows it at the pace of a camera
       const note = (self) => { state.progress = self.progress; };
-      ScrollTrigger.create({ trigger: section, start: 'top top', end: () => `bottom ${section.querySelector('.story-stage').clientHeight * (1 + tail())}px`, invalidateOnRefresh: true, onUpdate: note, onRefresh: note });
+      const range = ScrollTrigger.create({ trigger: section, start: start(() => 'top'), end: () => `bottom ${stage.clientHeight + screens('--exit')}px`, invalidateOnRefresh: true, onUpdate: note, onRefresh: note });
       // Draw only while the chapter is on screen. (`changed` tells js/now/boot.js.) If the next chapter
       // keeps this stage for its own first move (--exit), that is to the page's end and a little beyond it:
       // at its last pixel a trigger that ends there is already over.
       ScrollTrigger.create({
-        trigger: section, start: 'top bottom', end: () => (tail() ? ScrollTrigger.maxScroll(window) + 99 : 'bottom top'), invalidateOnRefresh: true,
+        trigger: section, start: start(() => 'bottom'), end: () => (screens('--exit') ? ScrollTrigger.maxScroll(window) + 99 : 'bottom top'), invalidateOnRefresh: true,
         onToggle: (self) => { state.visible = self.isActive; state.changed?.(); },
       });
       // Within a few screens: finish preparing it without waiting for pauses, and hold its full-size
       // buffers (still, a screen past its end, for someone turning back from Contact).
       ScrollTrigger.create({
-        trigger: section, start: () => `top ${innerHeight * 3}px`, end: () => `bottom ${-innerHeight}px`, invalidateOnRefresh: true,
+        trigger: section, start: start(() => `${innerHeight * 3}px`), end: () => `bottom ${-innerHeight}px`, invalidateOnRefresh: true,
         onToggle: (self) => { state.soon = self.isActive; state.changed?.(); },
       });
+      /* Chapter 05 ends and this one begins with the same line of light, and the one takes over from the
+       * other while both show it. On the way back this one stays on top until its picture has closed to
+       * the line again, however fast the page went, and chapter 05 waits for that (setupWall). */
+      let on = null, early = 0, raf = 0;
+      function cover() {
+        raf = 0;
+        const y = scrollY - range.start, open = on === true && !lamp.classList.contains('is-on');
+        const want = y >= 0 || (y > -early && (open || Boolean(window.DegreeState?.closed)));
+        if (want !== on) { on = want; stage.style.visibility = on ? 'visible' : 'hidden'; }
+        state.covers = on && open;
+        if (on && y < 0) wake();
+      }
+      function wake() { if (!raf) raf = requestAnimationFrame(cover); }
+      const events = ['scroll', 'scenesettle'];
+      events.forEach((type) => addEventListener(type, wake, { passive: true }));
+      const measure = () => { early = screens('--early'); cover(); };
+      ScrollTrigger.addEventListener('refresh', measure);
+      return () => {
+        cancelAnimationFrame(raf);
+        events.forEach((type) => removeEventListener(type, wake));
+        ScrollTrigger.removeEventListener('refresh', measure);
+        stage.style.visibility = '';
+        state.covers = false;
+      };
     },
   };
 
