@@ -52,7 +52,7 @@
   mark.className = 'soft-stop';
   mark.setAttribute('aria-hidden', 'true');
   document.body.appendChild(mark);
-  let marked = null, samples = [], movedAt = 0, free = 0;
+  let marked = null, samples = [], movedAt = 0, free = 0, begun = null;
   function setMark(y) {
     if (y === marked) return;
     marked = y;
@@ -68,14 +68,23 @@
     const [t0, y0] = samples[0], v = now > t0 ? (y0 - event.touches[0].clientY) / (now - t0) : 0;   // > 0: down the page
     const y = scrollY, end = y + v * COAST_MS;
     if (Math.abs(v) < 0.5) { setMark(null); return; }
-    // the first text on the way, not counting the one it is on now
-    const next = v > 0 ? zones.find((z) => z[0] > y + 4) : zones.filter((z) => z[1] < y - 4).pop();
+    // the first text on the way, not counting the one the swipe began on. (One the finger itself has
+    // just drawn in still counts while its place lies ahead: it used to be coasted past.)
+    const ahead = innerHeight * 0.12;
+    const next = v > 0 ? zones.find((z) => z[0] > y + 4 || (z !== begun && spot(z) > y + ahead))
+      : zones.filter((z) => z[1] < y - 4 || (z !== begun && spot(z) < y - ahead)).pop();
     const at = next ? spot(next) : null;
     // (or one it would fall just short of)
     const passes = at !== null && (v > 0 ? end > at - innerHeight * 0.15 : end < at + innerHeight * 0.15);
     setMark(passes ? at : null);
   }
-  addEventListener('touchstart', () => { samples = []; clearTimeout(free); setMark(null); }, { passive: true });
+  addEventListener('touchstart', () => {
+    samples = [];
+    const y = scrollY;
+    begun = zones?.find(([a, b]) => y >= a - 4 && y <= b + 4) || null;
+    clearTimeout(free);
+    setMark(null);
+  }, { passive: true });
   addEventListener('touchmove', aim, { passive: true });
   addEventListener('touchend', (event) => {
     if (event.timeStamp - movedAt > 60) setMark(null);   // it was held still before letting go
