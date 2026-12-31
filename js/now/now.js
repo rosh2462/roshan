@@ -204,11 +204,12 @@ export async function startNow({ canvas, stage, state, words, quest, light, paus
   ];
   /* From then on they go with the wafer, without a stop: [when, where from its middle, how wide and high,
      how bright]. The first stays behind it and draws its edge; the long thin one grows short and soft and
-     keeps its colours at the upper left; the third, wide and very faint, is what the dark rest mirrors. */
+     keeps its colours at the upper left (and stays the least bit wider than high: the colours lie along its
+     longer side, and jumped when both were the same); the third, wide and very faint, is what the dark rest mirrors. */
   const LATE = 2.62, WITH = [
     [[LATE, -1.0, 0.9, 0.2, 0.4, 1.8, 2.2], [2.90, -1.10, 0.65, -0.20, 0.35, 1.7, 1.2], [3.10, -1.15, 0.45, -0.50, 0.3, 1.6, 1.8], [LAST, -1.15, 0.45, -0.60, 0.3, 1.6, 2.0]],
     [[LATE, 0.9, 0.9, 0.9, 1.6, 0.12, 2.0], [2.78, 0.66, 1.21, 0.81, 1.1, 0.18, 2.4], [2.92, 0.20, 1.50, 0.51, 0.7, 0.28, 3.0], [3.06, -0.16, 1.58, 0.21, 0.5, 0.35, 3.8], [3.18, -0.36, 1.56, -0.05, 0.46, 0.35, 4.0],
-      [3.30, -0.48, 1.51, -0.24, 0.42, 0.34, 4.2], [3.45, -0.55, 1.49, -0.15, 0.39, 0.34, 4.3], [3.62, -0.58, 1.45, 0.33, 0.36, 0.33, 4.3], [LAST, -0.59, 1.35, 0.62, 0.32, 0.32, 4.3]],
+      [3.30, -0.48, 1.51, -0.24, 0.42, 0.34, 4.2], [3.45, -0.55, 1.49, -0.15, 0.39, 0.34, 4.3], [3.62, -0.58, 1.45, 0.33, 0.36, 0.33, 4.3], [LAST, -0.59, 1.35, 0.62, 0.32, 0.3195, 4.3]],
     [[LATE, 1.3, 0.2, -0.3, 0.2, 1.4, 2.0], [2.78, 1.54, 0.43, -0.11, 0.4, 1.4, 0.7], [2.92, 1.40, 0.76, 0.15, 0.9, 1.3, 0.3], [3.06, 1.17, 1.04, 0.34, 1.4, 1.2, 0.15], [3.18, 0.99, 1.18, 0.43, 1.4, 1.2, 0.15],
       [3.30, 0.85, 1.26, 0.49, 1.4, 1.2, 0.15], [3.45, 0.70, 1.21, 0.78, 1.4, 1.2, 0.15], [3.62, 0.51, 0.91, 1.21, 1.4, 1.2, 0.15], [LAST, 0.40, 0.69, 1.39, 1.4, 1.2, 0.15]],
   ].map((l) => [1, 2, 3, 4, 5, 6].map((n) => through(l.map((k) => k[0]), l.map((k) => k[n]))));
