@@ -284,12 +284,12 @@ export async function buildXray({ quest, renderer, pause, coarse, studio, chip }
   /* how far it has cleared (0..1), how much of the clear shell is there, how much light the board gets, and the
      chip (which stays when all the rest of it has gone) */
   const from = -size.x * 0.62 - SOFT, to = size.x * 0.62;
-  function update(scan, clear, board, lit) {
-    U.uScan.value = scan <= 0 ? -1 : from + (to - from) * scan; U.uClear.value = clear; U.uBoxes.value = 1; U.uLit.value = board; chip.U.uLit.value = lit;
+  function update(scan, clear, board, lit, frame = 1) {
+    U.uScan.value = scan <= 0 ? -1 : from + (to - from) * scan; U.uClear.value = clear; U.uBoxes.value = 1; U.uLit.value = board; chip.U.uLit.value = lit; chip.U.uFrame.value = frame;
     q3.visible = panes.visible = scan < 1; outer.visible = scan > 0 && scan < 1;
     shell.visible = scan > 0 && clear > 0.002; inside.visible = scan > 0 && board > 0.002; chip.mesh.visible = scan > 0;
     for (const [l, k] of dim) l.intensity = k;
-    for (const m of seen) m.envMapIntensity = 0.12;
+    for (const m of seen) { m.envMapIntensity = 0.12; m.depthWrite = !outer.visible; }   // (or the clear shell would be lost behind it here and there)
   }
   function showAll() { q3.visible = panes.visible = outer.visible = shell.visible = inside.visible = chip.mesh.visible = true; }
   return { group, update, showAll, U, SOCW, q3, panes };

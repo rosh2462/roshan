@@ -29,7 +29,7 @@ const ramp = (c, a, b) => smooth(seg(c, a, b));
 /* ---------------- measures, in metres, from the headset's middle ---------------- */
 const EYE = [0.0366, -0.0386], LZ = 0.0745;   // where the lenses are, and how far in
 const TILT = 0.112;                           // (their upper edge lies a little deeper)
-const DEEP = 0.056, KEEP = 0.034;             // the picture stands this far behind the lens; half of what is kept of it
+const DEEP = 0.075, KEEP = 0.034;             // the picture stands this far behind the lens; half of what is kept of it
 const TABLE = -0.125;                         // the table, under it
 export const REST = 0.35;                     // where in it both lenses stand before the camera, and it waits
 const SPREAD = 0.62;                          // how much of the table the shadows are worked out for (half)
@@ -75,7 +75,7 @@ vec3 around(vec3 d) {
 const HEAD_VERT = 'uniform mat4 uOwn; centroid varying vec3 vP, vN, vL; centroid varying vec2 vUv2; void main() { vUv2 = uv; vL = (uOwn * vec4(position, 1.0)).xyz; vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }';
 const HEAD = /* glsl */ `
 ${COMMON}
-uniform sampler2D tMap, tOrm, tNor; uniform vec2 uNor; uniform highp sampler2DShadow tKey; uniform mat4 uKeyM, uKeyV; uniform float uTable;
+uniform sampler2D tMap, tOrm, tNor; uniform vec2 uNor; uniform highp sampler2DShadow tKey; uniform mat4 uKeyM, uKeyV; uniform float uTable, uUp;
 // (centroid: at its edges as well, only what is on it is looked up)
 centroid varying vec3 vP, vN, vL; centroid varying vec2 vUv2;
 // how much of the lamp gets here (each look is tilted as the surface is, or it would shade itself)
@@ -111,7 +111,7 @@ void main() {
   vec3 seen = lamp(0, vP, r, wide) * key + lamp(1, vP, r, wide) + lamp(2, vP, r, wide) * open_ + around(r) * open_;
   if (r.y < 0.0) seen = mix(seen, vec3(0.030, 0.018, 0.010) * lE[0] * 0.10, smoothstep(0.0, -0.3, r.y));
   vec3 c = min(vec3(3.0), base * (1.0 - metal) * matt + seen * f);
-  gl_FragColor = vec4(c * (1.0 - 0.85 * behind * smoothstep(0.0325, 0.0300, length(off))), 1.0);
+  gl_FragColor = vec4(c * uUp * (1.0 - 0.85 * behind * smoothstep(0.0325, 0.0300, length(off))), 1.0);
 }`;
 const RING_VERT = 'attribute float aKind; attribute vec2 aOff; varying vec3 vP, vN; varying vec2 vO; varying float vK; void main() { vK = aKind; vO = aOff; vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }';
 const RING = /* glsl */ `
@@ -239,7 +239,7 @@ export async function buildRest({ xr, renderer, pause, coarse, studio, through }
   const hold = (mesh, matrix) => { mesh.matrixAutoUpdate = false; mesh.matrix.copy(matrix); mesh.frustumCulled = false; head.add(mesh); return mesh; };
   const FINE = coarse ? 768 : 1024, depth = new THREE.DepthTexture(FINE, FINE, THREE.UnsignedIntType); depth.compareFunction = THREE.LessEqualCompare; depth.minFilter = depth.magFilter = THREE.LinearFilter;
   const keyRT = new THREE.WebGLRenderTarget(FINE, FINE, { depthTexture: depth, generateMipmaps: false });
-  const headMat = new THREE.ShaderMaterial({ uniforms: { ...U, tMap: { value: src.map }, tOrm: { value: src.roughnessMap }, tNor: { value: src.normalMap }, uNor: { value: src.normalScale }, uOwn: { value: own }, tKey: { value: depth } }, vertexShader: HEAD_VERT, fragmentShader: HEAD, side: THREE.DoubleSide, defines: { EX: EYE[0].toFixed(5), EY: `(${EYE[1].toFixed(5)})`, LZ: LZ.toFixed(5) } });
+  const headMat = new THREE.ShaderMaterial({ uniforms: { ...U, tMap: { value: src.map }, tOrm: { value: src.roughnessMap }, tNor: { value: src.normalMap }, uNor: { value: src.normalScale }, uOwn: { value: own }, uUp: { value: 1 }, tKey: { value: depth } }, vertexShader: HEAD_VERT, fragmentShader: HEAD, side: THREE.DoubleSide, defines: { EX: EYE[0].toFixed(5), EY: `(${EYE[1].toFixed(5)})`, LZ: LZ.toFixed(5) } });
   hold(new THREE.Mesh(geo, headMat), own);
   const pane = xr.panes.children[0].material, glassy = new THREE.ShaderMaterial({ uniforms: { ...pane.uniforms, uScan: { value: -9 }, uBoxes: { value: 1 } }, vertexShader: pane.vertexShader, fragmentShader: pane.fragmentShader, defines: pane.defines, side: pane.side });
   for (const m of xr.panes.children) { m.updateMatrixWorld(true); hold(new THREE.Mesh(m.geometry, glassy), m.matrixWorld); }
@@ -333,7 +333,7 @@ export async function buildRest({ xr, renderer, pause, coarse, studio, through }
   const keyScene = new THREE.Scene(), keyMesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide })); keyMesh.matrixAutoUpdate = false; keyMesh.frustumCulled = false; keyScene.add(keyMesh);
   function light(u, glow) {
     // (it comes up only as the headset has backed away: before, its strap goes past behind the words)
-    const up = lerp(0.55, 1, ramp(u, 0.12, 0.55)) * lerp(0.05, 1, ramp(u, 0.24, 0.35));
+    const up = lerp(0.55, 1, ramp(u, 0.12, 0.55)) * lerp(0.05, 1, ramp(u, 0.300, 0.352)); headMat.uniforms.uUp.value = lerp(0.22, 1, ramp(u, 0.292, 0.345));
     studio.set(0, LAMP[0], LAMP[1], 0.40, 0.40, WARM, 19 * up);
     studio.set(1, p.set(-0.75, 0.70, 0.95), LAMP[1], 0.9, 0.5, [1, 0.94, 0.87], 4.2 * ramp(u, 0.30, 0.66));
     studio.set(2, p.set(-0.95, 0.55, -1.55), LAMP[1], 1.7, 0.42, [1, 0.80, 0.62], 1.7 * up);
@@ -364,14 +364,14 @@ export async function buildRest({ xr, renderer, pause, coarse, studio, through }
       end *= Math.max((x1 - x0) / (2 * halfH * wide), (y1 - y0) / (2 * halfV * high)); cx = (x0 + x1) / 2 / halfH; cy = (y0 + y1) / 2 / halfV;
     }
     // (so far that there is room for a line over the headset and one under it)
-    const back = tall ? Math.max(0.36, 0.118 / halfH) : 0.176 / halfV;
+    const back = tall ? Math.max(0.36, 0.126 / halfH) : 0.180 / halfV;
     const K = [
       [0, x, y, LZ, Math.PI, 0, d0, 0],
       [0.05, x, y, LZ, Math.PI, 0, d0 * 1.16, 0],
       [0.13, x, y, LZ, Math.PI, 0, Math.max(0.066, d0 * 1.9), 0],
       [0.20, x * 0.86, y, LZ, Math.PI, 0, Math.max(0.125, d0 * 3), 0],
-      [0.27, x * 0.38, y + 0.004, LZ - 0.01, Math.PI, 0.01, lerp(0.115, back, 0.50), 0],
-      [REST, 0, -0.026, LZ - 0.04, Math.PI - 0.02, 0.03, back, 0],
+      [0.27, x * 0.38, tall ? -0.020 : -0.024, LZ - 0.01, Math.PI, -0.02, lerp(0.115, back, 0.50), 0],
+      [REST, 0, tall ? -0.012 : -0.011, LZ - 0.04, Math.PI - 0.02, -0.045, back, 0],
       [0.46, 0.004, -0.030, 0.0, Math.PI - 0.95, 0.10, lerp(back, end, 0.55), 0.1],
       [0.58, 0.004, -0.038, 0.0, 1.22, 0.17, lerp(back, end, 0.88), 0.55],
       [0.72, 0, ly, 0.0, az, el, end, 1],

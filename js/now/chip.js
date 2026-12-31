@@ -129,7 +129,7 @@ function parts() {
 const VERT = 'attribute float aKind; varying vec3 vP, vN, vL; varying float vKind; void main() { vL = position; vKind = aKind; vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }';
 const FRAG = /* glsl */ `
 ${STUDIO}
-uniform sampler2D tChip; uniform float uLit; varying vec3 vP, vN, vL; varying float vKind;
+uniform sampler2D tChip; uniform float uLit, uFrame; varying vec3 vP, vN, vL; varying float vKind;
 float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash1(i.x + i.y * 57.0), hash1(i.x + 1.0 + i.y * 57.0), f.x), mix(hash1(i.x + i.y * 57.0 + 57.0), hash1(i.x + i.y * 57.0 + 58.0), f.x), f.y); }
 void main() {
   vec3 v = normalize(cameraPosition - vP), n = normalize(vN); if (dot(n, v) < 0.0) n = -n;
@@ -146,7 +146,7 @@ void main() {
     // satin nickel, drawn along each bar
     vec2 g = a.x > a.y ? q.yx : q; float brush = noise(vec2(g.x * 520.0, g.y * 26000.0)) + 0.6 * noise(vec2(g.x * 260.0, g.y * 9000.0)) - 0.8;
     vec3 k = normalize(n + (a.x > a.y ? vec3(brush, 0.0, 0.0) : vec3(0.0, brush, 0.0)) * 0.07 * up);
-    c = mirrored(vP, reflect(-v, k), vec2(0.30)) * vec3(0.60, 0.585, 0.565) * (0.92 + 0.16 * brush) + matt * vec3(0.052, 0.051, 0.050) * (1.0 + 0.25 * brush);
+    c = mirrored(vP, reflect(-v, k), vec2(0.30)) * vec3(0.50, 0.488, 0.47) * (0.92 + 0.16 * brush) + matt * vec3(0.052, 0.051, 0.050) * (1.0 + 0.25 * brush);
   } else if (kind == 2) c = matt * vec3(0.014, 0.0145, 0.016) + mirrored(vP, r, vec2(0.20)) * F * 0.7;
   else if (kind == 4) c = matt * vec3(0.30, 0.215, 0.145) + mirrored(vP, r, vec2(0.20)) * F * 0.6;
   else if (kind == 5) c = mirrored(vP, r, vec2(0.22)) * vec3(0.66, 0.66, 0.64) + matt * 0.13;
@@ -158,15 +158,16 @@ void main() {
     float f = t.g + 0.16 * (1.0 - cosv);
     vec3 tint = mix(vec3(1.00, 0.60, 0.27), vec3(0.17, 0.46, 0.78), smoothstep(0.20, 0.60, f)); tint = mix(tint, vec3(0.50, 0.30, 0.72), 0.8 * smoothstep(0.66, 0.92, f)); tint = mix(vec3(0.70), tint, 0.90);
     float metal = 0.10 + 0.90 * t.r * t.r * 1.5;
-    c = mirrored(vP, r, vec2(0.10)) * tint * metal * 1.15 + matt * tint * (0.010 + 0.085 * t.r * t.r) + mirrored(vP, r, vec2(0.05)) * F * 0.6;
+    c = mirrored(vP, r, vec2(0.10)) * tint * metal * 1.15 + matt * tint * (0.010 + 0.085 * t.r * t.r) + mirrored(vP, r, vec2(0.05)) * F * 0.35;
   }
+  if (kind == 1 || kind == 5) c *= uFrame;   // (small, in the headset, its frame would outshine its face)
   c *= uLit; c /= 1.0 + 0.30 * max(c.r, max(c.g, c.b));
   gl_FragColor = vec4(c, 1.0);
 }`;
 
 export async function buildChip({ studio, coarse, pause }) {
   const face = await paintChip(coarse ? 1024 : 2048, pause); face.wrapS = face.wrapT = THREE.ClampToEdgeWrapping;
-  const U = { ...studio.U, tChip: { value: face }, uLit: { value: 1 } };
+  const U = { ...studio.U, tChip: { value: face }, uLit: { value: 1 }, uFrame: { value: 1 } };
   const mesh = new THREE.Mesh(parts(), new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: FRAG }));
   mesh.frustumCulled = false;
   return { mesh, U };

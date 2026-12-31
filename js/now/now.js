@@ -120,7 +120,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     // coming along the wall: the camera is so far back on its way, and the wall nearer than the headset
     const way = state.pass, wide = Math.min(1, VW / VH);
     if (way && c < 0.3) {
-      const near = d * Math.cos(az) * 0.62;
+      const near = d * Math.cos(az) * (VW < VH ? 0.58 : 0.42);
       camera.position.x += way.x * near; camera.position.z += way.z * near; camera.rotateOnWorldAxis(UP, -way.turn);
     }
     const y = path.putY(c); let x = path.putX(c);
@@ -142,15 +142,17 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   // (the headset's: a tall one to its right; one behind its left that draws its edge; a long one over its brow)
   const SLATE = [[from(S, -1.05, 0.40, -0.30), s, 0.45, 1.5, 5.0], [from(S, 0.90, 0.45, 0.80), s, 0.75, 1.5, 3.6], [from(S, 0.0, 1.0, 0.10), s, 1.5, 0.45, 2.8]];
   // (the chip's: a large soft one up on the left, that runs out over its face; a thin one that draws the frame; one low on the right)
-  const CHIP = [[from(S, -0.80, 0.85, 0.75), s, 1.0, 1.0, 4.6], [from(S, 0.60, -0.10, 0.90), s, 0.60, 0.75, 3.0], [from(S, 0.15, 1.15, 0.30), s, 1.6, 0.35, 3.0]];
+  const CHIP = [[from(S, -0.80, 0.85, 0.75), s, 1.0, 1.0, 4.6], [from(S, 0.60, -0.10, 0.90), s, 0.60, 0.75, 2.2], [from(S, 0.15, 1.15, 0.30), s, 1.6, 0.35, 3.0]];
   // (inside the glass the second one stands where the chip's face mirrors it)
-  const GLASSY = [SLATE[0], [from(S, 0.50, 0.02, 0.95), s, 0.62, 0.8, 3.0], SLATE[2]];
+  const GLASSY = [SLATE[0], [from(S, 0.50, 0.02, 0.95), s, 0.62, 0.8, 1.9], SLATE[2]];
   const LIGHTS = [[0.80, SLATE], [1.18, GLASSY], [DIVE[0], GLASSY], [2.0, CHIP], [LAST + 1, CHIP]];
-  const TINTS = [[1, 0.95, 0.88], [1, 0.97, 0.93], [0.92, 0.96, 1]], la = V(0, 0, 0), lt = V(0, 0, 0);
+  const TINTS = [[1, 0.95, 0.88], [1, 0.97, 0.93], [0.92, 0.96, 1]], SUN = [1.05, 0.80, 0.54], sunny = [1, 1, 1], la = V(0, 0, 0), lt = V(0, 0, 0);
   function placeLights(c, T, dt) {
     const k = 1 - Math.exp(-dt * 3.5);
     hand.sx += ((hand.on ? clamp((hand.x / VW) * 2 - 1, -1, 1) : 0) - hand.sx) * k; hand.sy += ((hand.on ? clamp(1 - (hand.y / VH) * 2, -1, 1) : 0) - hand.sy) * k;
     studio.U.uFade.value = 0;
+    // (as the wall's edge goes by, the sun of that room is still on it)
+    const sun = state.pass && c < 0.3 ? 0.85 * ramp(-state.pass.x, 0, 0.16) : 0;
     let i = 0; while (i < LIGHTS.length - 2 && c > LIGHTS[i + 1][0]) i++;
     const a = LIGHTS[i], b = LIGHTS[i + 1], t = ramp(c, a[0], b[0]);
     for (let j = 0; j < 3; j++) {
@@ -158,7 +160,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
       la.set(lerp(p[0][0], r[0][0], t), lerp(p[0][1], r[0][1], t), lerp(p[0][2], r[0][2], t)); lt.set(lerp(p[1][0], r[1][0], t), lerp(p[1][1], r[1][1], t), lerp(p[1][2], r[1][2], t));
       // (a slow drift of their own, so what the chip mirrors is always just moving)
       la.x += Math.sin(T * 0.31 + j * 2.1) * 0.045 + hand.sx * 0.24; la.y += Math.sin(T * 0.23 + j * 1.3) * 0.035 + hand.sy * 0.16;
-      studio.set(j, la, lt, lerp(p[2], r[2], t), lerp(p[3], r[3], t), TINTS[j], lerp(p[4], r[4], t));
+      studio.set(j, la, lt, lerp(p[2], r[2], t), lerp(p[3], r[3], t), sun ? sunny.map((_, n) => lerp(TINTS[j][n], SUN[n], sun)) : TINTS[j], lerp(p[4], r[4], t));
     }
   }
 
@@ -215,8 +217,8 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     placeCamera(c); placeLights(c, T - paused, exit > 0 ? 0 : dt);
     if (xr) {
       const near = ramp(c, DIVE[0] + 0.05, DIVE[1] - 0.05);
-      // (inside the headset it is lit much brighter than in the end, when it is all there is)
-      xr.update(seg(c, GLASS[0], GLASS[1]), 1 - ramp(c, DIVE[0] + 0.02, DIVE[0] + 0.30), 0.07 * (1 - ramp(c, DIVE[0] + 0.10, DIVE[1] - 0.14)), lerp(lerp(0.12, 2.6, ramp(c, LIT[0], LIT[1])), 1, near));
+      // (inside the headset it is lit a little brighter than in the end, when it is all there is)
+      xr.update(seg(c, GLASS[0], GLASS[1]), 1 - ramp(c, DIVE[0] + 0.02, DIVE[0] + 0.30), 0.028 * (1 - ramp(c, DIVE[0] + 0.10, DIVE[1] - 0.14)), lerp(lerp(0.12, 1.7, ramp(c, LIT[0], LIT[1])), 1, near), lerp(0.30, 1, near));
     }
     studio.wall.uWall.value = 1; pu.uVig.value = 1; pu.uGrain.value = 1;
     drawn = 1;
