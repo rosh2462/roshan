@@ -2999,7 +2999,7 @@ a:focus-visible, button:focus-visible {
 /* (--len: how many screens the chapter takes, js/now/boot.js; less if its chip can't open. --exit: how many
    longer the next chapter keeps this stage for its own first move) */
 .has-story .story--now { --len: 5.85; --tail: var(--exit, 0); height: calc((var(--len) + 1 + var(--exit, 0)) * var(--stage-h)); }
-.has-story .story--now.is-shut { --len: 3.75; }
+.has-story .story--now.is-shut { --len: 3.73; }
 .has-story .story--now .story-stage { background: #050507; }
 .has-story .now-scene { display: block; position: absolute; inset: 0; }
 .has-story .now-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }

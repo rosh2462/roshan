@@ -39,11 +39,15 @@ const LINE = 0.05;                       // until here the line of light stands 
 const DIVE = [1.42, 1.80];               // into the chip; from its end on the picture is the wafer
 const TOUCH = [2.80, 3.00, 3.40, 3.62];  // it can be turned a little: from when, all of it, until when, and no more
 const LAST = 3.8;                        // the last picture
-// the chip opens (c, and how deep: 0 its face fills the picture, 1 the transistors), and closes again, faster
-const INTO = through([1.80, 1.896, 2.004, 2.112, 2.232, 2.40, 2.568, 2.712, 2.856, 3.00], [0, 0.045, 0.094, 0.146, 0.25, 0.41, 0.54, 0.667, 0.86, 1]);
-const BACK = through([3.35, 3.45, 3.55, 3.65, 3.75, 3.90], [1, 0.80, 0.50, 0.30, 0.15, 0]), OPEN = [1.80, 3.35, 3.90];
-const AFTER = [[0, 1.80], [0.45, 2.31], [0.60, 2.62], [0.87, 2.95], [1.55, 3.37], [1.95, LAST]];
-const known = through(AFTER.map((k) => k[0]), AFTER.map((k) => k[1]));
+// The chip opens, from the moment the camera has come to it: [c, how deep] (0: its face fills the picture; 1: the
+// transistors), and closes again, faster. And [how long after that, p], out over the hundreds of others without a stop.
+// (All three so that what one sees moves at an even pace: slowly while the chip opens or closes, never not at all.)
+const INTO = [[1.79, -0.03], [1.80, 0], [1.82, 0.05], [1.86, 0.074], [1.92, 0.10], [1.98, 0.127], [2.04, 0.158], [2.10, 0.207], [2.16, 0.258], [2.25, 0.335],
+  [2.34, 0.41], [2.46, 0.495], [2.58, 0.578], [2.67, 0.666], [2.76, 0.788], [2.85, 0.91], [2.92, 0.975], [3.00, 1]];
+const BACK = [[3.35, 1], [3.40, 0.925], [3.455, 0.72], [3.51, 0.595], [3.59, 0.47], [3.665, 0.35], [3.72, 0.262], [3.77, 0.195], [3.815, 0.15], [3.87, 0.10], [3.905, 0.05], [3.92, 0], [3.93, -0.03]];
+const OPEN = [1.80, 3.35, 3.92];
+const AFTER = [[-0.02, 1.76], [0, 1.80], [0.03, 1.87], [0.06, 1.912], [0.10, 1.965], [0.15, 2.03], [0.20, 2.09], [0.25, 2.145], [0.30, 2.20], [0.36, 2.26], [0.43, 2.33], [0.52, 2.60], [0.73, 2.93], [1.52, 3.37], [1.93, LAST]];
+const by = (keys) => through(keys.map((k) => k[0]), keys.map((k) => k[1])), into = by(INTO), back = by(BACK), known = by(AFTER);
 
 export async function startNow({ canvas, stage, state, words, quest, light, pause = nextFrame }) {
   // Loading is done in small steps, one per frame (or per pause in the
@@ -296,7 +300,7 @@ export async function startNow({ canvas, stage, state, words, quest, light, paus
     const to = state.reached ? 2.4 : 1; glow.now += (to - glow.now) * (1 - Math.exp(-dt * (state.reached ? 7 : 2.2))); if (Math.abs(glow.now - to) < 0.004) glow.now = to;
     if (exit > 0) { paused += dt; if (exit === gone && glow.now === shone) return; if (!(gone > 0)) rest.place(words.room()); }
     gone = exit; shone = glow.now;
-    const open = inside !== null && c > OPEN[0] && c < OPEN[2], d = !open ? 0 : c < OPEN[1] ? INTO(c) : BACK(c);
+    const open = inside !== null && c > OPEN[0] && c < OPEN[2], d = !open ? 0 : c < OPEN[1] ? into(c) : back(c);
     // (down among the transistors the lights hold still: while nobody scrolls the picture just stands)
     if (d > 0.5 && d === deep) return;
     deep = d;

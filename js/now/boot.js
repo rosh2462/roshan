@@ -32,7 +32,7 @@
        tenth less, css/style.css). It follows the scroll as js/bmw/drive.js does, like a camera on a
        spring: a jerky or hard scroll still reads as one smooth move, and a still page is still. After a
        jump (the dial, a link) it is simply there. */
-    const SHUT = 1.8, OPEN = 2.1, W = 15;   // (where the chip opens, and how long it takes until it is closed again)
+    const SHUT = 1.8, OPEN = 2.12, W = 15;   // (where the chip opens, and how long it takes until it is closed again)
     let END = 5.85;
     let c = null, pace = 0;
     /* Then chapter 07's way out of the headset (js/now/rest.js): u, how far through it, 0..1. It begins
@@ -49,9 +49,11 @@
       if (jump) hold = 0; else if (u > 0.03) hold = END; else if (hold) hold -= (1.3 + 3 * clamp(hold - told - 0.5)) * dt;
       if (u <= 0.03 && hold <= told) hold = 0;
       const goal = hold || told;
-      if (jump || Math.abs(goal - c) > 1.4) { c = goal; pace = 0; } else {
+      if (jump) { c = goal; pace = 0; } else {
         const x = c - goal, e = Math.exp(-W * dt), k = (pace + W * x) * dt;
         c = goal + (x + k) * e; pace = (pace - W * k) * e;
+        // (in the hardest flick it is towed along, this far behind: it never cuts to another picture)
+        if (Math.abs(c - goal) > 1.4) c = goal + Math.sign(c - goal) * 1.4;
         if (Math.abs(c - goal) < 1e-4 && Math.abs(pace) < 1e-3) { c = goal; pace = 0; }
       }
       const to = c > END - 0.04 ? out : 0;
@@ -75,14 +77,14 @@
     const CHIPS = [1.08, 1.17, 1.40, 1.46];      // Inside, it runs on chips.
     const SWITCHES = [2.90, 3.00, 3.36, 3.42];   // Billions of tiny switches.
     const TIMES = [CHIPS, SWITCHES,
-      [4.62, 4.76, 5.46, 5.54],   // Why VR
+      [4.50, 4.66, 5.42, 5.50],   // Why VR
     ];
     let lines = [
       { parts: $$('.slate > *'), at: [0.28, 0.42, 0.90, 0.96] },
       ...$$('.moment').map((m, i) => ({ parts: [...m.children], at: TIMES[i] })),
       // (the small one in the corner comes once the large one has gone: on a phone it stands in the same place.
       // It is away while the chip's face or the copper in it fills the picture)
-      { parts: $$('.slate-dock'), at: [0.98, 1.06, 5.56, 5.66], away: [[1.46, 1.54, 2.90, 3.00], [3.36, 3.42, 4.38, 4.48]], dock: true },
+      { parts: $$('.slate-dock'), at: [0.98, 1.06, 5.52, 5.62], away: [[1.46, 1.54, 2.90, 3.00], [3.36, 3.42, 4.32, 4.42]], dock: true },
     ];
 
     // Chapter 07's words: up as the headset comes to rest on the table, one after another. (On the way
