@@ -4,15 +4,27 @@
  *
  * Its colours are the real thing's: the chips' lines are finer than the light's own waves, so every
  * colour leaves them at an angle of its own. Worked out for every point from where the lights and the
- * eye are (RAINBOW, js/now/studio.js); they run over the disc as either moves.
- *
- * When its layers rise off it (js/now/layers.js) the colours go with them, and what stays is the bare
- * silicon: a mirror, with the layers in it. Each that lands brings its share back.
+ * eye are (`rainbow`); they run over the disc as either moves.
  */
 import * as THREE from 'three';
-import { STUDIO, RAINBOW } from './studio.js';
-import { R, THICK, TILE, NOTCH_R, chance, outline } from './disc.js';
-import { STACK, buildLayers } from './layers.js';
+import { STUDIO } from './studio.js';
+
+const R = 0.15;             // its radius, in metres
+const THICK = 0.0011;       // (a real one: 0.8 mm. A hair more, so its edge still shows on a phone)
+export const TILE = 0.012;  // one chip and its share of the street between them
+const NOTCH = -Math.PI / 2, NOTCH_R = 0.0042, TAU = Math.PI * 2;
+
+const chance = (seed) => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+
+// points round its rim, with the notch
+function outline(n) {
+  const pts = [], half = Math.asin(NOTCH_R / R) * 1.12;
+  for (let i = 0; i <= n; i++) { const a = NOTCH + half + (TAU - 2 * half) * (i / n); pts.push([Math.cos(a) * R, Math.sin(a) * R]); }
+  // (a small round bite)
+  const cx = Math.cos(NOTCH) * R, cy = Math.sin(NOTCH) * R, from = NOTCH - Math.PI / 2, m = 9;
+  for (let i = 1; i < m; i++) { const a = from - Math.PI * (i / m); pts.push([cx + Math.cos(a) * NOTCH_R, cy + Math.sin(a) * NOTCH_R]); }
+  return pts;
+}
 
 /* ---- one chip, painted: how bright (red), how thick its coat is (green: its tint), how fine its lines
    are (blue: its rainbow). Memory in even fields, logic as a sea of small cells, contacts round the edge. */
@@ -118,21 +130,48 @@ function disc() {
 
 const VERT = /* glsl */ `
 attribute float aKind;
-varying vec3 vP, vN, vT, vH;   // (vH: where on the disc, and which kind of face)
+varying vec3 vP, vN, vT, vO, vH;   // (vO: outwards from its middle; vH: where on the disc, and which kind of face)
 void main() {
   vH = vec3(position.xy, aKind);
   vec4 w = modelMatrix * vec4(position, 1.0);
-  vP = w.xyz; vN = mat3(modelMatrix) * normal; vT = mat3(modelMatrix) * vec3(1.0, 0.0, 0.0);
+  vP = w.xyz; vN = mat3(modelMatrix) * normal; vT = mat3(modelMatrix) * vec3(1.0, 0.0, 0.0); vO = mat3(modelMatrix) * vec3(position.xy, 0.0);
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 
 const FRAG = /* glsl */ `
-#define ORDERS 2
 ${STUDIO}
-${RAINBOW}
-${STACK}
-uniform sampler2D tChip; uniform float uBow, uPrism, uLit, uGloss;
-varying vec3 vP, vN, vT, vH;
+uniform sampler2D tChip; uniform float uBow, uLit, uDark;   // (uDark: 0 near its chips, 1 from where all of it is seen. Its edge is polished then, and past violet is black)
+varying vec3 vP, vN, vT, vO, vH;
+vec3 hump(vec3 x, vec3 y) { return clamp(1.0 - x * x - y, 0.0, 1.0); }
+vec3 colour(float l) {   // (of light with waves this long, in thousandths of a millimetre)
+  float w = clamp((l - 0.395) / 0.31, 0.0, 1.0);
+  return mix(1.0, smoothstep(0.385, 0.415, l), uDark) * (hump(vec3(3.546, 2.932, 2.416) * (w - vec3(0.695, 0.492, 0.277)), vec3(0.023, 0.152, 0.526)) + hump(vec3(3.903, 3.212, 3.966) * (w - vec3(0.117, 0.868, 0.661)), vec3(0.849, 0.884, 0.739)));
+}
+// lines side by side along g, d thousandths of a millimetre apart, seen in light i
+vec3 rainbow(int i, vec3 p, vec3 n, vec3 v, vec3 g, vec3 k, float d) {
+  vec3 a = lC[i] - p, ax = dot(lV[i], lV[i]) > dot(lU[i], lU[i]) ? lV[i] : lU[i], wd = dot(lV[i], lV[i]) > dot(lU[i], lU[i]) ? lU[i] : lV[i];
+  float vk = dot(v, k), bk = dot(ax, k), ak = dot(a, k), len = length(a), t = 0.0;
+  // (where on it the light comes from. Of one that lies along the lines, all of it at once: then its colours run into each other, to white)
+  float soft = bk / (bk * bk + 0.012), all = 0.09 * abs(dot(ax, g)) / (abs(bk) + 0.09);
+  for (int j = 0; j < 2; j++) { t = clamp((-vk * len - ak) * soft, -1.0, 1.0); len = length(a + ax * t); }
+  vec3 l = (a + ax * t) / len; float off = dot(l + v, k), u = abs(dot(l + v, g)), c = max(0.0, dot(l, n));
+  vec3 s = vec3(0.0); float wide = length(wd) / len;
+  for (int m = 1; m <= 2; m++) {
+    float q = d / float(m), z = wide * q * 0.5, w = z + all * q / len, x = u * q;
+    vec3 white = vec3(0.42) * max(0.0, min(x + w, 0.705) - max(x - w, 0.395)) / w;
+    s += mix(colour(x - z) + colour(x + z), white, smoothstep(0.05, 0.25, w - z)) * (m == 1 ? 0.5 : 0.24);
+  }
+  return lE[i] * s * exp(-off * off * 26.0) * c;
+}
+// its polished edge is round, and thinner than a pixel: each light draws one line there, as long as the light is wide, where the edge faces halfway to it
+vec3 polished(vec3 v) {
+  vec3 o = normalize(vO), t = normalize(cross(o, vN)), c = vec3(0.022);
+  for (int i = 0; i < 3; i++) {
+    vec3 l = lC[i] - vP; float d = length(l); vec3 h = normalize(l / d + v); float a = dot(h, t) / (0.05 + 0.35 * (length(lU[i]) + length(lV[i])) / d);
+    c += lE[i] * exp(-a * a) * smoothstep(-0.02, 0.12, dot(h, o)) * 0.12;
+  }
+  return min(c, vec3(0.42));
+}
 void main() {
   vec3 v = normalize(cameraPosition - vP);
   vec3 n = normalize(vN), tx = normalize(vT), ty = cross(n, tx), c; int kind = int(vH.z + 0.5);
@@ -151,29 +190,23 @@ void main() {
     float tone = mix(0.62, chip.r, rim);
     vec3 film = 0.5 + 0.5 * cos(6.2832 * (chip.g * 1.7 * (0.75 + 0.25 * cosv) + vec3(0.02, 0.36, 0.70)));
     vec3 tint = mix(vec3(1.0), 0.55 + 0.75 * film, 0.62 * rim);
-    // (and the layers that hang over it; what has gone with them, whole: how much of it is still here)
-    vec3 seen; float whole = 1.0, bare = 0.0;
-    if (uApart > 0.0) {
-      whole = 1.0 - 0.10 * own(3, vH.xy) - 0.20 * own(2, vH.xy) - 0.28 * own(1, vH.xy) - 0.42 * own(0, vH.xy); bare = 1.0 - whole;
-      seen = beyond(vec3(vH.xy, 0.0), r * uTurn, vP, r, -1, 0.012, gx, gy, length(cameraPosition - vP), lE[1] * falls(1, vP, -n) * 1.2 + vec3(LOW), 0.45);
-    } else seen = mirrored(vP, r, vec2(0.03));
-    c = seen * mix(F * (0.22 + 1.05 * tone) * tint * uGloss, vec3(0.72, 0.74, 0.78) * (0.7 + 0.5 * F), bare);
+    c = mirrored(vP, r, vec2(0.03)) * F * (0.22 + 1.05 * tone) * tint;
     // and the rainbows: the memory's even fields have the strongest
-    float dx = mix(1.05, 1.75, chip.b), dy = mix(1.35, 2.1, chip.g), power = uPrism * rim * (0.12 + chip.b) * (0.25 + tone);
+    float dx = mix(1.05, 1.75, chip.b), dy = mix(1.35, 2.1, chip.g), power = 1.12 * rim * (0.12 + chip.b) * (0.25 + tone);
     vec3 pr = vec3(0.0);
-    for (int i = 0; i < LAMPS; i++) pr += rainbow(i, vP, nb, v, tx, ty, dx) + 0.8 * rainbow(i, vP, nb, v, ty, tx, dy);
-    c += pr * power * whole * whole;
+    for (int i = 0; i < 3; i++) pr += rainbow(i, vP, nb, v, tx, ty, dx) + 0.8 * rainbow(i, vP, nb, v, ty, tx, dy);
+    c += pr * power;
     // (a little of everything is scattered, so no chip is ever quite black)
-    c += (falls(0, vP, n) * lE[0] + falls(1, vP, n) * lE[1]) * (0.014 + 0.05 * tone * tone) * mix(vec3(0.92, 0.95, 1.0), film, 0.35) * whole;
+    c += (falls(0, vP, n) * lE[0] + falls(1, vP, n) * lE[1]) * (0.014 + 0.05 * tone * tone) * mix(vec3(0.92, 0.95, 1.0), film, 0.35);
     // its rounded edge, a hair wide: drawn here as well, as wide as a pixel at least, so that it never breaks up into dots
     float hair = fwidth(far), edge = smoothstep(RADIUS - 0.0009 - hair * 2.2, RADIUS - 0.0008 - hair * 0.6, far);
     if (edge > 0.0) { vec3 o = normalize(n * 0.75 + (tx * vH.x + ty * vH.y) / far); // (never very bright: a dot of it would show as a white one)
-      c = mix(min(c, mix(vec3(9.0), vec3(0.45), edge)), min((mirrored(vP, reflect(-v, o), vec2(0.30)) + 0.05) * 0.55, vec3(0.30)), edge); }
+      c = mix(min(c, mix(vec3(9.0), vec3(0.45), edge)), clamp((mirrored(vP, reflect(-v, o), vec2(0.30)) + 0.05) * 0.55, vec3(0.0), vec3(0.30)), edge); if (uDark > 0.0) c = mix(c, polished(v), edge * uDark); }
     c *= uLit;
   } else {
     vec3 al = kind == 2 ? vec3(0.42, 0.43, 0.45) : vec3(0.24, 0.245, 0.255), r = reflect(-v, n); float F = pow(1.0 - max(0.0, dot(n, v)), 5.0);
     c = mirrored(vP, r, vec2(kind == 2 ? 0.22 : 0.32)) * mix(al * 0.8, vec3(1.0), F * 0.5);
-    if (kind == 2) c = min(c + 0.02, vec3(0.30)); else for (int i = 0; i < 3; i++) c += falls(i, vP, n) * lE[i] * al * 0.3;
+    if (kind == 2) c = mix(min(c + 0.02, vec3(0.30)), polished(v), uDark); else for (int i = 0; i < 3; i++) c += falls(i, vP, n) * lE[i] * al * 0.3;
     c *= uLit;
   }
   gl_FragColor = vec4(c, 1.0);
@@ -181,13 +214,11 @@ void main() {
 
 export async function buildWafer({ studio, coarse, pause }) {
   const chip = await paintChip(coarse ? 1024 : 2048, pause);
-  const layers = await buildLayers({ studio, chip, coarse, pause });
-  const U = { ...layers.U, uBow: { value: 0.035 }, uPrism: { value: 1.12 }, uLit: layers.lit, uGloss: { value: 1 } };
+  const U = { ...studio.U, tChip: { value: chip }, uBow: { value: 0.035 }, uLit: { value: 1 }, uDark: { value: 0 } };
   const mat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide,
-    defines: { TILE: TILE.toFixed(4), RADIUS: R.toFixed(3), NOTCH: NOTCH_R.toFixed(4), LAMPS: 3 } });
-  const whole = new THREE.Mesh(disc(), mat), group = new THREE.Group();
-  whole.frustumCulled = whole.matrixAutoUpdate = false; group.add(whole, layers.group);
-  // where it is, and where its layers are
-  function place(pose, states) { whole.matrix.copy(pose); whole.matrixWorldNeedsUpdate = true; layers.set(pose, states); }
-  return { group, U, place, see: layers.see, mat };
+    defines: { TILE: TILE.toFixed(4), RADIUS: R.toFixed(3) } });
+  const mesh = new THREE.Mesh(disc(), mat);
+  mesh.frustumCulled = mesh.matrixAutoUpdate = false;
+  function place(pose) { mesh.matrix.copy(pose); mesh.matrixWorldNeedsUpdate = true; }
+  return { mesh, U, place, mat };
 }

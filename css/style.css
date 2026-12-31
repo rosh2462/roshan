@@ -2809,11 +2809,10 @@ html:not(.has-story) .story--education .degree-notes { margin-top: 56px; }
   #bmw-chapter .slate-lede { max-width: none; font-size: .82rem; line-height: 1.4; margin-top: 6px; }
 }
 /* ================= 06 · Now =================
-   The current role: the headset the site opened with, the chip inside it, the wafer that chip is made
-   on, and the layers a wafer is made of, between two gloved hands (js/now/). Its accent is a chip lab's yellow light, as BMW's is
-   blue and Bosch's red. The words stand as BMW's do: beside the picture on a wide screen, above it on a
-   tall one (js/now/now.js keeps the picture clear of them). Without .has-story they read as an ordinary
-   page and the 3D stays hidden. */
+   The current role: the headset the site opened with, the chip inside it, and the wafer that chip is
+   made on (js/now/). Its accent is a chip lab's yellow light, as BMW's is blue and Bosch's red. The words
+   stand as BMW's do: beside the picture on a wide screen, above it on a tall one (js/now/now.js keeps the
+   picture clear of them). Without .has-story they read as an ordinary page and the 3D stays hidden. */
 .story--now { --accent: #ffcc4d; --accent-rgb: 255, 204, 77; }
 .now-scene { display: none; }
 .now-live { display: inline-flex; align-items: center; gap: 8px; color: var(--accent); }
@@ -2826,7 +2825,7 @@ html:not(.has-story) .story--education .degree-notes { margin-top: 56px; }
 
 /* (--early: its stage is there so many screens before the chapter begins, unseen over the end of
    chapter 05: js/story.js, NOW. --exit: how many screens longer the next chapter keeps it for its own first move) */
-.has-story .story--now { --early: 1; --tail: var(--exit, 0); margin-top: calc(-1 * (1 + var(--early)) * var(--stage-h)); height: calc((6.3 + 1 + var(--early) + var(--exit, 0)) * var(--stage-h)); }
+.has-story .story--now { --early: 1; --tail: var(--exit, 0); margin-top: calc(-1 * (1 + var(--early)) * var(--stage-h)); height: calc((3.8 + 1 + var(--early) + var(--exit, 0)) * var(--stage-h)); }
 .has-story .story--now .scene-anchor { margin-top: calc(var(--early) * var(--stage-h)); }
 .has-story .story--now .story-stage { background: #050507; }
 .has-story .now-scene { display: block; position: absolute; inset: 0; }
@@ -2855,7 +2854,7 @@ html:not(.has-story) .story--education .degree-notes { margin-top: 56px; }
 }
 /* Phones: the same story in a tenth less scrolling. */
 @media (max-width: 720px), (max-height: 600px) {
-  .has-story .story--now { height: calc((5.67 + 1 + var(--early) + var(--exit, 0)) * var(--stage-h)); }
+  .has-story .story--now { height: calc((3.42 + 1 + var(--early) + var(--exit, 0)) * var(--stage-h)); }
 }
 
 /* As an ordinary page: when nothing here moves with the scroll (no .has-story), or when the 3D can't

@@ -1,7 +1,7 @@
-/* The light in chapter 06's studio, worked out for every point of what stands in it (the wafer and its
- * layers, what is inside the headset): three soft boxes, given by where they hang and how large they
- * are. A polished thing mirrors them where they really are, so their shapes run over it as it moves;
- * a rough one spreads them; and lines finer than the light's own waves take it apart into its colours.
+/* The light in chapter 06's studio, worked out for every point of what stands in it (the wafer,
+ * what is inside the headset): three soft boxes, given by where they hang and how large they are. A
+ * polished thing mirrors them where they really are, so their shapes run over it as it moves; a rough
+ * one spreads them; and the wafer's fine lines take them apart into their colours (js/now/wafer.js).
  *
  * Nothing here is a texture: it stays sharp however near the camera goes, and costs no memory.
  */
@@ -22,15 +22,12 @@ export function makeStudio() {
   const x = V(0, 0, 0), y = V(0, 0, 0), up = V(0, 1, 0), alt = V(0, 0, 1);
   return {
     U, wall,
-    // light number i, at `at`, looking at `to`, w by h, turned by `roll`
-    set(i, at, to, w, h, color, power, roll = 0) {
+    // light number i, at `at`, looking at `to`, w by h; `head` is what is up for it, if it hangs nearly overhead
+    set(i, at, to, w, h, color, power, head) {
       const n = U.lC.value[i].copy(at), d = x.copy(to).sub(n).normalize();
-      const side = y.crossVectors(Math.abs(d.y) > 0.98 ? alt : up, d).normalize();
-      const top = U.lV.value[i].crossVectors(d, side);
-      const c = Math.cos(roll), s = Math.sin(roll);
-      const sx = side.x * c + top.x * s, sy = side.y * c + top.y * s, sz = side.z * c + top.z * s;
-      top.set(top.x * c - side.x * s, top.y * c - side.y * s, top.z * c - side.z * s).multiplyScalar(h / 2);
-      U.lU.value[i].set(sx, sy, sz).multiplyScalar(w / 2);
+      const side = y.crossVectors(head || (Math.abs(d.y) > 0.98 ? alt : up), d).normalize();
+      U.lV.value[i].crossVectors(d, side).multiplyScalar(h / 2);
+      U.lU.value[i].copy(side).multiplyScalar(w / 2);
       U.lE.value[i].set(color[0], color[1], color[2]).multiplyScalar(power);
     },
   };
@@ -73,28 +70,4 @@ float falls(int i, vec3 p, vec3 n) {
   return max(0.0, side_(b, a, n) + side_(d, b, n) + side_(e, d, n) + side_(a, e, n));
 }
 float hash1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
-`;
-// the colours fine lines send back (needs STUDIO; ORDERS: how many times over, LAMPS: of how many lights)
-export const RAINBOW = /* glsl */ `
-vec3 hump(vec3 x, vec3 y) { return clamp(1.0 - x * x - y, 0.0, 1.0); }
-vec3 colour(float l) {   // (of light with waves this long, in thousandths of a millimetre)
-  float w = clamp((l - 0.395) / 0.31, 0.0, 1.0);
-  return hump(vec3(3.546, 2.932, 2.416) * (w - vec3(0.695, 0.492, 0.277)), vec3(0.023, 0.152, 0.526)) + hump(vec3(3.903, 3.212, 3.966) * (w - vec3(0.117, 0.868, 0.661)), vec3(0.849, 0.884, 0.739));
-}
-// lines side by side along g, d thousandths of a millimetre apart, seen in light i
-vec3 rainbow(int i, vec3 p, vec3 n, vec3 v, vec3 g, vec3 k, float d) {
-  vec3 a = lC[i] - p, ax = dot(lV[i], lV[i]) > dot(lU[i], lU[i]) ? lV[i] : lU[i], wd = dot(lV[i], lV[i]) > dot(lU[i], lU[i]) ? lU[i] : lV[i];
-  float vk = dot(v, k), bk = dot(ax, k), ak = dot(a, k), len = length(a), t = 0.0;
-  // (where on it the light comes from. Of one that lies along the lines, all of it at once: then its colours run into each other, to white)
-  float soft = bk / (bk * bk + 0.012), all = 0.09 * abs(dot(ax, g)) / (abs(bk) + 0.09);
-  for (int j = 0; j < 2; j++) { t = clamp((-vk * len - ak) * soft, -1.0, 1.0); len = length(a + ax * t); }
-  vec3 l = (a + ax * t) / len; float off = dot(l + v, k), u = abs(dot(l + v, g)), c = max(0.0, dot(l, n));
-  vec3 s = vec3(0.0); float wide = length(wd) / len;
-  for (int m = 1; m <= ORDERS; m++) {
-    float q = d / float(m), z = wide * q * 0.5, w = z + all * q / len, x = u * q;
-    vec3 white = vec3(0.42) * max(0.0, min(x + w, 0.705) - max(x - w, 0.395)) / w;
-    s += mix(colour(x - z) + colour(x + z), white, smoothstep(0.05, 0.25, w - z)) * (m == 1 ? 0.5 : 0.24);
-  }
-  return lE[i] * s * exp(-off * off * 26.0) * c;
-}
 `;

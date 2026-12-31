@@ -31,25 +31,28 @@
        tenth less, css/style.css). It follows the scroll as js/bmw/drive.js does, like a camera on a
        spring: a jerky or hard scroll still reads as one smooth move, and a still page is still. After a
        jump (the dial, a link) it is simply there. */
-    const END = 6.3, W = 15;
+    const END = 3.8, W = 15;
     let c = null, pace = 0;
     /* Then chapter 07's way out of the headset (js/now/rest.js): u, how far through it, 0..1. It begins
-       once this chapter has come to its last picture, and on the way back this chapter waits for it.
+       as this chapter comes to its last picture, and on the way back this chapter waits for it and then
+       goes on no faster than a slow turn (`hold`), so the two are one move, without a stop between them.
        However hard the flick it takes about two seconds, unless the visitor is already far back. */
     const PACE = 0.42, PUSH = 1.6;
-    let u = 0, run = 0, was = 0, jumped = false;
+    let u = 0, run = 0, was = 0, hold = 0, jumped = false;
     addEventListener('scenesettle', () => { jumped = true; });   // (js/chapters.js: the dial, a link)
     function clock(dt) {
       const told = clamp(state.progress || 0) * END, out = clamp(state.leave || 0), at = told + out * 1.8;
       const jump = jumped || c === null || dt >= 1 || Math.abs(at - was) > 1.5;
       was = at; jumped = false;
-      const goal = u > 0 && !jump ? END : told;
+      if (jump) hold = 0; else if (u > 0.03) hold = END; else if (hold) hold -= (1.3 + 3 * clamp(hold - told - 0.5)) * dt;
+      if (u <= 0.03 && hold <= told) hold = 0;
+      const goal = hold || told;
       if (jump || Math.abs(goal - c) > 1.4) { c = goal; pace = 0; } else {
         const x = c - goal, e = Math.exp(-W * dt), k = (pace + W * x) * dt;
         c = goal + (x + k) * e; pace = (pace - W * k) * e;
         if (Math.abs(c - goal) < 1e-4 && Math.abs(pace) < 1e-3) { c = goal; pace = 0; }
       }
-      const to = c > END - 0.002 ? out : 0;
+      const to = c > END - 0.04 ? out : 0;
       if (jump) { u = to; run = 0; } else {
         // (it goes slowly past the one line there is to read on the way)
         const slow = to > u ? 1 - 0.6 * smooth(clamp((u - 0.19) / 0.05)) * (1 - smooth(clamp((u - 0.30) / 0.05))) : 1;
@@ -70,18 +73,14 @@
     const CHIPS = [1.08, 1.17, 1.40, 1.46];   // Inside, it runs on chips.
     const TIMES = [CHIPS,
       [2.22, 2.31, 2.54, 2.60],   // Chips are made on discs like this.
-      [2.82, 2.92, 3.38, 3.46],   // Why VR
-      [3.54, 3.64, 4.10, 4.18],   // Hand tracking
-      [4.34, 4.46, 5.56, 5.66],   // Training
+      [2.80, 2.93, 3.36, 3.44],   // Why VR
     ];
-    // (that one stays through all its layers do; the page comes to rest where all of them hang there)
-    const APART = [5.00, 5.24];
     let lines = [
       { parts: $$('.slate > *'), at: [0.28, 0.42, 0.90, 0.96] },
-      ...$$('.moment').map((m, i) => ({ parts: [...m.children], at: TIMES[i], rest: i === 4 ? APART : null })),
+      ...$$('.moment').map((m, i) => ({ parts: [...m.children], at: TIMES[i] })),
       // (the small one in the corner comes once the large one has gone: on a phone it stands in the same place.
       // It is away while the chip fills the picture)
-      { parts: $$('.slate-dock'), at: [0.98, 1.06, 5.66, 5.76], away: [1.46, 1.54, 2.22, 2.31], dock: true },
+      { parts: $$('.slate-dock'), at: [0.98, 1.06, 3.46, 3.56], away: [1.46, 1.54, 2.22, 2.31], dock: true },
     ];
 
     // Chapter 07's words: up as the headset comes to rest on the table, one after another. (On the way
@@ -141,7 +140,7 @@
     function line(on) { if (lamp && on !== shown) { shown = on; lamp.classList.toggle('is-on', on); } }
 
     // Where each text is fully up, on the chapter's own 0..1 (js/stops.js).
-    window.NowStops = () => lines.filter((ln) => !ln.dock).map((ln) => (ln.rest || ln.at.slice(1, 3)).map((c) => c / END));
+    window.NowStops = () => lines.filter((ln) => !ln.dock).map((ln) => ln.at.slice(1, 3).map((c) => c / END));
     // (and that of the line under the lenses, on chapter 07's)
     window.NowLastStop = () => (section.classList.contains('is-plain') || lastLine.hidden ? null : SAID.slice(1, 3));
     // how far down the picture they reach (0..1), all of them or one: on a tall screen it has to keep clear of them
