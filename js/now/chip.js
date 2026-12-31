@@ -159,8 +159,8 @@ void main() {
   if (kind != 3) {
     pack = max(max(uPack * uPack, kind == 1 ? 0.03 : kind == 2 ? 0.27 : 0.0), smoothstep(0.0, 1.0, uPack * 2.2 - 1.2 * min(1.0, length(q - vec2(0.0, ${(DIE / 2).toFixed(5)})) / ${(PACK * 0.85).toFixed(5)})));
     float off = m - ${(DIE / 2).toFixed(5)};
-    beside = exp(-off / 0.0016) * on * smoothstep(-0.10, 0.06, ahead - g.y) * (1.0 - smoothstep(long_ - 0.20, long_ + 0.10, ahead - g.y)) * 0.06 * max(0.0, 0.3 + 0.7 * n.z)
-      * (kind == 0 ? vec3(0.10, 0.15, 0.13) : kind == 1 || kind == 5 ? vec3(0.6) : kind == 2 ? vec3(0.10) : vec3(0.45, 0.36, 0.27));
+    beside = exp(-off / 0.0012) * on * smoothstep(-0.10, 0.06, ahead - g.y) * (1.0 - smoothstep(long_ - 0.20, long_ + 0.10, ahead - g.y)) * 0.06 * max(0.0, 0.3 + 0.7 * n.z)
+      * (kind == 0 ? vec3(0.10, 0.15, 0.13) : kind == 1 || kind == 5 ? vec3(0.6) : kind == 2 ? vec3(0.06) : vec3(0.45, 0.36, 0.27));
     if (pack < 0.003) { gl_FragColor = vec4(beside * uLit, 1.0); return; }   // (in the dark: the lamps needn't be asked)
   }
   vec3 r = reflect(-v, n), c, matt = room(n) * 2.0;
@@ -185,7 +185,7 @@ void main() {
       c += done * d;
     }
     // in the light: the pattern itself, nearly white, that cools down to its colours
-    c += lit * (0.03 + 0.97 * smoothstep(0.14, 0.62, t.r)) * mix(vec3(0.95, 0.98, 1.0), tint * 1.5, cool) * mix(1.12, 0.85, cool);
+    c = c * (1.0 - 0.6 * lit * (1.0 - cool)) + lit * (0.03 + 0.97 * smoothstep(0.14, 0.62, t.r)) * mix(vec3(0.95, 0.98, 1.0), tint * 1.5, cool) * mix(1.08, 0.85, cool);
     c *= smoothstep(0.0, max(0.00005, 1.6 * wm), ${(DIE / 2 - EDGE).toFixed(5)} - m);   // (its rim, soft: as a hard one it was a row of teeth)
     // its ground edge catches the lamps; under it the sawn side
     if (vUp < 0.95) c = vUp < 0.3 ? matt * vec3(0.012, 0.0125, 0.014)
@@ -200,7 +200,7 @@ void main() {
     // satin nickel, drawn along each bar
     vec2 g = a.x > a.y ? q.yx : q; float w = a.x > a.y ? wq.x : wq.y;
     // (each only as long as it is coarser than a point of the picture)
-    float brush = pack < 0.05 ? 0.0 : (noise(vec2(g.x * 520.0, g.y * 26000.0)) - 0.5) * smoothstep(1.7, 0.7, w * 26000.0) + 0.6 * (noise(vec2(g.x * 260.0, g.y * 9000.0)) - 0.5) * smoothstep(1.7, 0.7, w * 9000.0) + 0.35 * (noise(vec2(g.x * 160.0, g.y * 3200.0)) - 0.5) * smoothstep(1.7, 0.7, w * 3200.0);
+    float brush = (noise(vec2(g.x * 520.0, g.y * 26000.0)) - 0.5) * smoothstep(1.7, 0.7, w * 26000.0) + 0.6 * (noise(vec2(g.x * 260.0, g.y * 9000.0)) - 0.5) * smoothstep(1.7, 0.7, w * 9000.0) + 0.35 * (noise(vec2(g.x * 160.0, g.y * 3200.0)) - 0.5) * smoothstep(1.7, 0.7, w * 3200.0);
     vec3 k = normalize(n + (a.x > a.y ? vec3(brush, 0.0, 0.0) : vec3(0.0, brush, 0.0)) * 0.07 * up);
     c = (mirrored(vP, reflect(-v, k), vec2(0.30)) * vec3(0.50, 0.488, 0.47) * (0.92 + 0.16 * brush) + matt * vec3(0.052, 0.051, 0.050) * (1.0 + 0.25 * brush)) * 0.50
       + shine * vec3(0.60, 0.585, 0.56) * (0.85 + 0.35 * brush);
@@ -218,9 +218,11 @@ void main() {
 export const PRINT_LAMPS = [[[-0.62, 0.80, 0.80], 0.85, 1.0, 3.2], [[0.62, -0.05, 0.90], 0.62, 1.3, 1.9], [[0.15, 1.15, 0.30], 1.6, 0.35, 2.2]];
 
 export async function buildChip({ studio, coarse, pause }) {
-  const face = await paintChip(coarse ? 1024 : 2048, pause); face.wrapS = face.wrapT = THREE.ClampToEdgeWrapping;
+  const face = await paintChip(coarse ? (Math.max(screen.width, screen.height) > 1000 ? 1536 : 1024) : 2048, pause); face.wrapS = face.wrapT = THREE.ClampToEdgeWrapping;
   const U = { ...studio.U, tChip: { value: face }, uLit: { value: 1 }, uFrame: { value: 1 }, uSweep: { value: -2 }, uFront: { value: 2 }, uFresh: { value: 0 }, uPack: { value: 1 }, uTouch: { value: 0 } };
   const mesh = new THREE.Mesh(parts(), new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: FRAG }));
   mesh.frustumCulled = false;
-  return { mesh, U };
+  // (it leans a little to where the visitor points, -1..1 each way: under three degrees)
+  const lean = (x, y) => mesh.rotation.set(-0.030 * y, 0.045 * x, 0);
+  return { mesh, U, lean };
 }
