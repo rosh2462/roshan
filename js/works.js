@@ -362,7 +362,8 @@
       setTimeout(() => card.classList.remove('is-landing'), 700);
     }
     state = 'closed';
-    const focusTarget = returnFocus && document.contains(returnFocus) ? returnFocus : card;
+    // (opened from a card, focus goes to the card of the game that was looked at last)
+    const focusTarget = returnFocus && document.contains(returnFocus) && !(card && cards.includes(returnFocus)) ? returnFocus : card;
     focusTarget?.focus?.({ preventScroll: true });
     returnFocus = null;
   }
