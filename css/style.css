@@ -2856,7 +2856,7 @@ html:not(.has-story) .story--education .degree-notes { margin-top: 56px; }
   .has-story .story--now .slate { top: clamp(84px, 15vh, 190px); left: clamp(20px, 4.5vw, 64px); right: auto; width: 30vw; max-width: 470px; margin: 0; text-align: left; }
   .has-story .story--now .slate-org { margin-left: -0.05em; font-size: clamp(2.6rem, min(7vw, 11vh), 5.5rem); }
   .has-story .story--now .slate-lede { margin-inline: 0; }
-  .has-story .story--now .moment { top: clamp(114px, 18vh, 230px); width: clamp(210px, 38vw, 720px); }
+  .has-story .story--now .moment { top: clamp(114px, 18vh, 230px); width: clamp(210px, 43vw, 800px); }
 }
 @media (max-height: 500px) and (min-aspect-ratio: 1/1) {
   .has-story .story--now .slate { top: 76px; }

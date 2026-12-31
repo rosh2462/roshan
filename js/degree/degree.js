@@ -285,10 +285,13 @@ export function startDegree({ canvas, state, pause = () => Promise.resolve(), on
     const turn = (tall ? 0.62 : 0.70) * (1 - goes) + (-0.15 + (0.5 - rest) * 0.12) * goes;
     const x = mix(from, 0, goes) - Math.sin(turn) * far, off = Math.cos(turn) * far, y = mix(middle, 0, goes) * 0.8, c = Math.cos(turn);
     // on along the wall: it turns the way it goes, and comes a little nearer (with chapter 06's own lens in the end)
-    const lens = H / 2 / Math.tan((W < H ? 25 : 17) * Math.PI / 180), off1 = 0.80 * lens, edge = W * (tall ? 1.24 : 1.06), slant = Math.tan(FACE - Math.atan(W / 2 / lens));
-    const x1 = edge - off1 * slant + W * (tall ? 0.10 : 0.08);
-    // (its corner stands so far before that that its end, too, has gone past when the camera is there)
-    const broad = W * (tall ? 0.31 : 0.23), ce = Math.cos(CORNER), se = Math.sin(CORNER), corner = edge - broad * (ce - slant * se), farX = corner + broad * ce, farZ = -broad * se;
+    const lens = H / 2 / Math.tan((W < H ? 25 : 17) * Math.PI / 180), off1 = 0.80 * lens, slant = Math.tan(FACE - Math.atan(W / 2 / lens));
+    // where the wall ends: its corner, and how broad its end is. (No row of holes stands right at that corner.)
+    const broad = W * (tall ? 0.31 : 0.23), ce = Math.cos(CORNER), se = Math.sin(CORNER), { k } = wall, cell = plan.panel.w / Math.max(1, Math.floor(plan.panel.w / k / 110 + 0.5));
+    let corner = W * (tall ? 1.24 : 1.06) - broad * (ce - slant * se);
+    const hole = corner - plan.panel.x - (Math.floor((corner - plan.panel.x) / cell) + 0.5) * cell; if (Math.abs(hole) < 32 * k) corner += (hole < 0 ? -32 * k : 32 * k) - hole;
+    // (and the camera goes on until that end, too, has gone past)
+    const x1 = corner + broad * (ce - slant * se) - off1 * slant + W * (tall ? 0.10 : 0.08), farX = corner + broad * ce, farZ = -broad * se;
     set(view.end, corner, broad, ce, se);
     const on = mix(close, smooth(0, 1, close), 0.6), turns = smooth(0, 0.72, close), t = mix(turn, FACE, turns), ct = Math.cos(t), st = Math.sin(t), D1 = mix(D, lens, turns);
     set(view.eye, mix(x, x1, on), y, mix(off, off1, turns));

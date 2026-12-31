@@ -137,7 +137,7 @@ void main() {
   for (int i = 0; i < 3; i++) matt += falls(i, vP, n) * lE[i];
   float cosv = max(0.0, dot(n, v)), F = 0.045 + 0.955 * pow(1.0 - cosv, 5.0), up = step(0.7, n.z); vec2 q = vL.xy, a = abs(q); float m = max(a.x, a.y);
   // (one long soft light goes over all of it, from left to right)
-  float band = (dot(q, vec2(0.88, 0.47)) / ${(PACK / 2).toFixed(5)} - uSweep) / 0.42, shine = exp(-band * band);
+  float band = (dot(q, vec2(0.88, 0.47)) / ${(PACK / 2).toFixed(5)} - uSweep) / 0.38, shine = exp(-band * band);
   if (kind == 0) {
     // dark lacquer; under it the tracks run straight out from the chip on every side
     float along = a.x > a.y ? q.y : q.x, w = fwidth(along) / 0.00026, line = smoothstep(0.30 + w, 0.30 - w, abs(fract(along / 0.00026) - 0.5)) * (1.0 - smoothstep(0.5, 1.4, w)) * up;
@@ -146,10 +146,13 @@ void main() {
     if (up < 0.5) { float s = smoothstep(0.25, 0.4, abs(fract((vL.z + ${TOP.toFixed(5)}) / 0.00025) - 0.5)); c = matt * mix(vec3(0.050, 0.046, 0.030), vec3(0.020, 0.024, 0.018), s) + mirrored(vP, r, vec2(0.3)) * F * 0.4; }
   } else if (kind == 1) {
     // satin nickel, drawn along each bar
-    vec2 g = a.x > a.y ? q.yx : q; float brush = noise(vec2(g.x * 520.0, g.y * 26000.0)) + 0.6 * noise(vec2(g.x * 260.0, g.y * 9000.0)) - 0.8;
+    vec2 g = a.x > a.y ? q.yx : q; float w = fwidth(g.y);
+    // (each only as long as it is coarser than a point of the picture)
+    float brush = (noise(vec2(g.x * 520.0, g.y * 26000.0)) - 0.5) * smoothstep(1.7, 0.7, w * 26000.0) + 0.6 * (noise(vec2(g.x * 260.0, g.y * 9000.0)) - 0.5) * smoothstep(1.7, 0.7, w * 9000.0) + 0.35 * (noise(vec2(g.x * 160.0, g.y * 3200.0)) - 0.5) * smoothstep(1.7, 0.7, w * 3200.0);
     vec3 k = normalize(n + (a.x > a.y ? vec3(brush, 0.0, 0.0) : vec3(0.0, brush, 0.0)) * 0.07 * up);
     c = (mirrored(vP, reflect(-v, k), vec2(0.30)) * vec3(0.50, 0.488, 0.47) * (0.92 + 0.16 * brush) + matt * vec3(0.052, 0.051, 0.050) * (1.0 + 0.25 * brush)) * 0.50
-      + shine * vec3(0.60, 0.585, 0.56) * (0.85 + 0.35 * brush) * mix(0.35, 1.0, up);
+      + shine * vec3(0.60, 0.585, 0.56) * (0.85 + 0.35 * brush);
+    c *= mix(0.22, 1.0, smoothstep(0.5, 0.95, n.z));   // (its bevel is finer than a point of the picture)
   } else if (kind == 2) c = matt * vec3(0.014, 0.0145, 0.016) + mirrored(vP, r, vec2(0.20)) * F * 0.7;
   else if (kind == 4) c = matt * vec3(0.30, 0.215, 0.145) + mirrored(vP, r, vec2(0.20)) * F * 0.6;
   else if (kind == 5) c = mirrored(vP, r, vec2(0.22)) * vec3(0.66, 0.66, 0.64) + matt * 0.13;
@@ -161,8 +164,8 @@ void main() {
     float f = t.g + 1.1 * (dot(r.xy, vec2(0.8, -0.6)) - 0.377);   // (the colours change with where one stands)
     vec3 tint = mix(vec3(1.00, 0.52, 0.17), vec3(0.07, 0.36, 0.80), smoothstep(0.20, 0.60, f)); tint = mix(tint, vec3(0.44, 0.17, 0.74), 0.85 * smoothstep(0.66, 0.92, f)); tint = mix(vec3(0.62), tint, 0.93);
     float metal = 0.10 + 0.90 * t.r * t.r * 1.5;
-    c = mirrored(vP, r, vec2(0.10)) * tint * metal * 0.62 + matt * tint * (0.006 + 0.050 * t.r * t.r) + mirrored(vP, r, vec2(0.05)) * F * 0.35;
-    c += shine * (tint * metal * 1.15 + vec3(0.020, 0.021, 0.024));
+    c = mirrored(vP, r, vec2(0.10)) * tint * metal * 0.40 + matt * tint * (0.004 + 0.034 * t.r * t.r) + mirrored(vP, r, vec2(0.05)) * F * 0.35;
+    c += shine * tint * metal * 1.35 + smoothstep(0.95, 0.70, abs(band + 0.15)) * vec3(0.030, 0.032, 0.036);   // (in its metal the light is soft, on the clear coat over it sharper)
     c *= smoothstep(0.0, max(0.00005, 1.6 * fwidth(m)), ${(DIE / 2 - 0.00004).toFixed(5)} - m);   // (its rim, soft: as a hard one it was a row of teeth)
   }
   if (kind == 1 || kind == 5) c *= uFrame;   // (small, in the headset, its frame would outshine its face)

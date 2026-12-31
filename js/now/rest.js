@@ -36,7 +36,7 @@ const SPREAD = 0.62;                          // how much of the table the shado
 // an opening's outline, as the model has it: not quite round
 const OUT = [25.88, 0.051, 0.285, -0.733, -0.715, 0.22, 0.345, -0.046, -0.491, -0.013, 0.061];
 // (the lens itself is round, and so is the rim round it: only where that goes into the soft part does it follow the model)
-const ROUND = 0.02588, GLASS_R = 0.870;
+const ROUND = 0.02588, GLASS_R = 0.900;
 const outline = (a, side) => { const t = side > 0 ? a : Math.PI - a; let r = OUT[0]; for (let k = 1; k < 6; k++) r += OUT[2 * k - 1] * Math.cos(k * t) + OUT[2 * k] * Math.sin(k * t); return r / 1000; };
 
 /* ---------------- the light version of the headset, for the shadows ---------------- */
@@ -125,12 +125,13 @@ uniform float uNear, uRim, uCup; varying vec3 vP, vN; varying vec2 vO; varying f
 void main() {
   vec3 v = normalize(cameraPosition - vP), n = normalize(vN); if (dot(n, v) < 0.0) n = -n; vec3 r = reflect(-v, n);
   float F = 0.05 + 0.95 * pow(1.0 - max(0.0, dot(n, v)), 5.0);
-  vec3 c = (lamp(0, vP, r, vec2(0.16)) + lamp(1, vP, r, vec2(0.16)) + lamp(2, vP, r, vec2(0.16)) + room(r) * 0.4) * (0.04 + 0.5 * F) + (lE[0] * falls(0, vP, n) + lE[1] * falls(1, vP, n)) * 0.007;
+  // (no lamp is mirrored in it: on so fine a rim that was a row of white dots)
+  vec3 c = room(r) * 0.4 * (0.04 + 0.5 * F) + (lE[0] * falls(0, vP, n) + lE[1] * falls(1, vP, n)) * 0.0025;
   // (its outermost part lies in the soft stuff round it, and shows through it here and there: as dark as that, or it would glitter)
-  float k = length(vO) / ROUND_, lip = smoothstep(0.850, 0.880, k) * smoothstep(0.985, 0.930, k), high = 0.72 + 0.28 * dot(vO / length(vO), vec2(0.6, 0.8));
-  c *= uNear * 0.35 * smoothstep(0.985, 0.955, k);
+  float k = length(vO) / ROUND_, lip = smoothstep(0.890, 0.915, k) * smoothstep(0.990, 0.945, k), high = 0.72 + 0.28 * dot(vO / length(vO), vec2(0.6, 0.8));
+  c *= uNear * smoothstep(0.985, 0.955, k);
   // one even, closed rim: the light of the picture on its lip, brightest where the glass sits in it
-  c += vec3(0.80, 0.88, 1.0) * uRim * (0.034 * lip + 0.060 * exp(-pow((k - 0.882) / 0.014, 2.0))) * high;
+  c += vec3(0.80, 0.88, 1.0) * uRim * (0.034 * lip + 0.060 * exp(-pow((k - 0.914) / 0.012, 2.0))) * high;
   c += eyes(vP, n) * vec3(0.0105, 0.0105, 0.0110) * uCup * smoothstep(0.95, 1.0, k);
   gl_FragColor = vec4(c, 1.0);
 }`;
@@ -146,7 +147,7 @@ void main() {
   vec2 hit = vL.xy + d.xy * (${(LZ + DEEP).toFixed(4)} - vL.z) / max(0.08, d.z) - vec2(vSide * ${EYE[0]}, ${EYE[1]});
   // (in each lens the picture goes along with whoever looks, so that it always stands whole in its middle; and the lens makes it larger)
   vec3 to = vec3(vSide * ${EYE[0]}, ${EYE[1]}, ${LZ}) - uCam; hit -= to.xy * ${DEEP.toFixed(4)} / max(0.02, to.z) * (vSide < 0.0 ? uMid.x : uMid.y);
-  vec2 q = vec2(-hit.x, hit.y) / ${KEEP.toFixed(4)} / (1.0 + 0.24 * uBend); q *= 1.0 + uBend * 0.05 * dot(q, q);
+  vec2 q = vec2(-hit.x, hit.y) / ${KEEP.toFixed(4)} / (1.0 + 0.17 * uBend); q *= 1.0 + uBend * 0.05 * dot(q, q);
   vec3 c = vec3(0.0); float a = 1.0;
   if (uLive > 0.5 && vSide < 0.0) a = 1.0 - rim * aside;
   else {
@@ -156,7 +157,7 @@ void main() {
   }
   // the coats on it mirror the lights a little violet; and along its upper edge lies a soft bow of light, as on any curved glass
   float F = 0.03 + 0.97 * pow(1.0 - max(0.0, dot(n, v)), 5.0); vec3 r = reflect(-v, n);
-  c += (mirrored(vP, r, vec2(0.03)) * vec3(0.92, 0.82, 1.05) * F * 0.20) * uNear;
+  c += (mirrored(vP, r, vec2(0.03)) * vec3(0.92, 0.82, 1.05) * F * 0.05) * uNear;
   float k = vAt.z / 1.03, bow = smoothstep(0.76, 0.90, k) * smoothstep(0.985, 0.94, k) * smoothstep(0.62, 0.98, dot(normalize(vAt.xy + 1e-6), vec2(0.66, 0.75)));
   c += vec3(0.78, 0.88, 1.0) * 0.050 * bow * uRim * aside;
   c += vec3(0.006, 0.0055, 0.008) * uNear * (1.0 - aside);
@@ -263,7 +264,7 @@ export async function buildRest({ xr, renderer, pause, coarse, studio, through }
   const N = 96, one = new THREE.Matrix4(), rings = new THREE.BufferGeometry(), glass = new THREE.BufferGeometry();
   {
     // (from the soft part round it, in to its lip and down to the glass: [how much of the opening, how far towards the eye, which way it faces])
-    const rows = [[1.125, 0.0052, -0.8, 0.6], [0.985, 0.0004, -0.8, 0.6], ...round(0.950, 0.0004, 0.015, 0, Q, 4).map(([r, y, a, b]) => [r, 0.0004 + (y - 0.0004) * 0.05, a, b]), ...round(0.905, 0.0004, 0.015, Q, Math.PI, 4).map(([r, y, a, b]) => [r, 0.0004 + (y - 0.0004) * 0.05, a, b]), [0.890, 0.0004, -0.55, 0.83], [0.800, -0.0018, -0.55, 0.83]];
+    const rows = [[1.125, 0.0052, -0.8, 0.6], [0.985, 0.0004, -0.8, 0.6], ...round(0.950, 0.0004, 0.015, 0, Q, 4).map(([r, y, a, b]) => [r, 0.0004 + (y - 0.0004) * 0.05, a, b]), ...round(0.925, 0.0004, 0.015, Q, Math.PI, 4).map(([r, y, a, b]) => [r, 0.0004 + (y - 0.0004) * 0.05, a, b]), [0.910, 0.0004, -0.55, 0.83], [0.850, -0.0018, -0.55, 0.83]];
     const P = [], Nn = [], K = [], O = [], I = [];
     for (const side of [-1, 1]) {
       const from = P.length / 3;
@@ -348,8 +349,8 @@ export async function buildRest({ xr, renderer, pause, coarse, studio, through }
   function light(u, glow) {
     // (it comes up only as the headset has backed away: before, its strap goes past behind the words, and is black. And
     //  while the lenses stand before the camera the strap stays dim: what they show is what is looked at)
-    const come = ramp(u, 0.306, REST), up = lerp(0.55, 1, ramp(u, 0.12, 0.55)) * come; headMat.uniforms.uUp.value = lerp(0.34, 1, ramp(u, 0.375, 0.56)) * come;
-    U.uRoomLit.value = come; U.uCup.value = ramp(u, 0.02, 0.10) * (1 - ramp(u, 0.40, 0.50)); U.uRim.value = ramp(u, 0.01, 0.06) * (1 - ramp(u, 0.42, 0.52));
+    const come = ramp(u, 0.306, REST), up = lerp(0.55, 1, ramp(u, 0.12, 0.55)) * come; headMat.uniforms.uUp.value = lerp(0.16, 1, ramp(u, 0.375, 0.56)) * come;
+    U.uRoomLit.value = come; U.uCup.value = S.clear * (1 - ramp(u, 0.40, 0.50)); U.uRim.value = S.clear * (1 - ramp(u, 0.42, 0.52));
     studio.set(0, LAMP[0], LAMP[1], 0.40, 0.40, WARM, 19 * up);
     studio.set(1, p.set(-0.75, 0.70, 0.95), LAMP[1], 0.9, 0.5, [1, 0.94, 0.87], 4.2 * ramp(u, 0.30, 0.66));
     studio.set(2, p.set(-0.95, 0.55, -1.55), LAMP[1], 1.7, 0.42, [1, 0.80, 0.62], 1.7 * up);
@@ -380,14 +381,14 @@ export async function buildRest({ xr, renderer, pause, coarse, studio, through }
       end *= Math.max((x1 - x0) / (2 * halfH * wide), (y1 - y0) / (2 * halfV * high)); cx = (x0 + x1) / 2 / halfH; cy = (y0 + y1) / 2 / halfV;
     }
     // (so far that there is room for a line over the headset and one under it)
-    const back = tall ? Math.max(0.31, 0.107 / halfH) : 0.168 / halfV;
+    const back = tall ? Math.max(0.31, 0.107 / halfH) : 0.172 / halfV;
     const K = [
       [0, x, y, LZ, Math.PI, 0, d0, 0],
       [0.05, x, y, LZ, Math.PI, 0, d0 * 1.16, 0],
       [0.13, x, y, LZ, Math.PI, 0, Math.max(0.066, d0 * 1.9), 0],
       [0.20, x * 0.86, y, LZ, Math.PI, 0, Math.max(0.125, d0 * 3), 0],
       [0.27, x * 0.38, tall ? -0.020 : -0.024, LZ - 0.01, Math.PI, -0.02, lerp(0.115, back, 0.50), 0],
-      [REST, 0, tall ? -0.012 : -0.011, LZ - 0.04, Math.PI - 0.02, -0.045, back, 0],
+      [REST, 0, tall ? -0.012 : -0.0045, LZ - 0.04, Math.PI - 0.02, -0.045, back, 0],
       [0.46, 0.004, -0.030, 0.0, Math.PI - 0.95, 0.10, lerp(back, end, 0.55), 0.1],
       [0.58, 0.004, -0.038, 0.0, 1.22, 0.17, lerp(back, end, 0.88), 0.55],
       [0.72, 0, ly, 0.0, az, el, end, 1],
@@ -401,7 +402,7 @@ export async function buildRest({ xr, renderer, pause, coarse, studio, through }
   function share(fov, aspect) { layCamera(fov, aspect); const h = Math.tan(THREE.MathUtils.degToRad(fov) / 2) * (d0 + DEEP) / KEEP; return [h * aspect, h]; }
 
   /* ---- a frame of it ---- */
-  const S = { live: false, k: 1, x: 0, y: 0, u: 0 }, look = V(0, 0, 0), pose = new THREE.Matrix4(), turn = new THREE.Matrix4(), back = new THREE.Matrix4();
+  const S = { clear: 0, live: false, k: 1, x: 0, y: 0, u: 0 }, look = V(0, 0, 0), pose = new THREE.Matrix4(), turn = new THREE.Matrix4(), back = new THREE.Matrix4();
   const posed = new THREE.Matrix4(), camWas = V(0, 0, 0); let fresh = true;
   function pose_(u) {
     const k = ramp(u, 0.44, 0.71), lean = Math.pow(k, 1.25), gap = 0.0397 * (1 - ramp(u, 0.40, 0.645));
@@ -424,6 +425,8 @@ export async function buildRest({ xr, renderer, pause, coarse, studio, through }
     S.x = (camera.position.x + EYE[0]) / ((away + DEEP) * halfV * aspect); S.y = (EYE[1] - camera.position.y) / ((away + DEEP) * halfV);
     const hx = 0.0236 / (away * halfV * aspect), hy = 0.0236 / (away * halfV), mx = (camera.position.x + EYE[0]) / (away * halfV * aspect), my = (EYE[1] - camera.position.y) / (away * halfV);
     const x0 = clamp((mx - hx + 1) / 2), x1 = clamp((mx + hx + 1) / 2), y0 = clamp((my - hy + 1) / 2), y1 = clamp((my + hy + 1) / 2); S.box = [x0, y0, x1 - x0, y1 - y0];
+    // (the rim catches the light once all of it is below the words)
+    S.clear = 1 - ramp(my + 0.0250 / (away * halfV), 0.67, 0.92);
     glassU.uLive.value = S.live ? 1 : 0; hole.visible = S.live;
     glassU.uSoft.value = lerp(0.20, 0.05, ramp(away, 0.05, 0.22)); U.uNear.value = ramp(away, 0.045, 0.16); glassU.uBend.value = ramp(u, 0.20, 0.33); glassU.uMid.value.x = 0.94 * ramp(u, 0.20, 0.25);
     glassU.uCam.value.copy(camera.position).applyMatrix4(back.copy(pose).invert());

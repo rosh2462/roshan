@@ -218,7 +218,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     if (xr) {
       const near = ramp(c, DIVE[0] + 0.05, DIVE[1] - 0.05);
       // (inside the headset it is lit a little brighter than in the end, when it is all there is)
-      xr.update(seg(c, GLASS[0], GLASS[1]), 1 - ramp(c, DIVE[0] + 0.02, DIVE[0] + 0.30), 0.028 * (1 - ramp(c, DIVE[0] + 0.10, DIVE[1] - 0.14)), lerp(lerp(0.12, 2.4, ramp(c, LIT[0], LIT[1])), 1, near), lerp(0.45, 1, near));
+      xr.update(seg(c, GLASS[0], GLASS[1]), 1 - ramp(c, DIVE[0] + 0.02, DIVE[0] + 0.30), 0.028 * (1 - ramp(c, DIVE[0] + 0.10, DIVE[1] - 0.14)), lerp(lerp(0.12, 2.1, ramp(c, LIT[0], LIT[1])), 1, near), lerp(0.45, 1, near));
     }
     // (as the camera comes to it, a light goes over the chip, and comes to rest on it; it never stands quite still)
     chip.U.uSweep.value = lerp(-1.9, 0.10, seg(c, DIVE[0] + 0.06, LAST) ** 0.8) + 0.10 * Math.sin((T - paused) * 0.45) * ramp(c, 1.8, LAST);
