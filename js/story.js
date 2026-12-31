@@ -515,8 +515,9 @@
         over[i] = near ? want : over[i] + (want - over[i]) * (1 - Math.exp(-dt * 11));
         busy = true;
       });
-      if (s !== drawn || busy || touched || lineOn === null) { drawn = s; touched = false; show(s); }
-      return busy || (lineOn && withHall && !lab.sharp && goal < fold[1]);
+      const holds = lineOn && withHall && goal < fold[1];                    // (the line, until the hall's picture is there)
+      if (s !== drawn || busy || touched || holds || lineOn === null) { drawn = s; touched = false; show(s); }
+      return busy || (lineOn && holds);
     }
     let touched = false;
     const frame = (now) => { raf = 0; if (step(now)) wake(); };

@@ -110,7 +110,7 @@
   // Every visit opens on the intro: no scroll position restored from last
   // time, and no chapter left in the address by an earlier visit.
   try { history.scrollRestoration = 'manual'; } catch (error) { /* older browsers */ }
-  if (/^#(top|journey|bosch|beyond|work|education|contact)$/.test(location.hash)) {
+  if (/^#(top|journey|bosch|beyond|work|education|now|contact)$/.test(location.hash)) {
     try { history.replaceState(null, '', location.pathname + location.search); } catch (error) { /* file:// may refuse */ }
   }
   // The dial's plain link row is for visits without scripts. With scripts it
@@ -918,7 +918,7 @@
 
           <div class="quick__block quick__block--later">
             <h3 class="quick__label">Education</h3>
-            <p class="quick__degree"><b>MSc, Computer Science for Digital Media</b><span>Bauhaus-Universität Weimar · 2022 – 2025 · Immersive systems and real-time 3D interaction</span></p>
+            <p class="quick__degree"><b>MSc Computer Science for Digital Media</b><span>Bauhaus-Universität Weimar · 2022 – 2025 · Field of study: virtual reality</span></p>
           </div>
           <div class="quick__block quick__block--later">
             <h3 class="quick__label">Toolkit</h3>
@@ -934,7 +934,7 @@
             <ol class="quick__jobs">
               <li class="quick__job">
                 <p class="quick__org">OVGU<small>Now</small></p>
-                <p class="quick__what"><b>XR Researcher</b><span>VR training for the labs where chips are made: a flight simulator for semiconductor factories.</span></p>
+                <p class="quick__what"><b>XR Researcher</b><span>I’m building a semiconductor training simulator in VR. People put on a headset and learn how computer chips are made.</span></p>
               </li>
               <li class="quick__job">
                 <p class="quick__org">BMW</p>
@@ -946,7 +946,7 @@
               </li>
               <li class="quick__job">
                 <p class="quick__org">University lab</p>
-                <p class="quick__what"><b>HiWi · Unity XR Developer</b><span>A Blender-modelled lab, brought into Unity and built for the Oculus XR toolkit.</span><em>Navigation &amp; object-selection UX</em></p>
+                <p class="quick__what"><b>Student assistant · Unity XR Developer</b><span>A Blender-modelled lab, brought into Unity and built for the Oculus XR toolkit.</span><em>Navigation &amp; object-selection UX</em></p>
               </li>
             </ol>
           </div>
@@ -988,12 +988,12 @@
   <script src="js/vendor/gsap-3.12.5.min.js" defer></script>
   <script src="js/vendor/ScrollTrigger-3.12.5.min.js" defer></script>
   <script src="js/chapters.js?v=102" defer></script>
-  <script src="js/story.js?v=96" defer></script>
+  <script src="js/story.js?v=97" defer></script>
   <script src="js/works.js?v=11" defer></script>
   <script src="js/dial-feel.js?v=6" defer></script>
   <script src="js/court.js?v=1" defer></script>
   <script src="js/quick.js?v=2" defer></script>
-  <script src="js/dial.js?v=20" defer></script>
+  <script src="js/dial.js?v=21" defer></script>
   <script src="js/stops.js?v=6" defer></script>
   <script src="js/face/boot.js?v=102" defer></script>
   <script src="js/bmw/boot.js?v=28" defer></script>

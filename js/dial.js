@@ -432,15 +432,20 @@
       if (!shown || open || gesture || held || travelling()) return;
       const still = performance.now() - movedAt;
       if (still < SETTLE_MS) { timer = setTimeout(run, SETTLE_MS - still + 20); return; }
+      look();
+      // The scenes follow the scroll at their own pace, and their words come last: look again for a while.
+      clearTimeout(second);
+      let looks = 4;
+      const again = () => {
+        if (!shown || open || gesture || held || travelling() || performance.now() - movedAt < SETTLE_MS) return;
+        look();
+        if (looks -= 1) second = setTimeout(again, 900);
+      };
+      second = setTimeout(again, 900);
+    }
+    function look() {
       covering = !root.classList.contains('is-player-open') && covered();
       apply();
-      // Scrubbed scenes can drift a little longer: one more look.
-      clearTimeout(second);
-      second = setTimeout(() => {
-        if (!shown || open || gesture || held || travelling() || performance.now() - movedAt < SETTLE_MS) return;
-        covering = !root.classList.contains('is-player-open') && covered();
-        apply();
-      }, 900);
     }
     return {
       // The page moved: decide once it has come to rest.
