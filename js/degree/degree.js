@@ -111,7 +111,7 @@ void main() {
   around += vec3(0.160, 0.112, 0.072) * exp(-dot(floor_, floor_) * 1.9);
   around *= uLight.y * (1.0 - 0.26 * smoothstep(uGap.y, uGap.y + 0.55 * uStage.x, min(p.x, uEnd.x)));   // (away from the window it gets darker)
   // (the wall's end is turned away from the room, and stands in the dark at its back)
-  around *= mix(1.0, mix(0.66, 0.16, smoothstep(-0.10, 1.05, back_ / uEnd.y)), turned);
+  around *= mix(1.0, mix(0.70, 0.22, smoothstep(-0.10, 1.05, back_ / uEnd.y)), turned);
   vec3 c = vec3(0.0);
 
   if (faced < 0.999) {

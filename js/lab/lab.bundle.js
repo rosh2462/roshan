@@ -5284,7 +5284,7 @@ void main() {
   around += vec3(0.160, 0.112, 0.072) * exp(-dot(floor_, floor_) * 1.9);
   around *= uLight.y * (1.0 - 0.26 * smoothstep(uGap.y, uGap.y + 0.55 * uStage.x, min(p.x, uEnd.x)));   // (away from the window it gets darker)
   // (the wall's end is turned away from the room, and stands in the dark at its back)
-  around *= mix(1.0, mix(0.66, 0.16, smoothstep(-0.10, 1.05, back_ / uEnd.y)), turned);
+  around *= mix(1.0, mix(0.70, 0.22, smoothstep(-0.10, 1.05, back_ / uEnd.y)), turned);
   vec3 c = vec3(0.0);
 
   if (faced < 0.999) {
@@ -5561,7 +5561,7 @@ void main() {
     vec3 k = normalize(n + (a.x > a.y ? vec3(brush, 0.0, 0.0) : vec3(0.0, brush, 0.0)) * 0.07 * up);
     c = (mirrored(vP, reflect(-v, k), vec2(0.30)) * vec3(0.50, 0.488, 0.47) * (0.92 + 0.16 * brush) + matt * vec3(0.052, 0.051, 0.050) * (1.0 + 0.25 * brush)) * 0.50
       + shine * vec3(0.60, 0.585, 0.56) * (0.85 + 0.35 * brush);
-    c *= mix(0.22, 1.0, smoothstep(0.5, 0.95, n.z));   // (its bevel is finer than a point of the picture)
+    c *= mix(0.10, 1.0, smoothstep(0.6, 0.98, n.z));   // (its bevel is finer than a point of the picture)
   } else if (kind == 2) c = matt * vec3(0.014, 0.0145, 0.016) + mirrored(vP, r, vec2(0.20)) * F * 0.7;
   else if (kind == 4) c = matt * vec3(0.30, 0.215, 0.145) + mirrored(vP, r, vec2(0.20)) * F * 0.6;
   else if (kind == 5) c = mirrored(vP, r, vec2(0.22)) * vec3(0.66, 0.66, 0.64) + matt * 0.13;
