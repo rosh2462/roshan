@@ -104,7 +104,8 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     const keys = narrow ? KEYS.map((k) => [...k.slice(0, 6), k[8] ?? k[6], k[7]]) : KEYS;
     const far = keys.map(([, , , , fit, deep]) => (fit ? Math.max(fit[0] / (halfH * w), fit[1] / (halfV * high)) + deep
       // (the chip alone: so much of the picture's width or, on a wide screen, of its height)
-      : PACK / 2 / (narrow ? halfH * deep : halfV * deep * 0.86)));
+      : PACK / 2 / (narrow ? halfH * deep : halfV * deep * (VW / VH > 1.9 ? 0.74 : 0.86))));
+    rest?.shows(PACK / 2 / far[far.length - 1]);
     const cs = keys.map((k) => k[0]), one = (f) => through(cs, keys.map(f));
     path = { x: one((k) => k[1][0]), y: one((k) => k[1][1]), z: one((k) => k[1][2]), az: one((k) => k[2]), el: one((k) => k[3]), d: one((k, i) => Math.log(far[i])), putX: one((k) => (narrow ? 0 : 0.37 * k[6])), putY: one((k) => (narrow ? high - 0.96 : -0.01) * k[6]), lean: one((k) => k[7]), far };
   }

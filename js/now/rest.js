@@ -30,6 +30,7 @@ const ramp = (c, a, b) => smooth(seg(c, a, b));
 const EYE = [0.0366, -0.0386], LZ = 0.0745;   // where the lenses are, and how far in
 const TILT = 0.112;                           // (their upper edge lies a little deeper)
 const DEEP = 0.075, KEEP = 0.034;             // the picture stands this far behind the lens; half of what is kept of it
+const FILL = 0.01826;                         // half the chip's width in a lens
 const TABLE = -0.125;                         // the table, under it
 export const REST = 0.35;                     // where in it both lenses stand before the camera, and it waits
 const SPREAD = 0.62;                          // how much of the table the shadows are worked out for (half)
@@ -140,14 +141,14 @@ const GLASS_VERT = 'attribute vec3 aAt; attribute float aSide; varying vec3 vP, 
    when seen from too far aside. uLive: it is not drawn here, but already there, under the lens. */
 const GLASS = /* glsl */ `
 ${COMMON}
-uniform sampler2D tPicture; uniform vec3 uCam; uniform vec2 uMid; uniform float uLive, uSoft, uNear, uBend, uRim; varying vec3 vP, vL, vN, vAt; varying float vSide;
+uniform sampler2D tPicture; uniform vec3 uCam; uniform vec2 uMid; uniform float uLive, uSoft, uNear, uBend, uRim, uZoom; varying vec3 vP, vL, vN, vAt; varying float vSide;
 void main() {
   vec3 d = normalize(vL - uCam), v = normalize(cameraPosition - vP), n = normalize(vN);
   float rim = 1.0 - smoothstep(1.0 - uSoft, 1.0, vAt.z), aside = smoothstep(0.50, 0.90, d.z);
   vec2 hit = vL.xy + d.xy * (${(LZ + DEEP).toFixed(4)} - vL.z) / max(0.08, d.z) - vec2(vSide * ${EYE[0]}, ${EYE[1]});
   // (in each lens the picture goes along with whoever looks, so that it always stands whole in its middle; and the lens makes it larger)
   vec3 to = vec3(vSide * ${EYE[0]}, ${EYE[1]}, ${LZ}) - uCam; hit -= to.xy * ${DEEP.toFixed(4)} / max(0.02, to.z) * (vSide < 0.0 ? uMid.x : uMid.y);
-  vec2 q = vec2(-hit.x, hit.y) / ${KEEP.toFixed(4)} / (1.0 + 0.17 * uBend); q *= 1.0 + uBend * 0.05 * dot(q, q);
+  vec2 q = vec2(-hit.x, hit.y) / ${KEEP.toFixed(4)} / mix(1.0, uZoom, uBend); q *= 1.0 + uBend * 0.05 * dot(q, q);
   vec3 c = vec3(0.0); float a = 1.0;
   if (uLive > 0.5 && vSide < 0.0) a = 1.0 - rim * aside;
   else {
@@ -288,7 +289,7 @@ export async function buildRest({ xr, renderer, pause, coarse, studio, through }
   const picture = new THREE.WebGLRenderTarget(coarse ? 704 : 896, coarse ? 704 : 896, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
   picture.texture.anisotropy = 4;
   hold(new THREE.Mesh(rings, new THREE.ShaderMaterial({ uniforms: U, defines: { ROUND_: ROUND.toFixed(5) }, vertexShader: RING_VERT, fragmentShader: RING, side: THREE.DoubleSide })), one);
-  const glassU = { ...U, tPicture: { value: picture.texture }, uCam: { value: V(0, 0, 0) }, uLive: { value: 0 }, uSoft: { value: 0.2 }, uBend: { value: 0 }, uMid: { value: new THREE.Vector2(0, 0.94) } };
+  const glassU = { ...U, tPicture: { value: picture.texture }, uCam: { value: V(0, 0, 0) }, uLive: { value: 0 }, uSoft: { value: 0.2 }, uBend: { value: 0 }, uMid: { value: new THREE.Vector2(0, 0.94) }, uZoom: { value: 1 } };
   hold(new THREE.Mesh(glass, new THREE.ShaderMaterial({ uniforms: glassU, vertexShader: GLASS_VERT, fragmentShader: GLASS, side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor })), one);
   // (while the picture in the first lens is the live one, nothing that is behind that lens may be drawn over it)
   const first = new THREE.BufferGeometry(); first.setAttribute('position', glass.attributes.position); first.setIndex([...glass.index.array.slice(0, glass.index.count / 2)]);
@@ -363,14 +364,18 @@ export async function buildRest({ xr, renderer, pause, coarse, studio, through }
   /* ---- the camera's way ----
      [u, what it looks at, how far round it stands and how high, how far away, how far aside it is put] */
   const LAST = [0.50, 0.215, -0.058], eye = V(0, 0, 0), from = new THREE.Matrix4();   // (how far round and how high it stands at the end, and what it looks at)
-  let shape = '', way = null, d0 = 0.03, room = [0.5, 1, 0, 1];
+  let shape = '', way = null, d0 = 0.03, shown = 0.146, room = [0.5, 1, 0, 1];
   // (where the words leave room for the headset: js/now/boot.js)
   function place(r) { room = r; shape = ''; }
+  // (how large the chip is in chapter 06's last picture: half its width, one step before the camera)
+  function shows(k) { shown = k; shape = ''; }
   function layCamera(fov, aspect) {
     const key = `${fov}|${aspect.toFixed(3)}`; if (key === shape) return; shape = key;
     const halfV = Math.tan(THREE.MathUtils.degToRad(fov) / 2), halfH = halfV * aspect, tall = aspect < 1, [l, r, t, b] = room;
     // (at the start the lens reaches past every corner of the picture)
     d0 = 0.0166 / Math.hypot(halfV, halfH);
+    // (in the end the chip fills each lens as far as its corners allow, however large it was in the picture)
+    glassU.uZoom.value = FILL / (shown * (d0 + DEEP));
     // (put down, the headset is as large as that room lets it be: its own outline is measured for that)
     const x = -EYE[0], y = EYE[1], [az, el, ly] = LAST, wide = (r - l) * (tall ? 0.96 : 0.74), high = tall ? (b - t) * 0.9 : 0.44; let end = 0.8, cx = 0, cy = 0;
     pose_(1); turn.multiplyMatrices(pose, own);
@@ -381,7 +386,7 @@ export async function buildRest({ xr, renderer, pause, coarse, studio, through }
       end *= Math.max((x1 - x0) / (2 * halfH * wide), (y1 - y0) / (2 * halfV * high)); cx = (x0 + x1) / 2 / halfH; cy = (y0 + y1) / 2 / halfV;
     }
     // (so far that there is room for a line over the headset and one under it)
-    const back = tall ? Math.max(0.31, 0.107 / halfH) : 0.172 / halfV;
+    const back = tall ? Math.max(0.39, 0.107 / halfH) : (aspect > 1.9 ? 0.200 : 0.172) / halfV;   // (a phone held sideways is low, and the words take more of it)
     const K = [
       [0, x, y, LZ, Math.PI, 0, d0, 0],
       [0.05, x, y, LZ, Math.PI, 0, d0 * 1.16, 0],
@@ -468,5 +473,5 @@ export async function buildRest({ xr, renderer, pause, coarse, studio, through }
   }
   // what it holds on the graphics card, given back while the visitor is far away
   function letGo() { fresh = true; for (const t of [picture, keyRT, laidRT, mirrorRT, highRT]) t.dispose(); }
-  return { scene, camera, share, place, letGo, update, light, before, picture, scenes: [scene, layScene, keyScene, highScene] };
+  return { scene, camera, share, place, shows, letGo, update, light, before, picture, scenes: [scene, layScene, keyScene, highScene] };
 }
