@@ -84,7 +84,7 @@ html.is-player-open body { overflow: hidden; }
    --late: and so many screens longer, under chapter 05: the hall is still beside that chapter's wall while
    the camera comes to it, and after a hard flick that takes a moment.
    The hall's panels take their places from the cards here, so this is where they are arranged. */
-.has-story { --walk: 4.42; --rest: 2.22; --late: 3; }
+.has-story { --walk: 4.42; --rest: 2.22; --late: 4; }
 .has-story .story--works {
   height: calc((1 + var(--walk) + var(--late)) * var(--stage-h));
   margin-top: calc(-1 * (1 + var(--walk) + var(--late)) * var(--stage-h));

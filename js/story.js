@@ -515,7 +515,7 @@
       else if (to > door && s <= door && !wall.ready?.(now)) to = door;     // (its wall is not made yet)
       else if (s >= shut && withHall && !lab.sharp && !hurried) to = Math.max(to, shut);   // (the hall's picture is being drawn again)
       // (faster than any camera: one of the two stages is gone already)
-      if (hurried && goal >= go[1]) { s = go[1]; v = 0; }
+      if (goal >= go[1] && ((hurried && s < shut) || ahead > (wall.until ?? 0))) { s = go[1]; v = 0; }
       if (s > door && goal < end - above) { s = door; to = goal; }
       for (let left = dt; left > 0; left -= 0.008) {
         const h = Math.min(left, 0.008), gap = to - s, far = Math.abs(gap);
@@ -628,6 +628,8 @@
     SHUTS: 2.1,                            // seconds, at the least
     SPRING: 15,
     AHEAD: 0.9,                            // the page this far ahead: it hurries after it
+    DONE: 0.45,                            // a page that goes on steadily finds the camera there, so many screens after the end,
+    MOST: 2.5,                             // but never faster than this (screens a second): the stage waits for it (--over)
     PATIENCE: 2500,                        // ms to wait for a wall that is not made yet
   };
   function setupWall(compact) {
@@ -661,6 +663,7 @@
       range._unmap = (t) => (t < 0.5 ? rest * t * 2 : rest + (1 - rest) * (t * 2 - 1));
       range._remap = (p) => (p < rest ? p / rest / 2 : 0.5 + (p - rest) / (1 - rest) / 2);
       section._stops = [[range._remap((part.comes + 0.02) / all), range._remap((shut[0] - 0.05) / all)]];
+      wall.until = end + over - part.comes;                     // (chapter 04's clock counts from where this camera stands)
       wall.lip = parseFloat(getComputedStyle(canvas).scrollMarginBottom) || 0;
       wall.scene?.fit().then(() => wall.changed?.());
       place();
@@ -733,7 +736,7 @@
     // without the wall: the same words, on a page of the same light (css/style.css, .is-plain)
     function setPlain(on) {
       if (plain === on) return;
-      plain = on;
+      plain = wall.plain = on;
       wall.drawing = false;
       section.classList.toggle('is-plain', on);
       if (!on) words.style.opacity = '';
@@ -766,7 +769,7 @@
       // and before that it goes as fast as it must to be there when the page is
       if (dt) pace += ((goal - before) / dt - pace) * (1 - Math.exp(-dt * 25));
       let must = 0, aim = to;
-      if (pace > 0.05 && goal > shut[0] - 0.1 && to === goal) must = (shut[1] - s) * pace / Math.max(0.02, end + over - 0.15 - y / S);
+      if (pace > 0.05 && goal > shut[0] - 0.1 && to === goal) must = Math.min(WALL.MOST, (shut[1] - s) * pace / Math.max(0.02, end + WALL.DONE - y / S));
       const spring = WALL.SPRING * (out || must ? 1.7 : 1);
       if (must) aim = Math.min(end, Math.max(0, to + pace * 2 / spring));   // (a spring is always this much late)
       for (let left = dt; left > 0; left -= 0.008) {
@@ -832,7 +835,14 @@
       const section = document.getElementById('chapter-now'), stage = $('.story-stage');
       const start = (at) => () => `top+=${screens('--early')} ${at()}`;
       // where the scroll is; js/now/boot.js follows it at the pace of a camera
-      const note = (self) => { state.progress = self.progress; };
+      let over = 0;
+      const note = (self) => { state.progress = ahead(scrollY - self.start) ? 0 : self.progress; };
+      // (a page much faster than the camera is here before it: this chapter has not begun, and its stage stays away,
+      // until the edge of chapter 05's wall is seen, or that chapter's stage is gone)
+      const ahead = (y) => {
+        const wall = window.DegreeState || {};
+        return y < over && !wall.plain && (window.HiWiLabState?.over === false || Boolean(wall.shown && (wall.door ?? 1) >= 1));
+      };
       const range = ScrollTrigger.create({ trigger: section, start: start(() => 'top'), end: () => `bottom ${stage.clientHeight + screens('--exit')}px`, invalidateOnRefresh: true, onUpdate: note, onRefresh: note });
       // Draw only while the chapter is on screen. (`changed` tells js/now/boot.js.) If the next chapter
       // keeps this stage for its own first move (--exit), that is to the page's end and a little beyond it:
@@ -861,16 +871,18 @@
       function cover() {
         raf = 0;
         const y = scrollY - range.start, open = on === true && Boolean(state.begun);
-        const want = y >= 0 || (y > -early && (open || (window.DegreeState?.door ?? 1) < 1));
+        const late = y >= 0 && !open && ahead(y);
+        const want = y >= 0 ? !late : y > -early && (open || (window.DegreeState?.door ?? 1) < 1);
+        if (y >= 0) note(range);
         if (want !== on) { on = want; stage.style.visibility = on ? 'visible' : 'hidden'; }
         state.covers = on && open;
-        if (on && y < 0) wake();
+        if ((on && y < 0) || late) wake();
       }
       window.NowCover = cover;
       function wake() { if (!raf) raf = requestAnimationFrame(cover); }
       const events = ['scroll', 'scenesettle'];
       events.forEach((type) => addEventListener(type, wake, { passive: true }));
-      const measure = () => { early = screens('--early'); cover(); };
+      const measure = () => { early = screens('--early'); over = screens('--over'); cover(); };
       ScrollTrigger.addEventListener('refresh', measure);
       return () => {
         cancelAnimationFrame(raf);

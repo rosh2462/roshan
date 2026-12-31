@@ -1411,7 +1411,7 @@ html.has-soft-stop { scroll-snap-type: y mandatory; }
 .has-story .story--beyond { --portrait-stretch: 1.6; --tail: var(--walk); height: calc((6 + var(--portrait-stretch) + var(--reads, 0) + var(--tail) + var(--late)) * var(--stage-h)); }
 .has-story .story--beyond .story-stage { background: #000; }
 /* (--over: chapter 05's stage stands so much longer than its own story runs, under chapter 06's: js/story.js) */
-.has-story { --over: 0.6; }
+.has-story { --over: 1.6; }
 /* (--early: and is there so many screens before it, unseen over the end of chapter 04 until its wall comes into the picture) */
 .has-story .story--education { --early: 4; height: calc((3.48 + var(--early) + var(--over)) * var(--stage-h)); margin-top: calc(-1 * (1 + var(--early) + var(--late)) * var(--stage-h)); }
 /* (--exit: how many screens chapter 06's stage stays for the way out of the headset, js/now/rest.js.
