@@ -135,7 +135,9 @@ float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * 
 vec3 silicon(vec3 v, vec3 n, vec3 matt, vec2 g) {
   vec3 r = reflect(-v, normalize(n + vec3(g - 0.5, 0.0) * 0.05)), l = cross(lU[1], lV[1]); float d = min(dot(r, l), -1e-9), t = max(0.0, dot(lC[1] - vP, l) / d);
   float x = 1.0 - dot(vP + r * t - lC[1], lU[1]) / dot(lU[1], lU[1]) - 0.75 * (g.y - 0.62) + 0.35 * (g.y - 0.5) * (g.y - 0.5);
-  return lE[1] * (smoothstep(-0.09, 0.08, x) * (0.015 + 0.125 * exp(-2.6 * max(0.0, x)))) * vec3(0.93, 0.97, 1.05) + mirrored(vP, r, vec2(0.25)) * vec3(0.0085, 0.009, 0.011) + matt * vec3(0.008, 0.009, 0.011);
+  // (small, in the headset, that light has to be told at a glance: brighter, and its edge across the middle)
+  x = mix(x, 2.4 * x - 1.45, uPack);
+  return lE[1] * (smoothstep(-0.09, 0.08, x) * (0.015 + mix(0.125, 0.22, uPack) * exp(-mix(2.6, 0.9, uPack) * max(0.0, x)))) * vec3(0.93, 0.97, 1.05) + mirrored(vP, r, vec2(0.25)) * vec3(0.0085, 0.009, 0.011) * (1.0 + 2.0 * uPack) + matt * vec3(0.008, 0.009, 0.011);
 }
 void main() {
   // (how fast things change from one point of the picture to the next: asked before the first branch, inside one it is undefined)
@@ -147,14 +149,14 @@ void main() {
   // (one long soft light goes over all of it, from left to right)
   float band = (dot(q, vec2(0.88, 0.47)) / ${(PACK / 2).toFixed(5)} - uSweep) / 0.38, shine = exp(-band * band);
   // the light that prints: a soft window, open for a quarter of the chip's height behind uFront, a little wider than the chip
-  float on = max(1.0 - uPack, smoothstep(0.9, 1.0, uFront)), long_ = 0.25 + 0.10 * uFresh, side = 1.0 - smoothstep(0.60, 0.85, abs(g.x - 0.5));
+  float on = max(1.0 - 0.6 * uPack, smoothstep(0.9, 1.0, uFront)), long_ = 0.25 + 0.10 * uFresh, side = 1.0 - smoothstep(0.60, 0.85, abs(g.x - 0.5));
   float ahead = uFront - 0.16 * (g.x - 0.5 - 0.18 * uTouch) * (g.x - 0.5 - 0.18 * uTouch);   // (its middle a little ahead: a pool of light, not a bar)
   on *= side * (1.0 - 0.22 * abs(uTouch) + 0.40 * abs(uTouch) * exp(-pow((g.x - 0.5 - 0.5 * uTouch) / 0.32, 2.0)));
   float pool = smoothstep(-0.050, 0.035, ahead - g.y) * (1.0 - smoothstep(long_ - 0.17, long_ + 0.03, ahead - g.y));
   if (kind == 3) {
     vec3 t = textureGrad(tChip, g, gx * 0.8, gy * 0.8).rgb; float px = max(length(gx), length(gy));
     float s = ahead - g.y - (t.g - 0.5) * 0.030;   // (how far behind the front: each field a breath earlier or later)
-    float lit = smoothstep(-0.050, 0.035, s) * (1.0 - smoothstep(long_ - 0.17, long_ + 0.03, s)) * on, done = smoothstep(0.0, 0.05, s), cool = smoothstep(0.02, 0.15 + 0.11 * uFresh, s);
+    float lit = smoothstep(-0.050, 0.035, s) * (1.0 - smoothstep(long_ - 0.17, long_ + 0.03, s)) * on, done = smoothstep(0.0, 0.05, s), cool = max(smoothstep(0.02, 0.15 + 0.11 * uFresh, s), uPack * smoothstep(1.0, 0.9, uFront));
     float fine = smoothstep(0.0011, 0.0003, px), rows = t.b > 0.5 ? g.y : g.x; t.r *= 1.0 + fine * 0.30 * (smoothstep(0.25, 0.4, abs(fract(rows * 640.0) - 0.5)) - 0.45) * step(0.3, t.b);
     float f = t.g + 1.1 * (dot(r.xy, vec2(0.8, -0.6)) - 0.377);   // (the colours change with where one stands)
     vec3 tint = mix(mix(vec3(1.00, 0.52, 0.17), vec3(0.70, 0.33, 0.33), smoothstep(0.18, 0.40, f)), vec3(0.07, 0.36, 0.80), smoothstep(0.32, 0.60, f)); tint = mix(tint, vec3(0.44, 0.17, 0.74), 0.85 * smoothstep(0.66, 0.92, f)); tint = mix(vec3(0.62), tint, 0.93);
@@ -195,9 +197,11 @@ void main() {
   else if (kind == 4) c = matt * vec3(0.30, 0.215, 0.145) + mirrored(vP, r, vec2(0.20)) * F * 0.6;
   else c = mirrored(vP, r, vec2(0.22)) * vec3(0.66, 0.66, 0.64) + matt * 0.13;
   if (kind != 3) {
+    // (it comes out of the dark from the chip's upper end on, where the light left it)
+    float pack = max(uPack * uPack, smoothstep(0.0, 1.0, uPack * 2.2 - 1.2 * min(1.0, length(q - vec2(0.0, ${(DIE / 2).toFixed(5)})) / ${(PACK * 0.85).toFixed(5)})));
     // (what lies beside the chip gets a breath of the light)
     float off = max(a.x, a.y) - ${(DIE / 2).toFixed(5)}, near = exp(-off / 0.0016) * on * smoothstep(-0.10, 0.06, ahead - g.y) * (1.0 - smoothstep(long_ - 0.20, long_ + 0.10, ahead - g.y));
-    c = c * mix(uPack * uPack, uPack, kind == 1 ? 1.0 : uPack) + (kind == 2 ? 0.25 * (1.0 - uPack) * c : vec3(0.0)) + near * 0.06 * (kind == 0 ? vec3(0.10, 0.15, 0.13) : kind == 1 || kind == 5 ? vec3(0.6) : kind == 2 ? vec3(0.10) : vec3(0.45, 0.36, 0.27)) * max(0.0, 0.3 + 0.7 * n.z);
+    c = c * max(pack, kind == 1 ? 0.03 : kind == 2 ? 0.27 : 0.0) + near * 0.06 * (kind == 0 ? vec3(0.10, 0.15, 0.13) : kind == 1 || kind == 5 ? vec3(0.6) : kind == 2 ? vec3(0.10) : vec3(0.45, 0.36, 0.27)) * max(0.0, 0.3 + 0.7 * n.z);
   }
   if (kind == 1 || kind == 5) c *= uFrame;   // (small, in the headset, its frame would outshine its face)
   c *= uLit; c /= 1.0 + 0.30 * max(c.r, max(c.g, c.b));
