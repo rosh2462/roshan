@@ -1,7 +1,7 @@
 /* The end of the page (chapter 07): taking the headset off.
  *
- *   chapter 06's last picture, the chip, is what the headset shows: a soft dark rim closes in round it, and it
- *   is a picture in a lens; the camera goes on backwards, a second lens comes up beside the first, and there
+ *   chapter 06's last picture, the chip, is what the headset shows: the rim of a lens closes in round it, and
+ *   it is the picture in that lens; the camera goes on backwards, a second lens comes up beside the first, and there
  *   it rests (REST) until the visitor goes on: round to the front, while the headset is put down on a table
  *
  * All of it is worked out from one number, u: how far the visitor is through it (0..1, `exit` in
@@ -153,7 +153,7 @@ void main() {
   else {
     vec2 out_ = smoothstep(vec2(1.0), vec2(0.90), abs(q)); float k = uBend * 0.010 * dot(q, q);
     c = vec3(texture2D(tPicture, q * (0.5 - k) + 0.5).r, texture2D(tPicture, q * 0.5 + 0.5).g, texture2D(tPicture, q * (0.5 + k) + 0.5).b);
-    c *= rim * aside * out_.x * out_.y * (1.0 + 0.45 * uBend);
+    c *= rim * aside * out_.x * out_.y * (1.0 + 0.30 * uBend);
   }
   // the coats on it mirror the lights a little violet; and along its upper edge lies a soft bow of light, as on any curved glass
   float F = 0.03 + 0.97 * pow(1.0 - max(0.0, dot(n, v)), 5.0); vec3 r = reflect(-v, n);
@@ -349,7 +349,7 @@ export async function buildRest({ xr, renderer, pause, coarse, studio, through }
   function light(u, glow) {
     // (it comes up only as the headset has backed away: before, its strap goes past behind the words, and is black. And
     //  while the lenses stand before the camera the strap stays dim: what they show is what is looked at)
-    const come = ramp(u, 0.306, REST), up = lerp(0.55, 1, ramp(u, 0.12, 0.55)) * come; headMat.uniforms.uUp.value = lerp(0.16, 1, ramp(u, 0.375, 0.56)) * come;
+    const come = seg(u, 0.304, REST) ** 2, up = lerp(0.55, 1, ramp(u, 0.12, 0.55)) * come; headMat.uniforms.uUp.value = lerp(0.16, 1, ramp(u, 0.375, 0.56)) * come;
     U.uRoomLit.value = come; U.uCup.value = S.clear * (1 - ramp(u, 0.40, 0.50)); U.uRim.value = S.clear * (1 - ramp(u, 0.42, 0.52));
     studio.set(0, LAMP[0], LAMP[1], 0.40, 0.40, WARM, 19 * up);
     studio.set(1, p.set(-0.75, 0.70, 0.95), LAMP[1], 0.9, 0.5, [1, 0.94, 0.87], 4.2 * ramp(u, 0.30, 0.66));
@@ -426,7 +426,7 @@ export async function buildRest({ xr, renderer, pause, coarse, studio, through }
     const hx = 0.0236 / (away * halfV * aspect), hy = 0.0236 / (away * halfV), mx = (camera.position.x + EYE[0]) / (away * halfV * aspect), my = (EYE[1] - camera.position.y) / (away * halfV);
     const x0 = clamp((mx - hx + 1) / 2), x1 = clamp((mx + hx + 1) / 2), y0 = clamp((my - hy + 1) / 2), y1 = clamp((my + hy + 1) / 2); S.box = [x0, y0, x1 - x0, y1 - y0];
     // (the rim catches the light once all of it is below the words)
-    S.clear = 1 - ramp(my + 0.0250 / (away * halfV), 0.67, 0.92);
+    S.clear = 1 - ramp(my + 0.0250 / (away * halfV), 0.48, 0.70);
     glassU.uLive.value = S.live ? 1 : 0; hole.visible = S.live;
     glassU.uSoft.value = lerp(0.20, 0.05, ramp(away, 0.05, 0.22)); U.uNear.value = ramp(away, 0.045, 0.16); glassU.uBend.value = ramp(u, 0.20, 0.33); glassU.uMid.value.x = 0.94 * ramp(u, 0.20, 0.25);
     glassU.uCam.value.copy(camera.position).applyMatrix4(back.copy(pose).invert());
