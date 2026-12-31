@@ -90,7 +90,8 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
       middle of the picture, 1: beside or under the words), a lean, and how far aside on a tall screen,
       where few words leave it more room]
      For the chip alone: how much of the picture's width it takes on a tall screen, and of its height on a wide
-     one; and last, how far under the middle it is put. */
+     one (the third number: of an upright tablet's width, where the lens it is then seen in is smaller); and last, how
+     far under the middle it is put. */
   const FACE = 0.47;   // (which way it looks as it comes along chapter 05's wall: js/degree/degree.js, FACE)
   const KEYS = [
     [0, [0, -0.004, 0], -FACE, 0.07, [0.112, 0.092], 0.10, 1, 0],
@@ -99,8 +100,8 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     [DIVE[0], [0, -0.014, 0.03], -0.34, 0.10, [0.104, 0.074], 0.09, 1, 0, 0.7],
     [DIVE[1], [S.x, S.y, S.z], -0.36, 0.30, null, [1.32, 1.10], 0, 0, 0, 0.11],
     [PRINTED[0] - 0.055, [S.x, S.y, S.z], -0.36, 0.30, null, [1.32, 1.10], 0, 0, 0, 0.11],   // (it sets off as the last rows are printed)
-    [PRINTED[1], [S.x, S.y, S.z], -0.315, 0.262, null, [0.80, 0.66], 0, 0, 0, 0.02],
-    [LAST, [S.x, S.y, S.z], -0.30, 0.25, null, [0.73, 0.61], 0, 0],
+    [PRINTED[1], [S.x, S.y, S.z], -0.315, 0.262, null, [0.80, 0.66, 0.66], 0, 0, 0, 0.02],
+    [LAST, [S.x, S.y, S.z], -0.30, 0.25, null, [0.73, 0.61, 0.60], 0, 0],
   ];
   // (without the headset the chip stands there alone from the beginning)
   if (!xr) for (const k of KEYS.slice(0, 4)) { k[1] = [0, 0, 0]; k[4] = [0.030, 0.030]; }
@@ -110,10 +111,12 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     fov = narrow ? 50 : 34; halfV = Math.tan(THREE.MathUtils.degToRad(fov) / 2); halfH = halfV * VW / VH;
     // the part of the picture the words leave free, and its middle: on a tall screen under them, wherever they end there
     const w = narrow ? 0.96 : 0.60, high = narrow ? clamp((1.93 - 2 * (words.low() + (VW < 600 ? 86 : 67.5) / VH + 0.042)) / 2.21, 0.36, 0.56) : 0.88;
-    const keys = narrow ? KEYS.map((k) => [...k.slice(0, 6), k[8] ?? k[6], k[7]]) : KEYS;
+    // (on a phone held sideways the words stand to the left of the chip alone, and it goes aside a little)
+    const low = VW / VH > 1.9 && VH < 500, aside = (k) => (low && !k[4] && k[0] < LAST ? 0.2 : k[6]);
+    const keys = KEYS.map((k) => [...k.slice(0, 6), narrow ? k[8] ?? k[6] : aside(k), k[7]]);
     const far = keys.map(([, , , , fit, deep]) => (fit ? Math.max(fit[0] / (halfH * w), fit[1] / (halfV * high)) + deep
       // (the chip alone: so much of the picture's width or, on a wide screen, of its height)
-      : PACK / 2 / (narrow ? halfH * deep[0] : halfV * deep[1] * (VW / VH > 1.9 ? 0.74 : 0.86))));
+      : PACK / 2 / (narrow ? halfH * (VW > 600 && deep[2] || deep[0]) : halfV * deep[1] * (VW / VH > 1.9 ? 0.74 : 0.86))));
     rest?.shows(PACK / 2 / far[far.length - 1]);
     const cs = keys.map((k) => k[0]), one = (f) => through(cs, keys.map(f));
     path = { x: one((k) => k[1][0]), y: one((k) => k[1][1]), z: one((k) => k[1][2]), az: one((k) => k[2]), el: one((k) => k[3]), d: one((k, i) => Math.log(far[i])), putX: one((k) => (narrow ? 0 : 0.37 * k[6])), putY: one((k, i) => (narrow ? high - 0.96 : -0.01) * k[6] - (KEYS[i][9] || 0)), lean: one((k) => k[7]), far };
