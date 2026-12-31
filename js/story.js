@@ -486,8 +486,9 @@
     }
 
     // ---- the clock
-    let s = 0, v = 0, goal = 0, last = 0, raf = 0, held = false, hurried = false, more = false;
-    const seek = () => { const y = window.scrollY; goal = Math.min(go[1], Math.max(0, (y - y0) / S)); hurried = y > y0 + (end + under) * S; };
+    let s = 0, v = 0, goal = 0, ahead = 0, last = 0, raf = 0, held = false, hurried = false, more = false;
+    // (ahead: how far the page is past the place where the camera comes to rest in chapter 05)
+    const seek = () => { const at = (window.scrollY - y0) / S; goal = Math.min(go[1], Math.max(0, at)); ahead = Math.max(0, at - go[1]); hurried = at > end + under; };
     /* The lab's own number. It is chapter 03's, but the lab stands finished for as long as the camera
      * is away from it; when a quick hand is back in chapter 03 before the camera is back in the lab,
      * it catches up from there without a jump. */
@@ -517,10 +518,10 @@
       if (s > door && goal < end - above) { s = door; to = goal; }
       for (let left = dt; left > 0; left -= 0.008) {
         const h = Math.min(left, 0.008), gap = to - s, far = Math.abs(gap);
-        const most = plan.fly / WALK.TIME * (1 + 2.5 * Math.max(0, far - WALK.AHEAD) ** 2);
-        const limit = Math.min(most, Math.sqrt(2 * WALK.BRAKE * far) * (1 + Math.max(0, far - WALK.AHEAD)));
+        const late = Math.max(0, far + 1.5 * ahead - WALK.AHEAD), most = plan.fly / WALK.TIME * (1 + 2.5 * late ** 2);
+        const limit = Math.min(most, Math.sqrt(2 * WALK.BRAKE * far) * (1 + late)), quick = 8 + 12 * ahead;
         const pull = (WALK.SPRING ** 2 * gap - 2 * WALK.SPRING * v) * h;
-        v = Math.min(limit, Math.max(-limit, v + Math.min(8 * h, Math.max(-8 * h, pull))));
+        v = Math.min(limit, Math.max(-limit, v + Math.min(quick * h, Math.max(-quick * h, pull))));
         s += v * h;
       }
       if (Math.abs(to - s) < 2e-4 && Math.abs(v) < 2e-3) { s = to; v = 0; }
@@ -681,7 +682,7 @@
     function show(s, still) {
       now.close = seg(s, shut[0], shut[1]);
       now.rest = seg(s, part.comes, shut[0]);
-      wall.leaves = now.close > 0;                      // (chapter 04 waits for this)
+      wall.leaves = now.close > 0;                               // (chapter 04 waits for this)
       wall.closed = shown && now.close === 1;                    // (chapter 06 may take over)
       const waits = shown && !plain && !wall.scene;
       wall.drawing = shown && now.close < 1 && !plain && !waits;
@@ -788,6 +789,7 @@
     function jump() {
       where(); look();
       s = q < 1 ? part.comes : goal; v = pace = 0;
+      wall.leaves = s > shut[0];
       touch();
     }
     wall.changed = () => { place(); touch(); };

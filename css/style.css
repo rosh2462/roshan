@@ -2654,7 +2654,7 @@ html:not(.has-story) .story--education .degree-notes { margin-top: 56px; }
   .loop-trail { display: none; }
   .reach-address { padding: 13px 16px 13px 22px; font-size: 1.08rem; }
   .reach-copy { gap: 8px; padding: 0 20px 0 15px; letter-spacing: 0.18em; }
-  .has-story #education { top: calc(0.84 * var(--stage-h)); }
+  .has-story #education { top: calc((var(--early) + 0.84) * var(--stage-h)); }
   #beyond { top: calc((1.2 + var(--portrait-stretch, 0)) * var(--stage-h)); }
 }
 
