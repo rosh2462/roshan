@@ -82,8 +82,8 @@
         follow(hold || told, dt, at < c ? 1 + 2 * far : 1);
         const goal = p;
         const x = c - goal, e = Math.exp(-W * dt), k = (pace + W * x) * dt, to = goal + (x + k) * e, v = (pace - W * k) * e;
-        // (and it has a top speed, so one swipe doesn't rush through a picture nobody has seen yet)
-        const most = 1.15 * (1 + 2 * far) * dt;
+        // (and it has a top speed, so one swipe doesn't rush through a picture nobody has seen yet; a lower one on the way to the chip and back)
+        const most = 1.15 * (1 - 0.38 * smooth(clamp((c - 1.30) / 0.14)) * (1 - smooth(clamp((c - 1.76) / 0.10)))) * (1 + 2 * far) * dt;
         pace = Math.abs(to - c) > most ? Math.sign(to - c) * most / (dt || 1) : v; c += clamp(to - c, -most, most);
         if (Math.abs(c - goal) < 1e-4 && Math.abs(pace) < 1e-3) { c = goal; pace = 0; }
       }
