@@ -642,7 +642,7 @@
     const rows = [...notes.children], part = compact ? WALL.phone : WALL.wide;
     const wall = (window.DegreeState = window.DegreeState || { shown: false });
     const early = () => parseFloat(getComputedStyle(section).getPropertyValue('--early')) || 0;
-    const scenery = { id: 'chapter-education', transitions: [[0, 0.3], [0.72, 1]] };
+    const scenery = { id: 'chapter-education', transitions: [[0, 0.3], [0.62, 1]] };
     const range = ScrollTrigger.create({
       // (--early: its stage is there that much before, over the end of chapter 04, css/style.css)
       trigger: section, start: () => `top+=${early() * stage.clientHeight} top`, end: () => `bottom ${stage.clientHeight}px`, invalidateOnRefresh: true,
