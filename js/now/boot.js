@@ -106,11 +106,14 @@
     ];
     let lines = [
       { parts: $$('.slate > *'), at: [0.28, 0.42, 0.90, 0.96] },
-      ...$$('.moment').map((m, i) => ({ parts: [...m.children], at: TIMES[i] })),
+      ...$$('.moment').map((m, i) => ({ parts: [...m.children], at: TIMES[i], disc: i === 2 })),
       // (the small one in the corner comes once the large one has gone: on a phone it stands in the same place.
       // It is away while the chip's face or the copper in it fills the picture)
       { parts: $$('.slate-dock'), at: [0.98, 1.06, 5.52, 5.62], away: [[1.46, 1.54, 2.90, 3.00], [3.36, 3.42, 4.32, 4.42]], dock: true },
     ];
+
+    // (beside the disc there is room for its words a little sooner than above it)
+    const beside = matchMedia('(min-aspect-ratio: 1/1)'), early = (ln) => (ln.disc && beside.matches ? 0.1 : 0);
 
     // Chapter 07's words: up as the headset comes to rest on the table, one after another. (On the way
     // back they go with the scroll itself: their page moves on before the picture does.)
@@ -142,7 +145,7 @@
     function draw(now) {
       reach(); say();
       for (const ln of lines) {
-        const [a, b, d, e] = ln.at, up = clamp((now - a) / (b - a));
+        const [a, b, d, e] = ln.at, up = clamp((now + early(ln) - a) / (b - a));
         let off = smooth(clamp((now - d) / (e - d)));
         if (ln.away) for (const w of ln.away) off = Math.max(off, smooth(clamp((now - w[0]) / (w[1] - w[0]))) * (1 - smooth(clamp((now - w[2]) / (w[3] - w[2])))));
         const key = `${up.toFixed(3)}|${off.toFixed(3)}`;
@@ -189,7 +192,7 @@
     function line(on) { if (lamp && on !== shown) { shown = on; lamp.classList.toggle('is-on', on); } }
 
     // Where each text is fully up, on the chapter's own 0..1 (js/stops.js).
-    window.NowStops = () => lines.filter((ln) => !ln.dock).map((ln) => ln.at.slice(1, 3).map((c) => c / END));
+    window.NowStops = () => lines.filter((ln) => !ln.dock).map((ln) => [(ln.at[1] - early(ln)) / END, ln.at[2] / END]);
     // (and that of the line under the lenses, on chapter 07's)
     window.NowLastStop = () => (section.classList.contains('is-plain') || lastLine.hidden ? null : SAID.slice(1, 3));
     // how far down the picture they reach (0..1): on a tall screen it has to keep clear of them. All of them, or one;

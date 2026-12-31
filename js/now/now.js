@@ -48,7 +48,7 @@ const INTO = [[1.79, -0.03], [1.80, 0], [1.82, 0.05], [1.86, 0.074], [1.92, 0.10
   [2.34, 0.41], [2.46, 0.495], [2.58, 0.578], [2.67, 0.666], [2.76, 0.788], [2.85, 0.91], [2.92, 0.975], [3.00, 1]];
 const BACK = [[3.35, 1], [3.40, 0.925], [3.455, 0.72], [3.51, 0.595], [3.59, 0.47], [3.665, 0.35], [3.72, 0.262], [3.77, 0.195], [3.815, 0.15], [3.87, 0.10], [3.905, 0.05], [3.92, 0], [3.93, -0.03]];
 const OPEN = [1.80, 3.35, 3.92];
-const AFTER = [[-0.02, 1.76], [0, 1.80], [0.03, 1.87], [0.06, 1.912], [0.10, 1.965], [0.15, 2.03], [0.20, 2.09], [0.25, 2.145], [0.30, 2.20], [0.36, 2.26], [0.43, 2.33], [0.51, 2.62], [0.69, 2.95], [1.52, 3.37], [1.93, LAST]];
+const AFTER = [[-0.02, 1.765], [0, 1.80], [0.03, 1.862], [0.06, 1.902], [0.10, 1.952], [0.15, 2.014], [0.20, 2.074], [0.25, 2.133], [0.30, 2.193], [0.35, 2.259], [0.40, 2.345], [0.45, 2.465], [0.52, 2.66], [0.60, 2.82], [0.69, 2.95], [1.52, 3.37], [1.93, LAST]];
 const by = (keys) => through(keys.map((k) => k[0]), keys.map((k) => k[1])), into = by(INTO), back = by(BACK), known = by(AFTER);
 
 export async function startNow({ canvas, stage, state, words, quest, light, pause = nextFrame }) {
@@ -107,8 +107,9 @@ export async function startNow({ canvas, stage, state, words, quest, light, paus
 
   /* ---------------- where the wafer is ---------------- */
   const turned = new THREE.Euler(0, 0, 0, 'YXZ'), pose = new THREE.Matrix4(), push = new THREE.Matrix4();
-  const wrx = through([1.80, 2.32, 2.62, 3.00, 3.30, LAST], [0, -0.20, -0.21, -0.60, -0.70, -0.36]);
-  const wry = through([1.80, 2.32, 2.62, 3.24, LAST], [0, 0.50, 0.60, 0.22, 0]);
+  // (it is leaning back already while the camera still pulls away)
+  const wrx = through([1.80, 2.22, 2.62, 3.00, 3.30, LAST], [0, -0.19, -0.41, -0.60, -0.70, -0.36]);
+  const wry = through([1.80, 2.22, 2.42, 2.78, 3.24, LAST], [0, 0.47, 0.525, 0.465, 0.22, 0]);
   const wrz = through([1.80, 2.32, 2.62, LAST], [0, 0.10, 0.12, 0]);
   /* The visitor's push: it goes a few degrees with a finger, or towards the mouse, and back when let go;
      like a thing with weight on a soft spring, so it starts late and swings a little past. */
@@ -148,13 +149,14 @@ export async function startNow({ canvas, stage, state, words, quest, light, paus
     [1.20, [0, -0.012, 0.02], -0.30, 0.10, [0.106, 0.078], 0.10, 1, 0, 0.60],
     [DIVE[0], [0, -0.018, 0.04], -0.20, 0.10, [0.100, 0.070], 0.09, 1, 0.004, 0.55],
     [DIVE[1], [S.x, S.y, S.z], 0, 0, null, 0, 0, 0],
-    [2.31, [S.x, S.y, S.z], -0.06, 0.02, [0.144, 0.156], 0.02, 1, 0, 0.56],
-    [2.62, [S.x, S.y, S.z], -0.02, 0.03, [0.142, 0.153], 0.02, 1, 0, 0.56],
+    [2.22, [S.x, S.y, S.z], -0.054, 0.018, [0.0995, 0.1077], 0.0136, 0.905, 0, 0.507],
+    [2.34, [S.x, S.y, S.z], -0.058, 0.0194, [0.129, 0.140], 0.018, 0.969, 0, 0.543],
+    [2.62, [S.x, S.y, S.z], -0.02, 0.03, [0.144, 0.156], 0.02, 1, 0, 0.56],
     [3.00, [S.x, S.y - 0.002, S.z], -0.02, 0.12, [0.152, 0.146], 0.07, 1, 0],
     [3.28, [S.x, S.y, S.z], -0.02, 0.11, [0.148, 0.148], 0.05, 1, 0],
     [LAST, [S.x, S.y, S.z], 0, 0.06, null, 0, 0, 0],
   ];
-  if (!xr) KEYS[5][8] = 0.9;   // (without the headset the wafer stands under the chapter's name, which reaches further down)
+  if (!xr) KEYS[5][8] = KEYS[6][8] = KEYS[7][8] = 0.9;   // (without the headset the wafer stands under the chapter's name, which reaches further down)
   let VW = 1, VH = 1, halfV = 0.3, halfH = 0.4, fov = 34, path = null, said = 0;
   function layCamera() {
     const narrow = VW / VH < 1;
@@ -205,7 +207,9 @@ export async function startNow({ canvas, stage, state, words, quest, light, paus
   /* From then on they go with the wafer, without a stop: [when, where from its middle, how wide and high,
      how bright]. The first stays behind it and draws its edge; the long thin one grows short and soft and
      keeps its colours at the upper left (and stays the least bit wider than high: the colours lie along its
-     longer side, and jumped when both were the same); the third, wide and very faint, is what the dark rest mirrors. */
+     longer side, and jumped when both were the same); the third, wide and very faint, is what the dark rest mirrors.
+     (`led`: they begin with the disc, which leans back before the camera has quite come away.) */
+  const led = through([1.80, 2.22, 2.30, 2.44, 2.61, 2.785, 2.886, 3.00, LAST], [1.80, 2.22, 2.64, 2.754, 2.825, 2.892, 2.935, 3.00, LAST]);
   const LATE = 2.62, WITH = [
     [[LATE, -1.0, 0.9, 0.2, 0.4, 1.8, 2.2], [2.90, -1.10, 0.65, -0.20, 0.35, 1.7, 1.2], [3.10, -1.15, 0.45, -0.50, 0.3, 1.6, 1.8], [LAST, -1.15, 0.45, -0.60, 0.3, 1.6, 2.0]],
     [[LATE, 0.9, 0.9, 0.9, 1.6, 0.12, 2.0], [2.78, 0.66, 1.21, 0.81, 1.1, 0.18, 2.4], [2.92, 0.20, 1.50, 0.51, 0.7, 0.28, 3.0], [3.06, -0.16, 1.58, 0.21, 0.5, 0.35, 3.8], [3.18, -0.36, 1.56, -0.05, 0.46, 0.35, 4.0],
@@ -214,7 +218,8 @@ export async function startNow({ canvas, stage, state, words, quest, light, paus
       [3.30, 0.85, 1.26, 0.49, 1.4, 1.2, 0.15], [3.45, 0.70, 1.21, 0.78, 1.4, 1.2, 0.15], [3.62, 0.51, 0.91, 1.21, 1.4, 1.2, 0.15], [LAST, 0.40, 0.69, 1.39, 1.4, 1.2, 0.15]],
   ].map((l) => [1, 2, 3, 4, 5, 6].map((n) => through(l.map((k) => k[0]), l.map((k) => k[n]))));
   const TINTS = [[1, 0.95, 0.88], [1, 0.97, 0.93], [0.92, 0.96, 1]], base = TINTS.map((c) => ({ at: [0, 0, 0], w: 0, h: 0, c, p: 0 })), la = V(0, 0, 0), lt = V(0, 0, 0), head = V(0, 1, 0);
-  function placeLights(c, T, dt) {
+  function placeLights(p, T, dt) {
+    const c = p < 2.22 || p > 3 ? p : led(p);
     const k = 1 - Math.exp(-dt * 3.5);
     hand.sx += ((hand.on ? clamp((hand.x / VW) * 2 - 1, -1, 1) : 0) - hand.sx) * k; hand.sy += ((hand.on ? clamp(1 - (hand.y / VH) * 2, -1, 1) : 0) - hand.sy) * k;
     studio.U.uFade.value = ramp(c, 2.66, 3.00);
@@ -323,7 +328,7 @@ export async function startNow({ canvas, stage, state, words, quest, light, paus
     // (at 0 its picture is the wafer's, and it goes on from there: camera, light and all)
     if (inside) { inside.group.visible = d > 0; if (d > 0) inside.set({ d, at: S, camera, w: VW, h: VH, dpr: renderer.getPixelRatio(), base, low: said }); }
     wafer.U.uLit.value = wake;
-    wafer.U.uDark.value = ramp(p, 2.60, 2.80);   // (its edge as one even line)
+    wafer.U.uDark.value = ramp(led(p), 2.60, 2.80);   // (its edge as one even line)
     studio.wall.uWall.value = on * ramp(c, 0.10, 0.60);
     pu.uVig.value = on * ramp(c, LINE, 0.4); pu.uGrain.value = on * ramp(c, LINE, 0.3);
     drawn = on;
