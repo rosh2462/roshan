@@ -211,7 +211,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     if (!rest) { const d = (1 - 0.9 * ramp(state.exit || 0, 0.2, 0.6)).toFixed(3); if (d !== dim) canvas.style.opacity = dim = d; }
     const way = state.pass; turning = Boolean(way) && way.x !== came; came = way ? way.x : 0;
     if (!paint && !turning) return;
-    if (way && way.edge >= 1 && drawn > 0) return;   // (chapter 05's wall is still in front of all of it)
+    if ((state.unseen || (way && way.edge >= 1)) && drawn > 0) return;   // (chapter 05's wall is still in front of all of it)
     pixels(dt);
     // (put down, it lies there: nothing is drawn again until something changes)
     const to = state.reached ? 2.4 : 1; glow.now += (to - glow.now) * (1 - Math.exp(-dt * (state.reached ? 7 : 2.2))); if (Math.abs(glow.now - to) < 0.004) glow.now = to;

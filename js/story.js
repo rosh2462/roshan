@@ -820,6 +820,7 @@
        * however fast the page went, and chapter 05 waits for that. */
       let on = null, early = 0, raf = 0, made = false, gone = false;
       const show = () => {
+        state.unseen = !on;      // (then its picture isn't drawn either)
         stage.style.visibility = on || made ? 'visible' : 'hidden';
         stage.style.opacity = on ? '1' : '0.002'; stage.style.pointerEvents = on ? '' : 'none';
       };
@@ -847,7 +848,7 @@
         gone = true;
         stage.style.visibility = stage.style.opacity = stage.style.pointerEvents = stage.style.clipPath = '';
         window.NowCover = null;
-        state.covers = false;
+        state.covers = state.unseen = false;
       };
     },
   };

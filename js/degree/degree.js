@@ -351,10 +351,10 @@ export function startDegree({ canvas, state, pause = () => Promise.resolve(), on
   /* ---- the picture ---- */
   let slow = 0, less = 1, last = 0, small = null;
   // (the canvas keeps its size, as one made anew holds the page: the fewer pixels are a part of a buffer, enlarged from there)
-  function fewer() {
+  function fewer(w, h) {   // (asked for the most of them first)
     if (small) return small.at;
     small = { at: gl.createFramebuffer(), to: gl.createTexture() };
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, small.to); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, canvas.width, canvas.height);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, small.to); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h);
     gl.bindFramebuffer(gl.FRAMEBUFFER, small.at); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, small.to, 0);
     return small.at;
   }
@@ -369,7 +369,7 @@ export function startDegree({ canvas, state, pause = () => Promise.resolve(), on
     const w = Math.round(W * dpr), h = Math.round(H * dpr), fullW = Math.round(W * all), fullH = Math.round(H * all);
     if (canvas.width !== fullW || canvas.height !== fullH) { drop(); canvas.width = fullW; canvas.height = fullH; }
     pose(p);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, w < fullW ? fewer() : null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, w < fullW ? fewer(w, h) : null);
     gl.viewport(0, 0, w, h);
     const u = picture, { k, at, area } = wall;
     gl.useProgram(u.program); gl.bindVertexArray(none);
