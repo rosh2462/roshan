@@ -34,22 +34,25 @@
     const END = 3.8, W = 15;
     let c = null, pace = 0;
     /* Then chapter 07's way out of the headset (js/now/rest.js): u, how far through it, 0..1. It begins
-       once this chapter has come to its last picture, and on the way back this chapter waits for it.
+       as this chapter comes to its last picture, and on the way back this chapter waits for it and then
+       goes on no faster than a slow turn (`hold`), so the two are one move, without a stop between them.
        However hard the flick it takes about two seconds, unless the visitor is already far back. */
     const PACE = 0.42, PUSH = 1.6;
-    let u = 0, run = 0, was = 0, jumped = false;
+    let u = 0, run = 0, was = 0, hold = 0, jumped = false;
     addEventListener('scenesettle', () => { jumped = true; });   // (js/chapters.js: the dial, a link)
     function clock(dt) {
       const told = clamp(state.progress || 0) * END, out = clamp(state.leave || 0), at = told + out * 1.8;
       const jump = jumped || c === null || dt >= 1 || Math.abs(at - was) > 1.5;
       was = at; jumped = false;
-      const goal = u > 0 && !jump ? END : told;
+      if (jump) hold = 0; else if (u > 0.03) hold = END; else if (hold) hold -= (1.3 + 3 * clamp(hold - told - 0.5)) * dt;
+      if (u <= 0.03 && hold <= told) hold = 0;
+      const goal = hold || told;
       if (jump || Math.abs(goal - c) > 1.4) { c = goal; pace = 0; } else {
         const x = c - goal, e = Math.exp(-W * dt), k = (pace + W * x) * dt;
         c = goal + (x + k) * e; pace = (pace - W * k) * e;
         if (Math.abs(c - goal) < 1e-4 && Math.abs(pace) < 1e-3) { c = goal; pace = 0; }
       }
-      const to = c > END - 0.002 ? out : 0;
+      const to = c > END - 0.04 ? out : 0;
       if (jump) { u = to; run = 0; } else {
         // (it goes slowly past the one line there is to read on the way)
         const slow = to > u ? 1 - 0.6 * smooth(clamp((u - 0.19) / 0.05)) * (1 - smooth(clamp((u - 0.30) / 0.05))) : 1;

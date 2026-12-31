@@ -260,9 +260,9 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   function whole() { camera.projectionMatrix.copy(plain); camera.projectionMatrixInverse.copy(plain).invert(); studio.wall.uMid.value.copy(mid); }
   const plain = new THREE.Matrix4();
   let kept = false;
-  function leave(u, lights) {
+  function leave(u, lights, settled = true) {
     plain.copy(camera.projectionMatrix);
-    if (!kept && u > 0.004 && u < 0.76) {
+    if (!kept && u > (settled ? 0.004 : 0.05) && u < 0.76) {
       // the picture both lenses show from where the second one comes up
       kept = true;
       const [x, y] = rest.share(fov, VW / VH); shrink(x, y, 0, 0); post.keep(scene, camera, rest.picture); whole();
@@ -310,7 +310,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     studio.wall.uWall.value = on * ramp(c, 0.10, 0.60);
     pu.uVig.value = on * ramp(c, LINE, 0.4); pu.uGrain.value = on * ramp(c, LINE, 0.3);
     drawn = on;
-    if (exit > 0) leave(exit, () => placeLights(p, T - paused, 0)); else { kept = false; post.render(scene, camera); }
+    if (exit > 0) leave(exit, () => placeLights(p, T - paused, 0), p > END - 0.002); else { kept = false; post.render(scene, camera); }
   }
 
   /* Quality levels. It starts at full quality: 4x multisampled edges. Only if frames really drop (well
