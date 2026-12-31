@@ -46,7 +46,7 @@ const INTO = [[1.79, -0.03], [1.80, 0], [1.82, 0.05], [1.86, 0.074], [1.92, 0.10
   [2.34, 0.41], [2.46, 0.495], [2.58, 0.578], [2.67, 0.666], [2.76, 0.788], [2.85, 0.91], [2.92, 0.975], [3.00, 1]];
 const BACK = [[3.35, 1], [3.40, 0.925], [3.455, 0.72], [3.51, 0.595], [3.59, 0.47], [3.665, 0.35], [3.72, 0.262], [3.77, 0.195], [3.815, 0.15], [3.87, 0.10], [3.905, 0.05], [3.92, 0], [3.93, -0.03]];
 const OPEN = [1.80, 3.35, 3.92];
-const AFTER = [[-0.02, 1.76], [0, 1.80], [0.03, 1.87], [0.06, 1.912], [0.10, 1.965], [0.15, 2.03], [0.20, 2.09], [0.25, 2.145], [0.30, 2.20], [0.36, 2.26], [0.43, 2.33], [0.52, 2.60], [0.73, 2.93], [1.52, 3.37], [1.93, LAST]];
+const AFTER = [[-0.02, 1.76], [0, 1.80], [0.03, 1.87], [0.06, 1.912], [0.10, 1.965], [0.15, 2.03], [0.20, 2.09], [0.25, 2.145], [0.30, 2.20], [0.36, 2.26], [0.43, 2.33], [0.51, 2.62], [0.69, 2.95], [1.52, 3.37], [1.93, LAST]];
 const by = (keys) => through(keys.map((k) => k[0]), keys.map((k) => k[1])), into = by(INTO), back = by(BACK), known = by(AFTER);
 
 export async function startNow({ canvas, stage, state, words, quest, light, pause = nextFrame }) {
@@ -153,14 +153,15 @@ export async function startNow({ canvas, stage, state, words, quest, light, paus
     [LAST, [S.x, S.y, S.z], 0, 0.06, null, 0, 0, 0],
   ];
   if (!xr) KEYS[5][8] = 0.9;   // (without the headset the wafer stands under the chapter's name, which reaches further down)
-  let VW = 1, VH = 1, halfV = 0.3, halfH = 0.4, fov = 34, path = null;
+  let VW = 1, VH = 1, halfV = 0.3, halfH = 0.4, fov = 34, path = null, said = 0;
   function layCamera() {
     const narrow = VW / VH < 1;
     fov = narrow ? 50 : 34; halfV = Math.tan(THREE.MathUtils.degToRad(fov) / 2); halfH = halfV * VW / VH;
     // the part of the picture the words leave free, and its middle: on a tall screen under them, wherever
     // they end there (the headset and the first wafer keep some air under theirs, which are few)
     const w = narrow ? 0.96 : 0.60, under = (low, by, most) => (narrow ? clamp((1.93 - 2 * low) / by, 0.36, most) : 0.88);
-    const h1 = under(words.low(true) + (VW < 600 ? 52.5 : 29) / VH + 0.042, 2.21, 0.56), h2 = under(words.low(), 2, 0.60), high = (c) => (c < 2.9 ? h1 : h2);
+    const h1 = under(words.low('few') + (VW < 600 ? 52.5 : 29) / VH + 0.042, 2.21, 0.56), h2 = under(words.low(), 2, 0.60), high = (c) => (c < 2.9 ? h1 : h2);
+    said = narrow && inside ? words.low(':nth-child(2)') : 0;   // (how far down the transistors' words reach)
     const keys = narrow ? KEYS.map((k) => [...k.slice(0, 6), k[8] ?? k[6], k[7]]) : KEYS;
     const far = keys.map(([c, , , , fit, deep]) => (fit ? Math.max(fit[0] / (halfH * w), fit[1] / (halfV * high(c))) + deep
       // (at the end of the dive the chip reaches past every edge of the picture; at the end of all the whole wafer is in it, with some room round it)
@@ -317,7 +318,7 @@ export async function startNow({ canvas, stage, state, words, quest, light, paus
     }
     wafer.mesh.visible = on > 0 && (!before || !xr) && d === 0;
     // (at 0 its picture is the wafer's, and it goes on from there: camera, light and all)
-    if (inside) { inside.group.visible = d > 0; if (d > 0) inside.set({ d, at: S, camera, w: VW, h: VH, dpr: renderer.getPixelRatio(), base }); }
+    if (inside) { inside.group.visible = d > 0; if (d > 0) inside.set({ d, at: S, camera, w: VW, h: VH, dpr: renderer.getPixelRatio(), base, low: said }); }
     wafer.U.uLit.value = wake;
     wafer.U.uDark.value = ramp(p, 2.60, 2.80);   // (its edge as one even line)
     studio.wall.uWall.value = on * ramp(c, 0.10, 0.60);

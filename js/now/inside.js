@@ -271,14 +271,15 @@ function skinOf(wafer, U_) {
 }
 
 export async function buildInside({ studio, wafer, light, pause }) {
-  const group = new THREE.Group(), L = layout(), high = pack(L); await pause();
+  const group = new THREE.Group(), L = await layout(pause); await pause(); const high = pack(L);
   /* the picture of the light: four grey ones under each other (bake/), put together here */
-  const cv = document.createElement('canvas'); cv.width = light.width; cv.height = light.height; const g2 = cv.getContext('2d', { willReadFrequently: true }); g2.drawImage(light, 0, 0);
-  const H = light.height / 4, all = g2.getImageData(0, 0, WIDE, light.height).data, px = new Uint8Array(WIDE * H * 4); for (let k = 0; k < 4; k++) for (let i = 0, o = k * WIDE * H * 4; i < WIDE * H; i++) px[i * 4 + k] = all[o + i * 4];
+  const cv = document.createElement('canvas'); cv.width = light.width; cv.height = light.height; const g2 = cv.getContext('2d', { willReadFrequently: true }); g2.drawImage(light, 0, 0); light.close(); await pause();
+  const H = cv.height / 4, px = new Uint8Array(WIDE * H * 4); for (let k = 0; k < 4; k++) { const one = g2.getImageData(0, k * H, WIDE, H).data; for (let i = 0; i < WIDE * H * 4; i += 4) px[i + k] = one[i]; await pause(); }
+  cv.width = cv.height = 1;
   const tBake = new THREE.DataTexture(px, WIDE, H); tBake.minFilter = tBake.magFilter = THREE.LinearFilter; tBake.needsUpdate = true; await pause();
   // a little noise that closes on itself, soft: the grain of the metals
   const S = 256, gr = new Uint8Array(S * S * 4), f = new Float32Array(S * S); { let q = 7; const rnd = () => ((q = (q * 16807) % 2147483647) - 1) / 2147483646;
-    for (let ch = 0; ch < 3; ch++) { f.fill(0); for (const [n, w] of [[8, 0.2], [32, 0.35], [128, 0.45]]) { const t = Float32Array.from({ length: n * n }, rnd), k = n / S; for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const u = x * k, v = y * k, i = u | 0, j = v | 0, a = u - i, b = v - j, sa = a * a * (3 - 2 * a), sb = b * b * (3 - 2 * b), at = (p, r) => t[(r % n) * n + (p % n)]; f[y * S + x] += w * lerp(lerp(at(i, j), at(i + 1, j), sa), lerp(at(i, j + 1), at(i + 1, j + 1), sa), sb); } } for (let i = 0; i < S * S; i++) gr[i * 4 + ch] = f[i] * 255; } for (let i = 0; i < S * S; i++) gr[i * 4 + 3] = 255; }
+    for (let ch = 0; ch < 3; ch++) { f.fill(0); for (const [n, w] of [[8, 0.2], [32, 0.35], [128, 0.45]]) { const t = Float32Array.from({ length: n * n }, rnd), k = n / S; for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const u = x * k, v = y * k, i = u | 0, j = v | 0, a = u - i, b = v - j, sa = a * a * (3 - 2 * a), sb = b * b * (3 - 2 * b), at = (p, r) => t[(r % n) * n + (p % n)]; f[y * S + x] += w * lerp(lerp(at(i, j), at(i + 1, j), sa), lerp(at(i, j + 1), at(i + 1, j + 1), sa), sb); } } for (let i = 0; i < S * S; i++) gr[i * 4 + ch] = f[i] * 255; await pause(); } for (let i = 0; i < S * S; i++) gr[i * 4 + 3] = 255; }
   const tGrain = new THREE.DataTexture(gr, S, S); tGrain.wrapS = tGrain.wrapT = THREE.RepeatWrapping; tGrain.minFilter = THREE.LinearMipmapLinearFilter; tGrain.magFilter = THREE.LinearFilter; tGrain.generateMipmaps = true; tGrain.anisotropy = 4; tGrain.needsUpdate = true; await pause();
 
   const UNI = { ...studio.U, tBake: { value: tBake }, tGrain: { value: tGrain }, uEye: { value: V(0, 0, 1) }, uS: { value: V(0, 0, 0) }, uPool: { value: new THREE.Vector4(0, 0, 0, 0) }, uSide: { value: new THREE.Vector4(-1, 0, 0, 0) }, uTop: { value: new THREE.Vector2(0, 0) }, uSlit: { value: new THREE.Vector2(1, 0) }, uK: { value: U }, uFar: { value: 1 }, uPx: { value: 1 }, uSink: { value: 0 }, uKey: { value: new THREE.Vector4(2.4, 1.6, 1 / 4.6, 0) }, uDark: { value: new THREE.Vector4(1, 1, 0, 0) }, uCu: { value: V(0.95, 0.43, 0.215) }, uGain: { value: new THREE.Vector4(0.85, 0.7, 0.028, 0.12) } };
@@ -322,7 +323,7 @@ export async function buildInside({ studio, wafer, light, pause }) {
   const kept = face(CUT * U, TILE / 2), gone = face(-TILE / 2, CUT * U);
 
   const at = V(0, 0, 0), eye = V(0, 0, 0), up = V(0, 0, 0), la = V(0, 0, 0), lt = V(0, 0, 0), home = V(0, 0, 0), alt = V(0, 0, 0);
-  /* s: { d, at: where the chip's middle is in the scene (its face looks along z), camera, w, h: the picture's size in points, dpr, base: the three lights as they are at d = 0 } */
+  /* s: { d, at: where the chip's middle is in the scene (its face looks along z), camera, w, h: the picture's size in points, dpr, base: the three lights as they are at d = 0, low: how far down the words reach on a tall screen, 0..1 } */
   function set(s) {
     const d = clamp(s.d), cam = s.camera, aspect = s.w / s.h, tall = aspect < 1, fov = tall ? 50 : 34, hv = Math.tan(THREE.MathUtils.degToRad(fov) / 2), hh = hv * aspect;
     /* the camera */
@@ -334,7 +335,8 @@ export async function buildInside({ studio, wafer, light, pause }) {
     inner.position.copy(home); mate.position.set(0, -slide(d), 0); kept.position.copy(s.at); gone.position.set(s.at.x, s.at.y - slide(d) * U, s.at.z);
     UNI.uEye.value.copy(at).addScaledVector(eye, far); UNI.uPx.value = 2 * hh / (s.w * s.dpr); lt.copy(home).addScaledVector(at, U);
     cam.fov = fov; cam.aspect = aspect; cam.near = far * U * 0.25; cam.far = (far * 7 + 120) * U; cam.position.copy(lt).addScaledVector(eye, far * U); cam.up.copy(up); cam.lookAt(lt); cam.updateProjectionMatrix();
-    const x = tall ? 0 : way.put(d), y = tall ? -way.low(d) : 0, e = cam.projectionMatrix.elements; e[8] = -x; e[9] = -y; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); cam.updateMatrixWorld();
+    // (on a low one the picture ends a little further down, so that it stays clear of the words)
+    const down = tall ? Math.max(0, s.low - 0.29) * ramp(d, 0.66, 0.96) : 0, x = tall ? 0 : way.put(d), y = tall ? -way.low(d) - 2 * down : 0, e = cam.projectionMatrix.elements; e[8] = -x; e[9] = -y; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); cam.updateMatrixWorld();
     /* the light: from where it was at d = 0 to the chip's own */
     const t = ramp(d, 0.03, 0.16);
     // (the card stands where the cut face mirrors it, whatever the camera does; and a little to one side of that, then the other, so that its edge slides over the ends of the wires)
@@ -347,7 +349,7 @@ export async function buildInside({ studio, wafer, light, pause }) {
     /* the studio seems as large beside what is seen as it is beside the whole chip, so long things have light that changes along them */
     UNI.uS.value.copy(s.at); UNI.uK.value = lerp(U, 0.42 / far, ramp(d, 0.2, 0.5)); UNI.uFar.value = 1 / far; UNI.uPool.value.set(at.x, at.y, at.z, lerp(0, 0.75, ramp(d, 0.3, 0.6))); UNI.uSide.value.set(tall ? 0 : -Math.cos(az), tall ? 0 : -Math.sin(az), 0, 10 * ramp(d, 0.62, 0.95)); UNI.uSink.value = 0.9 * ramp(d, 0.52, 0.86); UNI.uKey.value.z = 1 / Math.max(4.6, 0.25 * seen); UNI.uKey.value.w = 0.7 * ramp(d, 0.30, 0.55);
     UNI.uSlit.value.set(Math.max(1, slide(d)), 2.2 * (1 - ramp(d, 0.06, 0.17)));
-    { const b = ramp(d, 0.66, 0.96), W = s.w * s.dpr, H = s.h * s.dpr; if (tall) UNI.uDark.value.set(0, 1 / (0.10 * H), 0.70 / 0.10, b); else UNI.uDark.value.set(1 / (0.18 * W), 0, 0.285 / 0.18, b); }
+    { const b = ramp(d, 0.66, 0.96), W = s.w * s.dpr, H = s.h * s.dpr; if (tall) UNI.uDark.value.set(0, 1 / (0.10 * H), (0.70 - down) / 0.10, b); else UNI.uDark.value.set(1 / (0.18 * W), 0, 0.285 / 0.18, b); }
     { const a = ramp(d, 0.42, 0.60), b = ramp(d, 0.82, 0.98); if (tall) UNI.uTop.value.set(lerp(0.20, 0.31, b), a * Math.exp(lerp(Math.log(13), Math.log(420), b))); else UNI.uTop.value.set(0.12, a * lerp(26, 8, b)); }
     const per = s.w * s.dpr / seen; for (const p of parts) for (const m of p.mesh) m.visible = p.p * per > (p === parts[parts.length - 1] ? 1.7 : 2.6) && d > 0.05;
     inner.visible = d > 0; sheet.visible = d > 0; kept.visible = gone.visible = UNI.uEye.value.z > FACE + 0.5; glass.uLine.value = 0.8 * ramp(d, 0.05, 0.10);

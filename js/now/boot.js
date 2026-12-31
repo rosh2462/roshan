@@ -77,7 +77,7 @@
     const CHIPS = [1.08, 1.17, 1.40, 1.46];      // Inside, it runs on chips.
     const SWITCHES = [2.90, 3.00, 3.36, 3.42];   // Billions of tiny switches.
     const TIMES = [CHIPS, SWITCHES,
-      [4.50, 4.66, 5.42, 5.50],   // Why VR
+      [4.52, 4.68, 5.42, 5.50],   // Why VR
     ];
     let lines = [
       { parts: $$('.slate > *'), at: [0.28, 0.42, 0.90, 0.96] },
@@ -167,11 +167,11 @@
     window.NowStops = () => lines.filter((ln) => !ln.dock).map((ln) => ln.at.slice(1, 3).map((c) => c / END));
     // (and that of the line under the lenses, on chapter 07's)
     window.NowLastStop = () => (section.classList.contains('is-plain') || lastLine.hidden ? null : SAID.slice(1, 3));
-    // how far down the picture they reach (0..1): on a tall screen it has to keep clear of them. All of them; or
-    // `few`: two lines and a small one, which is what the headset leaves room for
-    function low(few) {
-      const s = canvas.getBoundingClientRect(), all = $$('.moment').filter((m) => !m.hidden), px = (el, what) => parseFloat(getComputedStyle(el)[what]) || 0;
-      if (!few) return Math.max(...all.map((m) => m.getBoundingClientRect().bottom - s.top)) / Math.max(1, s.height);
+    // how far down the picture they reach (0..1): on a tall screen it has to keep clear of them. All of them, or one;
+    // or 'few', two lines and a small one, which is what the headset leaves room for
+    function low(which = '') {
+      const s = canvas.getBoundingClientRect(), all = $$('.moment' + (which === 'few' ? '' : which)).filter((m) => !m.hidden), px = (el, what) => parseFloat(getComputedStyle(el)[what]) || 0;
+      if (which !== 'few') return Math.max(...all.map((m) => m.getBoundingClientRect().bottom - s.top)) / Math.max(1, s.height);
       const text = $('.moment-text'), note = $('.moment-note');
       return (all[0].getBoundingClientRect().top - s.top + 2 * px(text, 'lineHeight') + px(note, 'marginTop') + px(note, 'lineHeight')) / Math.max(1, s.height);
     }

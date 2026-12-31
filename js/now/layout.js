@@ -28,7 +28,8 @@ const mul = (a) => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a
 /* the piece of the bottom whose light is worked out (what is further out borrows it) */
 export const NEAR = [-26, 30];
 
-export function layout() {
+// (`pause`: it is worked out in slices, or it would hold the page)
+export async function layout(pause) {
   const boxes = [], fins = [], epis = [], groups = [];   // groups: [from, to] in boxes, one a storey, then the parts at the bottom
   const box = (x0, x1, y0, y1, z0, z1, mat, rnd, dens, shared = -1, tx = 0, ty = tx, round = false, deep = false) => {   // (tx, ty: how much narrower it is below, in x and in y)
     const n = [x1 - x0, y1 - y0, z1 - z0].map((l) => Math.max(2, Math.min(200, Math.round(l * dens))));
@@ -63,8 +64,10 @@ export function layout() {
     }
     wires.push(list);
   });
+  await pause();
   const inside = (s, x) => x > s.near[0] && x < s.near[1];
-  STOREYS.forEach((s, k) => {
+  for (const [k, s] of STOREYS.entries()) {
+    if (k === 3) await pause();
     const from = boxes.length, r = mul(5077 + k * 131), p = s.p, d = 3.8 / p, pool = [], vpool = [];
     // (long ones only get light worked out where they are seen: cut in two at the borders of that part)
     for (const w of wires[k]) {
@@ -89,7 +92,8 @@ export function layout() {
       }
     }
     groups.push([from, boxes.length]);
-  });
+  }
+  await pause();
   /* the bottom: fins in fours, a gap, fins in fours; gates across them; contacts on what lies between two gates */
   const L = -540, R = 270, r = mul(40961), near = (x) => x > NEAR[0] && x < NEAR[1], from = boxes.length;
   const deep = GATE0 + (ROWS - 1) * CPP + 1.9, part = GATE0 + (FINE - 0.5) * CPP;
