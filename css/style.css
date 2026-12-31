@@ -2877,7 +2877,13 @@ html:not(.has-story) .story--education .degree-notes { margin-top: 56px; }
   .has-story .story--now { height: calc((0.9 * var(--len) + 1 + var(--early) + var(--exit, 0)) * var(--stage-h)); }
 }
 /* (there the dial, while it is awake, stands under the end of that line) */
-@media (max-width: 720px) { .has-story .story--now .now-last { bottom: calc(max(13%, 118px) + var(--lip)); } }
+@media (max-width: 720px) and (max-aspect-ratio: 1/1) { .has-story .story--now .now-last { bottom: calc(max(13%, 118px) + var(--lip)); } }
+/* (a small phone on its side: hardly any room beside the chip, and over and under the headset) */
+@media (max-width: 740px) and (max-height: 500px) and (min-aspect-ratio: 1/1) {
+  .has-story .story--now :is(.now-light, .now-why, .now-last) { font-size: 1.3rem; }
+  .has-story .story--now .now-why { top: 26px; }
+  .has-story .story--now .now-last { bottom: calc(40px + var(--lip)); }
+}
 
 /* As an ordinary page: when nothing here moves with the scroll (no .has-story), or when the 3D can't
    start (.is-plain, js/now/boot.js). The words are the chapter then, in the page's own flow, over the
