@@ -34,8 +34,8 @@ const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeou
 const GLASS = [0.56, 0.92];              // the shell clears
 const LIT = [0.84, 1.10];                // the chip in it lights up
 const DIVE = [1.36, 1.80];               // to the chip
-const PRINTED = [2.205, 2.34];           // its last row is printed, and the light has gone on over the frame (PRINT, js/now/boot.js)
-const LAST = 2.46;                       // the last picture (END, js/now/boot.js)
+const PRINTED = [2.205, 2.36];           // its last row is printed, and the light has gone on over the frame (PRINT, js/now/boot.js)
+const LAST = 2.48;                       // the last picture (END, js/now/boot.js)
 
 export async function startNow({ canvas, stage, state, words, quest, pause = nextFrame }) {
   // Loading is done in small steps, one per frame (or per pause in the

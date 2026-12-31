@@ -151,7 +151,7 @@ vec3 silicon(vec3 v, vec3 n, vec3 matt, vec2 g) {
   vec3 r = reflect(-v, normalize(n + vec3(g - 0.5, 0.0) * 0.05)), l = cross(lU[1], lV[1]); float d = min(dot(r, l), -1e-9), t = max(0.0, dot(lC[1] - vP, l) / d);
   float x = 1.0 - dot(vP + r * t - lC[1], lU[1]) / dot(lU[1], lU[1]) - 0.75 * (g.y - 0.62) + 0.35 * (g.y - 0.5) * (g.y - 0.5);
   // (small, in the headset, that light has to be told at a glance: brighter, and its edge across the middle)
-  x = mix(x, 2.4 * x - 1.45, uPack);
+  x = mix(x, 1.5 * x - 1.02 + 0.55 * (g.x - 0.5), uPack);
   return lE[1] * (smoothstep(-0.09, 0.08, x) * (0.015 + mix(0.125, 0.22, uPack) * exp(-mix(2.6, 0.9, uPack) * max(0.0, x)))) * vec3(0.93, 0.97, 1.05) + mirrored(vP, r, vec2(0.25)) * vec3(0.0085, 0.009, 0.011) * (1.0 + 2.0 * uPack) + matt * vec3(0.008, 0.009, 0.011);
 }
 void main() {
@@ -181,7 +181,7 @@ void main() {
   if (kind == 3) {
     vec3 t = textureGrad(tChip, g, gx * 0.8, gy * 0.8).rgb; float px = max(length(gx), length(gy));
     float s = ahead - g.y - (t.g - 0.5) * 0.030;   // (how far behind the front: each field a breath earlier or later)
-    float lit = smoothstep(-0.065, 0.045, s) * (1.0 - smoothstep(long_ - 0.17, long_ + 0.03, s)) * on, done = smoothstep(0.0, 0.05, s), cool = max(smoothstep(0.02, 0.15 + 0.11 * uFresh, s), uPack * (1.0 - smoothstep(0.9, 1.0, uFront)));
+    float lit = smoothstep(-0.065, 0.045, s) * (1.0 - smoothstep(long_ - 0.17, long_ + 0.03, s)) * on, done = smoothstep(0.0, 0.05, s), small = uPack * (1.0 - smoothstep(0.9, 1.0, uFront)), cool = max(smoothstep(0.02, 0.15 + 0.11 * uFresh, s), small);
     float fine = smoothstep(0.0011, 0.0003, px), rows = t.b > 0.5 ? g.y : g.x; t.r *= 1.0 + fine * 0.30 * (smoothstep(0.25, 0.4, abs(fract(rows * 640.0) - 0.5)) - 0.45) * step(0.3, t.b);
     float f = t.g + 1.1 * (dot(r.xy, vec2(0.8, -0.6)) - 0.377);   // (the colours change with where one stands)
     vec3 tint = mix(mix(vec3(1.00, 0.52, 0.17), vec3(0.70, 0.33, 0.33), smoothstep(0.18, 0.40, f)), vec3(0.07, 0.36, 0.80), smoothstep(0.32, 0.60, f)); tint = mix(tint, vec3(0.44, 0.17, 0.74), 0.85 * smoothstep(0.66, 0.92, f)); tint = mix(vec3(0.62), tint, 0.93);
@@ -196,7 +196,7 @@ void main() {
       c += done * d;
     }
     // in the light: the pattern itself, nearly white, that cools down to its colours
-    c = c * (1.0 - 0.6 * lit * (1.0 - cool)) + lit * (0.03 + 0.97 * smoothstep(0.14, 0.62, t.r)) * mix(vec3(0.95, 0.98, 1.0), tint * 1.5, cool) * mix(1.08, 0.85, cool);
+    c = c * (1.0 - 0.6 * lit * (1.0 - cool)) + lit * (0.03 + 0.97 * smoothstep(0.14, 0.62, t.r)) * mix(vec3(0.95, 0.98, 1.0), tint * 1.5, cool) * mix(1.08, 0.85, cool) * (1.0 - 0.42 * small);   // (small, in the headset, less of it: there the colours have to be told)
     c *= smoothstep(0.0, max(0.00005, 1.6 * wm), ${(DIE / 2 - EDGE).toFixed(5)} - m);   // (its rim, soft: as a hard one it was a row of teeth)
     // its ground edge catches the lamps; under it the sawn side
     if (vUp < 0.95) c = vUp < 0.3 ? matt * vec3(0.012, 0.0125, 0.014)

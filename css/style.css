@@ -2838,7 +2838,7 @@ html:not(.has-story) .story--education .degree-notes { margin-top: 56px; }
 /* (--len: how many screens the chapter takes, js/now/boot.js. --early: its stage
    is there so many screens before the chapter begins, unseen over the end of chapter 05: js/story.js, NOW.
    --exit: how many screens longer the next chapter keeps it for its own first move) */
-.has-story .story--now { --len: 2.46; --early: 1; --tail: var(--exit, 0); margin-top: calc(-1 * (1 + var(--early) + var(--over)) * var(--stage-h)); height: calc((var(--len) + 1 + var(--early) + var(--exit, 0)) * var(--stage-h)); }
+.has-story .story--now { --len: 2.48; --early: 1; --tail: var(--exit, 0); margin-top: calc(-1 * (1 + var(--early) + var(--over)) * var(--stage-h)); height: calc((var(--len) + 1 + var(--early) + var(--exit, 0)) * var(--stage-h)); }
 .has-story .story--now .scene-anchor { margin-top: calc(var(--early) * var(--stage-h)); }
 .has-story .story--now .story-stage { background: #050507; }
 .has-story .now-scene { display: block; position: absolute; inset: 0; }

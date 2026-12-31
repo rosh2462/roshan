@@ -30,14 +30,14 @@
        tenth less, css/style.css). It follows the scroll as js/bmw/drive.js does, like a camera on a
        spring: a jerky or hard scroll still reads as one smooth move, and a still page is still. After a
        jump (the dial, a link) it is simply there. */
-    const END = 2.46, W = 15;
+    const END = 2.48, W = 15;
     let c = null, pace = 0;
     /* The light that prints the chip has a follower of its own, p, a place on the same clock: quicker than the
        camera, so that it sticks to the finger, and without weight, so that it never goes too far and comes back.
        PRINT: where on the clock it sets off up the silicon, where it has printed the last row, and where it has
        run on over the frame and is gone. However hard the flick, that takes its time (LASTS, in seconds). The camera
        follows the light, so it never leaves a chip that isn't finished; and the light waits for the camera (NEAR). */
-    const PRINT = [1.862, 2.205, 2.34], LASTS = [0.85, 0.30], NEAR = 0.16;
+    const PRINT = [1.862, 2.205, 2.36], LASTS = [0.85, 0.50], NEAR = 0.16;
     let p = 0, fresh = 0;
     // how far up the chip is printed, in its own heights (uFront, js/now/chip.js): a fifth of it when one arrives
     function front(at) {
@@ -64,9 +64,10 @@
        However hard the flick it takes about two seconds, unless the visitor is already far back. */
     const PACE = 0.42, PUSH = 1.6;
     /* Where both lenses stand before the camera it rests (REST, js/now/rest.js), for as long as the visitor
-       does not scroll on: a stretch of the page (HOLD) in which nothing moves. */
-    const REST = 0.35, HOLD = [0.33, 0.57];
-    const way = (x) => (x < HOLD[0] ? REST * x / HOLD[0] : x > HOLD[1] ? REST + (1 - REST) * ((x - HOLD[1]) / (1 - HOLD[1])) ** 1.4 : REST);   // (it sets off gently)
+       does not scroll on: a stretch of the page (HOLD) in which it hardly turns (DRIFT: just enough that the picture
+       answers whoever scrolls), and then it sets off gently. */
+    const REST = 0.35, HOLD = [0.33, 0.52], DRIFT = 0.08;
+    const way = (x) => (x < HOLD[0] ? REST * x / HOLD[0] : REST + DRIFT * (x - HOLD[0]) + (1 - REST - DRIFT * (1 - HOLD[0])) * clamp((x - HOLD[1]) / (1 - HOLD[1])) ** 1.4);
     let u = 0, run = 0, was = 0, hold = 0, jumped = false;
     addEventListener('scenesettle', () => { jumped = true; });   // (js/chapters.js: the dial, a link)
     function clock(dt) {
@@ -139,8 +140,8 @@
     const said = [
       { el: $('.now-light'), by: () => c, at: [1.60, 1.76], gone: [0.02, 0.07] },
       { el: $('.now-self'), by: () => state.front, at: [1.20, 1.75], gone: [0.02, 0.07] },
-      { el: $('.now-why'), by: () => u, at: [0.07, 0.13], gone: [0.362, 0.42] },
-      { el: $('.now-last'), by: () => u, at: [0.29, 0.34], gone: [0.362, 0.42] },
+      { el: $('.now-why'), by: () => u, at: [0.07, 0.13], gone: [0.368, 0.425] },
+      { el: $('.now-last'), by: () => u, at: [0.29, 0.34], gone: [0.368, 0.425] },
     ];
     function say() {
       for (const ln of said) {
@@ -170,7 +171,7 @@
 
     // Where each text is fully up, on the chapter's own 0..1 (js/stops.js); and of the chip that is printed: as one
     // arrives, and finished. (The light sets off right where the page comes to rest: the next touch already moves it.)
-    const RESTS = [[1.838, 1.90], [2.35, 2.41]];
+    const RESTS = [[1.838, 1.90], [2.368, 2.43]];
     window.NowStops = () => [...lines.filter((ln) => !ln.dock).map((ln) => [ln.at[1], ln.at[2]]), ...RESTS].map(([a, b]) => [a / END, b / END]);
     // (and that of the two lines over and under the lenses, on chapter 07's)
     window.NowLastStop = () => (section.classList.contains('is-plain') ? null : HOLD);
