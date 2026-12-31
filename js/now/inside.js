@@ -323,6 +323,14 @@ export async function buildInside({ studio, wafer, light, pause }) {
   const kept = face(CUT * U, TILE / 2), gone = face(-TILE / 2, CUT * U);
 
   const at = V(0, 0, 0), eye = V(0, 0, 0), up = V(0, 0, 0), la = V(0, 0, 0), lt = V(0, 0, 0), home = V(0, 0, 0), alt = V(0, 0, 0);
+  // one of a studio's three lights, on its way from where it was (b) to where the chip has it (l)
+  const col = [0, 0, 0], card = { ...RIG[2], at: [0, 0, 0] }, OURS = [RIG[0], RIG[1], card], LOWS = [KEY, BACK, card];
+  const hang = (to, i, s, l, t) => {
+    const b = s.base[i];
+    la.set(lerp(b.at[0], s.at.x + l.at[0], t), lerp(b.at[1], s.at.y + l.at[1], t), lerp(b.at[2], s.at.z + l.at[2], t)); alt.set(lerp(0, l.up[0], t), lerp(1, l.up[1], t), lerp(0, l.up[2], t)).normalize();
+    for (let q = 0; q < 3; q++) col[q] = lerp(b.c[q], l.c[q], t);
+    to.set(i, la, s.at, lerp(b.w, l.w, t), lerp(b.h, l.h, t), col, lerp(b.p, l.p, t), t > 0 ? alt : null);
+  };
   /* s: { d, at: where the chip's middle is in the scene (its face looks along z), camera, w, h: the picture's size in points, dpr, base: the three lights as they are at d = 0, low: how far down the words reach on a tall screen, 0..1 } */
   function set(s) {
     const d = clamp(s.d), cam = s.camera, aspect = s.w / s.h, tall = aspect < 1, fov = tall ? 50 : 34, hv = Math.tan(THREE.MathUtils.degToRad(fov) / 2), hh = hv * aspect;
@@ -340,9 +348,8 @@ export async function buildInside({ studio, wafer, light, pause }) {
     /* the light: from where it was at d = 0 to the chip's own */
     const t = ramp(d, 0.03, 0.16);
     // (the card stands where the cut face mirrors it, whatever the camera does; and a little to one side of that, then the other, so that its edge slides over the ends of the wires)
-    const by = lerp(0.20, -0.30, ramp(d, 0.14, 0.64)), card = { ...RIG[2], at: [-eye.x * 1.1 + by, eye.y * 1.1, -eye.z * 1.1 + 0.10] };
-    const hang = (to, i, b, l, t) => { la.set(lerp(b.at[0], s.at.x + l.at[0], t), lerp(b.at[1], s.at.y + l.at[1], t), lerp(b.at[2], s.at.z + l.at[2], t)); alt.set(lerp(0, l.up[0], t), lerp(1, l.up[1], t), lerp(0, l.up[2], t)).normalize(); to.set(i, la, s.at, lerp(b.w, l.w, t), lerp(b.h, l.h, t), [0, 1, 2].map((q) => lerp(b.c[q], l.c[q], t)), lerp(b.p, l.p, t), t > 0 ? alt : null); };
-    for (let i = 0; i < 3; i++) { hang(studio, i, s.base[i], i === 2 ? card : RIG[i], t); hang(low, i, s.base[i], [KEY, BACK, card][i], t); const o = s.base[i]; own.set(i, la.fromArray(o.at), s.at, o.w, o.h, o.c, o.p, null); }
+    card.at[0] = -eye.x * 1.1 + lerp(0.20, -0.30, ramp(d, 0.14, 0.64)); card.at[1] = eye.y * 1.1; card.at[2] = -eye.z * 1.1 + 0.10;
+    for (let i = 0; i < 3; i++) { hang(studio, i, s, OURS[i], t); hang(low, i, s, LOWS[i], t); const o = s.base[i]; own.set(i, la.fromArray(o.at), s.at, o.w, o.h, o.c, o.p, null); }
     // the coloured face: its eye stays where it was, but for a little
     SK.uHome.value.copy(s.at); la.copy(cam.position); const first = WAY[0][tall ? 4 : 3] / (2 * (tall ? hv : hh)) * U; SK.uFaceEye.value.set(s.at.x, s.at.y, s.at.z + first).lerp(la, 0.05 * ramp(d, 0.05, 0.4));
     SK.uLip.value.z = 0.8 * ramp(d, 0.032, 0.055); SK.uLip.value.w = lerp(1, 0.7, ramp(d, 0.2, 0.4)); SK.uFall.value.set(s.at.y + CUT * U, ramp(d, 0.02, 0.14) / (lerp(3000, 420, ramp(d, 0.10, 0.36)) * U), ramp(d, 0.08, 0.30), 0.72);

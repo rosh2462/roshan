@@ -31,6 +31,8 @@ const ramp = (c, a, b) => smooth(seg(c, a, b));
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+// (a file that hangs must not hold the whole chapter)
+const late = (ms) => new Promise((_, no) => setTimeout(() => no(new Error('it takes too long')), ms));
 
 /* ---------------- when things happen, in screens ----------------
    All of it but the opening chip is timed as one move, by p. While the chip is open p stands still; after it p goes
@@ -84,7 +86,7 @@ export async function startNow({ canvas, stage, state, words, quest, light, paus
   mark('wall'); await pause();
   // the chip that opens (without the picture of its light it stays shut, and the chapter goes straight on to the wafer)
   let inside = null;
-  if (xr) { try { inside = await buildInside({ studio, wafer, light: await light, pause }); scene.add(inside.group); } catch (err) { console.warn('Now chapter: the chip stays shut —', err); inside = null; } }
+  if (xr) { try { inside = await buildInside({ studio, wafer, light: await Promise.race([light, late(8000)]), pause }); scene.add(inside.group); } catch (err) { console.warn('Now chapter: the chip stays shut —', err); inside = null; } }
   if (!inside) await words.shut();
   mark('inside'); await pause();
   // what comes after this chapter's last picture: out of the headset's lens, and it is put down (chapter 07)

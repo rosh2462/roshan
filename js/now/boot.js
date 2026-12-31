@@ -225,7 +225,10 @@
     const script = () => new Promise((resolve, reject) => {
       const el = document.createElement('script');
       el.src = url('js');
-      el.onload = () => resolve(new Blob([Uint8Array.from(atob(window.NowAssets['chip-light']), (c) => c.charCodeAt(0))], { type: 'image/webp' }));
+      el.onload = () => {
+        resolve(new Blob([Uint8Array.from(atob(window.NowAssets['chip-light']), (c) => c.charCodeAt(0))], { type: 'image/webp' }));
+        delete window.NowAssets['chip-light'];
+      };
       el.onerror = () => reject(new Error("could not load the chip's light"));
       document.head.appendChild(el);
     });
