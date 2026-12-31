@@ -144,9 +144,7 @@ vec3 silicon(vec3 v, vec3 n, vec3 matt, vec2 g) {
 void main() {
   // (how fast things change from one point of the picture to the next: asked before the first branch, inside one it is undefined)
   vec2 q = vL.xy, a = abs(q), wq = fwidth(q), g = q / ${DIE.toFixed(4)} + 0.5, gx = dFdx(g), gy = dFdy(g); float m = max(a.x, a.y), wm = fwidth(m);
-  vec3 v = normalize(cameraPosition - vP), n = normalize(vN); if (dot(n, v) < 0.0) n = -n;
-  vec3 r = reflect(-v, n), c, matt = room(n) * 2.0; int kind = int(vKind + 0.5);
-  for (int i = 0; i < 3; i++) matt += falls(i, vP, n) * lE[i];
+  int kind = int(vKind + 0.5); vec3 v = normalize(cameraPosition - vP), n = normalize(vN); if (dot(n, v) < 0.0) n = -n;
   float cosv = max(0.0, dot(n, v)), F = 0.045 + 0.955 * pow(1.0 - cosv, 5.0), up = step(0.7, vUp);
   // (one long soft light goes over all of it, from left to right)
   float band = (dot(q, vec2(0.88, 0.47)) / ${(PACK / 2).toFixed(5)} - uSweep) / 0.38, shine = exp(-band * band);
@@ -155,6 +153,18 @@ void main() {
   float ahead = uFront - 0.16 * (g.x - 0.5 - 0.18 * uTouch) * (g.x - 0.5 - 0.18 * uTouch);   // (its middle a little ahead: a pool of light, not a bar)
   on *= side * (1.0 - 0.22 * abs(uTouch) + 0.40 * abs(uTouch) * exp(-pow((g.x - 0.5 - 0.5 * uTouch) / 0.32, 2.0)));
   float pool = smoothstep(-0.050, 0.035, ahead - g.y) * (1.0 - smoothstep(long_ - 0.17, long_ + 0.03, ahead - g.y));
+  // frame, board and small parts: how much of their light they have (it comes out of the dark from the chip's upper end on, where
+  // the light left it), and a breath of the light that prints on what lies beside the chip
+  float pack = 1.0; vec3 beside = vec3(0.0);
+  if (kind != 3) {
+    pack = max(max(uPack * uPack, kind == 1 ? 0.03 : kind == 2 ? 0.27 : 0.0), smoothstep(0.0, 1.0, uPack * 2.2 - 1.2 * min(1.0, length(q - vec2(0.0, ${(DIE / 2).toFixed(5)})) / ${(PACK * 0.85).toFixed(5)})));
+    float off = m - ${(DIE / 2).toFixed(5)};
+    beside = exp(-off / 0.0016) * on * smoothstep(-0.10, 0.06, ahead - g.y) * (1.0 - smoothstep(long_ - 0.20, long_ + 0.10, ahead - g.y)) * 0.06 * max(0.0, 0.3 + 0.7 * n.z)
+      * (kind == 0 ? vec3(0.10, 0.15, 0.13) : kind == 1 || kind == 5 ? vec3(0.6) : kind == 2 ? vec3(0.10) : vec3(0.45, 0.36, 0.27));
+    if (pack < 0.003) { gl_FragColor = vec4(beside * uLit, 1.0); return; }   // (in the dark: the lamps needn't be asked)
+  }
+  vec3 r = reflect(-v, n), c, matt = room(n) * 2.0;
+  for (int i = 0; i < 3; i++) matt += falls(i, vP, n) * lE[i];
   if (kind == 3) {
     vec3 t = textureGrad(tChip, g, gx * 0.8, gy * 0.8).rgb; float px = max(length(gx), length(gy));
     float s = ahead - g.y - (t.g - 0.5) * 0.030;   // (how far behind the front: each field a breath earlier or later)
@@ -190,7 +200,7 @@ void main() {
     // satin nickel, drawn along each bar
     vec2 g = a.x > a.y ? q.yx : q; float w = a.x > a.y ? wq.x : wq.y;
     // (each only as long as it is coarser than a point of the picture)
-    float brush = (noise(vec2(g.x * 520.0, g.y * 26000.0)) - 0.5) * smoothstep(1.7, 0.7, w * 26000.0) + 0.6 * (noise(vec2(g.x * 260.0, g.y * 9000.0)) - 0.5) * smoothstep(1.7, 0.7, w * 9000.0) + 0.35 * (noise(vec2(g.x * 160.0, g.y * 3200.0)) - 0.5) * smoothstep(1.7, 0.7, w * 3200.0);
+    float brush = pack < 0.05 ? 0.0 : (noise(vec2(g.x * 520.0, g.y * 26000.0)) - 0.5) * smoothstep(1.7, 0.7, w * 26000.0) + 0.6 * (noise(vec2(g.x * 260.0, g.y * 9000.0)) - 0.5) * smoothstep(1.7, 0.7, w * 9000.0) + 0.35 * (noise(vec2(g.x * 160.0, g.y * 3200.0)) - 0.5) * smoothstep(1.7, 0.7, w * 3200.0);
     vec3 k = normalize(n + (a.x > a.y ? vec3(brush, 0.0, 0.0) : vec3(0.0, brush, 0.0)) * 0.07 * up);
     c = (mirrored(vP, reflect(-v, k), vec2(0.30)) * vec3(0.50, 0.488, 0.47) * (0.92 + 0.16 * brush) + matt * vec3(0.052, 0.051, 0.050) * (1.0 + 0.25 * brush)) * 0.50
       + shine * vec3(0.60, 0.585, 0.56) * (0.85 + 0.35 * brush);
@@ -198,13 +208,7 @@ void main() {
   } else if (kind == 2) c = matt * vec3(0.014, 0.0145, 0.016) + mirrored(vP, r, vec2(0.20)) * F * 0.7;
   else if (kind == 4) c = matt * vec3(0.30, 0.215, 0.145) + mirrored(vP, r, vec2(0.20)) * F * 0.6;
   else c = mirrored(vP, r, vec2(0.22)) * vec3(0.66, 0.66, 0.64) + matt * 0.13;
-  if (kind != 3) {
-    // (it comes out of the dark from the chip's upper end on, where the light left it)
-    float pack = max(uPack * uPack, smoothstep(0.0, 1.0, uPack * 2.2 - 1.2 * min(1.0, length(q - vec2(0.0, ${(DIE / 2).toFixed(5)})) / ${(PACK * 0.85).toFixed(5)})));
-    // (what lies beside the chip gets a breath of the light)
-    float off = max(a.x, a.y) - ${(DIE / 2).toFixed(5)}, near = exp(-off / 0.0016) * on * smoothstep(-0.10, 0.06, ahead - g.y) * (1.0 - smoothstep(long_ - 0.20, long_ + 0.10, ahead - g.y));
-    c = c * max(pack, kind == 1 ? 0.03 : kind == 2 ? 0.27 : 0.0) + near * 0.06 * (kind == 0 ? vec3(0.10, 0.15, 0.13) : kind == 1 || kind == 5 ? vec3(0.6) : kind == 2 ? vec3(0.10) : vec3(0.45, 0.36, 0.27)) * max(0.0, 0.3 + 0.7 * n.z);
-  }
+  c = c * pack + beside;
   if (kind == 1 || kind == 5) c *= uFrame;   // (small, in the headset, its frame would outshine its face)
   c *= uLit; c /= 1.0 + 0.30 * max(c.r, max(c.g, c.b));
   gl_FragColor = vec4(c, 1.0);
