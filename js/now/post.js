@@ -84,6 +84,9 @@ const COMPOSITE = /* glsl */ `
     #ifdef SRGB_TRANSFER
       o = sRGBTransferOETF(o);
     #endif
+    #ifdef FINE
+      o.a = clamp(texture2D(tDiffuse, vUv * uPart).a, 0.0, 1.0);
+    #endif
     // (never darker than the black of the stage it stands on)
     o.rgb = uBlack + o.rgb * (1.0 - uBlack);
     // (a step's worth of noise, the same one every time: the soft light in the dark has no bands)
@@ -121,15 +124,20 @@ const FXAA = /* glsl */ `
     vec3 a = 0.5 * (at(uv + dir * (1.0 / 3.0 - 0.5)) + at(uv + dir * (2.0 / 3.0 - 0.5)));
     vec3 b = a * 0.5 + 0.25 * (at(uv + dir * -0.5) + at(uv + dir * 0.5));
     float lB = dot(b, luma);
-    gl_FragColor = vec4((lB < lMin || lB > lMax) ? a : b, 1.0);
+    vec3 c = (lB < lMin || lB > lMax) ? a : b;
+    #ifdef FINE
+      c = mix(rgbM, c, texture2D(tDiffuse, uv).a);
+    #endif
+    gl_FragColor = vec4(c, 1.0);
   }`;
 
 const mat = (fragmentShader, uniforms) => new THREE.ShaderMaterial({
   vertexShader: VERT, fragmentShader, uniforms, depthTest: false, depthWrite: false, toneMapped: false,
 });
 
-// `smooth`: below so many samples FXAA smooths the edges as well
-export function createNowPost(renderer, { smooth = 1 } = {}) {
+// `smooth`: below so many samples FXAA smooths the edges as well; `fine`: but not where the scene's alpha is 0 (the
+// fine lines of a picture that is smooth already: it broke them into dashes)
+export function createNowPost(renderer, { smooth = 1, fine = false } = {}) {
   const hdr = (depth) => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: depth });
   // the scene target for the current multisampling setting; the one it replaces is let go
   // (a phone's 3x screen made each of them up to ~100 MB, and keeping all three crashed iOS)
@@ -175,6 +183,7 @@ export function createNowPost(renderer, { smooth = 1 } = {}) {
   if (THREE.ColorManagement.getTransfer(renderer.outputColorSpace) === THREE.SRGBTransfer) composite.defines.SRGB_TRANSFER = '';
   const copy = mat('uniform sampler2D tDiffuse; uniform vec2 uPart; varying vec2 vUv; void main() { gl_FragColor = texture2D(tDiffuse, vUv * uPart); }', { tDiffuse: { value: null }, uPart });
   const fxaa = mat(FXAA, { tDiffuse: { value: ldr.texture }, uTexel, uPart });
+  if (fine) { composite.defines.FINE = ''; fxaa.defines = { FINE: '' }; }
   const quad = new FullScreenQuad(bright);
   let useFxaa = true, glow = true, samples = 0;
 

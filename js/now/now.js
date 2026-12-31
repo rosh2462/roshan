@@ -99,8 +99,8 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     [DIVE[0], [0, -0.014, 0.03], -0.34, 0.10, [0.104, 0.074], 0.09, 1, 0, 0.7],
     [DIVE[1], [S.x, S.y, S.z], -0.36, 0.30, null, [1.32, 1.10], 0, 0, 0, 0.11],
     [PRINTED[0] - 0.055, [S.x, S.y, S.z], -0.36, 0.30, null, [1.32, 1.10], 0, 0, 0, 0.11],   // (it sets off as the last rows are printed)
-    [PRINTED[1], [S.x, S.y, S.z], -0.315, 0.262, null, [0.66, 0.65], 0, 0, 0, 0.02],
-    [LAST, [S.x, S.y, S.z], -0.30, 0.25, null, [0.60, 0.60], 0, 0],
+    [PRINTED[1], [S.x, S.y, S.z], -0.315, 0.262, null, [0.80, 0.66], 0, 0, 0, 0.02],
+    [LAST, [S.x, S.y, S.z], -0.30, 0.25, null, [0.73, 0.61], 0, 0],
   ];
   // (without the headset the chip stands there alone from the beginning)
   if (!xr) for (const k of KEYS.slice(0, 4)) { k[1] = [0, 0, 0]; k[4] = [0.030, 0.030]; }
@@ -176,7 +176,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   }
 
   /* post: a light glow, the grade, tone mapping, FXAA (js/now/post.js) */
-  const post = createNowPost(renderer, { smooth: coarse ? 4 : 1 }), pu = post.uniforms;
+  const post = createNowPost(renderer, { smooth: coarse ? 4 : 1, fine: true }), pu = post.uniforms;
   post.setGlow(0.30, 0.45, 0.9);
   pu.uBlack.value.set(5.2 / 255, 5.2 / 255, 7.2 / 255);   // (#050507, the stage's own: css/style.css)
 

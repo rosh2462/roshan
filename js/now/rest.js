@@ -138,10 +138,11 @@ void main() {
 }`;
 const GLASS_VERT = 'attribute vec3 aAt; attribute float aSide; varying vec3 vP, vL, vN, vAt; varying float vSide; void main() { vL = position; vAt = aAt; vSide = aSide; vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }';
 /* A lens: the picture stands a little way behind it, so it moves in it as the camera does, and is gone
-   when seen from too far aside. uLive: it is not drawn here, but already there, under the lens. */
+   when seen from too far aside. uLive: it is not drawn here, but already there, under the lens. uOther: the light of
+   the second lens, that comes in from the picture's edge. */
 const GLASS = /* glsl */ `
 ${COMMON}
-uniform sampler2D tPicture; uniform vec3 uCam; uniform vec2 uMid; uniform float uLive, uSoft, uNear, uBend, uRim, uZoom; varying vec3 vP, vL, vN, vAt; varying float vSide;
+uniform sampler2D tPicture; uniform vec3 uCam; uniform vec2 uMid; uniform float uLive, uSoft, uNear, uBend, uRim, uZoom, uOther; varying vec3 vP, vL, vN, vAt; varying float vSide;
 void main() {
   vec3 d = normalize(vL - uCam), v = normalize(cameraPosition - vP), n = normalize(vN);
   float rim = 1.0 - smoothstep(1.0 - uSoft, 1.0, vAt.z), aside = smoothstep(0.50, 0.90, d.z);
@@ -154,7 +155,7 @@ void main() {
   else {
     vec2 out_ = smoothstep(vec2(1.0), vec2(0.90), abs(q)); float k = uBend * 0.010 * dot(q, q);
     c = vec3(texture2D(tPicture, q * (0.5 - k) + 0.5).r, texture2D(tPicture, q * 0.5 + 0.5).g, texture2D(tPicture, q * (0.5 + k) + 0.5).b);
-    c *= rim * aside * out_.x * out_.y * (1.0 + 0.30 * uBend);
+    c *= rim * aside * out_.x * out_.y * (1.0 + 0.30 * uBend) * (vSide < 0.0 ? 1.0 : uOther);
   }
   // the coats on it mirror the lights a little violet; and along its upper edge lies a soft bow of light, as on any curved glass
   float F = 0.03 + 0.97 * pow(1.0 - max(0.0, dot(n, v)), 5.0); vec3 r = reflect(-v, n);
@@ -289,7 +290,7 @@ export async function buildRest({ xr, renderer, pause, coarse, studio, through }
   const picture = new THREE.WebGLRenderTarget(coarse ? 704 : 896, coarse ? 704 : 896, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
   picture.texture.anisotropy = 4;
   hold(new THREE.Mesh(rings, new THREE.ShaderMaterial({ uniforms: U, defines: { ROUND_: ROUND.toFixed(5) }, vertexShader: RING_VERT, fragmentShader: RING, side: THREE.DoubleSide })), one);
-  const glassU = { ...U, tPicture: { value: picture.texture }, uCam: { value: V(0, 0, 0) }, uLive: { value: 0 }, uSoft: { value: 0.2 }, uBend: { value: 0 }, uMid: { value: new THREE.Vector2(0, 0.94) }, uZoom: { value: 1 } };
+  const glassU = { ...U, tPicture: { value: picture.texture }, uCam: { value: V(0, 0, 0) }, uLive: { value: 0 }, uSoft: { value: 0.2 }, uBend: { value: 0 }, uMid: { value: new THREE.Vector2(0, 0.94) }, uZoom: { value: 1 }, uOther: { value: 1 } };
   hold(new THREE.Mesh(glass, new THREE.ShaderMaterial({ uniforms: glassU, vertexShader: GLASS_VERT, fragmentShader: GLASS, side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor })), one);
   // (while the picture in the first lens is the live one, nothing that is behind that lens may be drawn over it)
   const first = new THREE.BufferGeometry(); first.setAttribute('position', glass.attributes.position); first.setIndex([...glass.index.array.slice(0, glass.index.count / 2)]);
@@ -435,6 +436,9 @@ export async function buildRest({ xr, renderer, pause, coarse, studio, through }
     glassU.uLive.value = S.live ? 1 : 0; hole.visible = S.live;
     glassU.uSoft.value = lerp(0.20, 0.05, ramp(away, 0.05, 0.22)); U.uNear.value = ramp(away, 0.045, 0.16); glassU.uBend.value = ramp(u, 0.20, 0.33); glassU.uMid.value.x = 0.94 * ramp(u, 0.20, 0.25);
     glassU.uCam.value.copy(camera.position).applyMatrix4(back.copy(pose).invert());
+    // (the second lens lights up only once the chip in it is wholly in the picture: the screen's edge never cuts it)
+    p.set(EYE[0], EYE[1], LZ).applyMatrix4(pose); const far = p.distanceTo(camera.position), edge = Math.abs(p.project(camera).x) + FILL * 1.12 / (far * halfV * aspect);
+    glassU.uOther.value = u < 0.42 ? 1 - ramp(edge, 0.80, 0.98) : 1;
     U.uEyeA.value.set(-EYE[0], EYE[1], LZ - 0.002).applyMatrix4(pose); U.uEyeB.value.set(EYE[0], EYE[1], LZ - 0.002).applyMatrix4(pose); U.uEyeN.value.set(0, 0, -1).transformDirection(pose);
     light(u, glow);
     tableU.uFocus.value.x = camera.position.distanceTo(V0); dark.material.uniforms.uInv.value.copy(camera.matrixWorld).multiply(camera.projectionMatrixInverse);

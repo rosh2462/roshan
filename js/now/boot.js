@@ -94,11 +94,12 @@
         const slow = u < REST ? 0.62 : 1;
         const back = 3 * clamp(END - told - 0.3), most = PACE * slow + back, push = PUSH * (1 + back / PACE), n = Math.ceil(dt / 0.034) || 1, h = dt / n;
         for (let i = 0; i < n; i++) {
-          const left = to - u, want = Math.sign(left) * Math.min(most, Math.sqrt(1.3 * push * Math.abs(left)), 9 * Math.abs(left));
+          // (it slows down more and more softly and is there: a last little step at the end would be seen)
+          const left = to - u, want = Math.sign(left) * Math.min(most, 2.1 * (1 + back) * Math.abs(left) ** 0.75);
           run += clamp(want - run, -push * h, push * h);
           u = clamp(u + run * h);
         }
-        if (Math.abs(to - u) < 3e-4 && Math.abs(run) < 0.01) { u = to; run = 0; }
+        if (Math.abs(to - u) < 1e-5 && Math.abs(run) < 0.002) { u = to; run = 0; }
       }
       state.exit = u;
       return c;

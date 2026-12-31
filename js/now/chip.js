@@ -170,7 +170,7 @@ void main() {
   // the light left it), and a breath of the light that prints on what lies beside the chip
   float pack = 1.0; vec3 beside = vec3(0.0);
   if (kind != 3 && uPack < 1.0) {
-    pack = max(max(uPack * uPack, kind == 1 ? 0.03 : kind == 2 ? 0.27 : 0.0), smoothstep(0.0, 1.0, uPack * 2.2 - 1.2 * min(1.0, length(q - vec2(0.0, ${(DIE / 2).toFixed(5)})) / ${(PACK * 0.85).toFixed(5)})));
+    pack = max(max(uPack * uPack, kind == 1 ? 0.012 : kind == 2 ? 0.27 : 0.0), smoothstep(0.0, 1.0, uPack * 2.2 - 1.2 * min(1.0, length(q - vec2(0.0, ${(DIE / 2).toFixed(5)})) / ${(PACK * 0.85).toFixed(5)})));
     float off = m - ${(DIE / 2).toFixed(5)};
     beside = exp(-off / 0.0012) * on * smoothstep(-0.10, 0.06, ahead - g.y) * (1.0 - smoothstep(long_ - 0.20, long_ + 0.10, ahead - g.y)) * 0.06 * max(0.0, 0.3 + 0.7 * n.z)
       * (kind == 0 ? vec3(0.10, 0.15, 0.13) : kind == 1 || kind == 5 ? vec3(0.6) : kind == 2 ? vec3(0.06) : vec3(0.45, 0.36, 0.27));
@@ -216,13 +216,14 @@ void main() {
     c = (mirrored(vP, reflect(-v, k), vec2(0.30)) * vec3(0.50, 0.488, 0.47) * (0.92 + 0.16 * brush) + matt * vec3(0.052, 0.051, 0.050) * (1.0 + 0.25 * brush)) * 0.50
       + shine * vec3(0.60, 0.585, 0.56) * (0.85 + 0.35 * brush);
     c *= mix(0.10, 1.0, smoothstep(0.6, 0.98, n.z));   // (its bevel is finer than a point of the picture)
-  } else if (kind == 2) c = matt * vec3(0.014, 0.0145, 0.016) + mirrored(vP, r, vec2(0.20)) * F * 0.7;
+  } else if (kind == 2) c = matt * vec3(0.014, 0.0145, 0.016) + mirrored(vP, r, vec2(0.20)) * F * 0.7 * smoothstep(${(DIE / 2 + 0.0002).toFixed(5)}, ${(DIE / 2 - 0.0008).toFixed(5)}, min(a.x, a.y));   // (none in its round corners: there it was a speck)
   else if (kind == 4) c = matt * vec3(0.30, 0.215, 0.145) + mirrored(vP, r, vec2(0.20)) * F * 0.6;
   else c = mirrored(vP, r, vec2(0.22)) * vec3(0.66, 0.66, 0.64) + matt * 0.13;
   c = c * pack + beside;
   if (kind == 1 || kind == 5) c *= uFrame;   // (small, in the headset, its frame would outshine its face)
   c *= uLit; c /= 1.0 + 0.30 * max(c.r, max(c.g, c.b));
-  gl_FragColor = vec4(c, 1.0);
+  // (alpha 0: a point of the printed face, whose lines are finer than what js/now/post.js can smooth)
+  gl_FragColor = vec4(c, kind == 3 && vUp > 0.95 ? smoothstep(${(DIE / 2 - 0.0008).toFixed(5)}, ${(DIE / 2 - 0.0004).toFixed(5)}, m) : 1.0);
 }`;
 
 /* The lamps it is printed under: [where (from the middle of its face), how wide, how high, how bright]. The second is the one whose
