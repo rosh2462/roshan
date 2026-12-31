@@ -2809,8 +2809,8 @@ html:not(.has-story) .story--education .degree-notes { margin-top: 56px; }
   #bmw-chapter .slate-lede { max-width: none; font-size: .82rem; line-height: 1.4; margin-top: 6px; }
 }
 /* ================= 06 · Now =================
-   The current role: the headset the site opened with, the chip inside it, and the wafer that chip is
-   made on (js/now/). Its accent is a chip lab's yellow light, as BMW's is blue and Bosch's red. The words
+   The current role: the headset the site opened with, the chip inside it, what is inside that, and the
+   wafer such chips are made on (js/now/). Its accent is a chip lab's yellow light, as BMW's is blue and Bosch's red. The words
    stand as BMW's do: beside the picture on a wide screen, above it on a tall one (js/now/now.js keeps the
    picture clear of them). Without .has-story they read as an ordinary page and the 3D stays hidden. */
 .story--now { --accent: #ffcc4d; --accent-rgb: 255, 204, 77; }
@@ -2823,9 +2823,11 @@ html:not(.has-story) .story--education .degree-notes { margin-top: 56px; }
 .slate-place { margin: 14px 0 0; font-size: 0.82rem; line-height: 1.4; color: var(--text-dim); }
 .now-last { margin: 0; font-family: 'Space Grotesk', 'Inter', sans-serif; font-size: clamp(1.35rem, 1.3vw + 1.5vh, 2.4rem); font-weight: 600; line-height: 1.15; letter-spacing: -0.015em; text-align: center; text-wrap: balance; color: var(--text); }
 
-/* (--early: its stage is there so many screens before the chapter begins, unseen over the end of
-   chapter 05: js/story.js, NOW. --exit: how many screens longer the next chapter keeps it for its own first move) */
-.has-story .story--now { --early: 1; --tail: var(--exit, 0); margin-top: calc(-1 * (1 + var(--early)) * var(--stage-h)); height: calc((3.8 + 1 + var(--early) + var(--exit, 0)) * var(--stage-h)); }
+/* (--len: how many screens the chapter takes, js/now/boot.js; less if its chip can't open. --early: its stage
+   is there so many screens before the chapter begins, unseen over the end of chapter 05: js/story.js, NOW.
+   --exit: how many screens longer the next chapter keeps it for its own first move) */
+.has-story .story--now { --len: 5.85; --early: 1; --tail: var(--exit, 0); margin-top: calc(-1 * (1 + var(--early)) * var(--stage-h)); height: calc((var(--len) + 1 + var(--early) + var(--exit, 0)) * var(--stage-h)); }
+.has-story .story--now.is-shut { --len: 3.73; }
 .has-story .story--now .scene-anchor { margin-top: calc(var(--early) * var(--stage-h)); }
 .has-story .story--now .story-stage { background: #050507; }
 .has-story .now-scene { display: block; position: absolute; inset: 0; }
@@ -2855,8 +2857,10 @@ html:not(.has-story) .story--education .degree-notes { margin-top: 56px; }
 }
 /* Phones: the same story in a tenth less scrolling. */
 @media (max-width: 720px), (max-height: 600px) {
-  .has-story .story--now { height: calc((3.42 + 1 + var(--early) + var(--exit, 0)) * var(--stage-h)); }
+  .has-story .story--now { height: calc((0.9 * var(--len) + 1 + var(--early) + var(--exit, 0)) * var(--stage-h)); }
 }
+/* (there the dial, while it is awake, stands under the end of that line) */
+@media (max-width: 720px) { .has-story .story--now .now-last { bottom: calc(max(13%, 118px) + var(--lip)); } }
 
 /* As an ordinary page: when nothing here moves with the scroll (no .has-story), or when the 3D can't
    start (.is-plain, js/now/boot.js). The words are the chapter then, in the page's own flow, over the
