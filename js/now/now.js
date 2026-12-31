@@ -350,7 +350,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     wafer.group.visible = on > 0 && (!inside || !xr);
     wafer.U.uLit.value = wake;
     // (leaning back it is a dark mirror first, with colours only where the light meets its lines at the right angle)
-    wafer.U.uPrism.value = 1.12 - 0.32 * ramp(p, 2.62, 2.90) - 0.50 * ramp(p, 3.30, 3.42) * (1 - ramp(p, 4.80, 4.96)); wafer.U.uGloss.value = 1 - 0.65 * ramp(p, 2.64, 2.76);
+    wafer.U.uPrism.value = 1.12 - 0.32 * ramp(p, 2.62, 2.90) - 0.50 * ramp(p, 3.30, 3.42) * (1 - ramp(p, 4.80, 4.96)); wafer.U.uGloss.value = 1 - 0.65 * ramp(p, 2.64, 2.76) - 0.29 * ramp(p, 3.24, 3.40);
     wafer.U.uRim.value = ramp(p, 2.60, 2.80);   // (its edge as one even line)
     studio.wall.uWall.value = on * ramp(c, 0.10, 0.60);
     pu.uVig.value = on * ramp(c, LINE, 0.4); pu.uGrain.value = on * ramp(c, LINE, 0.3);
