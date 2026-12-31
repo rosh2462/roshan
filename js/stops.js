@@ -52,7 +52,7 @@
   mark.className = 'soft-stop';
   mark.setAttribute('aria-hidden', 'true');
   document.body.appendChild(mark);
-  let marked = null, samples = [], movedAt = 0, free = 0, begun = null;
+  let marked = null, samples = [], movedAt = 0, free = 0, begun = null, hold = null;
   function setMark(y) {
     if (y === marked) return;
     marked = y;
@@ -72,16 +72,23 @@
     // just drawn in still counts while its place lies well ahead, out of the reach of the fast finger
     // before the mark is there: it used to be coasted past.)
     const ahead = Math.max(innerHeight * 0.12, Math.abs(v) * 50);
-    const next = v > 0 ? zones.find((z) => z[0] > y + 4 || (z !== begun && spot(z) > y + ahead))
+    const after = (y) => v > 0 ? zones.find((z) => z[0] > y + 4 || (z !== begun && spot(z) > y + ahead))
       : zones.filter((z) => z[1] < y - 4 || (z !== begun && spot(z) < y - ahead)).pop();
+    let next = after(y);
+    // (a busy page says late where it is: when the finger has already taken it past that text, it is
+    // the one after, or the page was drawn back a little on letting go. A finger moves some 15 px
+    // before the page goes with it.)
+    const there = hold ? hold[0] + hold[1] - event.touches[0].clientY - Math.sign(v) * 15 : y;
+    if (next && (there - spot(next)) * Math.sign(v) > 0) next = after(there);
     const at = next ? spot(next) : null;
     // (or one it would fall just short of)
     const passes = at !== null && (v > 0 ? end > at - innerHeight * 0.15 : end < at + innerHeight * 0.15);
     setMark(passes ? at : null);
   }
-  addEventListener('touchstart', () => {
+  addEventListener('touchstart', (event) => {
     samples = [];
     const y = scrollY;
+    hold = event.touches.length === 1 ? [y, event.touches[0].clientY] : null;
     begun = zones?.find(([a, b]) => y >= a - 4 && y <= b + 4) || null;
     clearTimeout(free);
     setMark(null);
