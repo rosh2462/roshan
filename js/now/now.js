@@ -166,7 +166,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   }
 
   /* post: a light glow, the grade, tone mapping, FXAA (js/now/post.js) */
-  const post = createNowPost(renderer), pu = post.uniforms;
+  const post = createNowPost(renderer, { smooth: coarse ? 4 : 1 }), pu = post.uniforms;
   post.setGlow(0.30, 0.45, 0.9);
   pu.uBlack.value.set(5.2 / 255, 5.2 / 255, 7.2 / 255);   // (#050507, the stage's own: css/style.css)
 
@@ -211,6 +211,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     const way = state.pass; turning = Boolean(way) && way.x !== came; came = way ? way.x : 0;
     if (!paint && !turning) return;
     if (way && way.edge >= 1 && drawn > 0) return;   // (chapter 05's wall is still in front of all of it)
+    pixels(dt);
     // (put down, it lies there: nothing is drawn again until something changes)
     const to = state.reached ? 2.4 : 1; glow.now += (to - glow.now) * (1 - Math.exp(-dt * (state.reached ? 7 : 2.2))); if (Math.abs(glow.now - to) < 0.004) glow.now = to;
     if (exit > 0) { paused += dt; if (exit === gone && glow.now === shone) return; if (!(gone > 0)) rest.place(words.room()); }
@@ -226,6 +227,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     studio.wall.uWall.value = 1; pu.uVig.value = 1; pu.uGrain.value = 1;
     drawn = 1;
     if (exit > 0) leave(exit, () => placeLights(c, T - paused, 0), c > LAST - 0.002); else { kept = false; post.render(scene, camera); }
+    worked = true;
   }
 
   /* Quality levels. It starts at full quality: 4x multisampled edges. Only if frames really drop (well
@@ -235,7 +237,9 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
      the eye, and at 4x this one target took 170 MB of an iPad's graphics memory. There the edges are
      not what costs, so its steps are others: a little fewer pixels, then the picture comes at a
      steady 30 a second (the words stay at the screen's own pace), which looks smoother than frames
-     that now make it and now don't. One way only. */
+     that now make it and now don't. One way only. The fewer pixels are only for what moves: a picture that
+     stands has them all. (They are a part of the same buffers: making new ones in the middle of a scroll
+     held the page.) */
   // (asked only when wanted: the question makes the page wait for the graphics card, up to 0.3 s)
   const gpuName = () => {
     try {
@@ -243,11 +247,18 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
       return String(e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
     } catch (err) { return ''; }
   };
-  const LEVELS = coarse ? [{ samples: 2 }, { samples: 2, dpr: 1.6 }, { samples: 2, dpr: 1.6, half: true }]
+  const LEVELS = coarse ? [{ samples: 2 }, { samples: 2, part: Math.min(1, 1.6 / baseDpr) }, { samples: 2, part: Math.min(1, 1.6 / baseDpr), half: true }]
     : [{ samples: 4 }, { samples: 2 }, { samples: 0 }];
   const TOP = coarse && window.SceneWeak ? 1 : 0;   // (an earlier scene already found this phone slow)
   const Z = { level: TOP, top: TOP, good: 0, slow: 0, blocked: new Map(), fails: new Map() };
   const lv = () => LEVELS[Z.level];
+  let part = 1, stood = 0;
+  function pixels(dt) {
+    stood = words.still() && !turning ? stood + dt : 0;
+    const k = stood > 0.2 ? 1 : lv().part || 1;
+    if (k === part) return;
+    part = k; gone = -1; studio.wall.uPx.value.set(...post.setPart(part));
+  }
   // The buffers the size of the screen (about 170 MB on an iPad) are held only while the visitor is
   // within a few screens of the chapter; further away they are parked at next to nothing.
   let sized = '', parked = true, parking = 0;
@@ -255,12 +266,12 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     VW = Math.max(1, stage.clientWidth); VH = Math.max(1, stage.clientHeight);
     layCamera();
     post.setSamples(lv().samples);
-    const [w, h, d] = parked ? [4, 4, 1] : [VW, VH, Math.min(baseDpr, lv().dpr || 9)];
+    const [w, h, d] = parked ? [4, 4, 1] : [VW, VH, baseDpr];
     pu.uSize.value.set(VW, VH);
     const sizeKey = `${w}x${h}@${d}`;
     if (sizeKey === sized) return;
     sized = sizeKey; drawn = gone = -1; kept = false; if (parked) rest?.letGo();
-    renderer.setDrawingBufferSize(w, h, d); post.setSize(w, h, d); studio.wall.uPx.value.set(renderer.domElement.width, renderer.domElement.height);
+    renderer.setDrawingBufferSize(w, h, d); post.setSize(w, h, d); studio.wall.uPx.value.set(...post.setPart(part));
   }
   function letGo() {
     if (state.visible || state.soon || parked) return;
@@ -294,7 +305,10 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   });
   await cardDone(renderer);   // (a new size waits for the card too)
   resize();
-  const gov = { best: 1000, n: 0, buf: new Array(40).fill(0) };
+  const gov = { best: 1000, n: 0, buf: new Array(40).fill(0), idle: [] };
+  // the screen's own pace: the gaps after which nothing had been drawn here (a phone saving its battery shows 30 a second)
+  function atRest(ms) { if (ms > 0 && ms < 250) { gov.idle.push(ms); if (gov.idle.length > 30) gov.idle.shift(); } }
+  const pace = () => (gov.idle.length > 9 ? gov.idle.slice().sort((x, y) => x - y)[3] : gov.best);
   function govern(ms, now) {
     if (!(ms > 0) || ms > 250) return;              // a stall from elsewhere says nothing about the scene
     gov.best = Math.min(gov.best, Math.max(ms, 4));
@@ -307,7 +321,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     gov.m = mean;
     if (coarse) {
       // (a screen that never goes faster than 30 a second, as in a phone's low power mode, isn't slow)
-      if (!(mean > 20 && gov.best < 28 && Z.level < LEVELS.length - 1)) { Z.slow = 0; return; }
+      if (!(mean > Math.max(20, Math.min(pace(), 34) * 1.28) && Z.level < LEVELS.length - 1)) { Z.slow = 0; return; }
       if (++Z.slow < 2) return;
       Z.slow = 0; Z.level++; resize();
       window.SceneWeak = 1;
@@ -334,7 +348,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   }
 
   /* ---------------- the frame loop: only while the chapter is on screen ---------------- */
-  let raf = 0, last = 0, painted = 0, long = 0;
+  let raf = 0, last = 0, painted = 0, long = 0, worked = false;
   function frame(now) {
     raf = 0;
     if (!state.visible) return;
@@ -343,11 +357,11 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     // (one long frame is a hitch, and the move waits for it; if they are all long, it keeps to the time)
     const dt = Math.min(ms / 1000, Math.max(0.05, long)); long = Math.min(0.5, ms / 1000); last = now;
     view.t += dt;
-    if (live && !document.hidden) govern(ms, now);   // before the drawing: a change of size clears the canvas
+    if (live && !document.hidden) { if (worked || !coarse) govern(ms, now); else atRest(ms); }   // before the drawing: a change of size clears the canvas
     // (while nobody scrolls only the light drifts: on battery half as many pictures do for that)
     const paint = !(lv().half || (coarse && !turning && words.still())) || now - painted > 30;
     if (paint) painted = now;
-    render(paint);
+    worked = false; render(paint);
   }
   function wake() { if (!raf && state.visible) { last = 0; raf = requestAnimationFrame(frame); } }
 
@@ -413,5 +427,5 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   fit(); ro.observe(stage);
   live = true; drawn = -1;
   render(); mark('ready');
-  return { wake, fit, render, renderer, view, scene, camera, stats: () => ({ frameMs: gov.m, dpr: baseDpr, level: Z.level, samples: lv().samples, gpu: gpuName(), programs: renderer.info.programs.length }) };
+  return { wake, fit, render, renderer, view, scene, camera, stats: () => ({ frameMs: gov.m, pace: pace(), dpr: baseDpr * part, level: Z.level, samples: lv().samples, gpu: gpuName(), programs: renderer.info.programs.length }) };
 }
