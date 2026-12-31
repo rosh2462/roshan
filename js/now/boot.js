@@ -35,6 +35,16 @@
     const SHUT = 1.8, OPEN = 2.12, W = 15;   // (where the chip opens, and how long it takes until it is closed again)
     let END = 5.85;
     let c = null, pace = 0;
+    /* While the chip is open the picture has a top speed. One swipe carries the page from one text to the
+       next, and the chip would have opened before anyone had seen it. So the camera brakes ahead of that
+       stretch (CALM: from, to, screens a second as it opens and as it closes) and comes gently to its rest.
+       Who scrolls slowly never meets this, and who is off to somewhere much further (`hurry`) isn't kept
+       waiting. */
+    let CALM = [SHUT, 4.35, 0.68, 0.80], calm = false, aimed = 0, own = 0;
+    function most(way) {
+      if (!CALM || (way > 0 ? c > CALM[1] : c < CALM[0])) return Infinity;
+      return Math.sqrt(CALM[c < 3.13 ? 2 : 3] ** 2 + 6 * Math.max(0, way > 0 ? CALM[0] - c : c - CALM[1]));
+    }
     /* Then chapter 07's way out of the headset (js/now/rest.js): u, how far through it, 0..1. It begins
        as this chapter comes to its last picture, and on the way back this chapter waits for it and then
        goes on no faster than a slow turn (`hold`), so the two are one move, without a stop between them.
@@ -49,13 +59,28 @@
       if (jump) hold = 0; else if (u > 0.03) hold = END; else if (hold) hold -= (1.3 + 3 * clamp(hold - told - 0.5)) * dt;
       if (u <= 0.03 && hold <= told) hold = 0;
       const goal = hold || told;
-      if (jump) { c = goal; pace = 0; } else {
-        const x = c - goal, e = Math.exp(-W * dt), k = (pace + W * x) * dt;
-        c = goal + (x + k) * e; pace = (pace - W * k) * e;
-        // (in the hardest flick it is towed along, this far behind: it never cuts to another picture)
-        if (Math.abs(c - goal) > 1.4) c = goal + Math.sign(c - goal) * 1.4;
-        if (Math.abs(c - goal) < 1e-4 && Math.abs(pace) < 1e-3) { c = goal; pace = 0; }
+      if (jump) { c = goal; pace = own = 0; calm = false; } else {
+        const x = c - goal, e = Math.exp(-W * dt), k = (pace + W * x) * dt, to = goal + (x + k) * e, v = (pace - W * k) * e, way = -Math.sign(x);
+        const hurry = 1 + 2 * Math.max(0, Math.abs(at - c) - 2.8) + 7 * clamp((1.1 - told) / 0.9);
+        own += ((goal - aimed) / (dt || 1) - own) * (1 - Math.exp(-dt * 12));   // (how fast the page itself goes)
+        if (calm || Math.max(way * v, way * (to - c) / (dt || 1)) > most(way) * hurry) {
+          const n = Math.ceil(dt / 0.017) || 1, h = dt / n, from = c;
+          for (let i = 0; i < n; i++) {
+            const left = Math.max(0, way * (goal - c)), rest = hold ? left : Math.max(0, way * (at - c)), page = Math.max(0, way * own);
+            const want = Math.min(most(way) * hurry, page + Math.sqrt(2 * hurry * rest), page + 8 * left);
+            pace += clamp(way * want - pace, -6 * hurry * h, 6 * hurry * h);
+            c += pace * h;
+          }
+          calm = way * (to - from) > way * (c - from);   // (until the spring is the slower one again)
+        }
+        if (!calm) {
+          c = to; pace = v;
+          // (in the hardest flick it is towed along, this far behind: it never cuts to another picture)
+          if (Math.abs(c - goal) > 1.4) c = goal + Math.sign(c - goal) * 1.4;
+        }
+        if (Math.abs(c - goal) < 1e-4 && Math.abs(pace) < 1e-3) { c = goal; pace = 0; calm = false; }
       }
+      aimed = goal;
       const to = c > END - 0.04 ? out : 0;
       if (jump) { u = to; run = 0; } else {
         // (it goes slowly past the one line there is to read on the way)
@@ -152,7 +177,7 @@
         ln.at = ln.at.map(sooner);
         if (ln.away) ln.away = [[ln.away[0][0], ln.away[0][1], ...ln.away[1].slice(2).map(sooner)]];
       }
-      END -= OPEN; jumped = true;
+      END -= OPEN; CALM = null; jumped = true;
       section.classList.add('is-shut');
       if (past) scrollTo({ top: y - past, behavior: 'instant' });
       window.ScrollTrigger?.refresh();
