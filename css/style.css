@@ -2581,7 +2581,7 @@ html:not(.has-story) .story--education .degree-notes { margin-top: 56px; }
   .has-story .console-beats { bottom: calc(8.5% + var(--lip)); height: 4.7rem; padding: 0 20px; }
   .has-story .lab-steps { bottom: calc(4.5% + var(--lip)); }
   .lab-steps li { width: 34px; }
-  .console-beat { font-size: 1.05rem; }
+  .console-beat { font-size: 1.05rem; text-wrap: balance; }
 
   .poster-title { font-size: clamp(2.4rem, 10vw, 3.4rem); }
   .poster-desc { font-size: 0.92rem; }
