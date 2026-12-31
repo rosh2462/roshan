@@ -377,7 +377,8 @@
     function find() {
       const make = window.HiWiLabBundle?.passage;
       if (!make) { door = go[0] + 0.02; shut = go[1]; return; }
-      way = make(stage.clientWidth, S, lab.hall ? lab.hall.place.f : S * (tall ? 1.02 : 1.3));
+      const hall = lab.hall?.place;
+      way = hall ? make(stage.clientWidth, S, hall.f, hall.eye * hall.f / hall.rest) : make(stage.clientWidth, S, S * (tall ? 1.02 : 1.3));
       way.hall = Boolean(lab.hall);
       const s = (q) => go[0] + q * (go[1] - go[0]);
       door = s(way.comes); shut = s(way.covers);
@@ -706,7 +707,7 @@
       window.NowCover?.();
       if (plain) words.style.opacity = (1 - smooth(seg(now.close, 0.3, 0.75))).toFixed(3);
       rows.forEach((row, i) => {
-        const up = smooth(seg(q, 0.84 + i * 0.018, 0.90 + i * 0.018)), v = up * (1 - smooth(seg(now.close, 0, 0.20)));
+        const up = smooth(seg(q, 0.81 + i * 0.018, 0.87 + i * 0.018)), v = up * (1 - smooth(seg(now.close, 0, 0.20)));
         row.style.opacity = v.toFixed(3);
         row.style.transform = up < 1 ? `translate3d(0, ${((1 - up) * 14).toFixed(1)}px, 0)` : 'none';
       });
