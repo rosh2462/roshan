@@ -3,8 +3,8 @@
  *   the line of light that chapter 05 closed to is a lamp; it slides aside and lights the headset
  *   the headset turns to glass, and the camera goes into its main chip                 (js/now/xray.js)
  *   that chip is one of hundreds on a wafer                                            (js/now/wafer.js)
- *   it leans back and comes apart into its layers, which hang over one another and come down again, one
- *   by one; whole again it answers the visitor's finger or mouse                       (js/now/layers.js)
+ *   it leans back slowly, answers the visitor's finger or mouse a little, turns to the front and comes to
+ *   the middle: the picture the next chapter finds in the headset's lens               (js/now/rest.js)
  *
  * All of it is worked out from one number, c: how many screens (an iPad's) the visitor is into the
  * chapter. So scrolling back runs it backwards, through the very same pictures. The words, and that
@@ -17,9 +17,7 @@ import { createNowPost } from './post.js';
 import { compileInTurn, cardDone } from '../lab/compile.js';
 import { buildXray } from './xray.js';
 import { WALL, makeStudio } from './studio.js';
-import { buildWafer } from './wafer.js';
-import { TILE } from './disc.js';
-import { FOILS } from './layers.js';
+import { TILE, buildWafer } from './wafer.js';
 import { buildRest } from './rest.js';
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -48,10 +46,8 @@ function through(xs, ys) {
 /* ---------------- when things happen, in screens ---------------- */
 const LINE = 0.05;                       // until here the line of light stands still
 const DIVE = [1.42, 1.80];               // into the chip; from its end on the picture is the wafer
-// each layer, from the transistors up to the contacts: when it leaves the wafer, and when it is back
-const LIFT = [3.76, 3.65, 3.54, 3.42], LIFTS = 0.34, LAND = [4.36, 4.46, 4.56, 4.66], LANDS = 0.32;
-const TOUCH = [4.90, 5.08, 5.50, 5.66];  // whole again, it can be turned a little: from when, all of it, until when, and no more
-export const END = 5.8, LAST = 5.7;      // (the last picture stands from here)
+const TOUCH = [2.80, 3.00, 3.40, 3.62];  // it can be turned a little: from when, all of it, until when, and no more
+export const END = 3.8;                  // the last picture
 
 export async function startNow({ canvas, stage, state, words, quest, pause = nextFrame }) {
   // Loading is done in small steps, one per frame (or per pause in the
@@ -81,7 +77,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   if (quest) { try { xr = await buildXray({ quest, renderer, pause, coarse, studio, wafer }); scene.add(xr.group); } catch (err) { console.warn('Now chapter: no headset —', err); xr = null; } }
   if (!xr) words.noHeadset();
   mark('xray'); await pause(true);
-  scene.add(wafer.group);
+  scene.add(wafer.mesh);
   const wall = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: studio.wall, depthTest: false, depthWrite: false,
     vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: `${WALL} void main() { gl_FragColor = vec4(wall(), 1.0); }` }));
   const first = new THREE.Group(); first.renderOrder = -10; first.add(wall); wall.frustumCulled = false; scene.add(first);
@@ -102,29 +98,11 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   window.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') { hand.on = true; hand.drag = false; hand.x = e.clientX; hand.y = e.clientY; } }, { passive: true });
   document.documentElement.addEventListener('mouseleave', () => { hand.on = false; });
 
-  /* ---------------- where the wafer is, and its layers ---------------- */
+  /* ---------------- where the wafer is ---------------- */
   const turned = new THREE.Euler(0, 0, 0, 'YXZ'), pose = new THREE.Matrix4(), push = new THREE.Matrix4();
-  const wrx = through([1.80, 2.32, 2.62, 3.00, 3.44, 4.24, 4.92, 5.28, LAST], [0, -0.20, -0.21, -0.66, -1.30, -1.34, -1.28, -0.94, -0.86]);
-  const wry = through([1.80, 2.32, 2.62, 3.00, 3.48, 4.24, 4.92, 5.28, LAST], [0, 0.50, 0.60, 0.34, -0.12, 0.10, 0.06, -0.16, 0]);
-  const wrz = through([1.80, 2.32, 2.62, 3.48, 4.92, LAST], [0, 0.10, 0.12, 0, 0, 0]);
-  /* A layer on its way: it leaves at one edge and the rest follows, goes up fast, a little too far, and
-     settles; coming down it rides on the air under it, touches at one edge, and lies down. */
-  const states = Array.from({ length: FOILS }, () => ({ h: 0, way: 0, lean: 0, bend: 0, bow: 0 }));
-  const WAY = [[2.5, 0.4], [0.7, 3.9], [-0.7, 2.2], [1.9, 5.3]], bump = (x) => (x <= 0 || x >= 1 ? 0 : Math.sin(x * Math.PI) ** 2);
-  let gap = 0.05;
-  function placeLayers(c, T) {
-    for (let k = 0; k < FOILS; k++) {
-      const o = states[k], full = gap * (k + 1), t = seg(c, LIFT[k], LIFT[k] + LIFTS), d = seg(c, LAND[k], LAND[k] + LANDS);
-      const up = smooth(t ** 1.35) + 0.030 * bump(seg(t, 0.62, 1.38)), air = smooth(clamp(t * 3)) * (1 - smooth(seg(d, 0.55, 0.95)));
-      const down = 1 - (1 - smooth(d ** 0.85)) ** 1.5;
-      o.h = full * up * (1 - down) + 0.0011 * air * Math.sin(T * 0.8 + k * 1.7);
-      o.way = d > 0 ? WAY[k][1] : WAY[k][0];
-      o.lean = d > 0 ? 0.050 * bump(d ** 0.7) + 0.022 * bump(seg(d, 0.45, 1)) : 0.155 * bump(t ** 0.62 / 1.1) - 0.030 * bump(seg(t, 0.5, 1));
-      o.lean += 0.0045 * air * Math.sin(T * 0.63 + k * 2.2);
-      o.bend = d > 0 ? 0.10 * bump(d) : 0.42 * bump(t / 0.62);
-      o.bow = d > 0 ? 0.30 * bump(d ** 0.8) : -0.30 * bump(seg(t, 0.15, 0.95));
-    }
-  }
+  const wrx = through([1.80, 2.32, 2.62, 3.00, 3.30, END], [0, -0.20, -0.21, -0.60, -0.70, -0.36]);
+  const wry = through([1.80, 2.32, 2.62, 3.24, END], [0, 0.50, 0.60, 0.22, 0]);
+  const wrz = through([1.80, 2.32, 2.62, END], [0, 0.10, 0.12, 0]);
   /* The visitor's push: it goes a few degrees with a finger, or towards the mouse, and back when let go;
      like a thing with weight on a soft spring, so it starts late and swings a little past. */
   const spin = { x: 0, y: 0, vx: 0, vy: 0 }, SOFT = 4.4, DAMP = 0.52, soft = (x, most) => most * Math.tanh(x / most);
@@ -144,53 +122,44 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   }
   function placeWafer(c, T) {
     // (hung up like this it is never quite still; in the first picture of it only the light moves, and in the last)
-    const live = ramp(c, 2.62, 3.0) * (1 - ramp(c, 5.5, LAST));
+    const live = ramp(c, 2.62, 3.0) * (1 - ramp(c, 3.5, END));
     turned.set(wrx(c) + live * 0.009 * Math.sin(T * 0.41 + 1), wry(c) + live * 0.014 * Math.sin(T * 0.29), wrz(c));
     pose.makeRotationFromEuler(turned);
     if (spin.x || spin.y) { turned.set(spin.x, spin.y, 0); pose.premultiply(push.makeRotationFromEuler(turned)); }
     pose.setPosition(S.x, S.y, S.z);
-    placeLayers(c, T); wafer.place(pose, states);
+    wafer.place(pose);
   }
 
   /* ---------------- the camera ----------------
      [c, what it looks at, how far round it stands and how high, how much must fit beside the words
       (half its width and height), how far that sticks out towards it, how far aside it is put (0: the
-      middle of the picture, 1: beside or under the words), a lean, and what of this is another on a tall
-      screen: few words leave it more room, and there the layers hang further apart] */
+      middle of the picture, 1: beside or under the words), a lean, and how far aside on a tall screen,
+      where few words leave it more room] */
   const KEYS = [
     [0, [0, -0.004, 0], -0.47, 0.07, [0.112, 0.092], 0.10, 1, 0],
     [0.95, [0, -0.004, 0], -0.40, 0.08, [0.110, 0.090], 0.10, 1, 0],
-    [1.20, [0, -0.012, 0.02], -0.30, 0.10, [0.106, 0.078], 0.10, 1, 0, { put: 0.60 }],
-    [DIVE[0], [0, -0.018, 0.04], -0.20, 0.10, [0.100, 0.070], 0.09, 1, 0.004, { put: 0.55 }],
+    [1.20, [0, -0.012, 0.02], -0.30, 0.10, [0.106, 0.078], 0.10, 1, 0, 0.60],
+    [DIVE[0], [0, -0.018, 0.04], -0.20, 0.10, [0.100, 0.070], 0.09, 1, 0.004, 0.55],
     [DIVE[1], [S.x, S.y, S.z], 0, 0, null, 0, 0, 0],
-    [2.31, [S.x, S.y, S.z], -0.06, 0.02, [0.144, 0.156], 0.02, 1, 0, { put: 0.56 }],
-    [2.62, [S.x, S.y, S.z], -0.02, 0.03, [0.142, 0.153], 0.02, 1, 0, { put: 0.56 }],
-    [3.00, [S.x, S.y - 0.002, S.z], -0.02, 0.12, [0.152, 0.146], 0.07, 1, 0, { put: 0.90 }],
-    [3.30, [S.x, S.y + 0.004, S.z], -0.06, 0.32, [0.166, 0.130], 0.11, 1, 0],
-    [3.54, [S.x, S.y + 0.030, S.z], -0.10, 0.42, [0.178, 0.130], 0.12, 1, 0],
-    [3.84, [S.x, S.y + 0.080, S.z], -0.14, 0.41, [0.198, 0.172], 0.13, 1, 0, { up: 0.115, tall: 0.235 }],
-    [4.12, [S.x, S.y + 0.106, S.z], 0.02, 0.24, [0.170, 0.160], 0.13, 1, 0, { up: 0.150, tall: 0.215 }],
-    [4.38, [S.x, S.y + 0.106, S.z], 0.14, 0.17, [0.168, 0.158], 0.13, 1, 0, { up: 0.150, tall: 0.215 }],
-    [4.68, [S.x, S.y + 0.078, S.z], 0.12, 0.30, [0.184, 0.172], 0.13, 1, 0, { up: 0.105, tall: 0.250 }],
-    [4.96, [S.x, S.y + 0.010, S.z], 0.04, 0.38, [0.170, 0.136], 0.12, 1, 0],
-    [5.30, [S.x, S.y, S.z], -0.02, 0.37, [0.158, 0.146], 0.09, 1, 0],
-    [LAST, [S.x, S.y - 0.007, S.z], -0.04, 0.36, null, 0, 0, 0],
+    [2.31, [S.x, S.y, S.z], -0.06, 0.02, [0.144, 0.156], 0.02, 1, 0, 0.56],
+    [2.62, [S.x, S.y, S.z], -0.02, 0.03, [0.142, 0.153], 0.02, 1, 0, 0.56],
+    [3.00, [S.x, S.y - 0.002, S.z], -0.02, 0.12, [0.152, 0.146], 0.07, 1, 0, 0.90],
+    [3.28, [S.x, S.y, S.z], -0.02, 0.11, [0.148, 0.148], 0.05, 1, 0],
+    [END, [S.x, S.y, S.z], 0, 0.06, null, 0, 0, 0],
   ];
-  if (!xr) KEYS[5][8].put = 0.9;   // (without the headset the wafer stands under the chapter's name, which reaches further down)
+  if (!xr) KEYS[5][8] = 0.9;   // (without the headset the wafer stands under the chapter's name, which reaches further down)
   let VW = 1, VH = 1, halfV = 0.3, halfH = 0.4, fov = 34, path = null;
   function layCamera() {
     const narrow = VW / VH < 1;
     fov = narrow ? 50 : 34; halfV = Math.tan(THREE.MathUtils.degToRad(fov) / 2); halfH = halfV * VW / VH;
     // the part of the picture the words leave free, and its middle: on a tall screen under them, wherever
-    // they end there (the headset and the first wafer keep some air under them; the layers have only their own line over them)
+    // they end there (the headset and the first wafer keep some air under theirs, which are few)
     const w = narrow ? 0.96 : 0.60, under = (low, by, most) => (narrow ? clamp((1.93 - 2 * low) / by, 0.36, most) : 0.88);
-    const [h1, h2, h3] = [under(words.low(':nth-child(5)') + 0.042, 2.21, 0.56), under(words.low(), 2, 0.60), under(words.low(':nth-child(4)'), 2, 0.66)];
-    const high = (c) => (c < 2.9 ? h1 : c > 3.7 && c < 4.8 ? h3 : h2);
-    const keys = narrow ? KEYS.map((k) => { const o = k[8] || {}; return [k[0], o.up ? [S.x, S.y + o.up, S.z] : k[1], k[2], k[3], o.tall ? [k[4][0], o.tall] : k[4], k[5], o.put ?? k[6], k[7]]; }) : KEYS;
-    gap = narrow ? 0.080 : 0.060;
+    const h1 = under(words.low(':nth-child(2)') + (VW < 600 ? 52.5 : 29) / VH + 0.042, 2.21, 0.56), h2 = under(words.low(), 2, 0.60), high = (c) => (c < 2.9 ? h1 : h2);
+    const keys = narrow ? KEYS.map((k) => [...k.slice(0, 6), k[8] ?? k[6], k[7]]) : KEYS;
     const far = keys.map(([c, , , , fit, deep]) => (fit ? Math.max(fit[0] / (halfH * w), fit[1] / (halfV * high(c))) + deep
       // (at the end of the dive the chip reaches past every edge of the picture; at the end of all the whole wafer is in it, with some room round it)
-      : c < 3 ? 0.455 * TILE / Math.max(halfV, halfH) : Math.max((narrow ? 0.152 : 0.196) / halfH, 0.124 / halfV) + 0.09));
+      : c < 3 ? 0.455 * TILE / Math.max(halfV, halfH) : Math.max((narrow ? 0.160 : 0.205) / halfH, 0.168 / halfV) + 0.02));
     const cs = keys.map((k) => k[0]), one = (f) => through(cs, keys.map(f));
     path = { x: one((k) => k[1][0]), y: one((k) => k[1][1]), z: one((k) => k[1][2]), az: one((k) => k[2]), el: one((k) => k[3]), d: one((k, i) => Math.log(far[i])), putX: one((k) => (narrow ? 0 : 0.37 * k[6])), putY: one((k) => (narrow ? high(k[0]) - 0.96 : -0.01) * k[6]), lean: one((k) => k[7]), far };
   }
@@ -215,58 +184,41 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
 
   /* ---------------- the light ----------------
      Three soft boxes: [c, for each: where it hangs, what it looks at, how wide and high, how bright].
-     Between two keys they glide. Colours stay: the first warm, the second nearly white, the third cool.
-     One that is there for the wafer's colours is given by what the middle of the disc shows of it instead
-     (`off`): how far that is from its mirror image, across and up, and how it lies to the disc's rows.
-     At 0.3 to 0.55 a thin light shows its colours there, violet to red: they run over the disc as that
-     number says, however it is turned. */
+     Between two keys they glide. Colours stay: the first warm, the second nearly white, the third cool. */
   const from = (p, x, y, z) => [p.x + x, p.y + y, p.z + z], s = [S.x, S.y, S.z];
   // (the headset's: a tall one to its right, where the lamp went; one behind its left that draws its edge; a long one over its brow)
   const SLATE = [[from(S, -1.05, 0.40, -0.30), s, 0.45, 1.5, 5.0], [from(S, 0.90, 0.45, 0.80), s, 0.75, 1.5, 3.6], [from(S, 0.0, 1.0, 0.10), s, 1.5, 0.45, 2.8]];
   // (so near the chip the lights stand large and close round the camera, so it is full of colour from edge to edge)
   const HERO = [[from(S, -1.0, 0.9, 0.2), s, 0.4, 1.8, 2.2], [from(S, 0.9, 0.9, 0.9), s, 1.6, 0.12, 2.0], [from(S, 1.3, 0.2, -0.3), s, 0.2, 1.4, 2.0]];
   const CHIP = [HERO[0], [from(S, 0.35, 0.42, 1.0), s, 1.9, 0.9, 1.5], HERO[2]];
-  // (as it leans back: a dark mirror, and one thin light whose colours run over it once)
-  const LEAN = (across, up) => [[from(S, -1.2, 0.9, 0.4), s, 0.2, 1.6, 0.3], [{ off: [across, up, 0.75] }, s, 0.8, 0.08, 2.4], [from(S, 1.3, 0.2, -0.1), s, 0.3, 1.6, 0.3]];
-  // (as it comes to lie flat: a band of light across it, and its colours beside that)
-  const TURNED = [[from(S, -0.32, 1.50, -1.00), s, 0.5, 1.4, 1.6], [{ off: [0.10, -0.50, 0.75] }, s, 0.8, 0.08, 3.4], [from(S, 1.1, 0.5, -0.55), s, 0.3, 1.5, 2.0]];
-  const LAID = [from(S, -1.15, -0.10, 0.45), s, 0.6, 1.5, 2.0];
-  // (the layers: a wide one low behind them, that each mirrors, and the ones above it are seen against; one at the left for their edges)
-  const LOW = [[from(S, -0.02, 0.95, -1.30), s, 1.35, 1.2, 1.35], [from(S, -1.15, -0.10, 0.45), s, 0.6, 1.5, 3.2], [from(S, 1.1, 0.5, -0.55), s, 0.3, 1.5, 3.0]];
-  const SWEPT = [[from(S, -0.42, 0.92, -1.30), s, 1.25, 1.2, 1.4], LOW[1], LOW[2]];   // (and it goes across, from one side to the other)
-  const HIGH = [[from(S, -0.18, 1.50, -1.00), s, 1.9, 1.5, 1.4], LOW[1], LOW[2]];   // (higher while the camera looks down on them)
-  const DOWN = [[from(S, 0.05, 1.20, -1.20), s, 1.2, 1.4, 1.5], LAID, TURNED[2]];   // (as they come down)
-  // (whole again: a dark mirror, and one long thin light at the left, whose colours come in over it once and stay)
-  const BACK = (across, up) => [[from(S, 0.3, 1.4, -0.5), s, 1.6, 0.7, 0.5], [{ off: [across, up, 0.8] }, s, 0.10, 1.2, 2.8], [from(S, 1.3, 0.2, 0.2), s, 0.3, 1.6, 0.6]];
   const LIGHTS = [
     [0.90, SLATE], [1.20, SLATE], [1.42, [HERO[0], [from(S, 0.55, 0.35, 1.1), s, 0.5, 1.4, 2.2], HERO[2]]], [1.74, CHIP], [1.86, CHIP], [2.26, HERO], [2.62, HERO],
-    [2.76, [LEAN(0, 0)[0], HERO[1], LEAN(0, 0)[2]]], [2.95, LEAN(0.42, -0.30)], [3.28, LEAN(0.22, -0.42)], [3.38, [[...TURNED[0].slice(0, 4), 0.2], LEAN(0.18, -0.45)[1], LEAN(0, 0)[2]]], [3.50, TURNED], [3.54, TURNED], [3.76, HIGH], [3.86, HIGH], [4.10, LOW], [4.44, SWEPT], [4.66, DOWN], [4.78, DOWN], [4.88, [[from(S, 0.05, 1.40, -0.90), s, 1.0, 1.4, 1.5], BACK(-0.92, -0.86)[1], TURNED[2]]], [4.96, BACK(-0.70, -0.68)], [5.20, BACK(-0.44, -0.44)], [LAST, BACK(-0.42, -0.42)],
   ];
-  const n1 = V(0, 0, 0), n2 = V(0, 0, 0), n3 = V(0, 0, 0), eye = V(0, 0, 0);
-  function hang(p, out) {
-    if (!p.off) return out.set(p[0], p[1], p[2]);
-    pose.extractBasis(n1, n2, n3); eye.copy(camera.position).sub(S).normalize();
-    const x = p.off[0] - eye.dot(n1), y = p.off[1] - eye.dot(n2);
-    return out.set(0, 0, 0).addScaledVector(n1, x).addScaledVector(n2, y).addScaledVector(n3, Math.sqrt(Math.max(0, 1 - x * x - y * y))).multiplyScalar(1.7).add(S);
-  }
-  // how far it has to be turned round itself for that (`studio.set` hangs it level)
-  function level(at, to) {
-    pose.extractBasis(n1, n2, n3); n3.copy(to).sub(at).normalize(); n2.copy(studio.above(n3)).cross(n3).normalize();
-    return Math.atan(n1.dot(eye.crossVectors(n3, n2)) / n1.dot(n2));
-  }
-  const TINTS = [[1, 0.95, 0.88], [1, 0.97, 0.93], [0.92, 0.96, 1]], la = V(0, 0, 0), lb = V(0, 0, 0), lt = V(0, 0, 0);
+  /* From then on they go with the wafer, without a stop: [when, where from its middle, how wide and high,
+     how bright]. The first stays behind it and draws its edge; the long thin one grows short and soft and
+     keeps its colours at the upper left; the third, wide and very faint, is what the dark rest mirrors. */
+  const LATE = 2.62, WITH = [
+    [[LATE, -1.0, 0.9, 0.2, 0.4, 1.8, 2.2], [2.90, -1.10, 0.65, -0.20, 0.35, 1.7, 1.2], [3.10, -1.15, 0.45, -0.50, 0.3, 1.6, 1.8], [END, -1.15, 0.45, -0.60, 0.3, 1.6, 2.0]],
+    [[LATE, 0.9, 0.9, 0.9, 1.6, 0.12, 2.0], [2.78, 0.66, 1.21, 0.81, 1.1, 0.18, 2.4], [2.92, 0.20, 1.50, 0.51, 0.7, 0.28, 3.0], [3.06, -0.16, 1.58, 0.21, 0.5, 0.35, 3.8], [3.18, -0.36, 1.56, -0.05, 0.5, 0.35, 4.0],
+      [3.30, -0.48, 1.51, -0.24, 0.5, 0.35, 4.0], [3.45, -0.57, 1.49, -0.15, 0.5, 0.35, 4.0], [3.62, -0.67, 1.42, 0.31, 0.5, 0.35, 4.0], [END, -0.72, 1.31, 0.56, 0.5, 0.35, 4.0]],
+    [[LATE, 1.3, 0.2, -0.3, 0.2, 1.4, 2.0], [2.78, 1.54, 0.43, -0.11, 0.4, 1.4, 0.7], [2.92, 1.40, 0.76, 0.15, 0.9, 1.3, 0.3], [3.06, 1.17, 1.04, 0.34, 1.4, 1.2, 0.22], [3.18, 0.99, 1.18, 0.43, 1.4, 1.2, 0.22],
+      [3.30, 0.85, 1.26, 0.49, 1.4, 1.2, 0.22], [3.45, 0.70, 1.21, 0.78, 1.4, 1.2, 0.22], [3.62, 0.51, 0.91, 1.21, 1.4, 1.2, 0.22], [END, 0.40, 0.69, 1.39, 1.4, 1.2, 0.22]],
+  ].map((l) => [1, 2, 3, 4, 5, 6].map((n) => through(l.map((k) => k[0]), l.map((k) => k[n]))));
+  const TINTS = [[1, 0.95, 0.88], [1, 0.97, 0.93], [0.92, 0.96, 1]], la = V(0, 0, 0), lt = V(0, 0, 0), head = V(0, 1, 0);
   function placeLights(c, T, dt) {
     const k = 1 - Math.exp(-dt * 3.5);
     hand.sx += ((hand.on ? clamp((hand.x / VW) * 2 - 1, -1, 1) : 0) - hand.sx) * k; hand.sy += ((hand.on ? clamp(1 - (hand.y / VH) * 2, -1, 1) : 0) - hand.sy) * k;
     studio.U.uFade.value = ramp(c, 2.66, 3.00);
     let i = 0; while (i < LIGHTS.length - 2 && c > LIGHTS[i + 1][0]) i++;
     const a = LIGHTS[i], b = LIGHTS[i + 1], t = ramp(c, a[0], b[0]);
+    const over = ramp(c, 2.80, 3.06); head.set(0, 1 - over, -over);   // (the second goes right over the wafer: it leans back with it)
     for (let j = 0; j < 3; j++) {
-      const p = a[1][j], r = b[1][j], A = p[0].off, B = r[0].off;
-      hang(p[0], la).lerp(hang(r[0], lb), t); lt.set(lerp(p[1][0], r[1][0], t), lerp(p[1][1], r[1][1], t), lerp(p[1][2], r[1][2], t));
+      const p = a[1][j], r = b[1][j], w = WITH[j], late = c > LATE; let wide = lerp(p[2], r[2], t), high = lerp(p[3], r[3], t), bright = lerp(p[4], r[4], t);
+      la.set(lerp(p[0][0], r[0][0], t), lerp(p[0][1], r[0][1], t), lerp(p[0][2], r[0][2], t)); lt.set(lerp(p[1][0], r[1][0], t), lerp(p[1][1], r[1][1], t), lerp(p[1][2], r[1][2], t));
+      if (late) { la.set(S.x + w[0](c), S.y + w[1](c), S.z + w[2](c)); wide = w[3](c); high = w[4](c); bright = w[5](c); }
       // (a slow drift of their own, so the colours on the wafer are always just moving)
       la.x += Math.sin(T * 0.31 + j * 2.1) * 0.045 + hand.sx * 0.24; la.y += Math.sin(T * 0.23 + j * 1.3) * 0.035 + hand.sy * 0.16;
-      studio.set(j, la, lt, lerp(p[2], r[2], t), lerp(p[3], r[3], t), TINTS[j], lerp(p[4], r[4], t), A || B ? level(la, lt) * lerp(A ? 1 : 0, B ? 1 : 0, t) + lerp(A ? A[2] : 0, B ? B[2] : 0, t) : 0);
+      studio.set(j, la, lt, wide, high, TINTS[j], bright, late && j === 1 ? head : null);
     }
   }
 
@@ -340,18 +292,16 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     // without the headset the wafer has the first part to itself
     const p = xr || c > 2.34 ? c : 2.34 - (2.34 - c) * 0.04;
     turning = turnBy(p, exit > 0 ? 0 : dt);
-    placeWafer(p, T - paused); placeCamera(p); wafer.see(camera); placeLights(p, T - paused, exit > 0 ? 0 : dt);
+    placeWafer(p, T - paused); placeCamera(p); placeLights(p, T - paused, exit > 0 ? 0 : dt);
     const inside = p < DIVE[1], on = c < LINE ? 0 : 1, wake = xr ? 1 : ramp(c, LINE, 0.45);
     const lamp = placeLamp(c);
     if (xr) {
       xr.group.visible = inside && on > 0;
       if (inside) xr.update(ramp(p, 0.94, 1.22), 1 - ramp(p, DIVE[0] + 0.02, DIVE[0] + 0.17), ramp(c, 0.18, 0.48), lamp);
     }
-    wafer.group.visible = on > 0 && (!inside || !xr);
+    wafer.mesh.visible = on > 0 && (!inside || !xr);
     wafer.U.uLit.value = wake;
-    // (leaning back it is a dark mirror first, with colours only where the light meets its lines at the right angle)
-    wafer.U.uPrism.value = 1.12 - 0.32 * ramp(p, 2.62, 2.90) - 0.50 * ramp(p, 3.30, 3.42) * (1 - ramp(p, 4.80, 4.96)); wafer.U.uGloss.value = 1 - 0.65 * ramp(p, 2.64, 2.76) - 0.29 * ramp(p, 3.24, 3.40);
-    wafer.U.uRim.value = ramp(p, 2.60, 2.80);   // (its edge as one even line)
+    wafer.U.uDark.value = ramp(p, 2.60, 2.80);   // (its edge as one even line)
     studio.wall.uWall.value = on * ramp(c, 0.10, 0.60);
     pu.uVig.value = on * ramp(c, LINE, 0.4); pu.uGrain.value = on * ramp(c, LINE, 0.3);
     drawn = on;
@@ -507,13 +457,13 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   // (everything there is, so that the first drawing below leaves nothing out)
   const showAll = () => {
     scene.traverse((o) => { o.visible = true; });
-    placeWafer(4.2, 0); placeCamera(1); placeLights(1, 0, 1);
+    placeWafer(3, 0); placeCamera(1); placeLights(1, 0, 1);
     scene.traverse((o) => { o.visible = true; });
   };
   showAll();
   const steps = [
     ...(xr ? [['xray', () => compileFor(xr.group, camera, false, scene)]] : []),
-    ['wafer', () => compileFor(wafer.group, camera, false, scene)],
+    ['wafer', () => compileFor(wafer.mesh, camera, false, scene)],
     ...(rest ? rest.scenes.map((x) => ['rest', () => compileFor(x, rest.camera)]) : []),
     ['wall', () => compileFor(wall, camera, false, scene)],
     ['post', () => compileFor(postGroup(false), camera).then(() => compileFor(postGroup(true), camera, true))],

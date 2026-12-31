@@ -15,7 +15,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { bakeEnvironment } from '../lab/compile.js';
 import { unpackModel } from '../opening/unpack.js';
 import { STUDIO } from './studio.js';
-import { TILE } from './disc.js';
+import { TILE } from './wafer.js';
 import { TAU, Q, flat, round, wall, over, shapes } from './shapes.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);

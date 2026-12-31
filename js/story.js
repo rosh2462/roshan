@@ -495,9 +495,9 @@
 
   /* ---------- Chapter 06 · Now ----------
    * The current role. The line of light that chapter 05 closes to is a lamp: it moves aside and lights
-   * the headset; into its chip, out over the wafer that chip was made on, which comes apart into its
-   * layers, is whole again, and turns a little with the visitor's finger or mouse. Real-time 3D (js/now/), driven by one
-   * number written here; what happens when, the words' comings and goings with it, is js/now/boot.js's.
+   * the headset; into its chip, out over the wafer that chip was made on, which leans back, turns a
+   * little with the visitor's finger or mouse, and comes to the middle. Real-time 3D (js/now/), driven by
+   * one number written here; what happens when, the words' comings and goings with it, is js/now/boot.js's.
    */
   const NOW = {
     id: 'chapter-now',
