@@ -9,12 +9,10 @@
 import * as THREE from 'three';
 import { STUDIO } from './studio.js';
 
-const R = 0.15;            // its radius, in metres
-const THICK = 0.0011;      // (a real one: 0.8 mm. A hair more, so its edge still shows on a phone)
-export const TILE = 0.012;        // one chip and its share of the street between them
-const NOTCH = -Math.PI / 2;
-const NOTCH_R = 0.0042;
-const TAU = Math.PI * 2;
+const R = 0.15;             // its radius, in metres
+const THICK = 0.0011;       // (a real one: 0.8 mm. A hair more, so its edge still shows on a phone)
+export const TILE = 0.012;  // one chip and its share of the street between them
+const NOTCH = -Math.PI / 2, NOTCH_R = 0.0042, TAU = Math.PI * 2;
 
 const chance = (seed) => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
 
@@ -142,7 +140,7 @@ void main() {
 
 const FRAG = /* glsl */ `
 ${STUDIO}
-uniform sampler2D tChip; uniform float uBow, uPrism, uLit, uGloss, uDark;
+uniform sampler2D tChip; uniform float uBow, uLit, uDark;   // (uDark: 0 near its chips, 1 from where all of it is seen. Its edge is polished then, and past violet is black)
 varying vec3 vP, vN, vT, vO, vH;
 vec3 hump(vec3 x, vec3 y) { return clamp(1.0 - x * x - y, 0.0, 1.0); }
 vec3 colour(float l) {   // (of light with waves this long, in thousandths of a millimetre)
@@ -192,9 +190,9 @@ void main() {
     float tone = mix(0.62, chip.r, rim);
     vec3 film = 0.5 + 0.5 * cos(6.2832 * (chip.g * 1.7 * (0.75 + 0.25 * cosv) + vec3(0.02, 0.36, 0.70)));
     vec3 tint = mix(vec3(1.0), 0.55 + 0.75 * film, 0.62 * rim);
-    c = mirrored(vP, r, vec2(0.03)) * F * (0.22 + 1.05 * tone) * tint * uGloss;
+    c = mirrored(vP, r, vec2(0.03)) * F * (0.22 + 1.05 * tone) * tint;
     // and the rainbows: the memory's even fields have the strongest
-    float dx = mix(1.05, 1.75, chip.b), dy = mix(1.35, 2.1, chip.g), power = uPrism * rim * (0.12 + chip.b) * (0.25 + tone);
+    float dx = mix(1.05, 1.75, chip.b), dy = mix(1.35, 2.1, chip.g), power = 1.12 * rim * (0.12 + chip.b) * (0.25 + tone);
     vec3 pr = vec3(0.0);
     for (int i = 0; i < 3; i++) pr += rainbow(i, vP, nb, v, tx, ty, dx) + 0.8 * rainbow(i, vP, nb, v, ty, tx, dy);
     c += pr * power;
@@ -216,7 +214,7 @@ void main() {
 
 export async function buildWafer({ studio, coarse, pause }) {
   const chip = await paintChip(coarse ? 1024 : 2048, pause);
-  const U = { ...studio.U, tChip: { value: chip }, uBow: { value: 0.035 }, uPrism: { value: 1.12 }, uLit: { value: 1 }, uGloss: { value: 1 }, uDark: { value: 0 } };
+  const U = { ...studio.U, tChip: { value: chip }, uBow: { value: 0.035 }, uLit: { value: 1 }, uDark: { value: 0 } };
   const mat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide,
     defines: { TILE: TILE.toFixed(4), RADIUS: R.toFixed(3) } });
   const mesh = new THREE.Mesh(disc(), mat);

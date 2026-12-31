@@ -192,33 +192,38 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   const HERO = [[from(S, -1.0, 0.9, 0.2), s, 0.4, 1.8, 2.2], [from(S, 0.9, 0.9, 0.9), s, 1.6, 0.12, 2.0], [from(S, 1.3, 0.2, -0.3), s, 0.2, 1.4, 2.0]];
   const CHIP = [HERO[0], [from(S, 0.35, 0.42, 1.0), s, 1.9, 0.9, 1.5], HERO[2]];
   const LIGHTS = [
-    [0.90, SLATE], [1.20, SLATE], [1.42, [HERO[0], [from(S, 0.55, 0.35, 1.1), s, 0.5, 1.4, 2.2], HERO[2]]], [1.74, CHIP], [1.86, CHIP], [2.26, HERO], [2.62, HERO],
+    [0.90, SLATE], [1.20, SLATE], [1.42, [HERO[0], [from(S, 0.55, 0.35, 1.1), s, 0.5, 1.4, 2.2], HERO[2]]], [1.74, CHIP], [1.86, CHIP], [2.26, HERO],
   ];
   /* From then on they go with the wafer, without a stop: [when, where from its middle, how wide and high,
      how bright]. The first stays behind it and draws its edge; the long thin one grows short and soft and
      keeps its colours at the upper left; the third, wide and very faint, is what the dark rest mirrors. */
   const LATE = 2.62, WITH = [
     [[LATE, -1.0, 0.9, 0.2, 0.4, 1.8, 2.2], [2.90, -1.10, 0.65, -0.20, 0.35, 1.7, 1.2], [3.10, -1.15, 0.45, -0.50, 0.3, 1.6, 1.8], [END, -1.15, 0.45, -0.60, 0.3, 1.6, 2.0]],
-    [[LATE, 0.9, 0.9, 0.9, 1.6, 0.12, 2.0], [2.78, 0.66, 1.21, 0.81, 1.1, 0.18, 2.4], [2.92, 0.20, 1.50, 0.51, 0.7, 0.28, 3.0], [3.06, -0.16, 1.58, 0.21, 0.5, 0.35, 3.8], [3.18, -0.36, 1.56, -0.05, 0.5, 0.35, 4.0],
-      [3.30, -0.48, 1.51, -0.24, 0.5, 0.35, 4.0], [3.45, -0.57, 1.49, -0.15, 0.5, 0.35, 4.0], [3.62, -0.67, 1.42, 0.31, 0.5, 0.35, 4.0], [END, -0.72, 1.31, 0.56, 0.5, 0.35, 4.0]],
-    [[LATE, 1.3, 0.2, -0.3, 0.2, 1.4, 2.0], [2.78, 1.54, 0.43, -0.11, 0.4, 1.4, 0.7], [2.92, 1.40, 0.76, 0.15, 0.9, 1.3, 0.3], [3.06, 1.17, 1.04, 0.34, 1.4, 1.2, 0.22], [3.18, 0.99, 1.18, 0.43, 1.4, 1.2, 0.22],
-      [3.30, 0.85, 1.26, 0.49, 1.4, 1.2, 0.22], [3.45, 0.70, 1.21, 0.78, 1.4, 1.2, 0.22], [3.62, 0.51, 0.91, 1.21, 1.4, 1.2, 0.22], [END, 0.40, 0.69, 1.39, 1.4, 1.2, 0.22]],
+    [[LATE, 0.9, 0.9, 0.9, 1.6, 0.12, 2.0], [2.78, 0.66, 1.21, 0.81, 1.1, 0.18, 2.4], [2.92, 0.20, 1.50, 0.51, 0.7, 0.28, 3.0], [3.06, -0.16, 1.58, 0.21, 0.5, 0.35, 3.8], [3.18, -0.36, 1.56, -0.05, 0.46, 0.35, 4.0],
+      [3.30, -0.48, 1.51, -0.24, 0.42, 0.34, 4.2], [3.45, -0.55, 1.49, -0.15, 0.39, 0.34, 4.3], [3.62, -0.58, 1.45, 0.33, 0.36, 0.33, 4.3], [END, -0.59, 1.35, 0.62, 0.32, 0.32, 4.3]],
+    [[LATE, 1.3, 0.2, -0.3, 0.2, 1.4, 2.0], [2.78, 1.54, 0.43, -0.11, 0.4, 1.4, 0.7], [2.92, 1.40, 0.76, 0.15, 0.9, 1.3, 0.3], [3.06, 1.17, 1.04, 0.34, 1.4, 1.2, 0.15], [3.18, 0.99, 1.18, 0.43, 1.4, 1.2, 0.15],
+      [3.30, 0.85, 1.26, 0.49, 1.4, 1.2, 0.15], [3.45, 0.70, 1.21, 0.78, 1.4, 1.2, 0.15], [3.62, 0.51, 0.91, 1.21, 1.4, 1.2, 0.15], [END, 0.40, 0.69, 1.39, 1.4, 1.2, 0.15]],
   ].map((l) => [1, 2, 3, 4, 5, 6].map((n) => through(l.map((k) => k[0]), l.map((k) => k[n]))));
   const TINTS = [[1, 0.95, 0.88], [1, 0.97, 0.93], [0.92, 0.96, 1]], la = V(0, 0, 0), lt = V(0, 0, 0), head = V(0, 1, 0);
   function placeLights(c, T, dt) {
     const k = 1 - Math.exp(-dt * 3.5);
     hand.sx += ((hand.on ? clamp((hand.x / VW) * 2 - 1, -1, 1) : 0) - hand.sx) * k; hand.sy += ((hand.on ? clamp(1 - (hand.y / VH) * 2, -1, 1) : 0) - hand.sy) * k;
     studio.U.uFade.value = ramp(c, 2.66, 3.00);
+    const over = ramp(c, 2.80, 3.06); head.set(0, 1 - over, -over);   // (the second goes right over the wafer: it leans back with it)
     let i = 0; while (i < LIGHTS.length - 2 && c > LIGHTS[i + 1][0]) i++;
     const a = LIGHTS[i], b = LIGHTS[i + 1], t = ramp(c, a[0], b[0]);
-    const over = ramp(c, 2.80, 3.06); head.set(0, 1 - over, -over);   // (the second goes right over the wafer: it leans back with it)
     for (let j = 0; j < 3; j++) {
-      const p = a[1][j], r = b[1][j], w = WITH[j], late = c > LATE; let wide = lerp(p[2], r[2], t), high = lerp(p[3], r[3], t), bright = lerp(p[4], r[4], t);
-      la.set(lerp(p[0][0], r[0][0], t), lerp(p[0][1], r[0][1], t), lerp(p[0][2], r[0][2], t)); lt.set(lerp(p[1][0], r[1][0], t), lerp(p[1][1], r[1][1], t), lerp(p[1][2], r[1][2], t));
-      if (late) { la.set(S.x + w[0](c), S.y + w[1](c), S.z + w[2](c)); wide = w[3](c); high = w[4](c); bright = w[5](c); }
+      let wide, high, power;
+      if (c > LATE) {
+        const w = WITH[j]; la.set(S.x + w[0](c), S.y + w[1](c), S.z + w[2](c)); lt.copy(S); wide = w[3](c); high = w[4](c); power = w[5](c);
+      } else {
+        const p = a[1][j], r = b[1][j];
+        la.set(lerp(p[0][0], r[0][0], t), lerp(p[0][1], r[0][1], t), lerp(p[0][2], r[0][2], t)); lt.set(lerp(p[1][0], r[1][0], t), lerp(p[1][1], r[1][1], t), lerp(p[1][2], r[1][2], t));
+        wide = lerp(p[2], r[2], t); high = lerp(p[3], r[3], t); power = lerp(p[4], r[4], t);
+      }
       // (a slow drift of their own, so the colours on the wafer are always just moving)
       la.x += Math.sin(T * 0.31 + j * 2.1) * 0.045 + hand.sx * 0.24; la.y += Math.sin(T * 0.23 + j * 1.3) * 0.035 + hand.sy * 0.16;
-      studio.set(j, la, lt, wide, high, TINTS[j], bright, late && j === 1 ? head : null);
+      studio.set(j, la, lt, wide, high, TINTS[j], power, j === 1 && over > 0 ? head : null);
     }
   }
 
