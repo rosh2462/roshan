@@ -2982,8 +2982,8 @@ a:focus-visible, button:focus-visible {
 .has-story .light-line.is-on { display: block; }
 
 /* ================= 06 · Now =================
-   The current role: the headset the site opened with, the chip inside it, and the wafer that chip is
-   made on (js/now/). Its accent is a chip lab's yellow light, as BMW's is blue and Bosch's red. The words
+   The current role: the headset the site opened with, the chip inside it, what is inside that, and the
+   wafer such chips are made on (js/now/). Its accent is a chip lab's yellow light, as BMW's is blue and Bosch's red. The words
    stand as BMW's do: beside the picture on a wide screen, above it on a tall one (js/now/now.js keeps the
    picture clear of them). Without .has-story they read as an ordinary page and the 3D stays hidden. */
 .story--now { --accent: #ffcc4d; --accent-rgb: 255, 204, 77; }
@@ -2996,8 +2996,10 @@ a:focus-visible, button:focus-visible {
 .slate-place { margin: 14px 0 0; font-size: 0.82rem; line-height: 1.4; color: var(--text-dim); }
 .now-last { margin: 0; font-family: 'Space Grotesk', 'Inter', sans-serif; font-size: clamp(1.35rem, 1.3vw + 1.5vh, 2.4rem); font-weight: 600; line-height: 1.15; letter-spacing: -0.015em; text-align: center; text-wrap: balance; color: var(--text); }
 
-/* (--exit: how many screens longer the next chapter keeps this stage for its own first move) */
-.has-story .story--now { --tail: var(--exit, 0); height: calc((3.8 + 1 + var(--exit, 0)) * var(--stage-h)); }
+/* (--len: how many screens the chapter takes, js/now/boot.js; less if its chip can't open. --exit: how many
+   longer the next chapter keeps this stage for its own first move) */
+.has-story .story--now { --len: 5.85; --tail: var(--exit, 0); height: calc((var(--len) + 1 + var(--exit, 0)) * var(--stage-h)); }
+.has-story .story--now.is-shut { --len: 3.75; }
 .has-story .story--now .story-stage { background: #050507; }
 .has-story .now-scene { display: block; position: absolute; inset: 0; }
 .has-story .now-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
@@ -3025,7 +3027,7 @@ a:focus-visible, button:focus-visible {
 }
 /* Phones: the same story in a tenth less scrolling. */
 @media (max-width: 720px), (max-height: 600px) {
-  .has-story .story--now { height: calc((3.42 + 1 + var(--exit, 0)) * var(--stage-h)); }
+  .has-story .story--now { height: calc((0.9 * var(--len) + 1 + var(--exit, 0)) * var(--stage-h)); }
 }
 
 /* As an ordinary page: when nothing here moves with the scroll (no .has-story), or when the 3D can't

@@ -2,6 +2,7 @@
  *
  *   the line of light that chapter 05 closed to is a lamp; it slides aside and lights the headset
  *   the headset turns to glass, and the camera goes into its main chip                 (js/now/xray.js)
+ *   there it opens along one cut, and the camera goes in, down to its transistors, and back out   (js/now/inside.js)
  *   that chip is one of hundreds on a wafer                                            (js/now/wafer.js)
  *   it leans back slowly, answers the visitor's finger or mouse a little, turns to the front and comes to
  *   the middle: the picture the next chapter finds in the headset's lens               (js/now/rest.js)
@@ -10,14 +11,16 @@
  * chapter. So scrolling back runs it backwards, through the very same pictures. The words, and that
  * number, are js/now/boot.js's: they can't wait for all this to load.
  *
- * Everything but the headset is made here (nothing to download besides the shared bundle).
+ * Everything but the headset is made here (what is downloaded besides the shared bundle: the headset, and the light in the chip).
  */
 import * as THREE from 'three';
 import { createNowPost } from './post.js';
 import { compileInTurn, cardDone } from '../lab/compile.js';
 import { buildXray } from './xray.js';
+import { through } from './through.js';
 import { WALL, makeStudio } from './studio.js';
 import { TILE, buildWafer } from './wafer.js';
+import { buildInside } from './inside.js';
 import { buildRest } from './rest.js';
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -29,27 +32,20 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 
-/* Through every key at an even pace, and never past one (Fritsch–Carlson). */
-function through(xs, ys) {
-  const n = xs.length, h = [], d = [], m = new Array(n).fill(0);
-  for (let k = 0; k < n - 1; k++) { h[k] = xs[k + 1] - xs[k]; d[k] = (ys[k + 1] - ys[k]) / h[k]; }
-  for (let k = 1; k < n - 1; k++) if (d[k - 1] * d[k] > 0) { const a = 2 * h[k] + h[k - 1], b = h[k] + 2 * h[k - 1]; m[k] = (a + b) / (a / d[k - 1] + b / d[k]); }
-  return (x) => {
-    if (x <= xs[0]) return ys[0];
-    if (x >= xs[n - 1]) return ys[n - 1];
-    let k = 0; while (x > xs[k + 1]) k++;
-    const t = (x - xs[k]) / h[k], t2 = t * t, t3 = t2 * t;
-    return (2 * t3 - 3 * t2 + 1) * ys[k] + (t3 - 2 * t2 + t) * h[k] * m[k] + (-2 * t3 + 3 * t2) * ys[k + 1] + (t3 - t2) * h[k] * m[k + 1];
-  };
-}
-
-/* ---------------- when things happen, in screens ---------------- */
+/* ---------------- when things happen, in screens ----------------
+   All of it but the opening chip is timed as one move, by p. While the chip is open p stands still; after it p goes
+   on, and `known` says how fast: past the hundreds of chips quickly, more slowly while there is something to read. */
 const LINE = 0.05;                       // until here the line of light stands still
 const DIVE = [1.42, 1.80];               // into the chip; from its end on the picture is the wafer
 const TOUCH = [2.80, 3.00, 3.40, 3.62];  // it can be turned a little: from when, all of it, until when, and no more
-export const END = 3.8;                  // the last picture
+const LAST = 3.8;                        // the last picture
+// the chip opens (c, and how deep: 0 its face fills the picture, 1 the transistors), and closes again, faster
+const INTO = through([1.80, 1.896, 2.004, 2.112, 2.232, 2.40, 2.568, 2.712, 2.856, 3.00], [0, 0.045, 0.094, 0.146, 0.25, 0.41, 0.54, 0.667, 0.86, 1]);
+const BACK = through([3.35, 3.45, 3.55, 3.65, 3.75, 3.90], [1, 0.80, 0.50, 0.30, 0.15, 0]), OPEN = [1.80, 3.35, 3.90];
+const AFTER = [[0, 1.80], [0.45, 2.31], [0.60, 2.62], [0.87, 2.95], [1.55, 3.37], [1.95, LAST]];
+const known = through(AFTER.map((k) => k[0]), AFTER.map((k) => k[1]));
 
-export async function startNow({ canvas, stage, state, words, quest, pause = nextFrame }) {
+export async function startNow({ canvas, stage, state, words, quest, light, pause = nextFrame }) {
   // Loading is done in small steps, one per frame (or per pause in the
   // scrolling), so a scrolling visitor never meets a long freeze.
   const mark = (n) => performance.mark(`now:${n}`);
@@ -82,6 +78,11 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: `${WALL} void main() { gl_FragColor = vec4(wall(), 1.0); }` }));
   const first = new THREE.Group(); first.renderOrder = -10; first.add(wall); wall.frustumCulled = false; scene.add(first);
   mark('wall'); await pause();
+  // the chip that opens (without the picture of its light it stays shut, and the chapter goes straight on to the wafer)
+  let inside = null;
+  if (xr) { try { inside = await buildInside({ studio, wafer, light: await light, pause }); scene.add(inside.group); } catch (err) { console.warn('Now chapter: the chip stays shut —', err); inside = null; } }
+  if (!inside) await words.shut();
+  mark('inside'); await pause();
   // what comes after this chapter's last picture: out of the headset's lens, and it is put down (chapter 07)
   const rest = xr ? await buildRest({ xr, renderer, pause, coarse, studio, through }) : null;
   mark('rest'); await pause();
@@ -100,9 +101,9 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
 
   /* ---------------- where the wafer is ---------------- */
   const turned = new THREE.Euler(0, 0, 0, 'YXZ'), pose = new THREE.Matrix4(), push = new THREE.Matrix4();
-  const wrx = through([1.80, 2.32, 2.62, 3.00, 3.30, END], [0, -0.20, -0.21, -0.60, -0.70, -0.36]);
-  const wry = through([1.80, 2.32, 2.62, 3.24, END], [0, 0.50, 0.60, 0.22, 0]);
-  const wrz = through([1.80, 2.32, 2.62, END], [0, 0.10, 0.12, 0]);
+  const wrx = through([1.80, 2.32, 2.62, 3.00, 3.30, LAST], [0, -0.20, -0.21, -0.60, -0.70, -0.36]);
+  const wry = through([1.80, 2.32, 2.62, 3.24, LAST], [0, 0.50, 0.60, 0.22, 0]);
+  const wrz = through([1.80, 2.32, 2.62, LAST], [0, 0.10, 0.12, 0]);
   /* The visitor's push: it goes a few degrees with a finger, or towards the mouse, and back when let go;
      like a thing with weight on a soft spring, so it starts late and swings a little past. */
   const spin = { x: 0, y: 0, vx: 0, vy: 0 }, SOFT = 4.4, DAMP = 0.52, soft = (x, most) => most * Math.tanh(x / most);
@@ -122,7 +123,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   }
   function placeWafer(c, T) {
     // (hung up like this it is never quite still; in the first picture of it only the light moves, and in the last)
-    const live = ramp(c, 2.62, 3.0) * (1 - ramp(c, 3.5, END));
+    const live = ramp(c, 2.62, 3.0) * (1 - ramp(c, 3.5, LAST));
     turned.set(wrx(c) + live * 0.009 * Math.sin(T * 0.41 + 1), wry(c) + live * 0.014 * Math.sin(T * 0.29), wrz(c));
     pose.makeRotationFromEuler(turned);
     if (spin.x || spin.y) { turned.set(spin.x, spin.y, 0); pose.premultiply(push.makeRotationFromEuler(turned)); }
@@ -145,7 +146,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     [2.62, [S.x, S.y, S.z], -0.02, 0.03, [0.142, 0.153], 0.02, 1, 0, 0.56],
     [3.00, [S.x, S.y - 0.002, S.z], -0.02, 0.12, [0.152, 0.146], 0.07, 1, 0],
     [3.28, [S.x, S.y, S.z], -0.02, 0.11, [0.148, 0.148], 0.05, 1, 0],
-    [END, [S.x, S.y, S.z], 0, 0.06, null, 0, 0, 0],
+    [LAST, [S.x, S.y, S.z], 0, 0.06, null, 0, 0, 0],
   ];
   if (!xr) KEYS[5][8] = 0.9;   // (without the headset the wafer stands under the chapter's name, which reaches further down)
   let VW = 1, VH = 1, halfV = 0.3, halfH = 0.4, fov = 34, path = null;
@@ -155,7 +156,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     // the part of the picture the words leave free, and its middle: on a tall screen under them, wherever
     // they end there (the headset and the first wafer keep some air under theirs, which are few)
     const w = narrow ? 0.96 : 0.60, under = (low, by, most) => (narrow ? clamp((1.93 - 2 * low) / by, 0.36, most) : 0.88);
-    const h1 = under(words.low(':nth-child(2)') + (VW < 600 ? 52.5 : 29) / VH + 0.042, 2.21, 0.56), h2 = under(words.low(), 2, 0.60), high = (c) => (c < 2.9 ? h1 : h2);
+    const h1 = under(words.low(true) + (VW < 600 ? 52.5 : 29) / VH + 0.042, 2.21, 0.56), h2 = under(words.low(), 2, 0.60), high = (c) => (c < 2.9 ? h1 : h2);
     const keys = narrow ? KEYS.map((k) => [...k.slice(0, 6), k[8] ?? k[6], k[7]]) : KEYS;
     const far = keys.map(([c, , , , fit, deep]) => (fit ? Math.max(fit[0] / (halfH * w), fit[1] / (halfV * high(c))) + deep
       // (at the end of the dive the chip reaches past every edge of the picture; at the end of all the whole wafer is in it, with some room round it)
@@ -198,13 +199,13 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
      how bright]. The first stays behind it and draws its edge; the long thin one grows short and soft and
      keeps its colours at the upper left; the third, wide and very faint, is what the dark rest mirrors. */
   const LATE = 2.62, WITH = [
-    [[LATE, -1.0, 0.9, 0.2, 0.4, 1.8, 2.2], [2.90, -1.10, 0.65, -0.20, 0.35, 1.7, 1.2], [3.10, -1.15, 0.45, -0.50, 0.3, 1.6, 1.8], [END, -1.15, 0.45, -0.60, 0.3, 1.6, 2.0]],
+    [[LATE, -1.0, 0.9, 0.2, 0.4, 1.8, 2.2], [2.90, -1.10, 0.65, -0.20, 0.35, 1.7, 1.2], [3.10, -1.15, 0.45, -0.50, 0.3, 1.6, 1.8], [LAST, -1.15, 0.45, -0.60, 0.3, 1.6, 2.0]],
     [[LATE, 0.9, 0.9, 0.9, 1.6, 0.12, 2.0], [2.78, 0.66, 1.21, 0.81, 1.1, 0.18, 2.4], [2.92, 0.20, 1.50, 0.51, 0.7, 0.28, 3.0], [3.06, -0.16, 1.58, 0.21, 0.5, 0.35, 3.8], [3.18, -0.36, 1.56, -0.05, 0.46, 0.35, 4.0],
-      [3.30, -0.48, 1.51, -0.24, 0.42, 0.34, 4.2], [3.45, -0.55, 1.49, -0.15, 0.39, 0.34, 4.3], [3.62, -0.58, 1.45, 0.33, 0.36, 0.33, 4.3], [END, -0.59, 1.35, 0.62, 0.32, 0.32, 4.3]],
+      [3.30, -0.48, 1.51, -0.24, 0.42, 0.34, 4.2], [3.45, -0.55, 1.49, -0.15, 0.39, 0.34, 4.3], [3.62, -0.58, 1.45, 0.33, 0.36, 0.33, 4.3], [LAST, -0.59, 1.35, 0.62, 0.32, 0.32, 4.3]],
     [[LATE, 1.3, 0.2, -0.3, 0.2, 1.4, 2.0], [2.78, 1.54, 0.43, -0.11, 0.4, 1.4, 0.7], [2.92, 1.40, 0.76, 0.15, 0.9, 1.3, 0.3], [3.06, 1.17, 1.04, 0.34, 1.4, 1.2, 0.15], [3.18, 0.99, 1.18, 0.43, 1.4, 1.2, 0.15],
-      [3.30, 0.85, 1.26, 0.49, 1.4, 1.2, 0.15], [3.45, 0.70, 1.21, 0.78, 1.4, 1.2, 0.15], [3.62, 0.51, 0.91, 1.21, 1.4, 1.2, 0.15], [END, 0.40, 0.69, 1.39, 1.4, 1.2, 0.15]],
+      [3.30, 0.85, 1.26, 0.49, 1.4, 1.2, 0.15], [3.45, 0.70, 1.21, 0.78, 1.4, 1.2, 0.15], [3.62, 0.51, 0.91, 1.21, 1.4, 1.2, 0.15], [LAST, 0.40, 0.69, 1.39, 1.4, 1.2, 0.15]],
   ].map((l) => [1, 2, 3, 4, 5, 6].map((n) => through(l.map((k) => k[0]), l.map((k) => k[n]))));
-  const TINTS = [[1, 0.95, 0.88], [1, 0.97, 0.93], [0.92, 0.96, 1]], la = V(0, 0, 0), lt = V(0, 0, 0), head = V(0, 1, 0);
+  const TINTS = [[1, 0.95, 0.88], [1, 0.97, 0.93], [0.92, 0.96, 1]], base = TINTS.map((c) => ({ at: [0, 0, 0], w: 0, h: 0, c, p: 0 })), la = V(0, 0, 0), lt = V(0, 0, 0), head = V(0, 1, 0);
   function placeLights(c, T, dt) {
     const k = 1 - Math.exp(-dt * 3.5);
     hand.sx += ((hand.on ? clamp((hand.x / VW) * 2 - 1, -1, 1) : 0) - hand.sx) * k; hand.sy += ((hand.on ? clamp(1 - (hand.y / VH) * 2, -1, 1) : 0) - hand.sy) * k;
@@ -224,6 +225,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
       // (a slow drift of their own, so the colours on the wafer are always just moving)
       la.x += Math.sin(T * 0.31 + j * 2.1) * 0.045 + hand.sx * 0.24; la.y += Math.sin(T * 0.23 + j * 1.3) * 0.035 + hand.sy * 0.16;
       studio.set(j, la, lt, wide, high, TINTS[j], power, j === 1 && over > 0 ? head : null);
+      const o = base[j]; la.toArray(o.at); o.w = wide; o.h = high; o.p = power;   // (what the opening chip starts from)
     }
   }
 
@@ -279,7 +281,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
 
   /* ---------------- render ---------------- */
   const view = { t: 0 };
-  let dim = '1', turning = false, lastT = -1, drawn = -1, paused = 0, gone = -1, shone = 1;
+  let dim = '1', turning = false, lastT = -1, drawn = -1, paused = 0, gone = -1, shone = 1, deep = -1;
   function render(paint = true) {
     const T = view.t, dt = lastT < 0 ? 1 : Math.max(0, T - lastT); lastT = T;
     const c = words.clock(dt), exit = rest ? state.exit || 0 : 0;
@@ -294,23 +296,30 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     const to = state.reached ? 2.4 : 1; glow.now += (to - glow.now) * (1 - Math.exp(-dt * (state.reached ? 7 : 2.2))); if (Math.abs(glow.now - to) < 0.004) glow.now = to;
     if (exit > 0) { paused += dt; if (exit === gone && glow.now === shone) return; if (!(gone > 0)) rest.place(words.room()); }
     gone = exit; shone = glow.now;
+    const open = inside !== null && c > OPEN[0] && c < OPEN[2], d = !open ? 0 : c < OPEN[1] ? INTO(c) : BACK(c);
+    // (down among the transistors the lights hold still: while nobody scrolls the picture just stands)
+    if (d > 0.5 && d === deep) return;
+    deep = d;
+    let p = c <= OPEN[0] ? c : open ? OPEN[0] : known(c - OPEN[inside ? 2 : 0]);
     // without the headset the wafer has the first part to itself
-    const p = xr || c > 2.34 ? c : 2.34 - (2.34 - c) * 0.04;
+    if (!xr && p < 2.34) p = 2.34 - (2.34 - p) * 0.04;
     turning = turnBy(p, exit > 0 ? 0 : dt);
     placeWafer(p, T - paused); placeCamera(p); placeLights(p, T - paused, exit > 0 ? 0 : dt);
-    const inside = p < DIVE[1], on = c < LINE ? 0 : 1, wake = xr ? 1 : ramp(c, LINE, 0.45);
+    const before = p < DIVE[1], on = c < LINE ? 0 : 1, wake = xr ? 1 : ramp(c, LINE, 0.45);
     const lamp = placeLamp(c);
     if (xr) {
-      xr.group.visible = inside && on > 0;
-      if (inside) xr.update(ramp(p, 0.94, 1.22), 1 - ramp(p, DIVE[0] + 0.02, DIVE[0] + 0.17), ramp(c, 0.18, 0.48), lamp);
+      xr.group.visible = before && on > 0;
+      if (before) xr.update(ramp(p, 0.94, 1.22), 1 - ramp(p, DIVE[0] + 0.02, DIVE[0] + 0.17), ramp(c, 0.18, 0.48), lamp);
     }
-    wafer.mesh.visible = on > 0 && (!inside || !xr);
+    wafer.mesh.visible = on > 0 && (!before || !xr) && d === 0;
+    // (at 0 its picture is the wafer's, and it goes on from there: camera, light and all)
+    if (inside) { inside.group.visible = d > 0; if (d > 0) inside.set({ d, at: S, camera, w: VW, h: VH, dpr: renderer.getPixelRatio(), base }); }
     wafer.U.uLit.value = wake;
     wafer.U.uDark.value = ramp(p, 2.60, 2.80);   // (its edge as one even line)
     studio.wall.uWall.value = on * ramp(c, 0.10, 0.60);
     pu.uVig.value = on * ramp(c, LINE, 0.4); pu.uGrain.value = on * ramp(c, LINE, 0.3);
     drawn = on;
-    if (exit > 0) leave(exit, () => placeLights(p, T - paused, 0), p > END - 0.002); else { kept = false; post.render(scene, camera); }
+    if (exit > 0) leave(exit, () => placeLights(p, T - paused, 0), p > LAST - 0.002); else { kept = false; post.render(scene, camera); }
   }
 
   /* Quality levels. It starts at full quality: 4x multisampled edges. Only if frames really drop (well
@@ -344,7 +353,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     pu.uSize.value.set(VW, VH);
     const sizeKey = `${w}x${h}@${d}`;
     if (sizeKey === sized) return;
-    sized = sizeKey; drawn = gone = -1; kept = false; if (parked) rest?.letGo();
+    sized = sizeKey; drawn = gone = deep = -1; kept = false; if (parked) rest?.letGo();
     renderer.setDrawingBufferSize(w, h, d); post.setSize(w, h, d); studio.wall.uPx.value.set(renderer.domElement.width, renderer.domElement.height);
   }
   function letGo() {
@@ -469,6 +478,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   const steps = [
     ...(xr ? [['xray', () => compileFor(xr.group, camera, false, scene)]] : []),
     ['wafer', () => compileFor(wafer.mesh, camera, false, scene)],
+    ...(inside ? [['inside', () => compileFor(inside.group, camera, false, scene)]] : []),
     ...(rest ? rest.scenes.map((x) => ['rest', () => compileFor(x, rest.camera)]) : []),
     ['wall', () => compileFor(wall, camera, false, scene)],
     ['post', () => compileFor(postGroup(false), camera).then(() => compileFor(postGroup(true), camera, true))],

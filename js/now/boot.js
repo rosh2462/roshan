@@ -2,10 +2,10 @@
  * script on this site, so the page works opened straight from disk too).
  *
  * The scene itself is js/now/now.js, bundled with the other 3D chapters into js/lab/lab.bundle.js
- * (shared three.js). Nothing else is downloaded: all but the headset is made in code. It is prepared
- * once the scenes before it are ready, or when the visitor is within a few screens of the chapter,
- * built and its shaders compiled in small slices, so a visitor scrolling past never meets a long
- * freeze.
+ * (shared three.js). Two more things are downloaded, the headset and a picture of the light inside the
+ * chip that opens (assets/now/chip-light); all else is made in code. It is prepared once the scenes
+ * before it are ready, or when the visitor is within a few screens of the chapter, built and its shaders
+ * compiled in small slices, so a visitor scrolling past never meets a long freeze.
  *
  * The words live here, not with the 3D, and so does the chapter's clock, so they never wait for it: on
  * a slow line the chapter reads as words over its dark stage, with the line of light it opens on, until
@@ -13,6 +13,7 @@
  * same words.
  */
 (() => {
+  const base = document.currentScript.src;
   const section = document.getElementById('chapter-now');
   const stage = section && section.querySelector('.now-scene');
   const canvas = section && section.querySelector('.now-canvas');
@@ -31,7 +32,8 @@
        tenth less, css/style.css). It follows the scroll as js/bmw/drive.js does, like a camera on a
        spring: a jerky or hard scroll still reads as one smooth move, and a still page is still. After a
        jump (the dial, a link) it is simply there. */
-    const END = 3.8, W = 15;
+    const SHUT = 1.8, OPEN = 2.1, W = 15;   // (where the chip opens, and how long it takes until it is closed again)
+    let END = 5.85;
     let c = null, pace = 0;
     /* Then chapter 07's way out of the headset (js/now/rest.js): u, how far through it, 0..1. It begins
        as this chapter comes to its last picture, and on the way back this chapter waits for it and then
@@ -70,17 +72,17 @@
 
     // when each comes up, is there, starts to go and is gone
     const $ = (q) => section.querySelector(q), $$ = (q) => [...section.querySelectorAll(q)];
-    const CHIPS = [1.08, 1.17, 1.40, 1.46];   // Inside, it runs on chips.
-    const TIMES = [CHIPS,
-      [2.22, 2.31, 2.54, 2.60],   // Chips are made on discs like this.
-      [2.80, 2.93, 3.36, 3.44],   // Why VR
+    const CHIPS = [1.08, 1.17, 1.40, 1.46];      // Inside, it runs on chips.
+    const SWITCHES = [2.90, 3.00, 3.36, 3.42];   // Billions of tiny switches.
+    const TIMES = [CHIPS, SWITCHES,
+      [4.62, 4.76, 5.46, 5.54],   // Why VR
     ];
     let lines = [
       { parts: $$('.slate > *'), at: [0.28, 0.42, 0.90, 0.96] },
       ...$$('.moment').map((m, i) => ({ parts: [...m.children], at: TIMES[i] })),
       // (the small one in the corner comes once the large one has gone: on a phone it stands in the same place.
-      // It is away while the chip fills the picture)
-      { parts: $$('.slate-dock'), at: [0.98, 1.06, 3.46, 3.56], away: [1.46, 1.54, 2.22, 2.31], dock: true },
+      // It is away while the chip's face or the copper in it fills the picture)
+      { parts: $$('.slate-dock'), at: [0.98, 1.06, 5.56, 5.66], away: [[1.46, 1.54, 2.90, 3.00], [3.36, 3.42, 4.38, 4.48]], dock: true },
     ];
 
     // Chapter 07's words: up as the headset comes to rest on the table, one after another. (On the way
@@ -113,8 +115,9 @@
     function draw(now) {
       reach(); say();
       for (const ln of lines) {
-        const [a, b, d, e] = ln.at, up = clamp((now - a) / (b - a)), w = ln.away;
-        const off = Math.max(smooth(clamp((now - d) / (e - d))), w ? smooth(clamp((now - w[0]) / (w[1] - w[0]))) * (1 - smooth(clamp((now - w[2]) / (w[3] - w[2])))) : 0);
+        const [a, b, d, e] = ln.at, up = clamp((now - a) / (b - a));
+        let off = smooth(clamp((now - d) / (e - d)));
+        if (ln.away) for (const w of ln.away) off = Math.max(off, smooth(clamp((now - w[0]) / (w[1] - w[0]))) * (1 - smooth(clamp((now - w[2]) / (w[3] - w[2])))));
         const key = `${up.toFixed(3)}|${off.toFixed(3)}`;
         if (key === ln.last) continue;
         ln.last = key;
@@ -133,6 +136,25 @@
       for (const ln of lines) if (ln.at === CHIPS) ln.parts[0].parentNode.hidden = true;
       lines = lines.filter((ln) => ln.at !== CHIPS);
     }
+    // Without the picture of its light the chip stays shut: the chapter is that much shorter, and goes straight
+    // on to the wafer. (Whoever is there already, or past it, stays before the very same picture.)
+    async function shut() {
+      if (!lines.some((ln) => ln.at === SWITCHES)) return;
+      if (!state.visible) await window.SceneIdle.quiet(200, 2500);
+      const range = section._sceneRange, told = clamp(state.progress || 0) * END;
+      const past = range ? clamp(told - SHUT, 0, OPEN) / END * (range.end - range.start) : 0;
+      for (const ln of lines) if (ln.at === SWITCHES) ln.parts[0].parentNode.hidden = true;
+      lines = lines.filter((ln) => ln.at !== SWITCHES);
+      const sooner = (t) => (t > SHUT + OPEN ? t - OPEN : t);
+      for (const ln of lines) {
+        ln.at = ln.at.map(sooner);
+        if (ln.away) ln.away = [[ln.away[0][0], ln.away[0][1], ...ln.away[1].slice(2).map(sooner)]];
+      }
+      END -= OPEN; jumped = true;
+      section.classList.add('is-shut');
+      if (past) scrollTo({ top: scrollY - past, behavior: 'instant' });
+      window.ScrollTrigger?.refresh();
+    }
     /* The line of light the chapter opens on is the page's own (.light-line): the very one chapter 05
        ends with. The 3D draws the same one from the moment it moves. */
     const lamp = $('.light-line');
@@ -143,8 +165,14 @@
     window.NowStops = () => lines.filter((ln) => !ln.dock).map((ln) => ln.at.slice(1, 3).map((c) => c / END));
     // (and that of the line under the lenses, on chapter 07's)
     window.NowLastStop = () => (section.classList.contains('is-plain') || lastLine.hidden ? null : SAID.slice(1, 3));
-    // how far down the picture they reach (0..1), all of them or one: on a tall screen it has to keep clear of them
-    const low = (one = '') => { const s = canvas.getBoundingClientRect(); return Math.max(...$$('.moment' + one).map((m) => m.getBoundingClientRect().bottom - s.top)) / Math.max(1, s.height); };
+    // how far down the picture they reach (0..1): on a tall screen it has to keep clear of them. All of them; or
+    // `few`: two lines and a small one, which is what the headset leaves room for
+    function low(few) {
+      const s = canvas.getBoundingClientRect(), all = $$('.moment').filter((m) => !m.hidden), px = (el, what) => parseFloat(getComputedStyle(el)[what]) || 0;
+      if (!few) return Math.max(...all.map((m) => m.getBoundingClientRect().bottom - s.top)) / Math.max(1, s.height);
+      const text = $('.moment-text'), note = $('.moment-note');
+      return (all[0].getBoundingClientRect().top - s.top + 2 * px(text, 'lineHeight') + px(note, 'marginTop') + px(note, 'lineHeight')) / Math.max(1, s.height);
+    }
     // and the place chapter 07's words leave for the headset, in shares of the picture: [left, right, top, bottom]
     function room() {
       const box = (q) => contact.querySelector(q).getBoundingClientRect(), s = box('.story-stage'), a = box('.finale'), b = box('.finale-footer');
@@ -152,7 +180,7 @@
       // (on a phone the dial's hint comes up just over the last lines)
       return tall ? [0.05, 0.95, (box('.reach').bottom - s.top + 14) / h, (b.top - s.top - (w > 480 ? 10 : 36)) / h] : [end, 1, 0, 1];
     }
-    return { clock, draw, noHeadset, line, low, room, still: () => pace === 0 && run === 0 };
+    return { clock, draw, noHeadset, shut, line, low, room, still: () => pace === 0 && run === 0 };
   })();
 
   // Until the picture is there they run on their own, on the same clock.
@@ -186,6 +214,21 @@
   }
 
   /* ---------------- loading ---------------- */
+  /* The light inside the opening chip, worked out beforehand (js/now/inside.js): four grey pictures under each
+     other, of numbers, not colours, so nothing may be converted. A page opened from disk can't fetch, and takes
+     the copy that is a script. */
+  async function chipLight() {
+    const url = (type) => new URL(`../../assets/now/chip-light.${type}?v=1`, base).href;
+    const fetched = async () => { const r = await fetch(url('webp')); if (!r.ok) throw new Error(`the chip's light: ${r.status}`); return r.blob(); };
+    const script = () => new Promise((resolve, reject) => {
+      const el = document.createElement('script');
+      el.src = url('js');
+      el.onload = () => resolve(new Blob([Uint8Array.from(atob(window.NowAssets['chip-light']), (c) => c.charCodeAt(0))], { type: 'image/webp' }));
+      el.onerror = () => reject(new Error("could not load the chip's light"));
+      document.head.appendChild(el);
+    });
+    return createImageBitmap(await (location.protocol === 'file:' ? script() : fetched().catch(script)), { colorSpaceConversion: 'none' });
+  }
   let loading = null, near = false, tries = 0;
   const close = () => near || state.visible || state.soon;
   function load() {
@@ -195,6 +238,7 @@
         if (!window.canScene3D()) throw new Error('WebGL 2 unavailable');
         // the headset it opens on: the same model the site's opening puts on (failing soft: the wafer alone)
         const model = window.loadQuestModel().catch((e) => { console.warn('Now chapter: no headset model —', e); return null; });
+        const light = chipLight(); light.catch(() => {});   // (now.js waits for it, and does without it)
         const bundle = await window.loadScene3D().catch((e) => { e.again = true; throw e; });
         // one step per frame; far from the chapter, steps also wait for a pause in the scrolling, so
         // that it isn't built in the middle of someone's first swipes through the chapters above it.
@@ -211,7 +255,7 @@
         const quest = await model;
         // (someone already in it sees the picture come up behind the words instead of cutting in)
         if (state.visible) stage.classList.add('is-late');
-        api = await bundle.startNow({ canvas, stage, state, words, quest, pause });
+        api = await bundle.startNow({ canvas, stage, state, words, quest, light, pause });
         window.NowScene = api;
         stage.classList.add('is-ready');
         api.wake();
