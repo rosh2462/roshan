@@ -167,11 +167,11 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     [2.62, [S.x, S.y, S.z], -0.02, 0.03, [0.142, 0.153], 0.02, 1, 0, { put: 0.56 }],
     [3.00, [S.x, S.y - 0.002, S.z], -0.02, 0.12, [0.152, 0.146], 0.07, 1, 0, { put: 0.90 }],
     [3.30, [S.x, S.y + 0.004, S.z], -0.06, 0.32, [0.166, 0.130], 0.11, 1, 0],
-    [3.54, [S.x, S.y + 0.030, S.z], -0.10, 0.42, [0.172, 0.130], 0.12, 1, 0],
-    [3.84, [S.x, S.y + 0.080, S.z], -0.14, 0.41, [0.172, 0.165], 0.13, 1, 0, { up: 0.115, tall: 0.235 }],
+    [3.54, [S.x, S.y + 0.030, S.z], -0.10, 0.42, [0.178, 0.130], 0.12, 1, 0],
+    [3.84, [S.x, S.y + 0.080, S.z], -0.14, 0.41, [0.198, 0.172], 0.13, 1, 0, { up: 0.115, tall: 0.235 }],
     [4.12, [S.x, S.y + 0.106, S.z], 0.02, 0.24, [0.170, 0.160], 0.13, 1, 0, { up: 0.150, tall: 0.215 }],
     [4.38, [S.x, S.y + 0.106, S.z], 0.14, 0.17, [0.168, 0.158], 0.13, 1, 0, { up: 0.150, tall: 0.215 }],
-    [4.68, [S.x, S.y + 0.078, S.z], 0.12, 0.30, [0.172, 0.172], 0.13, 1, 0, { up: 0.105, tall: 0.250 }],
+    [4.68, [S.x, S.y + 0.078, S.z], 0.12, 0.30, [0.184, 0.172], 0.13, 1, 0, { up: 0.105, tall: 0.250 }],
     [4.96, [S.x, S.y + 0.010, S.z], 0.04, 0.38, [0.170, 0.136], 0.12, 1, 0],
     [5.30, [S.x, S.y, S.z], -0.02, 0.37, [0.158, 0.146], 0.09, 1, 0],
     [LAST, [S.x, S.y - 0.007, S.z], -0.04, 0.36, null, 0, 0, 0],
@@ -229,7 +229,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   // (as it leans back: a dark mirror, and one thin light whose colours run over it once)
   const LEAN = (up) => [[from(S, -1.2, 0.9, 0.4), s, 0.2, 1.6, 0.3], [{ off: [-0.05, up, -0.6] }, s, 1.0, 0.09, 1.8], [from(S, 1.3, 0.2, -0.1), s, 0.3, 1.6, 0.3]];
   // (as it comes to lie flat: a band of light across it, and its colours beside that)
-  const TURNED = [[from(S, -0.32, 1.50, -1.00), s, 0.5, 1.4, 2.0], [{ off: [0, -0.62, -0.3] }, s, 1.0, 0.09, 4.2], [from(S, 1.1, 0.5, -0.55), s, 0.3, 1.5, 2.0]];
+  const TURNED = [[from(S, -0.32, 1.50, -1.00), s, 0.5, 1.4, 1.6], [{ off: [0, -0.62, -0.3] }, s, 1.0, 0.09, 4.2], [from(S, 1.1, 0.5, -0.55), s, 0.3, 1.5, 2.0]];
   const LAID = [from(S, -1.15, -0.10, 0.45), s, 0.6, 1.5, 2.0];
   // (the layers: a wide one low behind them, that each mirrors, and the ones above it are seen against; one at the left for their edges)
   const LOW = [[from(S, -0.02, 0.95, -1.30), s, 1.35, 1.2, 1.35], [from(S, -1.15, -0.10, 0.45), s, 0.6, 1.5, 3.2], [from(S, 1.1, 0.5, -0.55), s, 0.3, 1.5, 3.0]];
@@ -237,10 +237,10 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   const HIGH = [[from(S, -0.18, 1.50, -1.00), s, 1.9, 1.5, 1.4], LOW[1], LOW[2]];   // (higher while the camera looks down on them)
   const DOWN = [[from(S, 0.05, 1.20, -1.20), s, 1.2, 1.4, 1.5], LAID, TURNED[2]];   // (as they come down)
   // (whole again: a dark mirror, and one long thin light at the left, whose colours come in over it once and stay)
-  const BACK = (across, up) => [[from(S, 0.3, 1.4, -0.5), s, 1.6, 0.7, 0.5], [{ off: [across, up, 0.7] }, s, 0.12, 1.8, 2.8], [from(S, 1.3, 0.2, 0.2), s, 0.3, 1.6, 0.6]];
+  const BACK = (across, up) => [[from(S, 0.3, 1.4, -0.5), s, 1.6, 0.7, 0.5], [{ off: [across, up, 0.8] }, s, 0.10, 1.2, 2.8], [from(S, 1.3, 0.2, 0.2), s, 0.3, 1.6, 0.6]];
   const LIGHTS = [
     [0.90, SLATE], [1.20, SLATE], [1.42, [HERO[0], [from(S, 0.55, 0.35, 1.1), s, 0.5, 1.4, 2.2], HERO[2]]], [1.74, CHIP], [1.86, CHIP], [2.26, HERO], [2.62, HERO],
-    [2.76, [LEAN(0)[0], HERO[1], LEAN(0)[2]]], [2.94, LEAN(-0.48)], [3.28, LEAN(-0.60)], [3.46, TURNED], [3.52, TURNED], [3.76, HIGH], [3.86, HIGH], [4.10, LOW], [4.44, SWEPT], [4.66, DOWN], [4.80, DOWN], [4.92, [[from(S, 0.05, 1.40, -0.90), s, 0.8, 1.4, 1.6], BACK(-1.05, -0.62)[1], TURNED[2]]], [5.03, BACK(-0.98, -0.58)], [5.28, BACK(-0.62, -0.42)], [LAST, BACK(-0.63, -0.40)],
+    [2.76, [LEAN(0)[0], HERO[1], LEAN(0)[2]]], [2.94, LEAN(-0.48)], [3.28, LEAN(-0.60)], [3.46, TURNED], [3.52, TURNED], [3.76, HIGH], [3.86, HIGH], [4.10, LOW], [4.44, SWEPT], [4.66, DOWN], [4.78, DOWN], [4.88, [[from(S, 0.05, 1.40, -0.90), s, 1.0, 1.4, 1.5], BACK(-1.00, -0.95)[1], TURNED[2]]], [4.98, BACK(-0.74, -0.72)], [5.22, BACK(-0.44, -0.44)], [LAST, BACK(-0.42, -0.42)],
   ];
   const n1 = V(0, 0, 0), n2 = V(0, 0, 0), n3 = V(0, 0, 0), eye = V(0, 0, 0);
   function hang(p, out) {
@@ -350,7 +350,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     wafer.group.visible = on > 0 && (!inside || !xr);
     wafer.U.uLit.value = wake;
     // (leaning back it is a dark mirror first, with colours only where the light meets its lines at the right angle)
-    wafer.U.uPrism.value = 1.12 - 0.32 * ramp(p, 2.62, 2.90) - 0.50 * ramp(p, 3.26, 3.42) * (1 - ramp(p, 4.84, 5.0)); wafer.U.uGloss.value = 1 - 0.65 * ramp(p, 2.64, 2.76);
+    wafer.U.uPrism.value = 1.12 - 0.32 * ramp(p, 2.62, 2.90) - 0.50 * ramp(p, 3.26, 3.42) * (1 - ramp(p, 4.80, 4.96)); wafer.U.uGloss.value = 1 - 0.65 * ramp(p, 2.64, 2.76);
     wafer.U.uRim.value = ramp(p, 2.60, 2.80);   // (its edge as one even line)
     studio.wall.uWall.value = on * ramp(c, 0.10, 0.60);
     pu.uVig.value = on * ramp(c, LINE, 0.4); pu.uGrain.value = on * ramp(c, LINE, 0.3);
