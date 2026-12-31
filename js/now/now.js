@@ -119,7 +119,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
       const down = 1 - (1 - smooth(d ** 0.85)) ** 1.5;
       o.h = full * up * (1 - down) + 0.0011 * air * Math.sin(T * 0.8 + k * 1.7);
       o.way = d > 0 ? WAY[k][1] : WAY[k][0];
-      o.lean = d > 0 ? 0.050 * bump(d ** 0.7) + 0.022 * bump(seg(d, 0.45, 1.05)) : 0.155 * bump(t ** 0.62 / 1.1) - 0.030 * bump(seg(t, 0.5, 1));
+      o.lean = d > 0 ? 0.050 * bump(d ** 0.7) + 0.022 * bump(seg(d, 0.45, 1)) : 0.155 * bump(t ** 0.62 / 1.1) - 0.030 * bump(seg(t, 0.5, 1));
       o.lean += 0.0045 * air * Math.sin(T * 0.63 + k * 2.2);
       o.bend = d > 0 ? 0.10 * bump(d) : 0.42 * bump(t / 0.62);
       o.bow = d > 0 ? 0.30 * bump(d ** 0.8) : -0.30 * bump(seg(t, 0.15, 0.95));
@@ -240,7 +240,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   const BACK = (across, up) => [[from(S, 0.3, 1.4, -0.5), s, 1.6, 0.7, 0.5], [{ off: [across, up, 0.8] }, s, 0.10, 1.2, 2.8], [from(S, 1.3, 0.2, 0.2), s, 0.3, 1.6, 0.6]];
   const LIGHTS = [
     [0.90, SLATE], [1.20, SLATE], [1.42, [HERO[0], [from(S, 0.55, 0.35, 1.1), s, 0.5, 1.4, 2.2], HERO[2]]], [1.74, CHIP], [1.86, CHIP], [2.26, HERO], [2.62, HERO],
-    [2.76, [LEAN(0, 0)[0], HERO[1], LEAN(0, 0)[2]]], [2.95, LEAN(0.42, -0.30)], [3.28, LEAN(0.22, -0.42)], [3.38, [[...TURNED[0].slice(0, 4), 0.2], LEAN(0.18, -0.45)[1], LEAN(0, 0)[2]]], [3.50, TURNED], [3.54, TURNED], [3.76, HIGH], [3.86, HIGH], [4.10, LOW], [4.44, SWEPT], [4.66, DOWN], [4.78, DOWN], [4.88, [[from(S, 0.05, 1.40, -0.90), s, 1.0, 1.4, 1.5], BACK(-1.00, -0.95)[1], TURNED[2]]], [4.98, BACK(-0.74, -0.72)], [5.22, BACK(-0.44, -0.44)], [LAST, BACK(-0.42, -0.42)],
+    [2.76, [LEAN(0, 0)[0], HERO[1], LEAN(0, 0)[2]]], [2.95, LEAN(0.42, -0.30)], [3.28, LEAN(0.22, -0.42)], [3.38, [[...TURNED[0].slice(0, 4), 0.2], LEAN(0.18, -0.45)[1], LEAN(0, 0)[2]]], [3.50, TURNED], [3.54, TURNED], [3.76, HIGH], [3.86, HIGH], [4.10, LOW], [4.44, SWEPT], [4.66, DOWN], [4.78, DOWN], [4.88, [[from(S, 0.05, 1.40, -0.90), s, 1.0, 1.4, 1.5], BACK(-0.92, -0.86)[1], TURNED[2]]], [4.96, BACK(-0.70, -0.68)], [5.20, BACK(-0.44, -0.44)], [LAST, BACK(-0.42, -0.42)],
   ];
   const n1 = V(0, 0, 0), n2 = V(0, 0, 0), n3 = V(0, 0, 0), eye = V(0, 0, 0);
   function hang(p, out) {

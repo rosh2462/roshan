@@ -155,7 +155,7 @@ void main() {
     vec3 seen; float whole = 1.0, bare = 0.0;
     if (uApart > 0.0) {
       whole = 1.0 - 0.10 * own(3, vH.xy) - 0.20 * own(2, vH.xy) - 0.28 * own(1, vH.xy) - 0.42 * own(0, vH.xy); bare = 1.0 - whole;
-      seen = beyond(vec3(vH.xy, 0.0), r * uTurn, vP, r, -1, 0.012, gx, gy, length(cameraPosition - vP), lE[1] * falls(1, vP, -n) * 1.2 + vec3(LOW), 0.12);
+      seen = beyond(vec3(vH.xy, 0.0), r * uTurn, vP, r, -1, 0.012, gx, gy, length(cameraPosition - vP), lE[1] * falls(1, vP, -n) * 1.2 + vec3(LOW), mix(1.0, 0.12, bare));
     } else seen = mirrored(vP, r, vec2(0.03));
     c = seen * mix(F * (0.22 + 1.05 * tone) * tint * uGloss, vec3(0.72, 0.74, 0.78) * (0.7 + 0.5 * F), bare);
     // and the rainbows: the memory's even fields have the strongest

@@ -82,10 +82,10 @@ vec3 beyond(vec3 p, vec3 r, vec3 pw, vec3 rw, int k, float rough, vec2 gx, vec2 
     float t = (height(j, p.xy) - p.z) / r.z; t = max(0.0, (height(j, p.xy + r.xy * t) - p.z) / r.z);
     vec2 q = p.xy + r.xy * t; float wide = rough * t, grow = 1.0 + t / far, fine = max(length(gx), length(gy));
     grow = max(grow, wide / TILE / fine); float w = wide + fine * TILE + 0.0002;
-    if (left < 0.04 || inside(q) < -w) continue;
+    float has = own(j, q); if (left < 0.04 || has <= 0.0 || inside(q) < -w) continue;
     // (blurred by a rough metal it has the same blur both ways, which costs a quarter)
     float even = fine * grow; vec4 s = rough > 0.05 ? textureGrad(tFoil, q / TILE + 0.5, vec2(even, 0.0), vec2(0.0, even)) : textureGrad(tFoil, q / TILE + 0.5, gx * grow, gy * grow); float m = ink(j, s);
-    float a = smoothstep(-w, w, inside(q) - 0.0004) * own(j, q) * mix(CLEAR, 1.0, m * smoothstep(0.0019, 0.0023, inside(q)));
+    float a = smoothstep(-w, w, inside(q) - 0.0004) * has * mix(CLEAR, 1.0, m * smoothstep(0.0019, 0.0023, inside(q)));
     vec3 lit = metal(j) * low;
     // (in the bare silicon: each fainter than the one before, with its edge as a fine line)
     if (k < 0) lit = lit * (j == 0 ? 0.95 : 0.80) / (1.0 + 0.45 * float(j)) + vec3(0.30, 0.29, 0.34) * smoothstep(0.0010 + w, 0.0003, inside(q)) / (1.0 + float(j));
@@ -137,7 +137,7 @@ void main() {
   if (l.z > 0.05) for (int j = uK + 1; j < 4; j++) {
     float t = (height(j, q) - vL.z) / l.z; vec2 o = q + l.xy * t; float w = t * 0.30 + 0.0006, wide = max(w / TILE, fine);
     if (inside(o) < -w) continue;
-    shade *= 1.0 - 0.92 * smoothstep(-w, w, inside(o)) * own(j, o) * mix(CLEAR, 1.0, ink(j, textureGrad(tFoil, o / TILE + 0.5, vec2(wide, 0.0), vec2(0.0, wide))));
+    float has = own(j, o); if (has > 0.0) shade *= 1.0 - 0.92 * smoothstep(-w, w, inside(o)) * has * mix(CLEAR, 1.0, ink(j, textureGrad(tFoil, o / TILE + 0.5, vec2(wide, 0.0), vec2(0.0, wide))));
   }
   vec3 lit = vKey * shade + vRest;
   vec3 tint = metal(uK), c; float tone = 1.0;
