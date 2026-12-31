@@ -44,6 +44,12 @@ export function shapes() {
     }
     pull(ring, rows, k);
   };
+  // a flat ring: between two outlines with as many points, from y0 up to y1, its upper edges rounded a little
+  const band = (outer, inner, y0, y1, r, k) => {
+    const m = outer.length, rows = [...wall(y0, y1 - r), ...over(r, y1)].map(([i, y, nr, ny]) => [outer, i, y, nr, ny]).concat([...wall(y0, y1 - r), ...over(r, y1)].reverse().map(([i, y, nr, ny]) => [inner, -i, y, -nr, ny])), from = P.length / 3;
+    for (const [ring, inset, y, nr, ny] of rows) for (const [x, z, c, s] of ring) put(x - c * inset, y, z - s * inset, c * nr, ny, s * nr, k);
+    for (let j = 0; j < rows.length - 1; j++) for (let i = 0; i < m; i++) { const i2 = (i + 1) % m, a = from + j * m + i, b = from + j * m + i2, c = a + m, e = b + m; I.push(a, c, b, b, c, e); }
+  };
   // a ribbon along a path of [x, y] points, from z0 to z1
   const ribbon = (path, z0, z1, k) => {
     const from = P.length / 3;
@@ -55,5 +61,5 @@ export function shapes() {
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('aKind', new THREE.Float32BufferAttribute(K, 1)); g.setIndex(I);
     return g;
   };
-  return { lathe, pull, slab, ribbon, done };
+  return { lathe, pull, slab, band, ribbon, done };
 }

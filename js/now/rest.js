@@ -1,8 +1,8 @@
 /* The end of the page (chapter 07): taking the headset off.
  *
- *   chapter 06's last picture, the whole wafer, is what the headset shows: a soft dark rim closes in round
- *   it, and it is a picture in a lens; the camera backs out of it, a second lens comes up beside
- *   the first, and it goes round to the front while the headset is put down on a table
+ *   chapter 06's last picture, the chip, is what the headset shows: a soft dark rim closes in round it, and it
+ *   is a picture in a lens; the camera goes on backwards, a second lens comes up beside the first, and there
+ *   it rests (REST) until the visitor goes on: round to the front, while the headset is put down on a table
  *
  * All of it is worked out from one number, u: how far the visitor is through it (0..1, `exit` in
  * js/now/boot.js). At 0 the picture is chapter 06's own, to the pixel.
@@ -29,8 +29,9 @@ const ramp = (c, a, b) => smooth(seg(c, a, b));
 /* ---------------- measures, in metres, from the headset's middle ---------------- */
 const EYE = [0.0366, -0.0386], LZ = 0.0745;   // where the lenses are, and how far in
 const TILT = 0.112;                           // (their upper edge lies a little deeper)
-const DEEP = 0.040, KEEP = 0.034;             // the picture stands this far behind the lens; half of what is kept of it
+const DEEP = 0.056, KEEP = 0.034;             // the picture stands this far behind the lens; half of what is kept of it
 const TABLE = -0.125;                         // the table, under it
+export const REST = 0.35;                     // where in it both lenses stand before the camera, and it waits
 const SPREAD = 0.62;                          // how much of the table the shadows are worked out for (half)
 // an opening's outline, as the model has it: not quite round
 const OUT = [25.88, 0.051, 0.285, -0.733, -0.715, 0.22, 0.345, -0.046, -0.491, -0.013, 0.061];
@@ -240,7 +241,7 @@ export async function buildRest({ xr, renderer, pause, coarse, studio, through }
   const keyRT = new THREE.WebGLRenderTarget(FINE, FINE, { depthTexture: depth, generateMipmaps: false });
   const headMat = new THREE.ShaderMaterial({ uniforms: { ...U, tMap: { value: src.map }, tOrm: { value: src.roughnessMap }, tNor: { value: src.normalMap }, uNor: { value: src.normalScale }, uOwn: { value: own }, tKey: { value: depth } }, vertexShader: HEAD_VERT, fragmentShader: HEAD, side: THREE.DoubleSide, defines: { EX: EYE[0].toFixed(5), EY: `(${EYE[1].toFixed(5)})`, LZ: LZ.toFixed(5) } });
   hold(new THREE.Mesh(geo, headMat), own);
-  const pane = xr.panes.children[0].material, glassy = new THREE.ShaderMaterial({ uniforms: { ...pane.uniforms, uScan: { value: -9 }, uLamp: { value: 0 }, uBoxes: { value: 1 } }, vertexShader: pane.vertexShader, fragmentShader: pane.fragmentShader, defines: pane.defines, side: pane.side });
+  const pane = xr.panes.children[0].material, glassy = new THREE.ShaderMaterial({ uniforms: { ...pane.uniforms, uScan: { value: -9 }, uBoxes: { value: 1 } }, vertexShader: pane.vertexShader, fragmentShader: pane.fragmentShader, defines: pane.defines, side: pane.side });
   for (const m of xr.panes.children) { m.updateMatrixWorld(true); hold(new THREE.Mesh(m.geometry, glassy), m.matrixWorld); }
   await pause();
 
@@ -331,7 +332,8 @@ export async function buildRest({ xr, renderer, pause, coarse, studio, through }
   U.uKeyV.value.copy(keyCam.matrixWorldInverse);
   const keyScene = new THREE.Scene(), keyMesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide })); keyMesh.matrixAutoUpdate = false; keyMesh.frustumCulled = false; keyScene.add(keyMesh);
   function light(u, glow) {
-    const up = lerp(0.55, 1, ramp(u, 0.12, 0.55));
+    // (it comes up only as the headset has backed away: before, its strap goes past behind the words)
+    const up = lerp(0.55, 1, ramp(u, 0.12, 0.55)) * lerp(0.05, 1, ramp(u, 0.24, 0.35));
     studio.set(0, LAMP[0], LAMP[1], 0.40, 0.40, WARM, 19 * up);
     studio.set(1, p.set(-0.75, 0.70, 0.95), LAMP[1], 0.9, 0.5, [1, 0.94, 0.87], 4.2 * ramp(u, 0.30, 0.66));
     studio.set(2, p.set(-0.95, 0.55, -1.55), LAMP[1], 1.7, 0.42, [1, 0.80, 0.62], 1.7 * up);
@@ -361,14 +363,15 @@ export async function buildRest({ xr, renderer, pause, coarse, studio, through }
       for (let i = 0; i < LP.length; i += 3) { p.set(LP[i], LP[i + 1], LP[i + 2]).applyMatrix4(from); const u = -p.x / p.z, v = -p.y / p.z; if (u < x0) x0 = u; if (u > x1) x1 = u; if (v < y0) y0 = v; if (v > y1) y1 = v; }
       end *= Math.max((x1 - x0) / (2 * halfH * wide), (y1 - y0) / (2 * halfV * high)); cx = (x0 + x1) / 2 / halfH; cy = (y0 + y1) / 2 / halfV;
     }
-    const back = Math.max(0.36, 0.118 / halfH);
+    // (so far that there is room for a line over the headset and one under it)
+    const back = tall ? Math.max(0.36, 0.118 / halfH) : 0.176 / halfV;
     const K = [
       [0, x, y, LZ, Math.PI, 0, d0, 0],
       [0.05, x, y, LZ, Math.PI, 0, d0 * 1.16, 0],
       [0.13, x, y, LZ, Math.PI, 0, Math.max(0.066, d0 * 1.9), 0],
-      [0.20, x * 0.93, y, LZ, Math.PI, 0, Math.max(0.115, d0 * 3), 0],
-      [0.27, x * 0.55, y - 0.001, LZ - 0.01, Math.PI, 0, lerp(0.115, back, 0.42), 0],
-      [0.35, 0, -0.040, LZ - 0.04, Math.PI - 0.10, 0.03, back, 0],
+      [0.20, x * 0.86, y, LZ, Math.PI, 0, Math.max(0.125, d0 * 3), 0],
+      [0.27, x * 0.38, y + 0.004, LZ - 0.01, Math.PI, 0.01, lerp(0.115, back, 0.50), 0],
+      [REST, 0, -0.026, LZ - 0.04, Math.PI - 0.02, 0.03, back, 0],
       [0.46, 0.004, -0.030, 0.0, Math.PI - 0.95, 0.10, lerp(back, end, 0.55), 0.1],
       [0.58, 0.004, -0.038, 0.0, 1.22, 0.17, lerp(back, end, 0.88), 0.55],
       [0.72, 0, ly, 0.0, az, el, end, 1],

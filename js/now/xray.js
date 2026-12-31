@@ -1,10 +1,8 @@
-/* Chapter 06's way in: what a VR headset has inside.
+/* Chapter 06's headset, and what it has inside.
  *
- *   it stands in the dark, and is lit by a tall lamp that stood in front of it and moves aside
- *   a thin line of light goes across it, and behind that line its shell is clear glass: the board, the
- *   memory, the cameras, and in the middle of it all the main chip           "Inside, it runs on chips."
- *   the camera dives into that chip until it fills the picture; and it is one of the hundreds on the
- *   wafer of js/now/wafer.js, drawn with the wafer's own material, so there is nothing to cut to
+ *   it stands in the dark, solid and white, as the site's opening left it
+ *   its shell clears to glass, softly from one side to the other, and one thing is lit in there: the main chip
+ *   (js/now/chip.js). The board round it, the memory and the cameras stay nearly black
  *
  * The model is the same Quest 3 the site opens with; everything inside is made here, and lit by the
  * same three lights as the rest of the chapter (js/now/studio.js).
@@ -15,18 +13,18 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { bakeEnvironment } from '../lab/compile.js';
 import { unpackModel } from '../opening/unpack.js';
 import { STUDIO } from './studio.js';
-import { TILE } from './wafer.js';
+import { PACK } from './chip.js';
 import { TAU, Q, flat, round, wall, over, shapes } from './shapes.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const chance = (seed) => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
-const LINE = 'vec3(1.0, 0.93, 0.80)';
+const SOFT = 0.075;   // how wide the stretch is over which the shell clears
 // the three windows in the visor: where the middle of each is, and how it leans (the model's own are plain black, with corners)
 const WINDOWS = [[-0.0316, 0.12389, -0.036], [0.0001, 0.12592, 0], [0.0317, 0.12390, 0.036]], WINDOW_Y = -0.0229, DOWN = 0.310;
 
 // where things are on the board, in metres from its middle (x to the right, y up)
 const A = 0.0690, B = 0.0372;                                         // half its width and height
-const SOC = [0, 0.0085], PACK = 0.0250;                               // the main chip, and the piece it sits on
+const SOC = [0, 0.0085];                                              // the main chip
 const MEMORY = [[-0.0245, 0.0085], [0.0245, 0.0085]], CANS = [[-0.0470, 0.0070, 0.0185, 0.0235], [0.0470, 0.0070, 0.0185, 0.0235]];
 const EYES = [-0.032, 0, 0.032];
 
@@ -76,17 +74,13 @@ async function paintBoard(W, pause) {
 }
 
 /* ---- what stands on it. Of what: 0 the board, 1 black moulding, 2 satin tin, 3 gold, 4 ceramic,
-   5 glass, 6 black plastic, 7 solder, 8 a flat amber cable, 9 what the main chip sits on ---- */
+   5 glass, 6 black plastic, 7 solder, 8 a flat amber cable ---- */
 function parts() {
   const s = shapes(), { lathe, slab, pull, ribbon } = s, r = chance(5113);
   // (y of these shapes is the height over the board; z runs down it)
   const chip = (x, y, w, h, tall, k, corner = 0.0003, edge = 0.00012, n = 3) => slab(w, h, corner, [...wall(0, tall - edge), ...over(edge, tall)], k, x, -y, n);
   const ring = []; for (let i = 0; i < 120; i++) { const a = (i / 120) * TAU, c = Math.cos(a), t = Math.sin(a), e = 2 / 2.7, x = Math.sign(c) * Math.abs(c) ** e * A, z = Math.sign(t) * Math.abs(t) ** e * B, nx = Math.sign(c) * Math.abs(c) ** (2 - e) / A, nz = Math.sign(t) * Math.abs(t) ** (2 - e) / B, l = Math.hypot(nx, nz) || 1; ring.push([x, z, nx / l, nz / l]); }
   pull(ring, [...wall(-0.0012, -0.0001), [0.0001, 0, 0.6, 0.8]], 0);
-  // the main chip's own piece, with a frame of tin round it
-  chip(...SOC, PACK, PACK, 0.0010, 9, 0.0006);
-  const f = PACK / 2 + 0.0004;
-  for (const [x, y, w, h] of [[0, f, PACK + 0.0024, 0.0008], [0, -f, PACK + 0.0024, 0.0008], [f, 0, 0.0008, PACK], [-f, 0, 0.0008, PACK]]) chip(SOC[0] + x, SOC[1] + y, w, h, 0.0013, 2, 0.0002, 0.0001, 2);
   for (const [x, y] of MEMORY) chip(x, y, 0.0125, 0.0150, 0.0011, 1, 0.0002);
   // shields of tin over what is loud
   for (const [x, y, w, h] of CANS) { chip(x, y, w, h, 0.0022, 2, 0.0012, 0.0005, 6); }
@@ -114,7 +108,6 @@ function parts() {
     const e = l * 0.24, m = l - 2 * e, h = w * 0.95, put = (o, len, k, t) => chip(x + (turned ? 0 : o), y + (turned ? o : 0), turned ? w : len, turned ? len : w, t, k, 0.00006, 0.00005, 1);
     put(-(m + e) / 2, e, 7, h); put((m + e) / 2, e, 7, h); put(0, m, 4, h * 0.94);
   };
-  for (const d of [-1, 1]) for (let i = 0; i < 9; i++) { if (Math.abs(i - 4) < 4) grain(d * (PACK / 2 - 0.0014), SOC[1] - 0.0088 + i * 0.0022, true); grain(-0.0088 + i * 0.0022, SOC[1] + d * (PACK / 2 - 0.0014), false); }
   for (const [x, y, nx, ny] of [[-0.0360, 0.0190, 4, 2], [0.0330, 0.0190, 4, 2], [-0.0225, -0.0050, 5, 2], [0.0180, -0.0050, 5, 2], [-0.0345, 0.0010, 2, 6], [0.0330, 0.0010, 2, 6], [-0.0570, 0.0215, 3, 3], [0.0540, 0.0215, 3, 3], [-0.0185, -0.0275, 3, 5], [0.0140, -0.0275, 3, 5], [-0.0480, -0.0230, 5, 3], [0.0430, -0.0230, 5, 3], [-0.0075, 0.0255, 7, 1], [-0.0270, -0.0110, 4, 2], [0.0220, -0.0110, 4, 2]])
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) if (r() > 0.14) grain(x + i * 0.0016, y - j * 0.0012, r() > 0.86);
   const g = s.done(); g.rotateX(Q);   // (stood up: its height is now towards the front, z)
@@ -160,53 +153,45 @@ void main() {
   else if (kind == 5) c = camera(vP, v, vec2(vL.x - 0.032 * floor(vL.x / 0.032 + 0.5), abs(vL.y + 0.0222) - 0.0057) / 0.0034);
   else if (kind == 6) c = matt * vec3(0.016, 0.0165, 0.018) + mirrored(vP, r, vec2(0.22)) * F * 0.8;
   else if (kind == 7) c = mirrored(vP, r, vec2(0.20)) * vec3(0.66, 0.66, 0.64) + matt * 0.12;
-  else if (kind == 8) { float l = abs(fract(vL.y / 0.00062) - 0.5), w = fwidth(vL.y / 0.00062); c = matt * mix(vec3(0.30, 0.150, 0.030), vec3(0.62, 0.36, 0.11), smoothstep(0.22 + w, 0.22 - w, l) * (1.0 - smoothstep(0.4, 1.2, w))) + mirrored(vP, r, vec2(0.08)) * F * 1.2; }
-  else {
-    // the piece the main chip sits on: dark green laminate, with a fine field of gold round the chip
-    vec2 q = vL.xy - vec2(${SOC[0].toFixed(4)}, ${SOC[1].toFixed(4)}), g = q / 0.00046; float px = length(fwidth(g)), d = length(fract(g) - 0.5), m = max(abs(q.x), abs(q.y));
-    float dot_ = smoothstep(0.27 + px * 0.7, 0.27 - px * 0.7, d) * smoothstep(1.4, 0.5, px) * step(0.0068, m) * step(m, 0.0098) * up;
-    c = matt * vec3(0.012, 0.030, 0.024) + mirrored(vP, r, vec2(0.12)) * F;
-    c = mix(c, mirrored(vP, r, vec2(0.20)) * vec3(1.0, 0.70, 0.34) * 0.8 + matt * vec3(0.32, 0.19, 0.07), dot_);
-    c *= 1.0 - 0.7 * smoothstep(0.0016, 0.0, m - ${(TILE / 2).toFixed(4)});
-  }
+  else { float l = abs(fract(vL.y / 0.00062) - 0.5), w = fwidth(vL.y / 0.00062); c = matt * mix(vec3(0.30, 0.150, 0.030), vec3(0.62, 0.36, 0.11), smoothstep(0.22 + w, 0.22 - w, l) * (1.0 - smoothstep(0.4, 1.2, w))) + mirrored(vP, r, vec2(0.08)) * F * 1.2; }
   c *= mix(0.55, 1.0, max(low, up)) * uLit * 2.6;   // (it is lit from close by, more than what stands in the studio)
   c /= 1.0 + 0.35 * max(c.r, max(c.g, c.b));
   gl_FragColor = vec4(c, 1.0);
 }`;
+// how solid the shell still is, so far (s) ahead of where it is all glass
+const CLEARS = `float clears(float s) { return smoothstep(0.0, ${SOFT.toFixed(3)}, s); }`;
 /* A window of the visor: black glass, with two cameras a little way behind it. */
 const PANE = /* glsl */ `
 ${STUDIO}
 ${CAMERA}
-uniform float uScan, uLamp, uBoxes; uniform vec3 uScanAx, uLampA, uLampB; varying vec3 vP, vN, vL, vE;
+uniform float uScan, uBoxes; uniform vec3 uScanAx; varying vec3 vP, vN, vL, vE;
+${CLEARS}
 void main() {
-  if (dot(vP, uScanAx) < uScan) discard;
+  float s = dot(vP, uScanAx) - uScan; if (s <= 0.0) discard;
   vec3 v = normalize(cameraPosition - vP), n = normalize(vN), r = reflect(-v, n); float F = 0.045 + 0.955 * pow(1.0 - max(0.0, dot(n, v)), 5.0);
   vec2 q = vL.xy - vE.xy / vE.z * 0.0022; q.y = abs(q.y) - 0.0057; q /= 0.0044; float d = length(q);
   vec3 c = vec3(0.0025) + uBoxes * (d < 0.80 ? camera(vP, v, q / 0.80) * 1.3
     : (mirrored(vP, reflect(-v, normalize(vec3(q / d * (d < 0.92 ? -0.5 : 0.45), 1.0))), vec2(0.35)) * 0.045 + 0.004) * smoothstep(1.03, 0.99, d));
   c += mirrored(vP, r, vec2(0.015 + min(0.6, length(fwidth(n))))) * F * 1.4 * uBoxes;
-  // (and the tall lamp, as it goes by)
-  vec3 a = uLampA - vP, ab = uLampB - uLampA; float ra = dot(r, ab), t = clamp((dot(r, a) * ra - dot(a, ab)) / max(dot(ab, ab) - ra * ra, 1e-6), 0.0, 1.0);
-  c += ${LINE} * uLamp * F * 9.0 * smoothstep(0.99990, 0.99998, dot(normalize(a + ab * t), r));
-  gl_FragColor = vec4(c, 1.0);
+  gl_FragColor = vec4(c, clears(s));
 }`;
 /* The shell, clear: only its shine, and its edges, over what is behind it. */
 const SHELL = /* glsl */ `
 ${STUDIO}
 uniform float uScan, uClear; uniform vec3 uScanAx; varying vec3 vP, vN;
+${CLEARS}
 void main() {
-  float s = uScan - dot(vP, uScanAx); if (s < 0.0) discard;
+  float k = 1.0 - clears(dot(vP, uScanAx) - uScan); if (k <= 0.0) discard;
   vec3 v = normalize(cameraPosition - vP), n = normalize(vN); if (dot(n, v) < 0.0) n = -n;
   float e = 1.0 - max(0.0, dot(n, v)), F = 0.035 + 0.965 * e * e * e * e * e;
   vec3 c = mirrored(vP, reflect(-v, n), vec2(0.10)) * F * 0.55 + vec3(0.92, 0.95, 1.0) * 0.085 * e * e * e;
-  c += ${LINE} * exp(-s / max(0.06, 1.0 - abs(dot(n, uScanAx))) * 1000.0) * 0.8;
-  gl_FragColor = vec4(c * uClear, 1.0);
+  gl_FragColor = vec4(c * uClear * k, 1.0);
 }`;
 
-export async function buildXray({ quest, renderer, pause, coarse, studio, wafer }) {
+export async function buildXray({ quest, renderer, pause, coarse, studio, chip }) {
   const group = new THREE.Group();
-  // (the lamp: its two ends, and how bright it is; the line that crosses the shell, and which way it goes)
-  const U = { uLampA: { value: V(0, 0, 1) }, uLampB: { value: V(0, 1, 1) }, uLamp: { value: 0 }, uScan: { value: -1 }, uScanAx: { value: V(1, 0.16, 0.06).normalize() }, uClear: { value: 1 }, uBoxes: { value: 0 }, uLit: { value: 1 } };
+  // (how far it has cleared, and which way that goes; how strong the clear shell and the studio's lights are; how much light the board gets)
+  const U = { uScan: { value: -1 }, uScanAx: { value: V(1, 0.16, 0.06).normalize() }, uClear: { value: 1 }, uBoxes: { value: 0 }, uLit: { value: 1 } };
 
   /* ---------------- the headset: the same model the site opens with, centred ---------------- */
   const glb = unpackModel(quest); await pause();
@@ -235,13 +220,14 @@ export async function buildXray({ quest, renderer, pause, coarse, studio, wafer 
   group.add(shell);
 
   /* ---------------- the headset as it was first seen: solid, in its studio light ----------------
-   * Its own materials, lit by the studio's soft boxes, and by the lamp. The line of light takes it away. */
+   * Its own materials, lit by the studio's soft boxes. */
   await pause(true);
   const envTex = await bakeEnvironment(renderer, new RoomEnvironment(), 0.04);
   await pause();
   const seen = new Set();
   for (const m of meshes) {
     const mat = m.material; if (seen.has(mat)) continue; seen.add(mat);
+    mat.transparent = true;
     mat.envMap = envTex; mat.envMapIntensity = 0;
     if (mat.roughness !== undefined) mat.roughness = Math.max(mat.roughness, 0.42);
     mat.onBeforeCompile = (sh) => {
@@ -249,38 +235,36 @@ export async function buildXray({ quest, renderer, pause, coarse, studio, wafer 
       sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec3 vScW;\nvoid main() {')
         .replace('#include <project_vertex>', '#include <project_vertex>\n  vScW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       sh.fragmentShader = sh.fragmentShader.replace('void main() {', `${STUDIO}
-        uniform float uScan, uLamp, uBoxes; uniform vec3 uScanAx, uLampA, uLampB; varying vec3 vScW;
-        // a tall thin lamp: what falls on a surface from four places along it, and its long shine
-        vec3 lamplight(vec3 p, vec3 n, vec3 v, vec3 matt, vec3 f0, float rough) {
-          vec3 a = uLampA - p, ab = uLampB - uLampA; float d = 0.0;
-          for (int i = 0; i < 4; i++) { vec3 l = a + ab * (float(i) + 0.5) * 0.25; float q = dot(l, l); d += max(0.0, dot(l, n)) / (q * sqrt(q)); }
-          d *= length(ab) * 0.25;
-          vec3 r = reflect(-v, n); float ra = dot(r, ab), t = clamp((dot(r, a) * ra - dot(a, ab)) / max(dot(ab, ab) - ra * ra, 1e-6), 0.0, 1.0);
-          vec3 l = a + ab * t; float far = length(l); l /= far; vec3 h = normalize(l + v);
-          float k = rough * rough, nh = max(0.0, dot(n, h)), q = nh * nh * (k * k - 1.0) + 1.0, nl = max(0.0, dot(n, l));
-          float f = pow(1.0 - max(0.0, dot(h, v)), 5.0);
-          return (matt * d * 0.034 + (f0 + (1.0 - f0) * f) * min(k / (q * q), 26.0) * nl * 0.026 / far) * uLamp;
-        }
+        uniform float uScan, uBoxes; uniform vec3 uScanAx; varying vec3 vScW;
+        ${CLEARS}
         void main() {
-          float scS = dot(vScW, uScanAx) - uScan; if (scS < 0.0) discard;`)
+          float scS = dot(vScW, uScanAx) - uScan; if (scS <= 0.0) discard;`)
         .replace('#include <opaque_fragment>', `vec3 scN = inverseTransformDirection(normal, viewMatrix), scV = normalize(cameraPosition - vScW), scF = material.specularColor + (1.0 - material.specularColor) * pow(1.0 - max(0.0, dot(scN, scV)), 5.0) * 0.6;
-          outgoingLight += lamplight(vScW, scN, scV, material.diffuseColor, material.specularColor, max(material.roughness * 0.5, 0.2));
           // the studio's three soft boxes, as they fall on it and as it mirrors them
           vec3 scL = mirrored(vScW, reflect(-scV, scN), vec2(material.roughness * material.roughness * 0.9 + 0.04)) * scF;
           for (int i = 0; i < 3; i++) scL += material.diffuseColor * lE[i] * falls(i, vScW, scN);
           outgoingLight += scL * uBoxes;
-          outgoingLight += ${LINE} * exp(-scS / max(0.06, 1.0 - abs(dot(scN, uScanAx))) * 900.0) * 0.9;
+          diffuseColor.a = clears(scS);
           #include <opaque_fragment>`);
     };
     mat.customProgramCacheKey = () => 'now-headset';
   }
   group.add(q3);
+  // (while it clears, only what is outermost of it may show: its depth is drawn first, then its colour)
+  const under = new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 });
+  under.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec3 vScW;\nvoid main() {').replace('#include <project_vertex>', '#include <project_vertex>\n  vScW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform float uScan; uniform vec3 uScanAx; varying vec3 vScW;\nvoid main() {\n  if (dot(vScW, uScanAx) - uScan <= 0.0) discard;');
+  };
+  const outer = new THREE.Group(); group.add(outer);
+  for (const m of meshes) { m.renderOrder = 2; const u = new THREE.Mesh(m.geometry, under); m.matrixWorld.decompose(u.position, u.quaternion, u.scale); u.renderOrder = 1; outer.add(u); }
   const pane = shapes(); pane.slab(0.0139, 0.0287, 0.00694, [...wall(-0.0010, 0.0002), ...over(0.0003, 0.0005)], 0, 0, 0, 18);
   const paneGeo = pane.done(); paneGeo.rotateX(Q);
-  const paneMat = new THREE.ShaderMaterial({ uniforms: { ...studio.U, ...U }, fragmentShader: PANE,
+  const paneMat = new THREE.ShaderMaterial({ uniforms: { ...studio.U, ...U }, fragmentShader: PANE, transparent: true,
     vertexShader: 'varying vec3 vP, vN, vL, vE; void main() { vL = position; vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vN = mat3(modelMatrix) * normal; vE = transpose(mat3(modelMatrix)) * (cameraPosition - vP); gl_Position = projectionMatrix * viewMatrix * w; }' });
   const panes = new THREE.Group(); group.add(panes);
-  for (const [x, z, turn] of WINDOWS) { const m = new THREE.Mesh(paneGeo, paneMat); m.position.set(VC.x + x, VC.y + WINDOW_Y, z); m.rotation.set(DOWN, turn, 0, 'YXZ'); panes.add(m); }
+  for (const [x, z, turn] of WINDOWS) { const m = new THREE.Mesh(paneGeo, paneMat); m.position.set(VC.x + x, VC.y + WINDOW_Y, z); m.rotation.set(DOWN, turn, 0, 'YXZ'); m.renderOrder = 3; panes.add(m); }
   // (a little light from everywhere; the rest is the studio's)
   const lights = new THREE.Group(), dim = [];
   group.add(lights);
@@ -292,25 +276,21 @@ export async function buildXray({ quest, renderer, pause, coarse, studio, wafer 
   const tBoard = await paintBoard(coarse ? 2048 : 3072, pause); await pause();
   const mat = new THREE.ShaderMaterial({ uniforms: { ...studio.U, tBoard: { value: tBoard }, uLit: U.uLit }, vertexShader: VERT, fragmentShader: INSIDE, side: THREE.DoubleSide });
   const stuff = new THREE.Mesh(parts(), mat); stuff.frustumCulled = false; inside.add(stuff);
-  // the main chip itself: one tile of the wafer, where the wafer's middle will be
-  const SOCW = V(VC.x + SOC[0], VC.y + SOC[1], inside.position.z + 0.0018), h = TILE / 2, g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute([-h, -h, 0, h, -h, 0, h, h, 0, -h, h, 0], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
-  g.setAttribute('aKind', new THREE.Float32BufferAttribute([0, 0, 0, 0], 1)); g.setIndex([0, 1, 2, 0, 2, 3]);
-  const die = new THREE.Mesh(g, wafer.mat); die.position.copy(SOCW); die.frustumCulled = false; group.add(die);
-  const sides = shapes(); sides.slab(TILE, TILE, 0.0001, wall(0.0009, 0.00178), 1, SOC[0], -SOC[1], 1);
-  const edge = sides.done(); edge.rotateX(Q); const rim = new THREE.Mesh(edge, mat); rim.frustumCulled = false; inside.add(rim);
+  // the main chip: SOCW is the middle of its face
+  const SOCW = V(VC.x + SOC[0], VC.y + SOC[1], inside.position.z + 0.0018);
+  chip.mesh.position.copy(SOCW); group.add(chip.mesh);
   await pause();
 
-  /* how far the line has come across it (0..1), how much of the clear shell is there, and how
-     strong the studio's lights and the lamp are on it */
-  const from = -size.x * 0.62, to = size.x * 0.62;
-  function update(scan, clear, studioLight, lamp) {
-    U.uScan.value = scan <= 0 ? -1 : from + (to - from) * scan; U.uClear.value = clear; U.uLamp.value = lamp; U.uBoxes.value = studioLight;
-    q3.visible = panes.visible = scan < 1;
-    shell.visible = scan > 0 && clear > 0.002; inside.visible = die.visible = scan > 0;
-    for (const [l, k] of dim) l.intensity = k * studioLight;
-    for (const m of seen) m.envMapIntensity = 0.12 * studioLight;
+  /* how far it has cleared (0..1), how much of the clear shell is there, how much light the board gets, and the
+     chip (which stays when all the rest of it has gone) */
+  const from = -size.x * 0.62 - SOFT, to = size.x * 0.62;
+  function update(scan, clear, board, lit) {
+    U.uScan.value = scan <= 0 ? -1 : from + (to - from) * scan; U.uClear.value = clear; U.uBoxes.value = 1; U.uLit.value = board; chip.U.uLit.value = lit;
+    q3.visible = panes.visible = scan < 1; outer.visible = scan > 0 && scan < 1;
+    shell.visible = scan > 0 && clear > 0.002; inside.visible = scan > 0 && board > 0.002; chip.mesh.visible = scan > 0;
+    for (const [l, k] of dim) l.intensity = k;
+    for (const m of seen) m.envMapIntensity = 0.12;
   }
-  function showAll() { q3.visible = panes.visible = shell.visible = inside.visible = die.visible = true; }
+  function showAll() { q3.visible = panes.visible = outer.visible = shell.visible = inside.visible = chip.mesh.visible = true; }
   return { group, update, showAll, U, SOCW, q3, panes };
 }
