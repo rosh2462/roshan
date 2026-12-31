@@ -134,6 +134,18 @@ ${STUDIO}
 uniform sampler2D tChip; uniform float uLit, uFrame, uSweep, uFront, uFresh, uPack, uTouch; // (centroid: at a rim nothing is worked out for a place beside it; those were sparks)
 varying vec3 vP, vL; centroid varying vec3 vN; centroid varying float vUp; varying float vKind;
 float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash1(i.x + i.y * 57.0), hash1(i.x + 1.0 + i.y * 57.0), f.x), mix(hash1(i.x + i.y * 57.0 + 57.0), hash1(i.x + i.y * 57.0 + 58.0), f.x), f.y); }
+// as mirrored() in studio.js, for two roughnesses at once: the metal's and that of the clear coat over it
+void coated(vec3 p, vec3 r, float a, float b, out vec3 soft, out vec3 sharp) {
+  soft = sharp = room(r);
+  for (int i = 0; i < 3; i++) {
+    vec3 n = cross(lU[i], lV[i]); float d = dot(r, n), t = d < -1e-9 ? dot(lC[i] - p, n) / d : 0.0;
+    if (t > 0.0) {
+      vec3 q = p + r * t - lC[i]; vec2 h = vec2(length(lU[i]), length(lV[i])), at = vec2(dot(q, lU[i]), dot(q, lV[i])) / (h * h), s = (a * t + 0.006) / h, c = (b * t + 0.006) / h;
+      float d2 = dot(at, at); vec3 e = lE[i] * mix(1.0 - 0.28 * min(1.0, d2 * 0.5), max(0.0, 1.0 - d2) * max(0.0, 1.0 - d2), uFade);
+      soft += e * across(at.x, s.x) * across(at.y, s.y); sharp += e * across(at.x, c.x) * across(at.y, c.y);
+    }
+  }
+}
 // polished silicon: a dark mirror. Of the second lamp it shows one clear edge, aslant, and behind it the light that fades away
 vec3 silicon(vec3 v, vec3 n, vec3 matt, vec2 g) {
   vec3 r = reflect(-v, normalize(n + vec3(g - 0.5, 0.0) * 0.05)), l = cross(lU[1], lV[1]); float d = min(dot(r, l), -1e-9), t = max(0.0, dot(lC[1] - vP, l) / d);
@@ -153,11 +165,11 @@ void main() {
   float on = max(1.0 - 0.6 * uPack, smoothstep(0.9, 1.0, uFront)), long_ = 0.25 + 0.10 * uFresh, side = 1.0 - smoothstep(0.60, 0.85, abs(g.x - 0.5));
   float aside = g.x - 0.5 - 0.18 * uTouch, by = (g.x - 0.5 - 0.5 * uTouch) / 0.32, ahead = uFront - 0.16 * aside * aside;   // (its middle a little ahead: a pool of light, not a bar)
   on *= side * (1.0 - 0.24 * abs(uTouch) + 0.34 * abs(uTouch) * exp(-by * by));   // (a little stronger where the finger is)
-  float pool = smoothstep(-0.050, 0.035, ahead - g.y) * (1.0 - smoothstep(long_ - 0.17, long_ + 0.03, ahead - g.y));
+  float pool = smoothstep(-0.065, 0.045, ahead - g.y) * (1.0 - smoothstep(long_ - 0.17, long_ + 0.03, ahead - g.y));
   // frame, board and small parts: how much of their light they have (it comes out of the dark from the chip's upper end on, where
   // the light left it), and a breath of the light that prints on what lies beside the chip
   float pack = 1.0; vec3 beside = vec3(0.0);
-  if (kind != 3) {
+  if (kind != 3 && uPack < 1.0) {
     pack = max(max(uPack * uPack, kind == 1 ? 0.03 : kind == 2 ? 0.27 : 0.0), smoothstep(0.0, 1.0, uPack * 2.2 - 1.2 * min(1.0, length(q - vec2(0.0, ${(DIE / 2).toFixed(5)})) / ${(PACK * 0.85).toFixed(5)})));
     float off = m - ${(DIE / 2).toFixed(5)};
     beside = exp(-off / 0.0012) * on * smoothstep(-0.10, 0.06, ahead - g.y) * (1.0 - smoothstep(long_ - 0.20, long_ + 0.10, ahead - g.y)) * 0.06 * max(0.0, 0.3 + 0.7 * n.z)
@@ -169,7 +181,7 @@ void main() {
   if (kind == 3) {
     vec3 t = textureGrad(tChip, g, gx * 0.8, gy * 0.8).rgb; float px = max(length(gx), length(gy));
     float s = ahead - g.y - (t.g - 0.5) * 0.030;   // (how far behind the front: each field a breath earlier or later)
-    float lit = smoothstep(-0.050, 0.035, s) * (1.0 - smoothstep(long_ - 0.17, long_ + 0.03, s)) * on, done = smoothstep(0.0, 0.05, s), cool = max(smoothstep(0.02, 0.15 + 0.11 * uFresh, s), uPack * (1.0 - smoothstep(0.9, 1.0, uFront)));
+    float lit = smoothstep(-0.065, 0.045, s) * (1.0 - smoothstep(long_ - 0.17, long_ + 0.03, s)) * on, done = smoothstep(0.0, 0.05, s), cool = max(smoothstep(0.02, 0.15 + 0.11 * uFresh, s), uPack * (1.0 - smoothstep(0.9, 1.0, uFront)));
     float fine = smoothstep(0.0011, 0.0003, px), rows = t.b > 0.5 ? g.y : g.x; t.r *= 1.0 + fine * 0.30 * (smoothstep(0.25, 0.4, abs(fract(rows * 640.0) - 0.5)) - 0.45) * step(0.3, t.b);
     float f = t.g + 1.1 * (dot(r.xy, vec2(0.8, -0.6)) - 0.377);   // (the colours change with where one stands)
     vec3 tint = mix(mix(vec3(1.00, 0.52, 0.17), vec3(0.70, 0.33, 0.33), smoothstep(0.18, 0.40, f)), vec3(0.07, 0.36, 0.80), smoothstep(0.32, 0.60, f)); tint = mix(tint, vec3(0.44, 0.17, 0.74), 0.85 * smoothstep(0.66, 0.92, f)); tint = mix(vec3(0.62), tint, 0.93);
@@ -178,7 +190,8 @@ void main() {
     if (done > 0.0) {
       // its face: metal wires finer than the eye, under clear coats that give each field a colour of its own
       float metal = 0.10 + 0.90 * t.r * t.r * 1.5;
-      vec3 d = mirrored(vP, r, vec2(0.10)) * tint * metal * 0.40 + matt * tint * (0.004 + 0.034 * t.r * t.r) + mirrored(vP, r, vec2(0.05)) * F * 0.35;
+      vec3 soft, sharp; coated(vP, r, 0.10, 0.05, soft, sharp);
+      vec3 d = soft * tint * metal * 0.40 + matt * tint * (0.004 + 0.034 * t.r * t.r) + sharp * F * 0.35;
       d += shine * tint * metal * 1.35 + smoothstep(0.95, 0.70, abs(band + 0.15)) * vec3(0.030, 0.032, 0.036);   // (in its metal the light is soft, on the clear coat over it sharper)
       c += done * d;
     }
