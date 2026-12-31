@@ -166,7 +166,8 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   }
 
   /* post: a light glow, the grade, tone mapping, FXAA (js/now/post.js) */
-  const post = createNowPost(renderer, { smooth: coarse ? 4 : 1 }), pu = post.uniforms;
+  // (a phone's screen has more pixels than the picture, which is enlarged: there FXAA goes over two samples as well)
+  const post = createNowPost(renderer, { smooth: devicePixelRatio > baseDpr ? 4 : 1 }), pu = post.uniforms;
   post.setGlow(0.30, 0.45, 0.9);
   pu.uBlack.value.set(5.2 / 255, 5.2 / 255, 7.2 / 255);   // (#050507, the stage's own: css/style.css)
 
@@ -247,12 +248,13 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
       return String(e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
     } catch (err) { return ''; }
   };
-  const LEVELS = coarse ? [{ samples: 2 }, { samples: 2, part: Math.min(1, 1.6 / baseDpr) }, { samples: 2, part: Math.min(1, 1.6 / baseDpr), half: true }]
+  const FEWER = Math.min(1, 1.6 / baseDpr);
+  const LEVELS = coarse ? [{ samples: 2, part: 1 }, { samples: 2, part: FEWER }, { samples: 2, part: FEWER, half: true }]
     : [{ samples: 4 }, { samples: 2 }, { samples: 0 }];
   const TOP = coarse && window.SceneWeak ? 1 : 0;   // (an earlier scene already found this phone slow)
   const Z = { level: TOP, top: TOP, good: 0, slow: 0, blocked: new Map(), fails: new Map() };
   const lv = () => LEVELS[Z.level];
-  let part = 1, stood = 0;
+  let part = 1, stood = 0;             // (part: of the buffers' width and height; stood: for how many seconds)
   function pixels(dt) {
     stood = words.still() && !turning ? stood + dt : 0;
     const k = stood > 0.2 ? 1 : lv().part || 1;
@@ -283,7 +285,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
       window.SceneIdle?.claim('now');
       if (!parked) return;
       parked = false; resize();
-      if (live) render();      // drawn at once, so the first frame that is seen has nothing to set up
+      if (live) fill();
     } else if (window.SceneIdle?.leaving('now')) letGo();
     else if (!parked) parking = setTimeout(() => {
       // (letting go of that much memory can hold the page for a moment: not in the middle of a scroll)
@@ -292,6 +294,15 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
         parked = true; resize();
       });
     }, 3000);
+  }
+  // Its buffers one after another, a picture each, and then the first picture itself: when it is seen there is nothing left to set up.
+  async function fill() {
+    for (const make of post.pieces()) {
+      if (state.visible) break;
+      make(); await nextFrame();
+      if (parked) return;
+    }
+    render();
   }
   window.SceneIdle?.holds('now', letGo);
   /* A new size clears the canvas, and this is told of one after the frame has been drawn: following
@@ -305,10 +316,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   });
   await cardDone(renderer);   // (a new size waits for the card too)
   resize();
-  const gov = { best: 1000, n: 0, buf: new Array(40).fill(0), idle: [] };
-  // the screen's own pace: the gaps after which nothing had been drawn here (a phone saving its battery shows 30 a second)
-  function atRest(ms) { if (ms > 0 && ms < 250) { gov.idle.push(ms); if (gov.idle.length > 30) gov.idle.shift(); } }
-  const pace = () => (gov.idle.length > 9 ? gov.idle.slice().sort((x, y) => x - y)[3] : gov.best);
+  const gov = { best: 1000, n: 0, buf: new Array(40).fill(0) };
   function govern(ms, now) {
     if (!(ms > 0) || ms > 250) return;              // a stall from elsewhere says nothing about the scene
     gov.best = Math.min(gov.best, Math.max(ms, 4));
@@ -320,8 +328,8 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     const target = Math.max(gov.best, 16.4), mean = kept.reduce((x, y) => x + y, 0) / kept.length;
     gov.m = mean;
     if (coarse) {
-      // (a screen that never goes faster than 30 a second, as in a phone's low power mode, isn't slow)
-      if (!(mean > Math.max(20, Math.min(pace(), 34) * 1.28) && Z.level < LEVELS.length - 1)) { Z.slow = 0; return; }
+      // (slower than the screen itself is: a phone that saves its battery only shows 30 a second)
+      if (!(mean > Math.max(20, Math.min(window.SceneIdle.pace(), 34) * 1.28) && Z.level < LEVELS.length - 1)) { Z.slow = 0; return; }
       if (++Z.slow < 2) return;
       Z.slow = 0; Z.level++; resize();
       window.SceneWeak = 1;
@@ -357,7 +365,8 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     // (one long frame is a hitch, and the move waits for it; if they are all long, it keeps to the time)
     const dt = Math.min(ms / 1000, Math.max(0.05, long)); long = Math.min(0.5, ms / 1000); last = now;
     view.t += dt;
-    if (live && !document.hidden) { if (worked || !coarse) govern(ms, now); else atRest(ms); }   // before the drawing: a change of size clears the canvas
+    // before the drawing: a change of size clears the canvas (the time after a picture that wasn't drawn says nothing about this scene)
+    if (live && !document.hidden && (worked || !coarse)) govern(ms, now);
     // (while nobody scrolls only the light drifts: on battery half as many pictures do for that)
     const paint = !(lv().half || (coarse && !turning && words.still())) || now - painted > 30;
     if (paint) painted = now;
@@ -427,5 +436,5 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   fit(); ro.observe(stage);
   live = true; drawn = -1;
   render(); mark('ready');
-  return { wake, fit, render, renderer, view, scene, camera, stats: () => ({ frameMs: gov.m, pace: pace(), dpr: baseDpr * part, level: Z.level, samples: lv().samples, gpu: gpuName(), programs: renderer.info.programs.length }) };
+  return { wake, fit, render, renderer, view, scene, camera, stats: () => ({ frameMs: gov.m, dpr: baseDpr * part, level: Z.level, samples: lv().samples, gpu: gpuName(), programs: renderer.info.programs.length }) };
 }

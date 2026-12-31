@@ -80,7 +80,7 @@
      and one task runs at a time, so the work never lands mid-gesture. */
   const SceneIdle = window.SceneIdle = (() => {
     let lastInput = performance.now();
-    const note = () => { lastInput = performance.now(); };
+    const note = () => { lastInput = performance.now(); timeScreen(); };
     for (const type of ['scroll', 'wheel', 'touchmove', 'keydown']) {
       window.addEventListener(type, note, { passive: true, capture: true });
     }
@@ -100,6 +100,26 @@
         check();
       });
     }
+    /* The screen's own time between two pictures, in ms: 17, or 33 on a phone that saves its battery, and that is
+       not a slow phone: a scene that judges the device asks here first. Timed at every rest over a few pictures, of
+       which the quickest count. */
+    let own = 17, timing = false;
+    function timeScreen() {
+      if (timing) return;
+      timing = true;
+      quiet(200).then(() => {
+        const gaps = []; let was = 0;
+        const beat = (now) => {
+          if (was) gaps.push(now - was);
+          was = now;
+          if (performance.now() - lastInput < 150) { timing = false; timeScreen(); return; }   // (moving again: at the next rest)
+          if (gaps.length < 8) { requestAnimationFrame(beat); return; }
+          own = gaps.sort((a, b) => a - b)[2]; timing = false;
+        };
+        requestAnimationFrame(beat);
+      });
+    }
+    timeScreen();
     let chain = Promise.resolve();
     function run(task, ms = 400, limit = Infinity) {
       const result = chain.then(() => quiet(ms, limit)).then(task);
@@ -160,7 +180,7 @@
       current = name;
       if (touch) for (const [other, letGo] of holders) if (other !== name) letGo();
     }
-    return { holds, claim, leaving, quiet, run, prepare, start, note, nextGap, pauseUntil, fetchAhead, openLine: () => open(), idleFor: () => performance.now() - lastInput };
+    return { holds, claim, leaving, pace: () => own, quiet, run, prepare, start, note, nextGap, pauseUntil, fetchAhead, openLine: () => open(), idleFor: () => performance.now() - lastInput };
   })();
 
   /* The opening, then the name's own three seconds, come first; preparation follows them.

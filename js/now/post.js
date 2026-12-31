@@ -232,6 +232,8 @@ export function createNowPost(renderer, { smooth = 1 } = {}) {
       useFxaa = samples < smooth;   // (edges are always smoothed one way or the other)
       fitLdr();
     },
+    // what makes its buffers, one by one (js/now/now.js, fill)
+    pieces: () => [() => { toScene(); renderer.setRenderTarget(null); }, ...[...near, ...far, ldr].map((t) => () => renderer.initRenderTarget(t))],
     // how much of its width and height the scene is drawn at (0..1), and what that is in pixels
     setPart(k) { share = k; fitPart(); return used; },
     // every program, with whether it draws to the screen, so they can be compiled ahead of time

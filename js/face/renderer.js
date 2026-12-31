@@ -711,7 +711,8 @@ export function startPortrait({
     // rather than treating the 30 FPS mobile ambient loop as dropped frames.
     const tickDelta = time - previousTick;
     const drawMs = performance.now() - drawStart;
-    const expectedInterval = priority ? 1000 / 60 : ambientInterval;
+    // (and no scene is faster than the screen: a phone that saves its battery shows 30 a second)
+    const expectedInterval = Math.max(priority ? 1000 / 60 : ambientInterval, window.SceneIdle?.pace() || 0);
     if (previousTick && tickDelta < 150 && (animate || Math.abs(progress - lastProgress) > 0.0005)) {
       slowFrames = tickDelta > expectedInterval * 1.8 || drawMs > 20
         ? slowFrames + 1 : Math.max(0, slowFrames - 2);

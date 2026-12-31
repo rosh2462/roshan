@@ -349,18 +349,27 @@ export function startDegree({ canvas, state, pause = () => Promise.resolve(), on
   }
 
   /* ---- the picture ---- */
-  let slow = 0, less = 1, last = 0;
+  let slow = 0, less = 1, last = 0, small = null;
+  // (the canvas keeps its size, as one made anew holds the page: the fewer pixels are a part of a buffer, enlarged from there)
+  function fewer() {
+    if (small) return small.at;
+    small = { at: gl.createFramebuffer(), to: gl.createTexture() };
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, small.to); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, canvas.width, canvas.height);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, small.at); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, small.to, 0);
+    return small.at;
+  }
+  function drop() { if (small) { gl.deleteFramebuffer(small.at); gl.deleteTexture(small.to); small = null; } }
   function draw(p, still = false) {
     if (!wall || !picture || gl.isContextLost()) return false;
     // (a device that can't keep up gets fewer pixels while the picture moves, and all of them when it stands)
     const now = performance.now(), took = now - last; last = now;
-    if (took < 250) slow = Math.max(0, slow + (took > 27 ? 1 : -1));
-    if (slow > 12 && less > (took > 40 ? 0.75 : 0.9)) { less -= 0.15; slow = 0; }   // (30 pictures a second may be the phone saving its battery)
-    const dpr = Math.min(devicePixelRatio || 1, 2, Math.sqrt(MOST / (W * H))) * (still ? 1 : less);
-    const w = Math.round(W * dpr), h = Math.round(H * dpr);
-    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    if (took < 250) slow = Math.max(0, slow + (took > Math.max(27, window.SceneIdle.pace() * 1.28) ? 1 : -1));   // (slower than the screen itself is)
+    if (slow > 12 && less > (took > 40 ? 0.75 : 0.9)) { less -= 0.15; slow = 0; }
+    const all = Math.min(devicePixelRatio || 1, 2, Math.sqrt(MOST / (W * H))), dpr = all * (still ? 1 : less);
+    const w = Math.round(W * dpr), h = Math.round(H * dpr), fullW = Math.round(W * all), fullH = Math.round(H * all);
+    if (canvas.width !== fullW || canvas.height !== fullH) { drop(); canvas.width = fullW; canvas.height = fullH; }
     pose(p);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, w < fullW ? fewer() : null);
     gl.viewport(0, 0, w, h);
     const u = picture, { k, at, area } = wall;
     gl.useProgram(u.program); gl.bindVertexArray(none);
@@ -377,12 +386,13 @@ export function startDegree({ canvas, state, pause = () => Promise.resolve(), on
     gl.uniform3f(u.at('uLight'), view.exposure, view.room, view.line);
     gl.uniform2f(u.at('uAir'), 0.038, p.open * 0.05 + p.rest * 0.16 + p.close * 0.05); gl.uniform2fv(u.at('uGlow'), view.glow); gl.uniform2fv(u.at('uFocus'), view.focus);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (w < fullW) { gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null); gl.blitFramebuffer(0, 0, w, h, 0, 0, fullW, fullH, gl.COLOR_BUFFER_BIT, gl.LINEAR); }
     return true;
   }
   function texture(i, t, name) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(picture.at(name), i); }
-  function release() { if (canvas.width > 1) canvas.width = canvas.height = 1; less = 1; slow = 0; }
+  function release() { drop(); if (canvas.width > 1) canvas.width = canvas.height = 1; less = 1; slow = 0; }
 
-  canvas.addEventListener('webglcontextlost', (event) => { event.preventDefault(); picture = wall = null; if (!disposed) onLost?.(); });
+  canvas.addEventListener('webglcontextlost', (event) => { event.preventDefault(); picture = wall = small = null; if (!disposed) onLost?.(); });
   canvas.addEventListener('webglcontextrestored', () => { if (disposed) return; none = gl.createVertexArray(); fit().then(() => right() && onFound?.()); });
   return {
     ready: fit(), draw, fit, release, way,
