@@ -70,7 +70,7 @@
     const CHIPS = [1.08, 1.17, 1.40, 1.46];   // Inside, it runs on chips.
     const TIMES = [CHIPS,
       [2.22, 2.31, 2.54, 2.60],   // Chips are made on discs like this.
-      [2.72, 2.84, 3.36, 3.44],   // Why VR
+      [2.80, 2.93, 3.36, 3.44],   // Why VR
     ];
     let lines = [
       { parts: $$('.slate > *'), at: [0.28, 0.42, 0.90, 0.96] },
