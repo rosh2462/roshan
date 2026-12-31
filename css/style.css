@@ -2317,7 +2317,7 @@ a:focus-visible, button:focus-visible {
 .degree-words { position: relative; color: #ecd6a4; }
 /* brushed brass */
 .degree-words > * { background: linear-gradient(96deg, #f4e8c4, #d3ae6a 38%, #f1e2b6 62%, #c79e5c); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
-.degree-title { margin: 0; font-size: clamp(2.3rem, 7.4vw, 7rem); font-weight: 600; line-height: 1.06; letter-spacing: -0.01em; }
+.degree-title { margin: 0 0 -0.12em; padding-bottom: 0.12em; font-size: clamp(2.3rem, 7.4vw, 7rem); font-weight: 600; line-height: 1.06; letter-spacing: -0.01em; }
 .degree-school { margin: 0.75em 0 0; font-family: 'Space Grotesk', 'Inter', sans-serif; font-size: clamp(1rem, 3.1vw, 2.7rem); font-weight: 500; }
 .degree-notes { position: relative; }
 .degree-notes p { margin: 0; }
@@ -2372,6 +2372,10 @@ a:focus-visible, button:focus-visible {
   .story--education .degree-title br { display: none; }
   .story--education .degree-school { font-size: min(5.9vw, 3.4rem); }
   .has-story .degree-words { top: 11%; }
+}
+/* a tablet held upright: five lines and the words under them have to share the height */
+@media (max-aspect-ratio: 9/10) and (min-width: 700px) {
+  .has-story .story--education .degree-title { font-size: min(16vw, 8.6rem, 0.16 * (var(--stage-h) - var(--lip)) - 58px); }
 }
 html:not(.has-story) .story--education { min-height: 0; background: linear-gradient(var(--bg), #2b2a2c 16%, #474340 55%, #2b2a2c 88%, var(--bg)); }
 html:not(.has-story) .story--education .story-stage { background: none; padding: 150px var(--left) 130px; }
