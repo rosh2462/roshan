@@ -114,7 +114,7 @@
           was = now;
           if (performance.now() - lastInput < 150) { timing = false; timeScreen(); return; }   // (moving again: at the next rest)
           if (gaps.length < 8) { requestAnimationFrame(beat); return; }
-          own = gaps.sort((a, b) => a - b)[2]; timing = false;
+          own = Math.min(34, gaps.sort((a, b) => a - b)[2]); timing = false;   // (slower than 30 a second no screen is)
         };
         requestAnimationFrame(beat);
       });

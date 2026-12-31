@@ -329,7 +329,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     gov.m = mean;
     if (coarse) {
       // (slower than the screen itself is: a phone that saves its battery only shows 30 a second)
-      if (!(mean > Math.max(20, Math.min(window.SceneIdle.pace(), 34) * 1.28) && Z.level < LEVELS.length - 1)) { Z.slow = 0; return; }
+      if (!(mean > Math.max(20, window.SceneIdle.pace() * 1.28) && Z.level < LEVELS.length - 1)) { Z.slow = 0; return; }
       if (++Z.slow < 2) return;
       Z.slow = 0; Z.level++; resize();
       window.SceneWeak = 1;
