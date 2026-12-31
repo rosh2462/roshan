@@ -1408,9 +1408,9 @@ html.has-soft-stop { scroll-snap-type: y mandatory; }
 .has-story .story { margin-top: calc(-1 * var(--stage-h)); pointer-events: none; }
 /* (--tail: its stage stands still that much longer than its own story runs: under chapter 04, whose
    games stand on this chapter's canvas. --walk: css/works.css) */
-.has-story .story--beyond { --portrait-stretch: 1.6; --tail: var(--walk); height: calc((6 + var(--portrait-stretch) + var(--reads, 0) + var(--tail)) * var(--stage-h)); }
+.has-story .story--beyond { --portrait-stretch: 1.6; --tail: var(--walk); height: calc((6 + var(--portrait-stretch) + var(--reads, 0) + var(--tail) + var(--late)) * var(--stage-h)); }
 .has-story .story--beyond .story-stage { background: #000; }
-.has-story .story--education { height: calc(3.1 * var(--stage-h)); }
+.has-story .story--education { height: calc(3.1 * var(--stage-h)); margin-top: calc(-1 * (1 + var(--late)) * var(--stage-h)); }
 /* (--exit: how many screens chapter 06's stage stays for the way out of the headset, js/now/rest.js.
    Contact lies over it all that time, clear, and brings the words.) */
 .has-story { --exit: 1.8; }
@@ -2614,7 +2614,7 @@ html:not(.has-story) .story--education .degree-notes { margin-top: 56px; }
 @media (max-width: 720px), (max-height: 600px) {
   .chapter-container--handoff { height: calc((4.2 + var(--reads, 0)) * var(--stage-h)); }
   .chapter-container--continues { height: calc((4.8 + var(--reads, 0)) * var(--stage-h)); }
-  .has-story .story--beyond { --portrait-stretch: 1.8; height: calc((5.4 + var(--portrait-stretch) + var(--reads, 0) + var(--tail)) * var(--stage-h)); }
+  .has-story .story--beyond { --portrait-stretch: 1.8; height: calc((5.4 + var(--portrait-stretch) + var(--reads, 0) + var(--tail) + var(--late)) * var(--stage-h)); }
   .has-story .story--education { height: calc(2.9 * var(--stage-h)); }
   .has-story { --exit: 1.5; }
   .poster + .poster { border-top: 1px solid var(--surface-border); }

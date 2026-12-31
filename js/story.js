@@ -86,7 +86,7 @@
         // (--early: chapter 06's stage is there that much before the chapter begins, css/style.css)
         start: () => `top+=${screens('--early')} top`,
         // (--tail: chapter 03 is over that much before its stage lets go, css/style.css)
-        end: () => `bottom ${stage.clientHeight + screens('--tail')}px`,
+        end: () => `bottom ${stage.clientHeight + screens('--tail') + (shared ? screens('--late') : 0)}px`,
         scrub: shared ? false : compact ? 0.28 : 0.45,
         invalidateOnRefresh: true,
         onUpdate: (self) => trackTransitions(scene, self),
@@ -327,15 +327,16 @@
     const labStage = beyond.querySelector('.labspace'), consoleRoot = beyond.querySelector('.console');
     const lab = (window.HiWiLabState = window.HiWiLabState || { progress: 0 });
     const scenery = { id: 'chapter-work', transitions: [[0, 0.45], [0.8, 1]] };
+    const late = () => parseFloat(getComputedStyle(section).getPropertyValue('--late')) || 0;   // (its stage goes on under chapter 05: css/works.css)
 
     const range = ScrollTrigger.create({
-      trigger: section, start: 'top top', end: () => `bottom ${stage.clientHeight}px`, invalidateOnRefresh: true,
+      trigger: section, start: 'top top', end: () => `bottom ${stage.clientHeight * (1 + late())}px`, invalidateOnRefresh: true,
       onUpdate: (self) => trackTransitions(scenery, self), onToggle: (self) => trackTransitions(scenery, self),
     });
     section._sceneRange = range;
 
     // ---- measured with the page: where the flight begins, and how long each part of it is
-    let S = 1, y0 = 0, plan = WALK.wide, tall = false, flat = false, end = 5, visits = [3, 4], fold = [4, 5], at = [], low = { x: 0, y: 0 };
+    let S = 1, y0 = 0, under = 0, plan = WALK.wide, tall = false, flat = false, end = 5, visits = [3, 4], fold = [4, 5], at = [], low = { x: 0, y: 0 };
     const pose = { fly: 0, side: 0, fold: 0, drift: 0, round: 0, lit: [0.9, 0.9, 0.9], step: 0 };
     // (the row as it comes to rest, from the layout alone, so no movement of its own counts)
     const place = (el) => { let x = 0, y = 0; for (let n = el; n && n !== stage; n = n.offsetParent) { x += n.offsetLeft; y += n.offsetTop; } return { x, y, w: el.offsetWidth, h: el.offsetHeight }; };
@@ -347,6 +348,7 @@
       S = stage.clientHeight || 1;
       y0 = from.start + from._unmap(LEAVE_AT) * (from.end - from.start);
       end = (range.end - y0) / S;
+      under = late();
       tall = cards[2].offsetLeft + cards[2].offsetWidth > stage.clientWidth;
       plan = flat ? WALK.flat : tall ? WALK.tall : WALK.wide;
       fold = [end - plan.line - plan.fold, end - plan.line];
@@ -467,7 +469,7 @@
 
     // ---- the clock
     let s = 0, v = 0, goal = 0, last = 0, raf = 0, held = false, hurried = false;
-    const seek = () => { const y = window.scrollY; goal = Math.min(end, Math.max(0, (y - y0) / S)); hurried = y > y0 + (end + 0.06) * S; };
+    const seek = () => { const y = window.scrollY; goal = Math.min(end, Math.max(0, (y - y0) / S)); hurried = y > y0 + (end + under) * S; };
     /* The lab's own number. It is chapter 03's, but the lab stands finished for as long as the camera
      * is away from it; when a quick hand is back in chapter 03 before the camera is back in the lab,
      * it catches up from there without a jump. */
@@ -614,10 +616,11 @@
     });
     section._sceneRange = range;
 
-    let S = 1, end = 2.3, open = [0, 1], shut = [1, 2], plain = false;
+    let S = 1, end = 2.3, late = 0, open = [0, 1], shut = [1, 2], plain = false;
     function measure() {
       S = stage.clientHeight || 1;
       end = (range.end - range.start) / S;
+      late = parseFloat(getComputedStyle(section).getPropertyValue('--late')) || 0;
       open = [part.line, part.line + part.open];
       shut = [end - part.last - part.shut, end - part.last];
       // the chapter's own measure, for the dial and the stops: 0.5 is where everything can be read
@@ -685,8 +688,8 @@
       const y = window.scrollY - range.start, before = goal;
       goal = Math.min(end, Math.max(0, y / S));
       // (chapter 04 has closed to its line first; and once its own stage scrolls away, in any case)
-      const closed = window.HiWiLabState?.over !== false || y > 0.004 * S;
-      const on = y >= 0 && y < (end + 1) * S && closed;
+      const inside = y >= 0 && y < (end + 1) * S, behind = inside && window.HiWiLabState?.over === false && y < late * S;
+      const on = inside && !behind;
       if (on !== shown) {
         shown = wall.shown = on;
         stage.style.opacity = on ? '1' : '0';
@@ -721,11 +724,11 @@
         s += v * h;
       }
       if (Math.abs(to - s) < 3e-4 && Math.abs(v) < 3e-3) { s = to; v = 0; }
-      if (!shown) { s = goal; v = 0; }                            // (nobody sees it: it is where the page is)
+      if (!shown) { s = behind ? 0 : goal; v = 0; }                // (nobody sees it: it is where the page is, or it will begin)
       const still = s === to && goal === before;
       if (s !== drawn || touched) { drawn = s; touched = false; show(s, still); settled = still; }
       else if (still && !settled) { settled = true; show(s, true); }
-      if (!still || waits || held) wake();
+      if (!still || waits || held || behind) wake();
     }
     let settled = false;
     function wake() { if (!raf) raf = requestAnimationFrame(step); }

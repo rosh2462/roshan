@@ -81,11 +81,13 @@ html.is-player-open body { overflow: hidden; }
    screen at the same moment. --walk: how many screens that is, from the end of chapter 03's own
    story (its last half screen is the flight's first: the flight takes --walk and that together).
    --rest: where in it the camera comes to rest before the games (#work, the link target).
+   --late: and so many screens longer, under chapter 05: after a hard flick the picture still folds up
+   to the line of light before that chapter opens from it.
    The hall's panels take their places from the cards here, so this is where they are arranged. */
-.has-story { --walk: 4.42; --rest: 2.22; }
+.has-story { --walk: 4.42; --rest: 2.22; --late: 1; }
 .has-story .story--works {
-  height: calc((1 + var(--walk)) * var(--stage-h));
-  margin-top: calc(-1 * (1 + var(--walk)) * var(--stage-h));
+  height: calc((1 + var(--walk) + var(--late)) * var(--stage-h));
+  margin-top: calc(-1 * (1 + var(--walk) + var(--late)) * var(--stage-h));
   --card-w: min(25.5vw, 480px, calc((var(--stage-h) - 375px) * 0.8));
   --row-top: calc(50% - var(--card-w) * 0.625 + 5.5 * var(--stage-h) / 100);
 }
