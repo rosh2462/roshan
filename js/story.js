@@ -668,9 +668,9 @@
         if (lineOn !== false) window.SceneIdle?.claim('degree');
         if (!wall.scene.draw(now, still)) setPlain(true);        // (the graphics card has let it go)
       } else if (window.SceneIdle?.leaving('degree') && !letting) {
-        // (its buffers go in the next pause, not in the very picture in which chapter 06 takes over)
+        // (its canvas goes in the next pause, not in the very picture in which chapter 06 takes over)
         letting = true;
-        window.SceneIdle.quiet(250, 4000).then(() => { letting = false; if (!wall.drawing) wall.scene?.release(); });
+        window.SceneIdle.quiet(250).then(() => { letting = false; if (!wall.drawing) wall.scene?.release(); });
       }
       // where chapter 06's stage begins: at the wall's edge (js/degree/degree.js, `way`)
       const next = (window.NowState = window.NowState || { progress: 0, visible: false }), passing = wall.drawing && now.close > 0;
@@ -818,19 +818,19 @@
       /* This stage lies over chapter 05's, which cuts it off at the edge of its wall (setupWall) and says from
        * when on that edge can be seen. On the way back this one stays until its first picture is there again,
        * however fast the page went, and chapter 05 waits for that. */
-      let on = null, early = 0, raf = 0, ahead = false, ready = false, gone = false;
-      const show = () => { stage.style.opacity = on ? '1' : ready ? '0.002' : '0'; stage.style.pointerEvents = on ? '' : 'none'; };
+      let on = null, early = 0, raf = 0, made = false, gone = false;
+      const show = () => {
+        stage.style.visibility = on || made ? 'visible' : 'hidden';
+        stage.style.opacity = on ? '1' : '0.002'; stage.style.pointerEvents = on ? '' : 'none';
+      };
+      // (shown for the first time, all its layers were made in that one picture, and the page stood still there. So
+      // they are made in a pause, once its scene is ready, and from then on it is there, as good as invisible)
+      window.SceneIdle.prepare(5, () => { made = true; if (!gone) show(); });
       function cover() {
         raf = 0;
         const y = scrollY - range.start, open = on === true && Boolean(state.begun);
         const want = y >= 0 || (y > -early && (open || (window.DegreeState?.door ?? 1) < 1));
         if (want !== on) { on = want; show(); }
-        // (shown for the first time, all of it is made in that one picture, and the page stood still there: so in
-        // the pause before, while chapter 05 is read, it is there already, as good as invisible)
-        if (!on && y > -early - stage.clientHeight !== ahead) {
-          ahead = !ahead;
-          if (ahead) window.SceneIdle.quiet(150, 1500).then(() => { ready = ahead; if (!gone) show(); }); else { ready = false; show(); }
-        }
         state.covers = on && open;
         if (on && y < 0) wake();
       }
@@ -845,7 +845,7 @@
         events.forEach((type) => removeEventListener(type, wake));
         ScrollTrigger.removeEventListener('refresh', measure);
         gone = true;
-        stage.style.opacity = stage.style.pointerEvents = stage.style.clipPath = '';
+        stage.style.visibility = stage.style.opacity = stage.style.pointerEvents = stage.style.clipPath = '';
         window.NowCover = null;
         state.covers = false;
       };
