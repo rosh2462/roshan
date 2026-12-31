@@ -131,7 +131,8 @@ function parts() {
 const VERT = 'attribute float aKind; varying vec3 vP, vL; centroid varying vec3 vN; centroid varying float vUp; varying float vKind; void main() { vL = position; vKind = aKind; vUp = normal.z; vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }';
 const FRAG = /* glsl */ `
 ${STUDIO}
-uniform sampler2D tChip; uniform float uLit, uFrame, uSweep, uFront, uFresh, uPack, uTouch; varying vec3 vP, vL; centroid varying vec3 vN; centroid varying float vUp; varying float vKind;   // (centroid: at a rim nothing is worked out for a place beside it, that was sparks)
+uniform sampler2D tChip; uniform float uLit, uFrame, uSweep, uFront, uFresh, uPack, uTouch; // (centroid: at a rim nothing is worked out for a place beside it; those were sparks)
+varying vec3 vP, vL; centroid varying vec3 vN; centroid varying float vUp; varying float vKind;
 float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash1(i.x + i.y * 57.0), hash1(i.x + 1.0 + i.y * 57.0), f.x), mix(hash1(i.x + i.y * 57.0 + 57.0), hash1(i.x + i.y * 57.0 + 58.0), f.x), f.y); }
 // polished silicon: a dark mirror. Of the second lamp it shows one clear edge, aslant, and behind it the light that fades away
 vec3 silicon(vec3 v, vec3 n, vec3 matt, vec2 g) {
@@ -150,8 +151,8 @@ void main() {
   float band = (dot(q, vec2(0.88, 0.47)) / ${(PACK / 2).toFixed(5)} - uSweep) / 0.38, shine = exp(-band * band);
   // the light that prints: a soft window, open for a quarter of the chip's height behind uFront, a little wider than the chip
   float on = max(1.0 - 0.6 * uPack, smoothstep(0.9, 1.0, uFront)), long_ = 0.25 + 0.10 * uFresh, side = 1.0 - smoothstep(0.60, 0.85, abs(g.x - 0.5));
-  float ahead = uFront - 0.16 * (g.x - 0.5 - 0.18 * uTouch) * (g.x - 0.5 - 0.18 * uTouch);   // (its middle a little ahead: a pool of light, not a bar)
-  on *= side * (1.0 - 0.22 * abs(uTouch) + 0.40 * abs(uTouch) * exp(-pow((g.x - 0.5 - 0.5 * uTouch) / 0.32, 2.0)));
+  float aside = g.x - 0.5 - 0.18 * uTouch, by = (g.x - 0.5 - 0.5 * uTouch) / 0.32, ahead = uFront - 0.16 * aside * aside;   // (its middle a little ahead: a pool of light, not a bar)
+  on *= side * (1.0 - 0.24 * abs(uTouch) + 0.34 * abs(uTouch) * exp(-by * by));   // (a little stronger where the finger is)
   float pool = smoothstep(-0.050, 0.035, ahead - g.y) * (1.0 - smoothstep(long_ - 0.17, long_ + 0.03, ahead - g.y));
   // frame, board and small parts: how much of their light they have (it comes out of the dark from the chip's upper end on, where
   // the light left it), and a breath of the light that prints on what lies beside the chip
@@ -168,15 +169,12 @@ void main() {
   if (kind == 3) {
     vec3 t = textureGrad(tChip, g, gx * 0.8, gy * 0.8).rgb; float px = max(length(gx), length(gy));
     float s = ahead - g.y - (t.g - 0.5) * 0.030;   // (how far behind the front: each field a breath earlier or later)
-    float lit = smoothstep(-0.050, 0.035, s) * (1.0 - smoothstep(long_ - 0.17, long_ + 0.03, s)) * on, done = smoothstep(0.0, 0.05, s), cool = max(smoothstep(0.02, 0.15 + 0.11 * uFresh, s), uPack * smoothstep(1.0, 0.9, uFront));
+    float lit = smoothstep(-0.050, 0.035, s) * (1.0 - smoothstep(long_ - 0.17, long_ + 0.03, s)) * on, done = smoothstep(0.0, 0.05, s), cool = max(smoothstep(0.02, 0.15 + 0.11 * uFresh, s), uPack * (1.0 - smoothstep(0.9, 1.0, uFront)));
     float fine = smoothstep(0.0011, 0.0003, px), rows = t.b > 0.5 ? g.y : g.x; t.r *= 1.0 + fine * 0.30 * (smoothstep(0.25, 0.4, abs(fract(rows * 640.0) - 0.5)) - 0.45) * step(0.3, t.b);
     float f = t.g + 1.1 * (dot(r.xy, vec2(0.8, -0.6)) - 0.377);   // (the colours change with where one stands)
     vec3 tint = mix(mix(vec3(1.00, 0.52, 0.17), vec3(0.70, 0.33, 0.33), smoothstep(0.18, 0.40, f)), vec3(0.07, 0.36, 0.80), smoothstep(0.32, 0.60, f)); tint = mix(tint, vec3(0.44, 0.17, 0.74), 0.85 * smoothstep(0.66, 0.92, f)); tint = mix(vec3(0.62), tint, 0.93);
     c = vec3(0.0);
-    if (done < 1.0) {
-      // (still bare)
-      c += (1.0 - done) * silicon(v, n, matt, g);
-    }
+    if (done < 1.0) c += (1.0 - done) * silicon(v, n, matt, g);   // (still bare)
     if (done > 0.0) {
       // its face: metal wires finer than the eye, under clear coats that give each field a colour of its own
       float metal = 0.10 + 0.90 * t.r * t.r * 1.5;
@@ -214,7 +212,8 @@ void main() {
   gl_FragColor = vec4(c, 1.0);
 }`;
 
-/* The lamps it is printed under, in the form of now.js's: [where (from the middle of its face), how wide, how high, how bright] */
+/* The lamps it is printed under: [where (from the middle of its face), how wide, how high, how bright]. The second is the one whose
+   edge lies aslant over the bare silicon */
 export const PRINT_LAMPS = [[[-0.62, 0.80, 0.80], 0.85, 1.0, 3.2], [[0.62, -0.05, 0.90], 0.62, 1.3, 1.9], [[0.15, 1.15, 0.30], 1.6, 0.35, 2.2]];
 
 export async function buildChip({ studio, coarse, pause }) {
