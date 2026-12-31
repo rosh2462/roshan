@@ -1105,7 +1105,7 @@
       range._remap = inner; range._unmap = innerBack; range._readsPx = 0;
     };
   }
-  window.SceneKit = { addReads, slateBeats, trackTransitions, driveSharedScene, settle, scrollPosition: () => sharedScroll.y };
+  window.SceneKit = { addReads, trackTransitions, driveSharedScene, settle, scrollPosition: () => sharedScroll.y };
 
   /* ---------- The hero lifting away ----------
    * The hero is a curtain over the BMW scene, which starts a screen early,

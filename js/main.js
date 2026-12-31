@@ -24,7 +24,7 @@
 
   /* ---------- The closing chapter's Copy button ----------
    * One click puts the address on the clipboard. The button's own small light
-   * comes on and the chapter's horizon brightens with it, then both settle. */
+   * comes on and the headset's brightens with it (js/now/now.js), then both settle. */
   document.querySelectorAll('.reach-copy').forEach((button) => {
     const label = button.querySelector('span');
     const chapter = button.closest('.story--contact');
@@ -49,11 +49,13 @@
       label.textContent = 'Copied';
       button.classList.add('is-done');
       chapter?.classList.add('is-reached');
+      if (window.NowState) NowState.reached = true;
       clearTimeout(button._reset);
       button._reset = setTimeout(() => {
         label.textContent = 'Copy';
         button.classList.remove('is-done');
         chapter?.classList.remove('is-reached');
+        if (window.NowState) NowState.reached = false;
       }, 2200);
     });
   });

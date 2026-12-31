@@ -1,4 +1,4 @@
-/* Chapter 06's post-processing, built for integrated GPUs (the way js/lab/post.js is).
+/* Chapter 06's post-processing (and the opening's), built for integrated GPUs (the way js/lab/post.js is).
  *
  * The scene draws once into a half-float target, multisampled for clean edges
  * wherever the graphics card can afford it (now.js decides, and drops it on
@@ -6,10 +6,10 @@
  * FXAA smooths the edges then). A small,
  * blurred copy of its bright parts is the glow: a quarter-size and a
  * sixteenth-size layer, a handful of passes, nearly all of them tiny. One
- * full-size pass then does everything else at once: adds the glow, the grade
- * (the vignette and grain inside the lens, the cold, ghosted look of the
- * rewind), the tone mapping and the sRGB encode. FXAA smooths the edges last,
- * where the screen's own pixel density doesn't.
+ * full-size pass then does everything else at once: adds the glow and the vignette,
+ * the tone mapping and the sRGB encode, and over all of that the
+ * line of light the chapter opens on. FXAA smooths the edges last, where the
+ * screen's own pixel density doesn't.
  *
  * Fewer, smaller programs also means less to compile while the page loads.
  */
@@ -65,24 +65,15 @@ const BLUR = /* glsl */ `
 const COMPOSITE = /* glsl */ `
   #include <tonemapping_pars_fragment>
   uniform sampler2D tDiffuse, tNear, tFar;
-  uniform float uNear, uFar, uRew, uVig, uT;
+  uniform float uNear, uFar, uVig, uGrain;
+  uniform vec4 uLine;    // the line of light: where its middle is, half its width, its two ends (in the page's own pixels)
+  uniform vec2 uGlow;    // how far its glow reaches (there too), and how strong the whole line is
+  uniform vec2 uSize; uniform vec3 uBlack;
   varying vec2 vUv;
   vec3 at(vec2 uv) { return clamp(texture2D(tDiffuse, uv).rgb, vec3(0.0), vec3(24.0)); }
   void main() {
-    vec3 c;
-    if (uRew > 0.001) {                       // the rewind: the colours drift apart a little
-      vec2 o = vec2(0.0035 * uRew, 0.0);
-      c = vec3(at(vUv + o).r, at(vUv).g, at(vUv - o).b);
-    } else c = at(vUv);
-    c += texture2D(tNear, vUv).rgb * uNear + texture2D(tFar, vUv).rgb * uFar;
-    // the rewind's cold, ghosted picture
-    float l = dot(c, vec3(0.299, 0.587, 0.114));
-    c = mix(c, vec3(l) * vec3(0.78, 0.92, 1.12), 0.75 * uRew);
-    c *= 1.0 - 0.06 * uRew * (0.5 + 0.5 * sin(vUv.y * 900.0 + uT * 40.0));
-    // inside the lens: a soft vignette, and a little film grain, so the dark reads as a picture
-    vec2 q = vUv - 0.5; c *= 1.0 - dot(q, q) * 0.9 * uVig;
-    c += (fract(sin(dot(vUv * vec2(1931.0, 1213.0) + uT, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.012 * uVig;
-    c = max(c, vec3(0.0));
+    vec3 c = at(vUv) + texture2D(tNear, vUv).rgb * uNear + texture2D(tFar, vUv).rgb * uFar;
+    vec2 q = vUv - 0.5; c *= 1.0 - dot(q, q) * 0.9 * uVig;   // (a soft vignette)
     #if defined(ACES_FILMIC_TONE_MAPPING)
       c = ACESFilmicToneMapping(c);
     #endif
@@ -90,6 +81,16 @@ const COMPOSITE = /* glsl */ `
     #ifdef SRGB_TRANSFER
       o = sRGBTransferOETF(o);
     #endif
+    // (never darker than the black of the stage it stands on)
+    o.rgb = uBlack + o.rgb * (1.0 - uBlack);
+    // (a step's worth of noise, the same one every time: the soft light in the dark has no bands)
+    vec3 k = fract(vec3(gl_FragCoord.xyx) * 0.1031); k += dot(k, k.yzx + 33.33); o.rgb += (fract((k.x + k.y) * k.z) - 0.5) * uGrain / 170.0;
+    // the line of light, exactly as the page itself draws it (.light-line, css/style.css): the one takes over from the other
+    if (uGlow.y > 0.0) {
+      vec2 p = vec2(vUv.x, 1.0 - vUv.y) * uSize; float x = abs(p.x - uLine.x), ends = clamp((p.y - uLine.z) / (0.015 * uSize.y), 0.0, 1.0) * clamp((uLine.w - p.y) / (0.015 * uSize.y), 0.0, 1.0) * uGlow.y;
+      o.rgb = mix(o.rgb, vec3(1.0, 0.8392, 0.6314), 0.22 * exp(-x / uGlow.x) * ends);
+      o.rgb = mix(o.rgb, vec3(1.0, 0.9529, 0.8627), clamp(uLine.y + 0.5 - x, 0.0, 1.0) * ends);
+    }
     gl_FragColor = o;
   }`;
 
@@ -141,10 +142,12 @@ export function createNowPost(renderer) {
   const blur = mat(BLUR, { tDiffuse: { value: null }, uDir: { value: new THREE.Vector2() } });
   const composite = mat(COMPOSITE, {
     tDiffuse: { value: sceneRT.texture }, tNear: { value: near[0].texture }, tFar: { value: far[0].texture },
-    uNear: { value: 0 }, uFar: { value: 0 }, uRew: { value: 0 }, uVig: { value: 0 }, uT: { value: 0 },
+    uNear: { value: 0 }, uFar: { value: 0 }, uVig: { value: 0 }, uGrain: { value: 0 },
+    uLine: { value: new THREE.Vector4() }, uGlow: { value: new THREE.Vector2(1, 0) }, uSize: { value: new THREE.Vector2(1, 1) }, uBlack: { value: new THREE.Vector3() },
   });
   composite.defines = { ACES_FILMIC_TONE_MAPPING: '' };
   if (THREE.ColorManagement.getTransfer(renderer.outputColorSpace) === THREE.SRGBTransfer) composite.defines.SRGB_TRANSFER = '';
+  const copy = mat('uniform sampler2D tDiffuse; varying vec2 vUv; void main() { gl_FragColor = texture2D(tDiffuse, vUv); }', { tDiffuse: { value: null } });
   const fxaa = mat(FXAA, { tDiffuse: { value: ldr.texture }, uTexel: { value: new THREE.Vector2() } });
   const quad = new FullScreenQuad(bright);
   let useFxaa = true, glow = true, samples = 0;
@@ -170,8 +173,17 @@ export function createNowPost(renderer) {
       u.uFar.value = strength * (f(0.6) + f(0.4) + f(0.2));
       glow = strength > 0.001;
     },
-    render(scene, camera) {
-      renderer.setRenderTarget(sceneRT); renderer.render(scene, camera);
+    // `over`: a second scene, with a camera of its own, drawn over the first; of that only `box` is seen (x, y, w, h: shares of the picture)
+    render(scene, camera, over = null) {
+      renderer.setRenderTarget(sceneRT);
+      if (over) {
+        const [W, H] = size, [x, y, w, h] = over.box;
+        renderer.clear(); renderer.autoClear = false;
+        sceneRT.scissor.set(Math.floor(x * W), Math.floor(y * H), Math.ceil(w * W) + 1, Math.ceil(h * H) + 1); sceneRT.scissorTest = true; renderer.setRenderTarget(sceneRT);
+        renderer.render(scene, camera);
+        sceneRT.scissor.set(0, 0, W, H); sceneRT.scissorTest = false; renderer.setRenderTarget(sceneRT);
+        renderer.clearDepth(); over.first(); renderer.render(over.scene, over.camera); renderer.autoClear = true;
+      } else renderer.render(scene, camera);
       if (glow) {
         bright.uniforms.uTexel.value.set(1 / sceneRT.width, 1 / sceneRT.height); run(bright, near[0]); blurPair(near);
         down.uniforms.tDiffuse.value = near[0].texture; down.uniforms.uTexel.value.set(1 / near[0].width, 1 / near[0].height); run(down, far[0]);
@@ -179,6 +191,11 @@ export function createNowPost(renderer) {
       } else { u.uNear.value = u.uFar.value = 0; }
       run(composite, useFxaa ? ldr : null);
       if (useFxaa) run(fxaa, null);
+    },
+    // the scene kept as a picture, for as long as it is needed
+    keep(scene, camera, target) {
+      renderer.setRenderTarget(sceneRT); renderer.render(scene, camera);
+      copy.uniforms.tDiffuse.value = sceneRT.texture; run(copy, target);
     },
     setSize(w, h, dpr) {
       const W = Math.max(1, Math.round(w * dpr)), H = Math.max(1, Math.round(h * dpr));
@@ -192,7 +209,7 @@ export function createNowPost(renderer) {
     },
     // every program, with whether it draws to the screen, so they can be compiled ahead of time
     // (the composite both ways: the resolution may change which one is last)
-    programs: () => [[bright, false], [down, false], [blur, false], [composite, false], [composite, true], [fxaa, true]],
+    programs: () => [[bright, false], [down, false], [blur, false], [copy, false], [composite, false], [composite, true], [fxaa, true]],
     // multisampling: 4, 2 or off (0)
     setSamples(n) {
       if (n === samples) return;
@@ -206,7 +223,7 @@ export function createNowPost(renderer) {
     dispose() {
       targets.forEach((t) => t.dispose()); targets.clear();
       [...near, ...far, ldr].forEach((t) => t.dispose());
-      [bright, down, blur, composite, fxaa].forEach((m) => m.dispose());
+      [bright, down, blur, copy, composite, fxaa].forEach((m) => m.dispose());
       quad.dispose();
     },
   };

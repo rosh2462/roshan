@@ -16,7 +16,7 @@
   if (reduceMotion || typeof gsap === 'undefined' || typeof ScrollTrigger === 'undefined' || !window.SceneKit) return;
 
   gsap.registerPlugin(ScrollTrigger);
-  const { addReads, slateBeats, trackTransitions, driveSharedScene } = window.SceneKit;
+  const { addReads, trackTransitions, driveSharedScene } = window.SceneKit;
   const clamp01 = (x) => Math.min(1, Math.max(0, x));
   const smooth = (x) => { x = clamp01(x); return x * x * (3 - 2 * x); };
   const seg = (x, a, b) => clamp01((x - a) / (b - a));
@@ -91,22 +91,8 @@
         onToggle: (self) => trackTransitions(scene, self),
         onRefresh: (self) => trackTransitions(scene, self),
     };
-    // A scene with extra time to read (addReads, js/chapters.js) is played by a tween that
-    // follows the scroll, so the scroll can pass slowly over some of it.
-    const reads = scene.reads;
-    const played = reads && !shared;
-    const tl = gsap.timeline(shared || played ? { paused: true } : { scrollTrigger: scrollConfig });
-    let range = shared ? ScrollTrigger.create(scrollConfig) : tl.scrollTrigger;
-    let player = null;
-    if (played) {
-      const head = { p: 0 };
-      const play = () => tl.progress(range?._remap ? range._remap(head.p) : head.p);
-      player = gsap.fromTo(head, { p: 0 }, { p: 1, duration: 1, ease: 'none', immediateRender: false, onUpdate: play, scrollTrigger: scrollConfig });
-      range = player.scrollTrigger;
-      // (as the shared clock does: measured from its first pose, then put back where it was)
-      player._rewind = () => { tl.progress(0, true); tl.invalidate(); };
-      player._play = play;
-    }
+    const tl = gsap.timeline(shared ? { paused: true } : { scrollTrigger: scrollConfig });
+    const range = shared ? ScrollTrigger.create(scrollConfig) : tl.scrollTrigger;
     // The chapter dial (js/dial.js) lands each chapter at a point of its range.
     if (!shared) section._sceneRange = range;
 
@@ -122,16 +108,16 @@
       // The display now covers the viewport. The stage beneath it has the
       // same black surface, so release the bridge without another fade.
       tl.set(portraitHandoff.layer, { autoAlpha: 0 }, 0.016);
-    } else if (!(compact && scene.id === 'chapter-now')) {   // (on phones chapter 06 arrives already lit: its build)
+    } else if (scene.id === 'chapter-now') {
+      // (it opens on the very picture chapter 05 ends on, so it is simply there)
+      gsap.set(stage, { autoAlpha: 0 });
+      tl.set(stage, { autoAlpha: 1 }, 0.0001);
+    } else if (scene.id !== 'chapter-contact') {   // (that one is clear, over chapter 06's)
       gsap.set(stage, { autoAlpha: 0 });
       tl.to(stage, { autoAlpha: 1, duration: 0.012, ease: 'none' }, 0);
     }
 
     scene.build(tl, { $, $$, geo, compact });
-    if (player) {
-      ScrollTrigger.addEventListener('refreshInit', player._rewind);
-      ScrollTrigger.addEventListener('refresh', player._play);
-    }
     const render = () => {
       if (!shared) return;
       section._sceneProgress = tl.progress();
@@ -151,7 +137,7 @@
     ScrollTrigger.addEventListener('refresh', render);
     render();
     const stopHold = scene.id === 'chapter-beyond' ? stretchScene(section, stage, range) : null;
-    const stopReads = reads ? addReads(section, stage, range, reads) : null;
+    const stopReads = scene.reads ? addReads(section, stage, range, scene.reads) : null;
     section._stops = scene.stops;
     const stopShared = shared ? driveSharedScene(section, tl, range) : null;
     // Keep refresh listeners from accumulating when responsive layouts change.
@@ -160,10 +146,6 @@
       stopReads?.();
       stopHold?.();
       section._stops = null;
-      if (player) {
-        ScrollTrigger.removeEventListener('refreshInit', player._rewind);
-        ScrollTrigger.removeEventListener('refresh', player._play);
-      }
       if (section._sceneRange === range) section._sceneRange = null;
       ScrollTrigger.removeEventListener('refreshInit', measure);
       ScrollTrigger.removeEventListener('refresh', render);
@@ -334,7 +316,7 @@
     AHEAD: 2.4,                            // the page this far ahead: the camera hurries after it
   };
   let walk = null;
-  function setupWalk(compact) {
+  function setupWalk() {
     const section = document.getElementById('chapter-work');
     const beyond = document.getElementById('chapter-beyond');
     const stage = section?.querySelector('.story-stage');
@@ -777,45 +759,28 @@
   }
 
   /* ---------- Chapter 06 · Now ----------
-   * The current role. Out of the dark, the slate; behind it light comes down
-   * and becomes a city at night, a story anyone can follow (a city of light
-   * that turns out to be a microchip, a mistake that puts its lights out, a
-   * rewind), and the camera rises over the whole lit city: a flight simulator,
-   * for chips. Real-time 3D (js/now/), driven by one number written here.
-   * The scene's own pacing (js/now/now.js, PACE) says where the story lingers.
+   * The current role. The line of light that chapter 05 closes to is a lamp: it moves aside and lights
+   * the headset; into its chip, out over the wafer that chip was made on, which two hands take, turn and
+   * hold while it comes apart into its layers and is whole again. Real-time 3D (js/now/), driven by one
+   * number written here; what happens when, the words' comings and goings with it, is js/now/boot.js's.
    */
   const NOW = {
     id: 'chapter-now',
-    transitions: [[0, 0.062], [0.955, 1]],
-    reads: [[0.066, 0.105, 0.3]],
-    stops: [[0.062, 0.105]],   // the title card (the story's lines: NowStops, js/now/boot.js)
-    build(tl, { $, compact }) {
-      const state = (window.NowState = window.NowState || { progress: 0, reveal: 0, visible: false });
-      state.progress = 0;
+    transitions: [[0, 0.06], [0.975, 1]],
+    stops: [],   // (its words: NowStops, js/now/boot.js)
+    build(tl) {
+      const state = (window.NowState = window.NowState || { progress: 0, visible: false });
       state.visible = state.soon = false;   // (the triggers below say so again if it is on screen)
-      const scene = $('.now-scene');
       const section = document.getElementById('chapter-now');
-      // The slate comes up over the dark as the light begins to come down behind it.
-      // (each line is fully up before any of them starts to go)
-      slateBeats(tl, $, { at: 0.004, dockAt: 0.125, duration: 0.03, stagger: 0.01 });
-      tl.fromTo(state, { progress: 0 }, { progress: 1, duration: 1, ease: 'none', immediateRender: false }, 0);
-      if (compact) {
-        // Phones: Contact follows in the page's ordinary flow. The lit city goes up with the page,
-        // its light sinking as Contact's dust rises under it, so no empty black screen comes between.
-        const out = { trigger: section, start: 'bottom bottom', end: () => `bottom ${innerHeight * 0.3}px`, scrub: true, invalidateOnRefresh: true };
-        // ... and it arrives the same way: the dust is already streaming as Education leaves.
-        gsap.fromTo($('.now-canvas'), { opacity: 0 }, { opacity: 1, ease: 'none', scrollTrigger: {
-          trigger: section, start: 'top 85%', end: 'top 25%', scrub: true, invalidateOnRefresh: true } });
-        gsap.fromTo($('.now-scene'), { opacity: 1 }, { opacity: 0, ease: 'none', immediateRender: false, scrollTrigger: out });
-        tl.to($('.slate-dock'), { opacity: 0, duration: 0.03 }, 0.97);
-      } else {
-        tl.to([scene, $('.now-cards'), $('.slate-dock')], { opacity: 0, duration: 0.032, ease: 'power1.in' }, 0.968);
-        // ... flying on into the city as it goes dark, rather than just fading
-        tl.fromTo(scene, { scale: 1 }, { scale: 1.45, duration: 0.045, ease: 'power2.in', immediateRender: false }, 0.955);
-      }
-      // Draw only while the chapter is on screen. (`changed` tells js/now/boot.js.)
+      const tail = () => parseFloat(getComputedStyle(section).getPropertyValue('--exit')) || 0;
+      // where the scroll is; js/now/boot.js follows it at the pace of a camera
+      const note = (self) => { state.progress = self.progress; };
+      ScrollTrigger.create({ trigger: section, start: 'top top', end: () => `bottom ${section.querySelector('.story-stage').clientHeight * (1 + tail())}px`, invalidateOnRefresh: true, onUpdate: note, onRefresh: note });
+      // Draw only while the chapter is on screen. (`changed` tells js/now/boot.js.) If the next chapter
+      // keeps this stage for its own first move (--exit), that is to the page's end and a little beyond it:
+      // at its last pixel a trigger that ends there is already over.
       ScrollTrigger.create({
-        trigger: section, start: 'top bottom', end: 'bottom top',
+        trigger: section, start: 'top bottom', end: () => (tail() ? ScrollTrigger.maxScroll(window) + 99 : 'bottom top'), invalidateOnRefresh: true,
         onToggle: (self) => { state.visible = self.isActive; state.changed?.(); },
       });
       // Within a few screens: finish preparing it without waiting for pauses, and hold its full-size
@@ -828,121 +793,28 @@
   };
 
   /* ---------- Chapter 07 · Contact ----------
-   * The site opens with gold dust gathering into the name; it closes the same
-   * way. The city's light rises as gold dust and gathers into the closing line
-   * (js/contact-light.js, on this timeline), the type comes up out of it, and
-   * one clear way to get in touch follows (the address to copy), over a low gold
-   * glow. It ends on the page's last frame, everything in place.
+   * What chapter 06 showed was in a headset: the camera backs out of its lens, it is put down on a
+   * table, and beside it is how to get in touch. This section lies over chapter 06's last picture, on
+   * whose canvas all of it is drawn (js/now/rest.js), and only says how far the scroll is; how fast
+   * that is followed, and when the words come up, is js/now/boot.js's.
    */
   const CONTACT = {
     id: 'chapter-contact',
-    transitions: [[0, 0.3]],
-    build(tl, { $, $$ }) {
-      const horizon = $('.dawn-horizon');
-      const sky = $('.dawn-sky');
-      const sun = $('.dawn-sun');
-      const index = $('.finale-index');
-      const title = $('.finale-title');
-      const lede = $('.finale-lede');
-      const rows = $$('.reach > *');
-      const footer = $('.finale-footer');
-
-      gsap.set(horizon, { scaleX: 0.3 });
-      gsap.set(sky, { opacity: 0.12 });
-      gsap.set(sun, { opacity: 0.2, yPercent: 12 });
-      gsap.set([index, title, lede, ...rows, footer], { opacity: 0, y: 18 });
-
-      // the light gathers into the title over 0.04-0.34 (js/contact-light.js); the type comes up as it lands
-      gsap.set(title, { y: 0, filter: 'blur(6px)' });
-      tl.to(horizon, { scaleX: 1, duration: 0.3, ease: 'power2.inOut' }, 0.02)
-        .to(sun, { opacity: 1, yPercent: 0, duration: 0.6, ease: 'power2.out' }, 0.05)
-        .to(sky, { opacity: 1, duration: 0.4, ease: 'power1.inOut' }, 0.1)
-        .to(index, { opacity: 1, y: 0, duration: 0.06, ease: 'power2.out' }, 0.06)
-        .to(title, { opacity: 1, filter: 'blur(0px)', duration: 0.1, ease: 'power1.inOut' }, 0.32)
-        .to(lede, { opacity: 1, y: 0, duration: 0.07, ease: 'power2.out' }, 0.44)
-        .to(rows, { opacity: 1, y: 0, duration: 0.07, stagger: 0.05, ease: 'power2.out' }, 0.5)
-        .to(footer, { opacity: 1, y: 0, duration: 0.06, ease: 'power2.out' }, 0.64);
-      // and while the way to get in touch is read, the dawn keeps coming up
-      tl.to(sun, { yPercent: -10, scale: 1.12, duration: 0.35, ease: 'none' }, 0.65)
-        .to(horizon, { scaleX: 1.18, duration: 0.5, ease: 'none' }, 0.5);
-      document.getElementById('chapter-contact')._contactTl = tl;
+    transitions: [[0, 0.75]],
+    build() {
+      const state = (window.NowState = window.NowState || { progress: 0, visible: false });
+      const note = (self) => { state.leave = self.progress; };
+      ScrollTrigger.create({ trigger: '#chapter-contact', start: 'top top', end: 'max', invalidateOnRefresh: true, onUpdate: note, onRefresh: note });
     },
   };
-
-  // The dawn's light survives the cut into the closing chapter. The layer is
-  // fixed only during its short handoff; it never receives input, and
-  // reverses with the rest of the scene.
-  function setupHandoffs(compact) {
-    const target = document.getElementById('chapter-contact');
-    if (compact || !target) return () => {};
-    const layer = document.createElement('div');
-    layer.className = 'scene-bridge scene-bridge--dawn';
-    layer.setAttribute('aria-hidden', 'true');
-    document.body.appendChild(layer);
-    const stageHeight = () => document.querySelector('.chapter-zoom-bg').clientHeight;
-    const boundary = () => target.getBoundingClientRect().top + window.scrollY;
-    const tl = gsap.timeline({ scrollTrigger: {
-      trigger: target,
-      start: () => boundary() - stageHeight() * 0.48,
-      end: () => boundary() + stageHeight() * 0.68,
-      scrub: 0.45,
-      invalidateOnRefresh: true,
-    } });
-    gsap.set(layer, { autoAlpha: 0 });
-    tl.to(layer, { autoAlpha: 0.6, duration: 0.22, ease: 'sine.out' }, 0)
-      .to(layer, { autoAlpha: 0, duration: 0.3, ease: 'sine.inOut' }, 0.7)
-      .fromTo(layer, { yPercent: 12, scale: 0.8 },
-        { yPercent: 0, scale: 1.25, duration: 1, ease: 'sine.inOut' }, 0);
-    return () => layer.remove();
-  }
-
-  /* ---------- Phones · the flowing chapter ----------
-   * Contact is an ordinary page on a phone, and the finger moves it:
-   * the browser scrolls a page by itself, a picture ahead of any script, so whatever a script
-   * moved or scaled on the way shook against it. Each block only comes up out of the dark as
-   * it enters and goes back into it as it leaves. All from the scroll position (no layout
-   * reads while scrolling).
-   */
-  function setupCompactLight() {
-    const sel = [
-      '#chapter-contact .finale-index', '#chapter-contact .reach',
-    ];
-    const smoothstep = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
-    const els = sel.flatMap((q) => [...document.querySelectorAll(q)]);
-    const triggers = els.map((el) => {
-      const apply = (self) => {
-        const vh = innerHeight || 1;
-        const travelled = self.scroll() - self.start;    // px since the block's top met the screen's bottom
-        const height = Math.max(0, self.end - self.start - vh);
-        const bottom = vh - travelled + height;          // the block's bottom, on screen
-        const enter = smoothstep(travelled / (vh * 0.34));
-        const exit = smoothstep((vh * 0.26 - bottom) / (vh * 0.32));
-        gsap.set(el, { opacity: enter * (1 - exit) });
-        el.style.willChange = self.isActive ? 'opacity' : '';
-      };
-      return ScrollTrigger.create({
-        trigger: el, start: 'top bottom', end: 'bottom top', invalidateOnRefresh: true,
-        onUpdate: apply, onRefresh: apply, onToggle: apply,
-      });
-    });
-    return () => {
-      triggers.forEach((t) => t.kill());
-      gsap.set(els, { clearProps: 'opacity,willChange' });
-    };
-  }
 
   function init() {
     const media = gsap.matchMedia();
     media.add({ compact: '(max-width: 720px), (max-height: 600px)', full: '(min-width: 721px) and (min-height: 601px)' }, (context) => {
       const compact = context.conditions.compact;
-      // Projects and closing chapters read naturally in the normal flow
-      // on phones and short screens; the two signature 3D scenes remain.
-      const scenes = compact ? [BEYOND, NOW] : [BEYOND, NOW, CONTACT];
-      const cleanup = scenes.map((scene) => setupStory(scene, compact));
-      cleanup.push(setupWalk(compact));
+      const cleanup = [BEYOND, NOW, CONTACT].map((scene) => setupStory(scene, compact));
+      cleanup.push(setupWalk());
       cleanup.push(setupWall(compact));
-      cleanup.push(setupHandoffs(compact));
-      if (compact) cleanup.push(setupCompactLight());
       ScrollTrigger.refresh();
       return () => cleanup.forEach((dispose) => dispose?.());
     });

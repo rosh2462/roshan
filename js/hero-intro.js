@@ -288,10 +288,12 @@
       snapFlow();
       if (state.ready) updateCopy(copyPose());
     }
-    const entering = state.transition >= .78;
+    const entering = state.transition >= .78, pinned = rawScrollY < heroHeight;
     // Later chapter clocks still publish progress, but a retired opening
     // has no layout, style or motion work until it re-enters or is resized.
-    if (!inView && !wasInView && !layoutDirty && state.surface === (entering ? 'bmw-stage' : 'homepage')) return;
+    // (after a jump the page's place is known a moment later than the clocks: the copy has to be let go of then)
+    if (!inView && !wasInView && !layoutDirty && state.surface === (entering ? 'bmw-stage' : 'homepage')
+      && pinned === hero.classList.contains('is-text-pinned')) return;
     layoutDirty = false;
     // During the entrance the points share the car's sticky stage. Mobile
     // browser chrome can move a viewport-fixed canvas independently of it.
@@ -316,7 +318,6 @@
     // compositor keeps exact during asynchronous scrolling. (A transform
     // synced from scroll events trailed the page by a frame: shaking text.)
     // Past the hero it rests where the old lift left it, clipped away.
-    const pinned = rawScrollY < heroHeight;
     if (pinned !== hero.classList.contains('is-text-pinned')) hero.classList.toggle('is-text-pinned', pinned);
     writeStyle(hero, '--hero-scroll-lift', `${pinned ? 0 : heroHeight}px`);
     // Coordinates are needed for a visible draw, not for every raw scroll

@@ -181,8 +181,8 @@ html.is-player-open body { overflow: hidden; }
 
 /* ---- the line of light ----
    One picture that joins the chapters: the last of one and the first of the next, over whatever
-   its stage draws. Its light is given for the screen as it is (the hall ends on the same numbers,
-   js/lab/hall.js, LAST). */
+   its stage draws. Its light is given for the screen as it is (the scenes draw the same numbers:
+   js/lab/hall.js, LAST; js/degree/degree.js, uLight; js/now/post.js, uLine). */
 .light-line { display: none; }
 .has-story .light-line {
   --core: max(1.25px, 0.16 * var(--stage-h) / 100);
@@ -197,6 +197,7 @@ html.is-player-open body { overflow: hidden; }
 }
 @media (min-resolution: 1.5dppx) { .has-story .light-line { --soft: 0.25px; } }
 @media (min-resolution: 2.5dppx) { .has-story .light-line { --soft: 0.5px; } }   /* (the scenes draw two pixels to a unit, not three) */
+.has-story .light-line.is-on { visibility: visible; }   /* (chapter 06, js/now/boot.js) */
 .light-line::before {
   --h: calc(var(--stage-h) / 100);
   content: '';

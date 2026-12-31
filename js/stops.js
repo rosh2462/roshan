@@ -35,6 +35,8 @@
       const y = (t) => range.start + (range._unmap ? range._unmap(t) : t) * (range.end - range.start);
       for (const [a, b] of list) out.push([y(a), y(b)]);
     }
+    const contact = document.getElementById('chapter-contact'), said = contact && window.NowLastStop?.();
+    if (said) { const y = pageTop(contact); out.push(said.map((u) => y + u * (max - y))); }
     // (round the car the lines have places of their own: js/bmw/boot.js)
     const drive = window.BMWDriveStops?.();
     if (drive) out.splice(0, out.length, ...out.filter(([a]) => a < drive.from || a > drive.to), ...drive.zones);
