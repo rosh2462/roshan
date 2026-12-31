@@ -176,9 +176,8 @@
   // (turned back, a shorter page can say it has moved before it says it has turned)
   addEventListener('resize', note, { passive: true });
   addEventListener('scroll', () => { note(); if (!place) seenY = scrollY; }, { passive: true });
-  ScrollTrigger.addEventListener('refresh', find);
-
-  ScrollTrigger.addEventListener('refresh', refresh);
+  // (a moment later: chapters 04 and 05 measure themselves on the same event, js/story.js)
+  ScrollTrigger.addEventListener('refresh', () => queueMicrotask(() => { find(); refresh(); }));
   touch.addEventListener('change', refresh);
   if (ScrollTrigger.getAll().length) { refresh(); find(); }
   window.SoftStops = { pause, refresh, get zones() { return zones; }, spot };
