@@ -280,7 +280,7 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
   }
   function layoutHall() {
     const { fov, dist } = cameraRig.end();
-    hall.layout(size.w, size.h, fov, dist, dpr);
+    hall.layout(size.w, size.h, fov, dist);
     stale = true;
   }
   /* Parked about three seconds after the visitor has gone, and back at full size, and drawn, before
@@ -290,7 +290,7 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
   let parking = 0;
   let prepared = false;
   const letGo = () => {
-    // (`over`: the page has gone on from the hall's last picture, which it holds itself: js/story.js)
+    // (`over`: the page has gone on into chapter 05, whose wall stands before all of it: js/story.js)
     if (disposed || parked || (nearby && !state.over) || running) return;
     clearTimeout(parking);
     parking = 0;
@@ -388,7 +388,7 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
   }
 
   // Puts everything where it belongs for this moment; says whether anything to be seen has changed.
-  const AT_REST = { fly: 0, side: 0, fold: 0, drift: 0, lit: [0.9, 0.9, 0.9] };
+  const AT_REST = { fly: 0, side: 0, drift: 0, lit: [0.9, 0.9, 0.9] };
   function pose(progress, t, preview = false) {
     const walk = (driven && state.walk) || AT_REST;
     const walked = walk !== posedWalk || walk.step !== posedStep;
@@ -918,7 +918,7 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
   }
   // The page's own things over the hall (the games' names and links) are placed by this: js/story.js
   // (measured by the page before the observer has told of the new size, in a slow turn of the device)
-  state.hall = { onPage: hall.onPage, layout: () => { if (!resize()) layoutHall(); } };
+  state.hall = { onPage: hall.onPage, place: hall.place, layout: () => { if (!resize()) layoutHall(); } };
   const warm = driven ? prepare() : Promise.resolve(false);
   if (!driven) hall.ready.then(() => drawFrame());
   warm.then(() => { prepared = true; fit(); });

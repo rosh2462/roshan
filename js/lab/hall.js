@@ -16,7 +16,9 @@ import { clamp01, lerp, seg, smooth, track, hash } from './timeline.js';
  *   lit    how much of the light is on each game
  *   drift  0 to 1: a last small step closer while the light goes from game to game
  *   round  0 to 1: where on its way along the games that light is
- *   fold   0 to 1: round the end of the row, until the three are one line of light
+ *   words  how much of the cards' own words there is on the page (they go as the camera goes on)
+ *   pass   the way out, along the wall and past its end into chapter 05: where the page has the camera
+ *          by now, against where it stood before the games (js/story.js, passage)
  *
  * Two parts move past the camera: the game's room, fixed to the glass (its measures are the lab's),
  * and the hall, whose place is worked out from the page: its panels lie exactly on the three cards
@@ -80,7 +82,7 @@ const HALL = /* glsl */ `
   uniform mat3 uTurn;
   uniform vec4 uWall;      // the curve the wall stands on: its middle (x, z), half its width, its depth
   uniform vec3 uBend;      // how far along the wall an angle of that curve is
-  uniform vec2 uFoot;      // the lamps at its foot: how far out from the middle they are on; how bright
+  uniform float uFoot;     // the lamps at its foot: how far out from the middle they are on
   const vec2 HALF = vec2(${PANEL.w / 2}, ${PANEL.h / 2});
   const float MID = ${(BASE + PANEL.h / 2).toFixed(4)};
   float outside(vec2 p, float x) { vec2 q = abs(p - vec2(x, MID)) - HALF; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0); }
@@ -106,9 +108,9 @@ const HALL = /* glsl */ `
   // one lamp at the foot of every rib, in the colours of the games beside it
   vec3 footlight(float s, float y) {
     s = (floor(s / RIB) + 0.5) * RIB;
-    float gone = uFoot.x - abs(s), on = smoothstep(0.0, 0.55, gone), first = exp(-pow((gone - 0.35) * 3.4, 2.0));
+    float gone = uFoot - abs(s), on = smoothstep(0.0, 0.55, gone), first = exp(-pow((gone - 0.35) * 3.4, 2.0));
     vec3 tint = mix(mix(vec3(1.0, 0.40, 0.16), vec3(1.0, 0.05, 0.13), smoothstep(-0.05, -1.0, s)), vec3(0.30, 0.17, 1.0), smoothstep(0.05, 1.0, s));
-    return tint * uFoot.y * (on + 1.2 * first) * (0.24 * exp(-y * 4.2) + 0.07 * exp(-y * 1.15));
+    return tint * (on + 1.2 * first) * (0.24 * exp(-y * 4.2) + 0.07 * exp(-y * 1.15));
   }
   // the ball, lit: the lamp above, the third game beside it, the dark floor below
   vec3 ballLight(vec3 p, vec3 n, vec3 view, float grain, float w) {
@@ -176,8 +178,6 @@ const FLOOR = {
   fragment: /* glsl */ `
     uniform sampler2D uGames;
     uniform vec3 uLit;
-    uniform float uEdge;
-    uniform vec2 uEnd;   // the row's end (x), and how much of the line of light there is mirrored
     varying vec3 vP;
     // the pictures at one of their smaller sizes, without that size's own squares showing (four looks
     // between its points, weighed as a soft curve through them)
@@ -230,18 +230,6 @@ const FLOOR = {
         for (int i = 0; i < 3; i++) in3 = max(in3, 1.0 - smoothstep(-0.006, 0.006 + t * 0.03, outside(q.xy, uX[i])));
         c = mix(c, vec3(0.0), in3) + game(q.xy, blur) * mirror * 1.15;
       }
-      // the line of light at the row's end
-      if (uEnd.y > 0.0 && r.x < -0.005 && vP.x > uEnd.x) {
-        float t = (uEnd.x - vP.x) / r.x;
-        vec3 q = vP + r * t;
-        float side = abs(q.z + ${(PANEL.d / 2).toFixed(4)}), up = q.y - ${BASE.toFixed(3)}, wide = 0.0018 + t * 0.012 + fwidth(q.z) * 0.6;
-        float body = (1.0 - smoothstep(${(PANEL.d / 2).toFixed(4)} - wide, ${(PANEL.d / 2).toFixed(4)} + wide, side)) * smoothstep(-0.004, 0.004, up) * (1.0 - smoothstep(-0.05 * t, 0.05 * t + 0.002, up - ${PANEL.h.toFixed(3)}));
-        c = mix(c, vec3(1.0, 0.895, 0.716) * uEdge * (2.2 * 0.0018 / wide * exp(-pow(side / wide, 2.0)) + 0.05) * mirror * uEnd.y, body);
-      }
-      if (uEnd.y > 0.0) {   // (and its light on the stone)
-        vec2 to = vP.xz - vec2(uEnd.x, ${(-PANEL.d / 2).toFixed(4)});
-        c += vec3(1.0, 0.84, 0.63) * 0.011 * uEdge * uEnd.y * smoothstep(-0.02, 0.06, to.x) * exp(-length(to) * 2.6) * (0.7 + 0.6 * n2.r);
-      }
       // the ball in it
       vec3 bc = uBall.xyz - vP;
       float along = dot(bc, r), rad = uBall.w, off = dot(bc, bc) - along * along;
@@ -275,7 +263,6 @@ const GAME = {
   fragment: /* glsl */ `
     uniform sampler2D uGames;
     uniform vec3 uLit;
-    uniform float uEdge;
     uniform float uWords;
     uniform float uLamp;   // a tall lamp goes along the row before the games: here it is now
     varying vec3 vP; varying vec3 vN; varying vec3 vAt; varying float vGame;
@@ -314,7 +301,7 @@ const GAME = {
           float seam = 1.0 - smoothstep(0.0018 - w * 0.5, 0.0018 + w * 0.5, side);
           float ends = smoothstep(0.0, 0.015, vAt.y) * smoothstep(0.0, 0.015, 1.0 - vAt.y);
           vec3 warm = vec3(1.0, 0.895, 0.716);
-          c += uEdge * (warm * seam * 2.2 * ends + vec3(1.0, 0.70, 0.40) * 0.13 * exp(-side / 0.0032)) * mix(0.55, 1.0, lit);
+          c += 0.5 * (warm * seam * 2.2 * ends + vec3(1.0, 0.70, 0.40) * 0.13 * exp(-side / 0.0032)) * mix(0.55, 1.0, lit);
         }
       }
       gl_FragColor = shown(c + veil(pf));
@@ -452,28 +439,6 @@ const BALL = {
       float dimple = fine > 0.0 ? mix(0.5, 1.0 - pebble(o), fine) : 0.5;
       gl_FragColor = shown(ballLight(p, n, normalize(p + uShift - uEye), 0.86 + 0.28 * dimple, fwidth(o.x) + fwidth(o.y)) + veil(p + uShift));
       ${OUT}
-    }`,
-};
-
-/* The very last picture: the line of light, drawn exactly as the page's own .light-line is
- * (css/works.css), so that the one can take the other's place. */
-const LAST = {
-  vertex: /* glsl */ `
-    void main() { gl_Position = vec4(position.xy * 2.0, 0.0, 1.0); }`,
-  fragment: /* glsl */ `
-    uniform vec3 uStage;   // width and height, and pixels to a unit of the page
-    uniform float uLine;
-    vec3 linear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
-    void main() {
-      vec2 p = gl_FragCoord.xy / uStage.z;
-      float x = abs(p.x - uStage.x * 0.5), y = 1.0 - p.y / uStage.y;
-      float ends = clamp((y - 0.22) / 0.015, 0.0, 1.0) * clamp((0.78 - y) / 0.015, 0.0, 1.0);
-      float core = clamp((max(1.25, 0.0016 * uStage.y) - x) * uStage.z + 0.5, 0.0, 1.0);
-      vec3 night = vec3(5.0, 5.0, 7.0) / 255.0;
-      vec3 c = night + 0.22 * exp(-x / (0.018 * uStage.y)) * vec3(1.0, 0.84, 0.63);
-      c = mix(night, mix(c, vec3(255.0, 243.0, 220.0) / 255.0, core), ends);
-      vec4 out4 = linearToOutputTexel(vec4(linear(c), 1.0));
-      gl_FragColor = vec4(out4.rgb * uLine, uLine);
     }`,
 };
 
@@ -647,10 +612,10 @@ export function createHall({ renderer, glass, coarse = false, pictures, games = 
     uShift: { value: new THREE.Vector3() }, uVeil: { value: 1 }, uRoom: { value: uRoom }, uGames: { value: uGames },
     uNoise: { value: noiseTexture() }, uX: { value: new THREE.Vector3(-0.56, 0, 0.56) },
     uCol: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] }, uLit: { value: new THREE.Vector3(1, 1, 1) },
-    uWarm: { value: new THREE.Vector3() }, uRed: { value: new THREE.Vector3() }, uEdge: { value: 0.6 }, uWords: { value: 1 }, 
+    uWarm: { value: new THREE.Vector3() }, uRed: { value: new THREE.Vector3() }, uWords: { value: 1 }, 
     uBall: { value: new THREE.Vector4(1, 0.05, 0.3, 0.05) }, uHome: { value: new THREE.Vector3(0, 1, 0) }, uTurn: { value: new THREE.Matrix3() }, uWall: { value: new THREE.Vector4(0, 1.65, 3.2, 2.6) }, uBend: { value: new THREE.Vector3(3, 0, 0) },
-    uFoot: { value: new THREE.Vector2(0, 1) }, uEnd: { value: new THREE.Vector2(1, 0) }, uView: { value: new THREE.Vector2(1, 1) },
-    uStage: { value: new THREE.Vector3(1, 1, 1) }, uLine: { value: 0 }, uLamp: { value: 9 },
+    uFoot: { value: 0 }, uView: { value: new THREE.Vector2(1, 1) },
+    uLamp: { value: 9 },
   };
   const material = ({ vertex, fragment }, lit = false, more = {}) => new THREE.ShaderMaterial({ uniforms, vertexShader: vertex, fragmentShader: COMMON + (lit ? HALL : '') + fragment, toneMapped: false, ...more });
   const put = (parent, geo, mat, order) => { const o = new THREE.Mesh(geo, mat); o.frustumCulled = false; o.renderOrder = order; parent.add(o); return o; };
@@ -666,7 +631,6 @@ export function createHall({ renderer, glass, coarse = false, pictures, games = 
   const border = new THREE.Shape([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => new THREE.Vector2(x * (GLASS.w / 2 + 0.012), y * (GLASS.h / 2 + 0.012))));
   border.holes.push(new THREE.Path([[-1, -1], [-1, 1], [1, 1], [1, -1]].map(([x, y]) => new THREE.Vector2(x * (GLASS.w / 2 - 0.004), y * (GLASS.h / 2 - 0.004)))));
   const rim = put(room, new THREE.ShapeGeometry(border), new THREE.ShaderMaterial({ vertexShader: 'void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: `void main() { gl_FragColor = vec4(0.0012, 0.0012, 0.0016, 0.0);\n${OUT}\n}`, toneMapped: false }), 8);
-  const last = put(scene, new THREE.PlaneGeometry(1, 1), material(LAST, false, { ...over, depthTest: false }), 20);
   // what the monitor writes over the game: REC, its name, the play button (preview.js)
   if (glass) { glass.mesh.renderOrder = 9; room.add(glass.mesh); }
 
@@ -676,12 +640,12 @@ export function createHall({ renderer, glass, coarse = false, pictures, games = 
   }
 
   // ---- where everything stands, worked out from the page
-  const place = { f: 1003, rest: 1.7, eye: 0.42, x: [-0.56, 0, 0.56], line: 1.45, start: 3.6, open: 0.8, one: false, W: 1180, H: 770 };
+  const place = { f: 1003, rest: 1.7, eye: 0.42, x: [-0.56, 0, 0.56], start: 3.6, open: 0.8, one: false, W: 1180, H: 770 };
   let way = null;
   let laid = '';
-  function layout(W, H, fov, dist, dpr = 1) {
+  function layout(W, H, fov, dist) {
     let cards = games();
-    const same = JSON.stringify([W, H, fov, dist, dpr, cards]);
+    const same = JSON.stringify([W, H, fov, dist, cards]);
     if (same === laid) return;
     laid = same;
     Object.assign(place, { W, H, start: dist });
@@ -695,25 +659,23 @@ export function createHall({ renderer, glass, coarse = false, pictures, games = 
     place.eye = (cards[0].y + cards[0].h - H / 2) * u + BASE;
     place.x = cards.map((c) => (c.x + c.w / 2 - W / 2) * u);
     place.one = cards[2].x + cards[2].w > W;
-    place.line = PANEL.h * f / (0.56 * H);
     place.open = Math.min(GLASS.w / 2 * f / (W / 2), GLASS.h / 2 * f / (H / 2)) * 0.985;
     const [a, , c] = place.x, middle = (a + c) / 2, half = (c - a + PANEL.w) / 2;
     // from the desk the three fill two thirds of the ring's middle
     const far = half / (0.66 * 0.29 / (dist - RING.z));
     const near = half / (0.74 * 0.29 / (0.02 - RING.z));   // (and most of it when the glass is behind us)
     const still = (part) => place.rest * Math.min(near / place.rest, 2.75) ** part;   // (what is left of the way from there)
-    place.middle = middle; place.end = c + PANEL.w / 2;
+    place.middle = middle;
     way = {
       z: track([[0, dist], [0.20, lerp(place.open, dist, 0.72)], [0.40, place.open * 0.98], [0.53, 0.02], [0.62, RING.z + 0.28], [0.70, RING.z - 0.35], [1, RING.z - 0.4]]),
       d: track([[0, far], [0.20, far * 0.88], [0.40, near * 1.42], [0.53, near], [0.66, still(0.69)], [0.78, still(0.37)], [0.90, still(0.085)], [0.96, still(0.015)], [1, place.rest]].map(([t, v]) => [t, Math.log(v)])),
     };
     uniforms.uX.value.set(...place.x);
     wall.geometry.dispose();
-    const wide = Math.max(3.2, half + place.line + 1.3);
+    const wide = Math.max(3.2, half + 1.3 + PANEL.h * f / (0.56 * H));
     wall.geometry = wallGeometry(middle, wide);
     uniforms.uBend.value.set(...wall.geometry.bend);
     uniforms.uWall.value.set(middle, WALL_DEEP - 0.95, wide, WALL_DEEP);
-    uniforms.uEnd.value.x = place.end;
     uniforms.uHome.value.set(middle, 1 / Math.max(1, half / 0.8) ** 2, 0);
     // the ball: beside the last game; on an upright screen, where there is no room beside it, nearer
     // to us (on a phone under the line of words that stands below the games)
@@ -725,25 +687,26 @@ export function createHall({ renderer, glass, coarse = false, pictures, games = 
     ball.position.set((place.one ? place.x[2] : 0) + px * u * (place.rest - z) / place.rest, r, z); ball.scale.setScalar(r);
     uniforms.uBall.value.set(...ball.position, r);
     uniforms.uView.value.set(W, H);
-    uniforms.uStage.value.set(W, H, dpr);
   }
 
   /* The camera on its way. `z`: how far before the glass (after it: behind); `lean`: how far it has
-   * left the lab's own path for the straight line to the glass (camera-rig.js); `yaw`: round the
-   * end of the row; `near`: what is too close to be seen. And where that is in the hall: `eye`. */
+   * left the lab's own path for the straight line to the glass (camera-rig.js); `yaw`: as it turns
+   * the way it goes, out of the hall; `near`: what is too close to be seen. And where that is in the hall: `eye`. */
   const cam = { z: 0, lean: 0, yaw: 0, near: 0.5, d: 1, eye: new THREE.Vector3() };
-  function view({ fly = 0, side = 0, fold = 0, drift = 0 }) {
+  function view({ fly = 0, side = 0, drift = 0, pass = null }) {
     const d = Math.exp(way.d(fly)) * (1 - 0.025 * drift);
     const x = lerp(place.middle, lerp(place.x[0], place.x[2], side / 2), place.one ? smooth(seg(fly, 0.62, 0.98)) : 0);
     cam.z = way.z(fly);
     cam.d = d;
     cam.lean = smooth(seg(fly, 0.02, 0.21));   // (the words go first)
     cam.near = lerp(0.5, 0.02, smooth(seg(fly, 0.05, 0.3)));
-    // round the end of the row: the camera turns about a point that goes to the row's end
-    const t = fold * fold * fold * (fold * (6 * fold - 15) + 10), a = t * Math.PI / 2;
-    const px = lerp(x, place.end, smooth(clamp01(fold * 1.25))), r = lerp(d, place.line, t) + 0.35 * Math.sin(Math.PI * t) * (place.one ? 0.4 : 1);
-    cam.yaw = a;
-    cam.eye.set(px + r * Math.sin(a), lerp(place.eye, BASE + PANEL.h / 2, smooth(seg(fold, 0.1, 0.9))), r * Math.cos(a) - PANEL.d / 2 * t);
+    cam.yaw = 0;
+    cam.eye.set(x, place.eye, d);
+    if (pass) {
+      const u = place.rest / place.f;
+      cam.yaw = -pass.turn;
+      cam.eye.x += pass.goneX * u; cam.eye.y += pass.goneY * u; cam.eye.z += pass.goneZ * u;
+    }
     return cam;
   }
   // Where the row of games is on the page, against where it comes to rest: so many times the size,
@@ -762,9 +725,9 @@ export function createHall({ renderer, glass, coarse = false, pictures, games = 
   const camera = new THREE.PerspectiveCamera(), slant = new THREE.Matrix4();
   camera.matrixAutoUpdate = camera.matrixWorldAutoUpdate = false;
   function update(walk, from, at, open) {
-    const { fly = 0, lit, fold = 0, round = 0 } = walk;
+    const { fly = 0, lit, words = 1, round = 0 } = walk;
     view(walk);
-    const u = uniforms, inHall = smooth(seg(fly, 0.45, 0.8)), dark = 1 - smooth(seg(fold, 0.45, 0.97));
+    const u = uniforms, inHall = smooth(seg(fly, 0.45, 0.8));
     // the glass holds the picture until its frame has left the screen
     const held = cam.z > place.open;
     const seen = u.uEye.value.setFromMatrixPosition(from.matrixWorld).sub(at);
@@ -788,21 +751,17 @@ export function createHall({ renderer, glass, coarse = false, pictures, games = 
     for (let i = 0; i < 3; i++) {
       // (far away, the three are small lamps)
       const l = lit[i] * lerp(1.7, 1, smooth(seg(fly, 0.4, 0.85)));
-      u.uCol.value[i].set(...COLOURS[i]).multiplyScalar(l * dark);
+      u.uCol.value[i].set(...COLOURS[i]).multiplyScalar(l);
       u.uLit.value.setComponent(i, l);
     }
     // (it has passed over them once while we came nearer)
     const pass = fly < 1 ? lerp(1.3, -1.3, smooth(seg(fly, 0.62, 0.97))) : lerp(-1.3, 1.3, round);
     u.uLamp.value = cam.eye.x + pass * (place.one ? PANEL.w * 0.7 : (place.x[2] - place.x[0] + PANEL.w) / 2) * (1 + 2 / cam.d);
-    u.uWarm.value.set(1.0, 0.72, 0.50).multiplyScalar(0.40 * lerp(0.35, 1, inHall) * dark);
+    u.uWarm.value.set(1.0, 0.72, 0.50).multiplyScalar(0.40 * lerp(0.35, 1, inHall));
     u.uRed.value.set(1.0, 0.03, 0.10).multiplyScalar((1 - smooth(seg(fly, 0.6, 0.98))) * 1.4);
-    u.uWords.value = smooth(seg(fly, 0.72, 0.95)) * (1 - smooth(seg(fold, 0.02, 0.25)));
-    u.uEdge.value = lerp(0.5, 1, smooth(seg(fold, 0.1, 0.6)));
-    u.uEnd.value.y = smooth(seg(fold, 0.1, 0.5)) * (1 - smooth(seg(fold, 0.78, 0.97)));
+    u.uWords.value = smooth(seg(fly, 0.72, 0.95)) * words;
     // (we are through the ring: the lamps along the wall come on, from the games outward)
-    u.uFoot.value.set(7 * seg(fly, 0.5, 0.82) ** 1.25, dark);
-    u.uLine.value = smooth(seg(fold, 0.9, 1));
-    last.visible = u.uLine.value > 0;
+    u.uFoot.value = 7 * seg(fly, 0.5, 0.82) ** 1.25;
     scene.updateMatrixWorld();
     return held;
   }

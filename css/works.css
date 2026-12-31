@@ -81,10 +81,10 @@ html.is-player-open body { overflow: hidden; }
    screen at the same moment. --walk: how many screens that is, from the end of chapter 03's own
    story (its last half screen is the flight's first: the flight takes --walk and that together).
    --rest: where in it the camera comes to rest before the games (#work, the link target).
-   --late: and so many screens longer, under chapter 05: after a hard flick the picture still folds up
-   to the line of light before that chapter opens from it.
+   --late: and so many screens longer, under chapter 05: the hall is still beside that chapter's wall while
+   the camera comes to it, and after a hard flick that takes a moment.
    The hall's panels take their places from the cards here, so this is where they are arranged. */
-.has-story { --walk: 4.42; --rest: 2.22; --late: 1; }
+.has-story { --walk: 4.42; --rest: 2.22; --late: 2; }
 .has-story .story--works {
   height: calc((1 + var(--walk) + var(--late)) * var(--stage-h));
   margin-top: calc(-1 * (1 + var(--walk) + var(--late)) * var(--stage-h));
@@ -180,37 +180,6 @@ html.is-player-open body { overflow: hidden; }
   cursor: pointer;
 }
 .is-in-hall .shelf-ball__ball::after { content: ''; position: absolute; inset: min(0px, calc((var(--ball-size) - 52px) / 2)); border-radius: 50%; }
-
-/* ---- the line of light ----
-   One picture that joins the chapters: the last of one and the first of the next, over whatever
-   its stage draws. Its light is given for the screen as it is (the scenes draw the same numbers:
-   js/lab/hall.js, LAST; js/degree/degree.js, uLight; js/now/post.js, uLine). */
-.light-line { display: none; }
-.has-story .light-line {
-  --core: max(1.25px, 0.16 * var(--stage-h) / 100);
-  --soft: 0.5px;
-  display: block;
-  position: absolute;
-  inset: 0;
-  z-index: 5;
-  visibility: hidden;
-  pointer-events: none;
-  background: #050507;
-}
-@media (min-resolution: 1.5dppx) { .has-story .light-line { --soft: 0.25px; } }
-@media (min-resolution: 2.5dppx) { .has-story .light-line { --soft: 0.5px; } }   /* (the scenes draw two pixels to a unit, not three) */
-.has-story .light-line.is-on { visibility: inherit; }   /* (chapter 06, js/now/boot.js) */
-.light-line::before {
-  --h: calc(var(--stage-h) / 100);
-  content: '';
-  position: absolute;
-  inset: 22% 0;
-  background:
-    linear-gradient(90deg, transparent calc(50% - var(--core) - var(--soft)), #fff3dc calc(50% - var(--core) + var(--soft)), #fff3dc calc(50% + var(--core) - var(--soft)), transparent calc(50% + var(--core) + var(--soft))),
-    linear-gradient(90deg, #050507 calc(50% - 15 * var(--h)), #050507 calc(50% - 12 * var(--h)), #050507 calc(50% - 9.5 * var(--h)), #060608 calc(50% - 7 * var(--h)), #080709 calc(50% - 5.4 * var(--h)), #0a0a0a calc(50% - 4.2 * var(--h)), #0e0d0d calc(50% - 3.3 * var(--h)), #12100f calc(50% - 2.6 * var(--h)), #171513 calc(50% - 2 * var(--h)), #1d1916 calc(50% - 1.5 * var(--h)), #25201b calc(50% - 1 * var(--h)), #2d2720 calc(50% - 0.6 * var(--h)), #342d25 calc(50% - 0.3 * var(--h)), #3d342a 50%, #342d25 calc(50% + 0.3 * var(--h)), #2d2720 calc(50% + 0.6 * var(--h)), #25201b calc(50% + 1 * var(--h)), #1d1916 calc(50% + 1.5 * var(--h)), #171513 calc(50% + 2 * var(--h)), #12100f calc(50% + 2.6 * var(--h)), #0e0d0d calc(50% + 3.3 * var(--h)), #0a0a0a calc(50% + 4.2 * var(--h)), #080709 calc(50% + 5.4 * var(--h)), #060608 calc(50% + 7 * var(--h)), #050507 calc(50% + 9.5 * var(--h)), #050507 calc(50% + 12 * var(--h)), #050507 calc(50% + 15 * var(--h)));
-  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 calc(1.5 * var(--h)), #000 calc(100% - 1.5 * var(--h)), transparent);
-  mask-image: linear-gradient(to bottom, transparent, #000 calc(1.5 * var(--h)), #000 calc(100% - 1.5 * var(--h)), transparent);
-}
 
 /* ---- a game card ---- */
 .game-card {

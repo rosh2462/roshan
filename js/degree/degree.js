@@ -1,9 +1,8 @@
 /* Chapter 05 · Education: my degree in metal letters on a wall, and the sun that finds them.
  *
- * The chapter begins with the line of light that chapter 04 ends in (.light-line, css/works.css).
- * Here it is the gap between two shutters: one opens and the sun goes over the wall
- * from left to right, over one letter after another, while the camera, close to the wall at first,
- * goes back until all of them stand before it. Then the camera goes on along the wall, past the
+ * The wall stands at the end of chapter 04's hall: the camera comes along from there, close by its
+ * corner and into the sun (passage.js), and goes back until all the letters stand before it. Then it
+ * goes on along the wall, past the
  * letters and the sun, to where the wall ends: behind that edge chapter 06's headset stands already
  * (`way`: where the camera is on that way, for js/now/now.js, and the edge, for js/story.js).
  *
@@ -14,11 +13,11 @@
  */
 import { arrange, distances } from './letters.js';
 import { makeConcrete } from './concrete.js';
+import { stand, TURN, wallStart } from './passage.js';
 
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const mix = (a, b, t) => a + (b - a) * t;
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
-const soft = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * t * (t * (t * 6 - 15) + 10); };
 
 /* The sun: how high it stands over the wall's surface, and which way it comes along it. */
 const SUN = { height: 36 * Math.PI / 180, turn: 17 * Math.PI / 180 };
@@ -42,14 +41,13 @@ uniform vec4 uSun;        // to the sun
 uniform vec4 uGap;        // the light: its left and right edge, and how soft each is
 uniform vec4 uPane;       // its upper and lower edge (at x = 0), how they slope, how soft
 uniform vec3 uBar;        // the window's upright bar: where, half its width, how soft
-uniform vec3 uLight;      // the exposure; the light in the room; how much is still only the line
 uniform vec2 uFocus;      // how far away it is sharp, and how soft it gets elsewhere
 uniform vec2 uAir;        // how much the dust in the air takes from the sun; how far the sun has moved
-uniform vec2 uGlow;       // what spreads from the light: close to it, and wide
 uniform vec4 uEnd;        // the wall's end: where its corner is, how broad its end is, and how that is turned away (cosine, sine)
+uniform vec4 uStart;      // and the same where it begins
 
 const vec3 SUNLIGHT = vec3(1.42, 1.07, 0.69), NIGHT = vec3(5.0, 5.0, 7.0) / 255.0;
-const vec3 BRASS = vec3(1.0, 0.725, 0.375);
+const vec3 BRASS = vec3(1.0, 0.725, 0.375), HALL = vec3(0.105, 0.058, 0.30);
 
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
@@ -70,13 +68,13 @@ float window(vec2 p) {
   return x * pane * smoothstep(uBar.y - uBar.z, uBar.y + uBar.z, abs(p.x - uBar.x));
 }
 // what the metal sees of the room: a dark one; low in it the lit floor, the bright window to the left, a doorway
-vec3 room(vec3 r, float lit) {
+vec3 room(vec3 r) {
   vec3 c = vec3(0.030, 0.032, 0.038) + vec3(0.12, 0.125, 0.14) * smoothstep(0.0, 0.6, r.y);
   c += vec3(0.62, 0.44, 0.26) * exp(-pow((r.y + 0.40) / 0.20, 2.0));
   c += vec3(2.1, 1.70, 1.25) * exp(-pow((r.x + 0.62 + 0.3 * r.y) / 0.20, 2.0)) * smoothstep(-0.75, 0.1, r.y);
   float x = r.x + 0.55 * r.y;
   c += vec3(0.42, 0.36, 0.30) * smoothstep(0.02, 0.10, x) * smoothstep(0.24, 0.15, x);
-  return c * lit;
+  return c;
 }
 float sheen(vec3 n, vec3 h, float a) { float c = max(dot(n, h), 0.0), k = c * c * (a * a - 1.0) + 1.0; return a * a / (k * k); }
 vec3 film(vec3 x) { x *= 0.86; return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
@@ -87,11 +85,13 @@ void main() {
   vec2 lean = dir.xy / dir.z;
   vec2 p = uEye.xy - lean * uEye.z;                       // where it meets the wall
   float t = -uEye.z / dir.z, back_ = -1.0, turned = 0.0;  // (back_: how far round the corner, on the wall's end)
-  if (p.x > uEnd.x) {
-    float to = dot(dir.xz, uEnd.wz); t = ((uEnd.x - uEye.x) * uEnd.w - uEye.z * uEnd.z) / to;
-    vec3 at = uEye + dir * t; back_ = dot(at.xz - vec2(uEnd.x, 0.0), vec2(uEnd.z, -uEnd.w));
-    if (to >= 0.0 || back_ > uEnd.y) { o = vec4(NIGHT, 1.0); return; }   // (past it: chapter 06 lies over this)
-    turned = smoothstep(0.0, 1.0, back_ * uStage.z / t * 0.35 + 0.1); p = vec2(uEnd.x + back_, at.y);
+  float hand = p.x > uEnd.x ? 1.0 : p.x < uStart.x ? -1.0 : 0.0; vec4 end = hand < 0.0 ? uStart : uEnd;
+  if (hand != 0.0) {
+    vec2 out_ = vec2(hand * end.w, end.z);
+    float to = dot(dir.xz, out_); t = ((end.x - uEye.x) * out_.x - uEye.z * out_.y) / to;
+    vec3 at = uEye + dir * t; back_ = dot(at.xz - vec2(end.x, 0.0), vec2(hand * end.z, -end.w));
+    if (to >= 0.0 || back_ > end.y) { o = vec4(NIGHT, 1.0); return; }   // (past it: chapter 06 lies over this, or this over chapter 04)
+    turned = smoothstep(0.0, 1.0, back_ * uStage.z / t * 0.35 + 0.1); p = vec2(end.x + hand * back_, at.y);
   }
   float blur = uFocus.y * abs(t * uLook.z - uFocus.x) / (t * uLook.z);   // (in units of the page, on the screen)
   float px = t * (0.5 / uStage.z + blur) * 2.0, aa = px * 0.7;           // a pixel there, or as far as it is spread
@@ -109,9 +109,11 @@ void main() {
   vec3 around = vec3(0.104, 0.110, 0.121) * (1.0 - 1.1 * dot(corner, corner));
   vec2 floor_ = (corner - vec2(0.12, -0.70)) * vec2(1.3, 2.2);
   around += vec3(0.160, 0.112, 0.072) * exp(-dot(floor_, floor_) * 1.9);
-  around *= uLight.y * (1.0 - 0.26 * smoothstep(uGap.y, uGap.y + 0.55 * uStage.x, min(p.x, uEnd.x)));   // (away from the window it gets darker)
+  around *= 1.0 - 0.26 * smoothstep(uGap.y, uGap.y + 0.55 * uStage.x, min(p.x, uEnd.x));   // (away from the window it gets darker)
   // (the wall's end is turned away from the room, and stands in the dark at its back)
-  around *= mix(1.0, mix(0.70, 0.22, smoothstep(-0.10, 1.05, back_ / uEnd.y)), turned);
+  around *= mix(1.0, mix(0.70, 0.22, smoothstep(-0.10, 1.05, back_ / end.y)), turned);
+  // (and the one it begins with takes a little of the light of the games' hall, most of it near the floor and at the back)
+  if (hand < 0.0) around += HALL * turned * mix(0.35, 1.0, smoothstep(0.0, 1.0, back_ / end.y)) * (0.55 + 0.75 * smoothstep(0.35, -0.55, corner.y));
   vec3 c = vec3(0.0);
 
   if (faced < 0.999) {
@@ -124,7 +126,7 @@ void main() {
     float shade = 1.0, close = 1.0, thrown = 0.0;
     // the panels: each a shade of its own; a joint is a narrow groove, the sun's side of it in shadow
     vec2 to = (p - uPanel.xy) / uPanel.zw, id = floor(to), at = (to - id) * uPanel.zw / uCm, size = uPanel.zw / uCm;
-    if (back_ >= 0.0) { at.x = back_ / uCm; size.x = uEnd.y / uCm; }                      // (its end is one panel wide)
+    if (back_ >= 0.0) { at.x = back_ / uCm; size.x = end.y / uCm; }                      // (its end is one panel wide)
     float tone = (broad.w - 0.5) * 1.9 + (fine.w - 0.5) * 1.3 + (hash(id + 11.3) - 0.5) * 0.20;
     const float WIDE = 0.55, DEEP = 0.75;
     vec2 across = min(at, size - at) - WIDE; if (back_ >= 0.0) across.x = 99.0;
@@ -192,7 +194,7 @@ void main() {
         float up = mix(0.6, clamp((hit - back) / (front - back), 0.0, 1.0), smoothstep(0.7, 2.5, (front - back) * length(lean) / px));   // (seen edge on, it is one line)
         float glad = max(0.0, dot(m, uSun.xyz)), b = window(q - along * hit);
         vec3 wallward = stone * (SUNLIGHT * window(q + out_ * 14.0) * (0.25 + 0.75 * smoothstep(-0.2, 0.4, dot(out_, uSun.xy))) + around * 2.0);
-        vec3 e = BRASS * mix(wallward * (1.0 - 0.7 * up), room(r, uLight.y), 0.30 + 0.45 * up);
+        vec3 e = BRASS * mix(wallward * (1.0 - 0.7 * up), room(r), 0.30 + 0.45 * up);
         e += BRASS * SUNLIGHT * b * glad * (0.30 + 0.10 * sheen(m, h, 0.5));
         e *= 0.55 + 0.45 * up;
         c = mix(c, e, 1.0 - smoothstep(-aa, aa, side));
@@ -211,7 +213,7 @@ void main() {
     vec3 m = normalize(vec3(out_ * 0.8 * cut + warp + vec2(grain * 0.055, 0.0), 1.0)), r = reflect(-v, m);
     float b = window(f - along * front), glad = max(0.0, dot(m, uSun.xyz));
     vec3 off_ = vec3(h.xy / h.z - m.xy / m.z, 1.0) / vec3(0.62, 0.115, 1.0); float drawn = 1.0 / (dot(off_, off_) * dot(off_, off_));
-    vec3 e = BRASS * room(r, uLight.y) * (1.0 + 0.14 * grain) * (1.0 - 0.45 * cut) + BRASS * around * 0.35 * (1.0 - 0.6 * cut);
+    vec3 e = BRASS * room(r) * (1.0 + 0.14 * grain) * (1.0 - 0.45 * cut) + BRASS * around * 0.35 * (1.0 - 0.6 * cut);
     e += BRASS * SUNLIGHT * b * glad * mix((0.30 + 2.3 * drawn) * (1.0 + 0.30 * grain), 0.06 + 1.3 * sheen(m, h, 0.34), cut);
     c = mix(c, e, faced);
   }
@@ -229,18 +231,11 @@ void main() {
   // (so much light spreads a little in the lens, over what lies in the dark beside it)
   float beside = max(max(uGap.x - p.x, p.x - uGap.y), 0.0), over = max(max(uPane.y - level, level - uPane.x), 0.0);
   float off = length(vec2(beside, over)) / t;
-  c += SUNLIGHT * 0.8 * (uGlow.x * exp(-off / (0.018 * uStage.y)) + uGlow.y * exp(-off / (0.085 * uStage.y)));
-  c = film(c * uLight.x);
+  c += SUNLIGHT * 0.8 * (0.006 * exp(-off / (0.018 * uStage.y)) + 0.018 * exp(-off / (0.085 * uStage.y)));
+  c = film(c);
   c = mix(c * 12.92, 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
   c = max(c, NIGHT);
-  if (uLight.z > 0.0) {   // the line itself, as the page draws it
-    float x = abs(s.x), y = 0.5 - s.y / uStage.y;
-    float ends = clamp((y - 0.22) / 0.015, 0.0, 1.0) * clamp((0.78 - y) / 0.015, 0.0, 1.0);
-    float core = clamp((max(1.25, 0.0016 * uStage.y) - x) * uStage.z + 0.5, 0.0, 1.0);
-    vec3 l = mix(NIGHT, mix(NIGHT + 0.22 * exp(-x / (0.018 * uStage.y)) * vec3(1.0, 0.84, 0.63), vec3(255.0, 243.0, 220.0) / 255.0, core), ends);
-    c = mix(c, l, uLight.z);
-  }
-  o = vec4(c + (hash(gl_FragCoord.xy) + hash(gl_FragCoord.yx + 7.7) - 1.0) / 255.0 * (1.0 - uLight.z), 1.0);
+  o = vec4(c + (hash(gl_FragCoord.xy) + hash(gl_FragCoord.yx + 7.7) - 1.0) / 255.0, 1.0);
 }`;
 
 const FACE = 0.47;                     // which way the camera looks in the end: as in chapter 06's first picture (js/now/now.js)
@@ -248,8 +243,8 @@ const CORNER = 0.72;                    // how far the wall's end is turned away
 const SIDE = 150;                      // the concrete's fine layer repeats after so many centimetres
 const MOST = 5.4e6;                    // the largest picture, in pixels
 
-/* Draws the wall for a moment of the chapter ({ open, close, rest }, each 0..1); js/story.js has the
- * clock. The full-size canvas exists only from one draw() to the next release(). */
+/* Draws the wall for a moment of the chapter: `pass`, where the camera is on its way here (passage.js; null
+ * once it stands before the letters), and { close, rest }, each 0..1; js/story.js has the clock. The full-size canvas exists only from one draw() to the next release(). */
 export function startDegree({ canvas, state, pause = () => Promise.resolve(), onLost, onFound }) {
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
   if (!gl) throw new Error('WebGL 2 unavailable');
@@ -273,17 +268,14 @@ export function startDegree({ canvas, state, pause = () => Promise.resolve(), on
   let W = 1, H = 1, plan = null, disposed = false;
 
   /* ---- the camera and the light, at a moment of the chapter ---- */
-  const view = { eye: [0, 0, 1], look: [1, 0, 1, 0], gap: [0, 0, 1, 1], pane: [0, 0, 0, 1], bar: [0, 1, 1], glow: [0, 0], focus: [1, 0], end: [1e6, 1, 1, 0], exposure: 1, room: 1, line: 0 };
+  const view = { eye: [0, 0, 1], look: [1, 0, 1, 0], gap: [0, 0, 1, 1], pane: [0, 0, 0, 1], bar: [0, 1, 1], focus: [1, 0], end: [1e6, 1, 1, 0], start: [-1e6, 1, 1, 0] };
   const way = { x: 0, z: 0, turn: 0, edge: 9 };   // (the first two as shares of how far the wall is in the end)
   const set = (to, a, b, c, d) => { to[0] = a; to[1] = b; if (to.length > 2) { to[2] = c; if (to.length > 3) to[3] = d; } };
-  function pose({ open, close, rest }) {
-    const { box, size, tall } = plan, D = 1.32 * Math.max(W, H * 0.72), wide = box.x1 - box.x0, middle = (box.y0 + box.y1) / 2;
-    // the line stands where the words begin
-    const from = box.x0 - wide * 0.035;
-    const goes = soft(0.02, 1, open), near = 1 / (tall ? 1.45 : 1.7);
-    const far = D * mix(near, 1, goes), scale = D / far;
-    const turn = (tall ? 0.62 : 0.70) * (1 - goes) + (-0.15 + (0.5 - rest) * 0.12) * goes;
-    const x = mix(from, 0, goes) - Math.sin(turn) * far, off = Math.cos(turn) * far, y = mix(middle, 0, goes) * 0.8, c = Math.cos(turn);
+  function pose({ pass, close, rest }) {
+    const { box, size, tall } = plan, D = stand(W, H), wide = box.x1 - box.x0, back = pass ? pass.back : 1;
+    // before the letters it goes round them a little, for as long as they are read
+    const round = TURN - rest * 0.12 * back, x = -Math.sin(round) * D + (pass ? pass.x + Math.sin(TURN) * D : 0), y = pass ? pass.y : 0;
+    const off = Math.cos(round) * D + (pass ? pass.z - Math.cos(TURN) * D : 0), turn = round + (pass ? pass.turn - TURN : 0), glass = pass ? pass.lens : D;
     // on along the wall: it turns the way it goes, and comes a little nearer (with chapter 06's own lens in the end)
     const lens = H / 2 / Math.tan((W < H ? 25 : 17) * Math.PI / 180), off1 = 0.80 * lens, slant = Math.tan(FACE - Math.atan(W / 2 / lens));
     // where the wall ends: its corner, and how broad its end is. (No row of holes stands right at that corner.)
@@ -293,30 +285,20 @@ export function startDegree({ canvas, state, pause = () => Promise.resolve(), on
     // (and the camera goes on until that end, too, has gone past)
     const x1 = corner + broad * (ce - slant * se) - off1 * slant + W * (tall ? 0.10 : 0.08), farX = corner + broad * ce, farZ = -broad * se;
     set(view.end, corner, broad, ce, se);
-    const on = mix(close, smooth(0, 1, close), 0.6), turns = smooth(0, 0.72, close), t = mix(turn, FACE, turns), ct = Math.cos(t), st = Math.sin(t), D1 = mix(D, lens, turns);
+    const on = mix(close, smooth(0, 1, close), 0.6), turns = smooth(0, 0.72, close), t = mix(turn, FACE, turns), ct = Math.cos(t), st = Math.sin(t), D1 = mix(glass, lens, turns);
     set(view.eye, mix(x, x1, on), y, mix(off, off1, turns));
     set(view.look, ct, st, D1, 0);
     way.x = (view.eye[0] - x1) / off1; way.z = view.eye[2] / off1 - 1; way.turn = t - FACE;
     // (what is seen last of the wall: the far side of its end or, as long as that is hidden, its corner)
     const seen = (x, z) => { const a = x - view.eye[0], b = view.eye[2] - z, deep = st * a + ct * b; return deep <= 0 ? -1 : 0.5 + D1 * (ct * a - st * b) / deep / W; };
     way.edge = close <= 0 ? 9 : Math.max(seen(corner, 0), seen(farX, farZ));
-    // the shutters: the right one opens
-    const core = Math.max(1.25, 0.0016 * H) / scale / c;
-    const left = from - core;
-    const right = mix(from + core, W * 0.75, soft(0, 0.94, open) ** 1.25);
-    const gap = right - left;
-    set(view.gap, left, right, clamp(gap * 0.25, 0.4, 2.8), clamp(gap * 0.25, 0.4, 7));
-    // how high it stands: as the line at first, then as the window it is; the sun being where it is, it slopes
-    const line = H * 0.28 / scale, tallNow = soft(0, 0.42, open), slope = plan.low ? -0.05 : -0.085;
-    set(view.pane, mix(y + line, box.y1 + size * 0.60 - slope * box.x1, tallNow), mix(y - line, box.y0 - size * 0.5 - slope * box.x0, tallNow), slope * tallNow, clamp(gap * 0.2, 1, 3.6));
+    const first = wallStart(W, H); set(view.start, first.x, first.broad, Math.cos(first.turned), Math.sin(first.turned));
+    // the sun comes in through one window, high on the left: it slopes
+    const slope = plan.low ? -0.05 : -0.085;
+    set(view.gap, box.x0 - wide * 0.035 - Math.max(1.25, 0.0016 * H), W * 0.75, 2.8, 7);
+    set(view.pane, box.y1 + size * 0.60 - slope * box.x1, box.y0 - size * 0.5 - slope * box.x0, slope, 3.6);
     set(view.bar, box.x1 + wide * (tall ? 0.3 : 0.058), size * 0.085, 4);
-    // the eye gets used to the light: a thin line glares, a sunny wall does not
-    const lit = clamp(gap / (wide * 0.55));
-    view.exposure = mix(2.1, 1, smooth(0, 0.6, lit));
-    view.room = lit ** 0.6 * mix(0.75, 1, lit);
-    set(view.glow, mix(0.10, 0.006, smooth(0, 0.22, lit)), mix(0.004, 0.018, smooth(0, 0.3, lit)));
-    set(view.focus, mix(far, off1, turns), 5 * smooth(0, 0.08, lit));
-    view.line = 1 - smooth(0.0, 0.07, open);
+    set(view.focus, mix(off / Math.cos(turn), off1, turns), 5);
   }
 
   /* ---- made once for a size: the letters' sheet and the concrete ---- */
@@ -344,12 +326,13 @@ export function startDegree({ canvas, state, pause = () => Promise.resolve(), on
       picture ||= await build(VERTEX, FRAGMENT);
       if (disposed || lost || gl.isContextLost()) return;
       wall?.gone(); wall = made; ({ w: W, h: H, plan } = made);
+      if (!warm) { warm = true; canvas.width = canvas.height = 1; paint({ close: 0, rest: 0 }, 1 / Math.max(W, H)); }   // (a graphics card gets ready at the first drawing: not while someone looks)
     })().finally(() => { making = null; });
     return making.then(() => (right() || gl.isContextLost() ? undefined : fit()));
   }
 
   /* ---- the picture ---- */
-  let slow = 0, less = 1, last = 0;
+  let slow = 0, less = 1, last = 0, warm = false;
   function draw(p, still = false) {
     if (!wall || !picture || gl.isContextLost()) return false;
     // (a device that can't keep up gets fewer pixels while the picture moves, and all of them when it stands)
@@ -359,9 +342,13 @@ export function startDegree({ canvas, state, pause = () => Promise.resolve(), on
     const dpr = Math.min(devicePixelRatio || 1, 2, Math.sqrt(MOST / (W * H))) * (still ? 1 : less);
     const w = Math.round(W * dpr), h = Math.round(H * dpr);
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    paint(p, dpr);
+    return true;
+  }
+  function paint(p, dpr) {
     pose(p);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.viewport(0, 0, w, h);
+    gl.viewport(0, 0, canvas.width, canvas.height);
     const u = picture, { k, at, area } = wall;
     gl.useProgram(u.program); gl.bindVertexArray(none);
     texture(0, wall.broad, 'uBroad'); texture(1, wall.fine, 'uFine'); texture(2, wall.sheet, 'uLetters');
@@ -373,23 +360,21 @@ export function startDegree({ canvas, state, pause = () => Promise.resolve(), on
     gl.uniform4f(u.at('uDeep'), 0.8 * k, 2.5 * k, plan.split, 0.9 * k);
     gl.uniform4f(u.at('uPanel'), plan.panel.x, plan.panel.y, plan.panel.w, plan.panel.h);
     const e = SUN.height; gl.uniform4f(u.at('uSun'), toSun[0] * Math.cos(e), toSun[1] * Math.cos(e), Math.sin(e), Math.tan(e));
-    gl.uniform4fv(u.at('uEnd'), view.end); gl.uniform4fv(u.at('uGap'), view.gap); gl.uniform4fv(u.at('uPane'), view.pane); gl.uniform3fv(u.at('uBar'), view.bar);
-    gl.uniform3f(u.at('uLight'), view.exposure, view.room, view.line);
-    gl.uniform2f(u.at('uAir'), 0.038, p.open * 0.05 + p.rest * 0.16 + p.close * 0.05); gl.uniform2fv(u.at('uGlow'), view.glow); gl.uniform2fv(u.at('uFocus'), view.focus);
+    gl.uniform4fv(u.at('uEnd'), view.end); gl.uniform4fv(u.at('uStart'), view.start); gl.uniform4fv(u.at('uGap'), view.gap); gl.uniform4fv(u.at('uPane'), view.pane); gl.uniform3fv(u.at('uBar'), view.bar);
+    gl.uniform2f(u.at('uAir'), 0.038, (p.pass ? p.pass.q : 1) * 0.05 + p.rest * 0.16 + p.close * 0.05); gl.uniform2fv(u.at('uFocus'), view.focus);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    return true;
   }
   function texture(i, t, name) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(picture.at(name), i); }
   function release() { if (canvas.width > 1) canvas.width = canvas.height = 1; less = 1; slow = 0; }
 
-  canvas.addEventListener('webglcontextlost', (event) => { event.preventDefault(); picture = wall = null; if (!disposed) onLost?.(); });
+  canvas.addEventListener('webglcontextlost', (event) => { event.preventDefault(); picture = wall = null; warm = false; if (!disposed) onLost?.(); });
   canvas.addEventListener('webglcontextrestored', () => { if (disposed) return; none = gl.createVertexArray(); fit().then(() => right() && onFound?.()); });
   return {
     ready: fit(), draw, fit, release, way,
     // where the words and the light stand on the stage, for the page's own text: the words' left edge, the light's lower one there
     get place() {
       if (!plan) return null;
-      pose({ open: 1, close: 0, rest: 0.35 });
+      pose({ close: 0, rest: 0.35 });
       const { eye, look, pane } = view, { x0, x1 } = plan.box;
       const seen = (x, y) => { const at = look[2] / (look[1] * (x - eye[0]) + look[0] * eye[2]); return [W / 2 + at * (look[0] * (x - eye[0]) - look[1] * eye[2]), H / 2 - at * (y - eye[1])]; };
       const under = (x) => pane[1] + pane[2] * x;            // (the light's lower edge)

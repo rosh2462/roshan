@@ -1412,7 +1412,8 @@ html.has-soft-stop { scroll-snap-type: y mandatory; }
 .has-story .story--beyond .story-stage { background: #000; }
 /* (--over: chapter 05's stage stands so much longer than its own story runs, under chapter 06's: js/story.js) */
 .has-story { --over: 0.6; }
-.has-story .story--education { height: calc((3.48 + var(--over)) * var(--stage-h)); margin-top: calc(-1 * (1 + var(--late)) * var(--stage-h)); }
+/* (--early: and is there so many screens before it, unseen over the end of chapter 04 until its wall comes into the picture) */
+.has-story .story--education { --early: 2; height: calc((3.48 + var(--early) + var(--over)) * var(--stage-h)); margin-top: calc(-1 * (1 + var(--early) + var(--late)) * var(--stage-h)); }
 /* (--exit: how many screens chapter 06's stage stays for the way out of the headset, js/now/rest.js.
    Contact lies over it all that time, clear, and brings the words.) */
 .has-story { --exit: 2.6; }
@@ -2303,7 +2304,7 @@ a:focus-visible, button:focus-visible {
    under them, in the shade, a few words. Where these stand comes from the wall (--left, --top).
    Without the wall (.is-plain, or no .has-story) the same words stand on a plain page like it. */
 .story--education { --accent: #e8b566; --accent-rgb: 232, 181, 102; --left: clamp(24px, 7.5vw, 160px); --sun: #ecdcb8; }
-.has-story #education { top: calc(0.92 * var(--stage-h)); }   /* (everything can be read) */
+.has-story #education { top: calc((var(--early) + 0.92) * var(--stage-h)); }   /* (everything can be read) */
 .degree-wall { display: none; }
 .has-story .degree-wall {
   display: block;
@@ -2365,8 +2366,10 @@ a:focus-visible, button:focus-visible {
 .story--education.is-here .degree-notes { pointer-events: auto; }
 
 /* the plain page of it, and the scene without its wall: the same brass on the same wall, in the shade */
-.has-story .story--education.is-plain .story-stage { background: radial-gradient(ellipse 100% 90% at 45% 35%, #4b4742, #2b2a2c 70%, #232226 100%) #2b2a2c; }
+.has-story .story--education:is(.is-plain, .is-late) .story-stage { background: radial-gradient(ellipse 100% 90% at 45% 35%, #4b4742, #2b2a2c 70%, #232226 100%) #2b2a2c; }
 .is-plain .degree-wall { visibility: hidden; }
+.has-story .degree-wall { transition: opacity 0.7s; }
+.is-late .degree-wall { opacity: 0; }
 /* held upright: a word or two to a line, as on the wall */
 @media (max-aspect-ratio: 9/10) {
   .degree-words { max-width: 84vw; }
@@ -2628,7 +2631,7 @@ html:not(.has-story) .story--education .degree-notes { margin-top: 56px; }
   .chapter-container--handoff { height: calc((4.2 + var(--reads, 0)) * var(--stage-h)); }
   .chapter-container--continues { height: calc((4.8 + var(--reads, 0)) * var(--stage-h)); }
   .has-story .story--beyond { --portrait-stretch: 1.8; height: calc((5.4 + var(--portrait-stretch) + var(--reads, 0) + var(--tail) + var(--late)) * var(--stage-h)); }
-  .has-story .story--education { height: calc((3.32 + var(--over)) * var(--stage-h)); }
+  .has-story .story--education { height: calc((3.32 + var(--early) + var(--over)) * var(--stage-h)); }
   .has-story { --exit: 2.3; }
   .poster + .poster { border-top: 1px solid var(--surface-border); }
   .poster-bg { height: clamp(240px, 65vw, 440px); }
