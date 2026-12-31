@@ -430,8 +430,8 @@ export async function buildRest({ xr, renderer, pause, coarse, studio, through }
     S.x = (camera.position.x + EYE[0]) / ((away + DEEP) * halfV * aspect); S.y = (EYE[1] - camera.position.y) / ((away + DEEP) * halfV);
     const hx = 0.0236 / (away * halfV * aspect), hy = 0.0236 / (away * halfV), mx = (camera.position.x + EYE[0]) / (away * halfV * aspect), my = (EYE[1] - camera.position.y) / (away * halfV);
     const x0 = clamp((mx - hx + 1) / 2), x1 = clamp((mx + hx + 1) / 2), y0 = clamp((my - hy + 1) / 2), y1 = clamp((my + hy + 1) / 2); S.box = [x0, y0, x1 - x0, y1 - y0];
-    // (the rim catches the light once all of it is below the words)
-    S.clear = 1 - ramp(my + 0.0250 / (away * halfV), 0.48, 0.70);
+    // (the rim catches the light once all of it is below the words, wherever these end on this screen)
+    const free = aspect < 1 ? 0.48 : aspect > 1.9 ? 0.38 : 0.60; S.clear = 1 - ramp(my + 0.0250 / (away * halfV), free, free + (aspect < 1 ? 0.22 : 0.18));
     glassU.uLive.value = S.live ? 1 : 0; hole.visible = S.live;
     glassU.uSoft.value = lerp(0.20, 0.05, ramp(away, 0.05, 0.22)); U.uNear.value = ramp(away, 0.045, 0.16); glassU.uBend.value = ramp(u, 0.20, 0.33); glassU.uMid.value.x = 0.94 * ramp(u, 0.20, 0.25);
     glassU.uCam.value.copy(camera.position).applyMatrix4(back.copy(pose).invert());
