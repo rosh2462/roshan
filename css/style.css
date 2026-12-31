@@ -1709,6 +1709,9 @@ html.has-soft-stop { scroll-snap-type: y mandatory; }
 /* The camera leaves into the monitor (js/story.js, WALK): the words go, then the shade under them. */
 .has-story .is-leaving :is(.console-kicker, .console-role, .console-beats, .lab-steps) { filter: opacity(var(--words)); }
 .has-story .is-leaving .lab-vignette { opacity: var(--shade); }
+/* (the lab still on its way when the visitor has gone on, by the dial: neither its label nor the ring) */
+.has-story .is-leaving .labspace:not(.is-live) ~ .lab-tag { filter: opacity(var(--words)); }
+.has-story .is-past .labspace.is-loading:not(.is-live)::after { content: none; }
 /* The tools' own marks, beside the stage they belong to. */
 .beat-logo {
   width: 1.15em;

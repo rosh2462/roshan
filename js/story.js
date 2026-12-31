@@ -371,7 +371,7 @@
     }
 
     // ---- what a moment of the flight looks like
-    let drawn = NaN, words = NaN, shaded = '', lineOn = null, withHall = null, here = null, arrive = null;
+    let drawn = NaN, words = NaN, shaded = '', lineOn = null, withHall = null, here = null, past = null, arrive = null;
     const lit = cards.map(() => 0.9), over = cards.map(() => 0), told = [];
     function show(s) {
       pose.fly = clamp01(s / plan.fly);
@@ -431,6 +431,8 @@
         scene.classList.toggle('is-leaving', left > 0);
         scene.style.setProperty('--words', (1 - left).toFixed(3));
       }
+      const beyondLab = pose.fly > 0.5;
+      if (past !== beyondLab) { past = beyondLab; scene.classList.toggle('is-past', past); }   // (no sign of loading behind the cards)
       const shade = (1 - smooth(seg(s, 0, 0.5))).toFixed(3);
       if (shade !== shaded) {
         shaded = shade;
@@ -439,7 +441,8 @@
 
       // the end: the page's own line takes over from the last picture, and holds until a sharp one is
       // there again on the way back
-      const want = s >= fold[1] - 1e-4 || (lineOn === true && withHall && !lab.sharp);
+      // (without the hall there is no row to fold up: the line comes when the cards have gone)
+      const want = s >= (withHall ? fold[1] - 1e-4 : Math.min(fold[1] - 1e-4, fold[0] + 0.16)) || (lineOn === true && withHall && !lab.sharp);
       if (want !== lineOn) {
         lineOn = want;
         line.style.visibility = want ? 'visible' : 'hidden';
@@ -578,7 +581,7 @@
       lab.walk = lab.tick = lab.games = null;
       lab.over = false;
       section.classList.remove('is-in-hall', 'is-here');
-      scene.classList.remove('is-leaving');
+      scene.classList.remove('is-leaving', 'is-past');
       [row, title, dock, hint, line, consoleRoot].forEach((el) => ['opacity', 'visibility', 'transform', 'transform-origin'].forEach((k) => { if (el !== consoleRoot || k === 'visibility') el.style.removeProperty(k); }));
     };
   }
