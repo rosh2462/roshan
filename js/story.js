@@ -601,9 +601,9 @@
    */
   const WALL = {
     // in screens: the line; it opens; everything stands and can be read; the way along the wall; and a moment
-    wide: { line: 0.09, open: 0.59, shut: 0.80, last: 0.02 },
-    phone: { line: 0.09, open: 0.51, shut: 0.72, last: 0.02 },
-    OPENS: 1.35, SHUTS: 1.7,               // seconds, at the least
+    wide: { line: 0.09, open: 0.59, shut: 0.98, last: 0.02 },
+    phone: { line: 0.09, open: 0.51, shut: 0.90, last: 0.02 },
+    OPENS: 1.35, SHUTS: 2.1,               // seconds, at the least
     SPRING: 15,
     AHEAD: 0.9,                            // the page this far ahead: it hurries after it
     PATIENCE: 2500,                        // ms the line stands for a wall that is not made yet
@@ -679,7 +679,7 @@
       const there = smooth(seg(now.open, 0.25, 0.7)) * (1 - smooth(seg(now.close, 0.3, 0.75)));
       if (plain) words.style.opacity = there.toFixed(3);
       rows.forEach((row, i) => {
-        const up = smooth(seg(now.open, 0.7 + i * 0.05, 0.86 + i * 0.05)), v = up * (1 - smooth(seg(now.close, 0, 0.26)));
+        const up = smooth(seg(now.open, 0.7 + i * 0.05, 0.86 + i * 0.05)), v = up * (1 - smooth(seg(now.close, 0, 0.20)));
         row.style.opacity = v.toFixed(3);
         row.style.transform = up < 1 ? `translate3d(0, ${((1 - up) * 14).toFixed(1)}px, 0)` : 'none';
       });

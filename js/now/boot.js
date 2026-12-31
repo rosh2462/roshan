@@ -39,7 +39,7 @@
     const PACE = 0.42, PUSH = 1.6;
     /* Where both lenses stand before the camera it rests (REST, js/now/rest.js), for as long as the visitor
        does not scroll on: a stretch of the page (HOLD) in which nothing moves. */
-    const REST = 0.35, HOLD = [0.36, 0.62];
+    const REST = 0.35, HOLD = [0.33, 0.57];
     const way = (x) => (x < HOLD[0] ? REST * x / HOLD[0] : x > HOLD[1] ? REST + (1 - REST) * (x - HOLD[1]) / (1 - HOLD[1]) : REST);
     let u = 0, run = 0, was = 0, hold = 0, jumped = false;
     addEventListener('scenesettle', () => { jumped = true; });   // (js/chapters.js: the dial, a link)

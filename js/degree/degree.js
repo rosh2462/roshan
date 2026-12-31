@@ -275,7 +275,7 @@ export function startDegree({ canvas, state, pause = () => Promise.resolve(), on
     // on along the wall: it turns the way it goes, and comes a little nearer (with chapter 06's own lens in the end)
     const lens = H / 2 / Math.tan((W < H ? 25 : 17) * Math.PI / 180), off1 = 0.80 * lens, edge = W * (tall ? 1.24 : 1.06);
     const x1 = edge - off1 * Math.tan(FACE - Math.atan(W / 2 / lens)) + W * (tall ? 0.10 : 0.08);
-    const on = smooth(0, 1, close), turns = smooth(0, 0.72, close), t = mix(turn, FACE, turns), ct = Math.cos(t), st = Math.sin(t), D1 = mix(D, lens, turns);
+    const on = mix(close, smooth(0, 1, close), 0.6), turns = smooth(0, 0.72, close), t = mix(turn, FACE, turns), ct = Math.cos(t), st = Math.sin(t), D1 = mix(D, lens, turns);
     set(view.eye, mix(x, x1, on), y, mix(off, off1, turns));
     set(view.look, ct, st, D1, 0);
     way.x = (view.eye[0] - x1) / off1; way.z = view.eye[2] / off1 - 1; way.turn = t - FACE;

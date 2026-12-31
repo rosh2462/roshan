@@ -1412,10 +1412,10 @@ html.has-soft-stop { scroll-snap-type: y mandatory; }
 .has-story .story--beyond .story-stage { background: #000; }
 /* (--over: chapter 05's stage stands so much longer than its own story runs, under chapter 06's: js/story.js) */
 .has-story { --over: 0.6; }
-.has-story .story--education { height: calc((3.3 + var(--over)) * var(--stage-h)); margin-top: calc(-1 * (1 + var(--late)) * var(--stage-h)); }
+.has-story .story--education { height: calc((3.48 + var(--over)) * var(--stage-h)); margin-top: calc(-1 * (1 + var(--late)) * var(--stage-h)); }
 /* (--exit: how many screens chapter 06's stage stays for the way out of the headset, js/now/rest.js.
    Contact lies over it all that time, clear, and brings the words.) */
-.has-story { --exit: 2.3; }
+.has-story { --exit: 2.6; }
 .has-story .story--contact { height: calc((1 + var(--exit)) * var(--stage-h)); margin-top: calc(-1 * (1 + var(--exit)) * var(--stage-h)); }
 .has-story .story-stage {
   pointer-events: auto;
@@ -2628,8 +2628,8 @@ html:not(.has-story) .story--education .degree-notes { margin-top: 56px; }
   .chapter-container--handoff { height: calc((4.2 + var(--reads, 0)) * var(--stage-h)); }
   .chapter-container--continues { height: calc((4.8 + var(--reads, 0)) * var(--stage-h)); }
   .has-story .story--beyond { --portrait-stretch: 1.8; height: calc((5.4 + var(--portrait-stretch) + var(--reads, 0) + var(--tail) + var(--late)) * var(--stage-h)); }
-  .has-story .story--education { height: calc((3.14 + var(--over)) * var(--stage-h)); }
-  .has-story { --exit: 2.1; }
+  .has-story .story--education { height: calc((3.32 + var(--over)) * var(--stage-h)); }
+  .has-story { --exit: 2.3; }
   .poster + .poster { border-top: 1px solid var(--surface-border); }
   .poster-bg { height: clamp(240px, 65vw, 440px); }
   .poster-bg::after { background: linear-gradient(to bottom, transparent 55%, #0b0c13); }
