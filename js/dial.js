@@ -969,6 +969,7 @@
       owner = 'page';
       motion = 'idle';
       theta = thetaPage;
+      setCurrent(chapterFor(thetaPage));   // (closed without going: the knob says where the page is again)
       render();
     }
   }
