@@ -490,7 +490,7 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
       if (inRoom) renderer.render(scene, camera);
       if (inHall) drawHall();
     }
-    stale = false;
+    stale = inHall && hall.moved;
     state.sharp = true;   // (what is on the canvas is this moment's picture, at full size)
     if (updateShadow) shadowUpdates++;
     if (reveal && !live) {

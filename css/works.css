@@ -84,7 +84,7 @@ html.is-player-open body { overflow: hidden; }
    --late: and so many screens longer, under chapter 05: the hall is still beside that chapter's wall while
    the camera comes to it, and after a hard flick that takes a moment.
    The hall's panels take their places from the cards here, so this is where they are arranged. */
-.has-story { --walk: 4.42; --rest: 2.22; --late: 2; }
+.has-story { --walk: 4.42; --rest: 2.22; --late: 3; }
 .has-story .story--works {
   height: calc((1 + var(--walk) + var(--late)) * var(--stage-h));
   margin-top: calc(-1 * (1 + var(--walk) + var(--late)) * var(--stage-h));
@@ -108,12 +108,13 @@ html.is-player-open body { overflow: hidden; }
 
 /* An upright screen: wider cards. A phone: one game at a time, the next one looking in. */
 @media (max-aspect-ratio: 9/10) {
+  .has-story { --walk: 4.12; }
   .has-story .story--works { --card-w: min(28.5vw, 400px); }
   .has-story .story--works .slate { top: calc(var(--row-top) - 210px); }
   .has-story .game-card__title { font-size: 1.2rem; }
 }
 @media (max-width: 720px) and (max-aspect-ratio: 9/10) {
-  .has-story { --walk: 4.36; --rest: 1.9; }
+  .has-story { --walk: 4.12; --rest: 1.9; }
   .has-story .story--works {
     --card-w: min(74vw, 420px, calc((var(--stage-h) - var(--lip) - 268px) * 0.8));
     --row-top: max(174px, calc(50% - var(--card-w) * 0.625 - var(--lip) / 2 - 4px));

@@ -19,14 +19,14 @@ export const TURN = -0.09;
 
 /* The wall's end there: where its corner is, how broad the side behind it is, and how that is turned away. */
 export function wallStart(W, H) {
-  const tall = W < H * 0.9, broad = W * (tall ? 0.24 : 0.18), turned = 0.72;
+  const tall = W < H * 0.9, broad = W * (tall ? 0.12 : 0.10), turned = 0.72;
   return { x: -0.585 * W, broad, turned, farX: -0.585 * W - broad * Math.cos(turned), farZ: -broad * Math.sin(turned) };
 }
 
 /* `f`: the hall's lens. `at(q)`: the camera on its way, 0 before the games, 1 before the letters. */
 export function passage(W, H, f) {
   const tall = W < H * 0.9, D = stand(W, H), start = wallStart(W, H);
-  const long = W * (tall ? 2.2 : 1.8), near = f * (tall ? 0.50 : 0.53), turn = tall ? 0.30 : 0.34, rise = H * (tall ? 0.13 : 0.10), low = H * 0.11;
+  const long = W * 1.8, near = f * (tall ? 0.50 : 0.53), turn = tall ? 0.30 : 0.34, rise = H * (tall ? 0.13 : 0.10), low = H * 0.11;
   const x1 = -Math.sin(TURN) * D, z1 = Math.cos(TURN) * D;
   // (goneX.. : how far it has come from where it stood before the games; back: how far on its way back from the wall)
   const cam = { q: 0, x: 0, y: 0, z: 0, turn: 0, lens: f, back: 0, goneX: 0, goneY: 0, goneZ: 0, edge: 9 };

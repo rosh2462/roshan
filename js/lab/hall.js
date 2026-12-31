@@ -47,7 +47,8 @@ const COMMON = /* glsl */ `
   uniform vec3 uShift;    // from the hall's measures to the glass's
   uniform sampler2D uRoom;
   uniform float uVeil;
-  uniform vec4 uBeside;   // the way the camera looks, and where chapter 05's wall begins there; how far its shade reaches
+  uniform vec4 uBeside;   // the way the camera looks, and where chapter 05's wall begins there; a unit of the page
+  uniform mat4 uNow, uWas;   // from the hall's measures to the screen, and the same for the picture before (on the way to that wall)
   const vec3 NIGHT = vec3(0.00152, 0.00152, 0.00212);   // #050507
   void glass(vec3 p) {
     if (uPortal.w < 0.5) return;
@@ -67,10 +68,17 @@ const COMMON = /* glsl */ `
   }
   // light as a lens and film would show it: the brightest parts go soft instead of flat
   vec3 film(vec3 c) { c = max(c, 0.0); return c * (1.0 + c * 0.16) / (1.0 + c * 0.86) * 1.02; }
-  // (chapter 05's wall stands before everything here: beside its edge it takes some of the light)
-  vec4 shown(vec3 c, vec3 p) {
-    vec2 d = p.xz - uEye.xz; float off = uBeside.z - dot(d, uBeside.xy) / max(dot(d, vec2(uBeside.y, -uBeside.x)), 0.01);
-    return vec4(film(c) * (1.0 - 0.72 * exp(-max(off, 0.0) / uBeside.w)) + NIGHT, 0.0);
+  // chapter 05's wall stands before everything here. How far from its edge a point is seen, in units of the page:
+  float beside(vec3 p) {
+    vec2 d = p.xz - uEye.xz;
+    return max(uBeside.z - dot(d, uBeside.xy) / max(dot(d, vec2(uBeside.y, -uBeside.x)), 0.01), 0.0) / uBeside.w;
+  }
+  // (right beside it there is a little shade)
+  vec4 shown(vec3 c, vec3 p) { return vec4(film(c) * (1.0 - 0.35 * exp(-beside(p) / 16.0)) + NIGHT, 0.0); }
+  // how far a point has gone across the screen since the picture before, in steps of u (here: what is drawn at this pixel)
+  float gone(vec3 here, vec3 p, float u) {
+    vec4 h = uNow * vec4(here, 1.0), a = uNow * vec4(p, 1.0), b = uWas * vec4(p, 1.0);
+    return min(abs((a.x / a.w - b.x / b.w) * dFdx(u) / dFdx(h.x / h.w)), 2.0);
   }
 `;
 const OUT = /* glsl */ '#include <colorspace_fragment>';
@@ -117,6 +125,8 @@ const HALL = /* glsl */ `
     vec3 tint = mix(mix(vec3(1.0, 0.40, 0.16), vec3(1.0, 0.05, 0.13), smoothstep(-0.05, -1.0, s)), vec3(0.30, 0.17, 1.0), smoothstep(0.05, 1.0, s));
     return tint * (on + 1.2 * first) * (0.24 * exp(-y * 4.2) + 0.07 * exp(-y * 1.15));
   }
+  // the sun on chapter 05's wall, which lights the last ribs before it: how much of it comes to a point
+  vec3 sunny(vec3 p) { return vec3(1.0, 0.64, 0.34) * exp(-beside(p + uShift) / 62.0) * (0.30 + 0.70 * exp(-pow((p.y - 0.75) * 1.1, 2.0))); }
   // the ball, lit: the lamp above, the third game beside it, the dark floor below
   vec3 ballLight(vec3 p, vec3 n, vec3 view, float grain, float w) {
     vec3 o = uTurn * n;
@@ -140,7 +150,7 @@ const WALL = {
     varying vec3 vP; varying vec3 vN; varying float vAlong;
     void main() {
       portal(vP + uShift);
-      float u = vAlong / RIB, w = fwidth(u);
+      float u = vAlong / RIB, w = fwidth(u) + 0.9 * gone(vP, vP, u);   // (what goes by fast is soft, as on film)
       float f = fract(u) * 2.0 - 1.0, clear = 1.0 - smoothstep(0.25, 0.8, w);
       vec3 n = normalize(vN), along = normalize(cross(vec3(0.0, 1.0, 0.0), n));
       float bend = f * 0.93;
@@ -162,6 +172,9 @@ const WALL = {
       c += front(vP, nn) * step(0.0, vP.z) * 2.0;
       vec3 foot = footlight(vAlong, vP.y);
       c += foot * (0.5 + 0.4 * max(dot(nn, n), 0.0) + 1.7 * high * mix(0.09, pow(max(dot(nn.xz, normalize(n.xz + to)), 0.0), 220.0), clear));
+      // the sunlit wall beside the last ones: it lights their near side, and stands in the lacquer as a warm line
+      vec3 right = normalize(along + 0.45 * n);
+      c += sunny(vP) * (0.05 + 0.34 * pow(max(dot(nn, right), 0.0), 1.5) + 0.9 * mix(0.09, pow(max(dot(nn.xz, normalize(normalize(right.xz) + to)), 0.0), 160.0), clear));
       // the lamp above washes down it
       c += uWarm * (0.25 + 0.75 * max(dot(nn, normalize(vec3(0.35, 0.55, 0.75))), 0.0)) * 0.045 * exp(-pow((vP.y - 1.75) * 1.0, 2.0)) * exp(-pow(vP.x - uHome.x, 2.0) * 0.45 * uHome.y);
       c += uRed * (0.25 + 0.75 * max(nn.z, 0.0)) * (0.012 + 0.05 * exp(-pow(vP.x - uHome.x, 2.0) * 0.35 * uHome.y - vP.y * vP.y * 0.5));
@@ -222,9 +235,9 @@ const FLOOR = {
       vec2 hit = o + w * tw;
       vec3 pw = vP + r * tw;
       float s = along(atan(hit.x, -hit.y)), f = fract(s / RIB) * 2.0 - 1.0;
-      float fine = fwidth(s) / RIB, clear = (1.0 - smoothstep(0.25, 0.8, fine)) * exp(-tw * 0.35);
+      float fine = fwidth(s) / RIB + 0.9 * gone(vP, vec3(pw.x, -pw.y, pw.z), s / RIB), clear = (1.0 - smoothstep(0.25, 0.8, fine)) * exp(-tw * 0.35);
       vec3 wall = (pw.z < 0.0 ? halos(pw.xy) * 0.8 : vec3(0.0)) + uWarm * 0.03 * exp(-pow((pw.y - 1.75) * 1.15, 2.0)) * exp(-pow(pw.x - uHome.x, 2.0) * 0.45 * uHome.y);
-      wall += footlight(s, pw.y) * 0.85;
+      wall += footlight(s, pw.y) * 0.85 + sunny(vP) * 0.34;
       wall *= mix(0.72, pow(max(1.0 - f * f, 0.0) + fine * 0.9, 0.42), clear) * smoothstep(0.55, 0.0, hit.y);
       c += wall * mirror * (0.4 + 0.6 * smoothstep(0.0, 0.1, pw.y));
       if (r.z < -0.02 && vP.z > 0.0) {
@@ -246,6 +259,7 @@ const FLOOR = {
       // light that the stone itself takes
       vec3 stone = vec3(0.0085, 0.0080, 0.0085) * (0.7 + 0.6 * n2.r);
       c += stone * (front(vP, vec3(0.0, 1.0, 0.0)) * 9.0 + halos(vec2(vP.x, 0.0)) * exp(-abs(vP.z) * 4.0) * 1.6 + uWarm * 0.35 * exp(-(pow(vP.x - uHome.x, 2.0) * uHome.y + vP.z * vP.z) * 0.25));
+      c += stone * sunny(vP) * 2.4;
       c += uRed * (mirror * 0.05 * exp(-abs(vP.x - uHome.x) * 0.9) + 0.022 * (0.7 + 0.6 * n2.r) * exp(-length((vP - uEye + uShift).xz) * 0.8));
       c *= mix(1.0, smoothstep(0.1, 1.5, touch), step(touch, 1.5) * 0.85);
       c *= exp(-max(far - 3.0, 0.0) * 0.05);
@@ -620,7 +634,7 @@ export function createHall({ renderer, glass, coarse = false, pictures, games = 
     uWarm: { value: new THREE.Vector3() }, uRed: { value: new THREE.Vector3() }, uWords: { value: 1 },
     uBall: { value: new THREE.Vector4(1, 0.05, 0.3, 0.05) }, uHome: { value: new THREE.Vector3(0, 1, 0) }, uTurn: { value: new THREE.Matrix3() }, uWall: { value: new THREE.Vector4(0, 1.65, 3.2, 2.6) }, uBend: { value: new THREE.Vector3(3, 0, 0) },
     uFoot: { value: 0 }, uView: { value: new THREE.Vector2(1, 1) },
-    uLamp: { value: 9 }, uBeside: { value: new THREE.Vector4(1, 0, 1e6, 1) },
+    uLamp: { value: 9 }, uBeside: { value: new THREE.Vector4(1, 0, 1e6, 1) }, uNow: { value: new THREE.Matrix4() }, uWas: { value: new THREE.Matrix4() },
   };
   const material = ({ vertex, fragment }, lit = false, more = {}) => new THREE.ShaderMaterial({ uniforms, vertexShader: vertex, fragmentShader: COMMON + (lit ? HALL : '') + fragment, toneMapped: false, ...more });
   const put = (parent, geo, mat, order) => { const o = new THREE.Mesh(geo, mat); o.frustumCulled = false; o.renderOrder = order; parent.add(o); return o; };
@@ -728,6 +742,7 @@ export function createHall({ renderer, glass, coarse = false, pictures, games = 
 
   // Everything for one picture, seen by the lab's camera (`from`; `at`: the middle of the glass)
   const camera = new THREE.PerspectiveCamera(), slant = new THREE.Matrix4();
+  let walked = false, moved = false;
   camera.matrixAutoUpdate = camera.matrixWorldAutoUpdate = false;
   function update(walk, from, at, open) {
     const { fly = 0, lit, words = 1, round = 0 } = walk;
@@ -767,15 +782,20 @@ export function createHall({ renderer, glass, coarse = false, pictures, games = 
     u.uWords.value = smooth(seg(fly, 0.72, 0.95)) * words;
     // (we are through the ring: the lamps along the wall come on, from the games outward)
     u.uFoot.value = 7 * seg(fly, 0.5, 0.82) ** 1.25;
-    const next = walk.pass;
-    if (next) u.uBeside.value.set(Math.cos(next.turn), Math.sin(next.turn), (next.edge - 0.5) * place.W / place.f, 0.075 * place.W / place.f);
+    const next = walk.pass, now = u.uNow.value, was = u.uWas.value;
+    if (next) u.uBeside.value.set(Math.cos(next.turn), Math.sin(next.turn), (next.edge - 0.5) * place.W / place.f, 1 / place.f);
     else u.uBeside.value.z = 1e6;
+    // (only on the way to that wall: before the games everything stays as sharp as it is)
+    was.copy(now); now.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(slant.makeTranslation(u.uShift.value));
+    if (!next || !walked) was.copy(now);
+    walked = Boolean(next); moved = !was.equals(now);
     scene.updateMatrixWorld();
     return held;
   }
 
   return {
     scene, camera, place, ready, layout, view, onPage, update,
+    get moved() { return moved; },   // (it has been drawn as it is seen in passing: once it stands, it has to be drawn once more)
     // (for the desk before the monitor, which mirrors it: components/desk-glow.js)
     pictures: { room: uRoom, noise: uniforms.uNoise.value, back: RING.back, scale: 370 / RING.r / 1920 },
     textures: () => [uGames, uRoom, uniforms.uNoise.value, ...(glass ? glass.textures : [])],

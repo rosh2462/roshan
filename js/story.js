@@ -307,7 +307,8 @@
     // the flight; where it rests (a swipe stops there, the dial lands there), and the light's round of
     // the games; how long before the chapter's end the camera leaves them (it arrives in the next: WALL)
     wide: { fly: 2.6, rest: [2.62, 3.1], leave: 1.02 },
-    tall: { fly: 2.2, rest: [2.24, 2.5], leave: 0.82 },
+    upright: { fly: 2.6, rest: [2.62, 3.1], leave: 0.72 },
+    tall: { fly: 2.2, rest: [2.24, 2.5], leave: 0.58 },
     // without the 3D there is nothing to fly through: the cards come up at once
     flat: { fly: 0.8, rest: [0.82, 1.3], leave: 0.47 },
     TIME: 2.15,                            // the whole flight takes this many seconds at least (and a moment to slow down)
@@ -354,7 +355,7 @@
       under = late();
       above = parseFloat(getComputedStyle(document.getElementById('chapter-education')).getPropertyValue('--early')) || 0;
       tall = cards[2].offsetLeft + cards[2].offsetWidth > stage.clientWidth;
-      plan = flat ? WALK.flat : tall ? WALK.tall : WALK.wide;
+      plan = flat ? WALK.flat : tall ? WALK.tall : stage.clientWidth < S * 0.9 ? WALK.upright : WALK.wide;
       go = [end - plan.leave, end + (compact ? WALL.phone : WALL.wide).comes];
       visits = tall ? [plan.fly, go[0]] : [plan.rest[1], go[0]];
       // an upright phone: the camera stands before each game in turn
@@ -702,7 +703,7 @@
       window.NowCover?.();
       if (plain) words.style.opacity = (1 - smooth(seg(now.close, 0.3, 0.75))).toFixed(3);
       rows.forEach((row, i) => {
-        const up = smooth(seg(q, 0.89 + i * 0.018, 0.946 + i * 0.018)), v = up * (1 - smooth(seg(now.close, 0, 0.20)));
+        const up = smooth(seg(q, 0.84 + i * 0.018, 0.90 + i * 0.018)), v = up * (1 - smooth(seg(now.close, 0, 0.20)));
         row.style.opacity = v.toFixed(3);
         row.style.transform = up < 1 ? `translate3d(0, ${((1 - up) * 14).toFixed(1)}px, 0)` : 'none';
       });
