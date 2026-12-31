@@ -175,7 +175,7 @@ void main() {
 
 export async function buildChip({ studio, coarse, pause }) {
   const face = await paintChip(coarse ? 1024 : 2048, pause); face.wrapS = face.wrapT = THREE.ClampToEdgeWrapping;
-  const U = { ...studio.U, tChip: { value: face }, uLit: { value: 1 }, uFrame: { value: 1 }, uSweep: { value: -2 } };
+  const U = { ...studio.U, tChip: { value: face }, uLit: { value: 1 }, uFrame: { value: 1 }, uSweep: { value: -2 }, uFront: { value: 2 }, uFresh: { value: 0 }, uPack: { value: 1 }, uTouch: { value: 0 } };
   const mesh = new THREE.Mesh(parts(), new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: FRAG }));
   mesh.frustumCulled = false;
   return { mesh, U };
