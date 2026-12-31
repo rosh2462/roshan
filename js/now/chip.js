@@ -11,6 +11,7 @@ import { Q, wall, over, shapes } from './shapes.js';
 
 export const PACK = 0.0250, DIE = 0.0134;   // how wide the whole is, and the chip in its middle, in metres
 const BASE = 0.0010, TOP = 0.00180;         // how high its board is, and the chip's face
+const EDGE = 0.00010;                       // how wide the chip's ground edge is
 
 const chance = (seed) => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
 
@@ -110,7 +111,8 @@ function parts() {
   s.band(ring(0.00022, 0.0008), ring(bar, 0.0004), BASE, high, 0.00012, 1);
   // (the resin climbs up the chip's sides)
   slab(DIE + 0.0012, DIE + 0.0012, 0.0007, [0, 0.2, 0.4, 0.6, 0.8, 1].map((t) => [0.00060 * t, BASE + 0.00042 * t * t, 0.10 + 0.70 * t * t, 0.99 - 0.38 * t * t]), 2, 0, 0, 6);
-  slab(DIE, DIE, 0.00012, [...wall(BASE, TOP - 0.00011), ...over(0.00011, TOP)], 3, 0, 0, 3);
+  // (its edge is ground off at a slant: one flat facet, that catches the lamps evenly)
+  slab(DIE, DIE, 0.00016, [...wall(BASE, TOP - EDGE), [0, TOP - EDGE, 0.7071, 0.7071], [EDGE, TOP, 0.7071, 0.7071]], 3, 0, 0, 3);
   const grain = (x, y, turned, l, w) => {
     const e = l * 0.24, m = l - 2 * e, tall = BASE + w * 0.9, put = (o, len, k, t) => slab(turned ? w : len, turned ? len : w, 0.00005, [...wall(BASE, t - 0.00005), ...over(0.00005, t)], k, x + (turned ? 0 : o), -(y + (turned ? o : 0)), 2);
     put(-(m + e) / 2, e, 5, tall); put((m + e) / 2, e, 5, tall); put(0, m, 4, tall - w * 0.05);
@@ -126,10 +128,10 @@ function parts() {
   return g;
 }
 
-const VERT = 'attribute float aKind; varying vec3 vP, vN, vL; varying float vKind, vUp; void main() { vL = position; vKind = aKind; vUp = normal.z; vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }';
+const VERT = 'attribute float aKind; varying vec3 vP, vL; centroid varying vec3 vN; centroid varying float vUp; varying float vKind; void main() { vL = position; vKind = aKind; vUp = normal.z; vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }';
 const FRAG = /* glsl */ `
 ${STUDIO}
-uniform sampler2D tChip; uniform float uLit, uFrame, uSweep, uFront, uFresh, uPack, uTouch; varying vec3 vP, vN, vL; varying float vKind, vUp;
+uniform sampler2D tChip; uniform float uLit, uFrame, uSweep, uFront, uFresh, uPack, uTouch; varying vec3 vP, vL; centroid varying vec3 vN; centroid varying float vUp; varying float vKind;   // (centroid: at a rim nothing is worked out for a place beside it, that was sparks)
 float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash1(i.x + i.y * 57.0), hash1(i.x + 1.0 + i.y * 57.0), f.x), mix(hash1(i.x + i.y * 57.0 + 57.0), hash1(i.x + i.y * 57.0 + 58.0), f.x), f.y); }
 // polished silicon: a dark mirror. Of the second lamp it shows one clear edge, aslant, and behind it the light that fades away
 vec3 silicon(vec3 v, vec3 n, vec3 matt, vec2 g) {
@@ -174,10 +176,10 @@ void main() {
     }
     // in the light: the pattern itself, nearly white, that cools down to its colours
     c += lit * (0.03 + 0.97 * smoothstep(0.14, 0.62, t.r)) * mix(vec3(0.95, 0.98, 1.0), tint * 1.5, cool) * mix(1.12, 0.85, cool);
-    c *= smoothstep(0.0, max(0.00005, 1.6 * wm), ${(DIE / 2 - 0.00004).toFixed(5)} - m);   // (its rim, soft: as a hard one it was a row of teeth)
-    // its edge is ground round, and catches the lamps all along; under it the sawn side
-    float edge = smoothstep(0.995, 0.90, vUp);
-    if (edge > 0.0) c = mix(c, (mirrored(vP, r, vec2(0.16)) * 0.42 + matt * 0.03 + room(r)) * vec3(0.90, 0.95, 1.05) * smoothstep(-0.1, 0.35, vUp) + matt * vec3(0.012, 0.0125, 0.014) + on * pool * 0.25 * max(0.0, vUp), edge);
+    c *= smoothstep(0.0, max(0.00005, 1.6 * wm), ${(DIE / 2 - EDGE).toFixed(5)} - m);   // (its rim, soft: as a hard one it was a row of teeth)
+    // its ground edge catches the lamps; under it the sawn side
+    if (vUp < 0.95) c = vUp < 0.3 ? matt * vec3(0.012, 0.0125, 0.014)
+      : (mirrored(vP, r, vec2(0.22)) * (0.03 + 0.15 * exp(-9.0 * (g.x - 0.60) * (g.x - 0.60))) + matt * 0.055 + on * pool * 0.16) * vec3(0.93, 0.97, 1.04) * mix(0.25, 1.0, smoothstep(0.4, 2.2, ${EDGE.toFixed(5)} / wm));
   } else if (kind == 0) {
     // dark lacquer; under it the tracks run straight out from the chip on every side
     float along = a.x > a.y ? q.y : q.x, w = (a.x > a.y ? wq.y : wq.x) / 0.00026, line = smoothstep(0.30 + w, 0.30 - w, abs(fract(along / 0.00026) - 0.5)) * (1.0 - smoothstep(0.5, 1.4, w)) * up;
