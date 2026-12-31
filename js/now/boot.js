@@ -61,7 +61,8 @@
       const goal = hold || told;
       if (jump) { c = goal; pace = own = 0; calm = false; } else {
         const x = c - goal, e = Math.exp(-W * dt), k = (pace + W * x) * dt, to = goal + (x + k) * e, v = (pace - W * k) * e, way = -Math.sign(x);
-        const hurry = 1 + 2 * Math.max(0, Math.abs(at - c) - 2.8) + 7 * clamp((1.1 - told) / 0.9);
+        // (or back out of the chapter: then its first picture has to be there before its stage goes)
+        const hurry = 1 + 2 * Math.max(0, Math.abs(at - c) - 2.8) + 45 * clamp((1.12 - told) / 0.9);
         own += ((goal - aimed) / (dt || 1) - own) * (1 - Math.exp(-dt * 12));   // (how fast the page itself goes)
         if (calm || Math.max(way * v, way * (to - c) / (dt || 1)) > most(way) * hurry) {
           const n = Math.ceil(dt / 0.017) || 1, h = dt / n, from = c;
@@ -73,11 +74,7 @@
           }
           calm = way * (to - from) > way * (c - from);   // (until the spring is the slower one again)
         }
-        if (!calm) {
-          c = to; pace = v;
-          // (in the hardest flick it is towed along, this far behind: it never cuts to another picture)
-          if (Math.abs(c - goal) > 1.4) c = goal + Math.sign(c - goal) * 1.4;
-        }
+        if (!calm) { c = to; pace = v; }
         if (Math.abs(c - goal) < 1e-4 && Math.abs(pace) < 1e-3) { c = goal; pace = 0; calm = false; }
       }
       aimed = goal;
