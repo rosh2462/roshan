@@ -990,7 +990,7 @@
   function fillPreview(k) {
     if (!preview) return;
     const img = preview.querySelector('img');
-    const src = `assets/dial/0${k}.webp?v=5`;
+    const src = `assets/dial/0${k}.webp?v=6`;
     if (!img.getAttribute('src')?.endsWith(src)) img.src = src;
     preview.querySelector('b').textContent = `0${k}`;
     preview.querySelector('strong').textContent = NAMES[k];
