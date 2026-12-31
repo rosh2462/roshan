@@ -47,6 +47,7 @@ const COMMON = /* glsl */ `
   uniform vec3 uShift;    // from the hall's measures to the glass's
   uniform sampler2D uRoom;
   uniform float uVeil;
+  uniform vec4 uBeside;   // the way the camera looks, and where chapter 05's wall begins there; how far its shade reaches
   const vec3 NIGHT = vec3(0.00152, 0.00152, 0.00212);   // #050507
   void glass(vec3 p) {
     if (uPortal.w < 0.5) return;
@@ -66,7 +67,11 @@ const COMMON = /* glsl */ `
   }
   // light as a lens and film would show it: the brightest parts go soft instead of flat
   vec3 film(vec3 c) { c = max(c, 0.0); return c * (1.0 + c * 0.16) / (1.0 + c * 0.86) * 1.02; }
-  vec4 shown(vec3 c) { return vec4(film(c) + NIGHT, 0.0); }
+  // (chapter 05's wall stands before everything here: beside its edge it takes some of the light)
+  vec4 shown(vec3 c, vec3 p) {
+    vec2 d = p.xz - uEye.xz; float off = uBeside.z - dot(d, uBeside.xy) / max(dot(d, vec2(uBeside.y, -uBeside.x)), 0.01);
+    return vec4(film(c) * (1.0 - 0.72 * exp(-max(off, 0.0) / uBeside.w)) + NIGHT, 0.0);
+  }
 `;
 const OUT = /* glsl */ '#include <colorspace_fragment>';
 
@@ -164,7 +169,7 @@ const WALL = {
       // where it meets the floor
       c *= 0.35 + 0.65 * smoothstep(0.0, 0.12, vP.y);
       c *= smoothstep(-0.55, 0.0, n.z);   // (its two ends are in the dark)
-      gl_FragColor = shown(c + veil(vP + uShift));
+      gl_FragColor = shown(c + veil(vP + uShift), vP + uShift);
       ${OUT}
     }`,
 };
@@ -244,7 +249,7 @@ const FLOOR = {
       c += uRed * (mirror * 0.05 * exp(-abs(vP.x - uHome.x) * 0.9) + 0.022 * (0.7 + 0.6 * n2.r) * exp(-length((vP - uEye + uShift).xz) * 0.8));
       c *= mix(1.0, smoothstep(0.1, 1.5, touch), step(touch, 1.5) * 0.85);
       c *= exp(-max(far - 3.0, 0.0) * 0.05);
-      gl_FragColor = shown(c + veil(pf));
+      gl_FragColor = shown(c + veil(pf), pf);
       ${OUT}
     }`,
 };
@@ -304,7 +309,7 @@ const GAME = {
           c += 0.5 * (warm * seam * 2.2 * ends + vec3(1.0, 0.70, 0.40) * 0.13 * exp(-side / 0.0032)) * mix(0.55, 1.0, lit);
         }
       }
-      gl_FragColor = shown(c + veil(pf));
+      gl_FragColor = shown(c + veil(pf), pf);
       ${OUT}
     }`,
 };
@@ -437,7 +442,7 @@ const BALL = {
       vec3 o = uTurn * n;
       float fine = 1.0 - smoothstep(0.02, 0.07, fwidth(o.x) + fwidth(o.y));
       float dimple = fine > 0.0 ? mix(0.5, 1.0 - pebble(o), fine) : 0.5;
-      gl_FragColor = shown(ballLight(p, n, normalize(p + uShift - uEye), 0.86 + 0.28 * dimple, fwidth(o.x) + fwidth(o.y)) + veil(p + uShift));
+      gl_FragColor = shown(ballLight(p, n, normalize(p + uShift - uEye), 0.86 + 0.28 * dimple, fwidth(o.x) + fwidth(o.y)) + veil(p + uShift), p + uShift);
       ${OUT}
     }`,
 };
@@ -612,10 +617,10 @@ export function createHall({ renderer, glass, coarse = false, pictures, games = 
     uShift: { value: new THREE.Vector3() }, uVeil: { value: 1 }, uRoom: { value: uRoom }, uGames: { value: uGames },
     uNoise: { value: noiseTexture() }, uX: { value: new THREE.Vector3(-0.56, 0, 0.56) },
     uCol: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] }, uLit: { value: new THREE.Vector3(1, 1, 1) },
-    uWarm: { value: new THREE.Vector3() }, uRed: { value: new THREE.Vector3() }, uWords: { value: 1 }, 
+    uWarm: { value: new THREE.Vector3() }, uRed: { value: new THREE.Vector3() }, uWords: { value: 1 },
     uBall: { value: new THREE.Vector4(1, 0.05, 0.3, 0.05) }, uHome: { value: new THREE.Vector3(0, 1, 0) }, uTurn: { value: new THREE.Matrix3() }, uWall: { value: new THREE.Vector4(0, 1.65, 3.2, 2.6) }, uBend: { value: new THREE.Vector3(3, 0, 0) },
     uFoot: { value: 0 }, uView: { value: new THREE.Vector2(1, 1) },
-    uLamp: { value: 9 },
+    uLamp: { value: 9 }, uBeside: { value: new THREE.Vector4(1, 0, 1e6, 1) },
   };
   const material = ({ vertex, fragment }, lit = false, more = {}) => new THREE.ShaderMaterial({ uniforms, vertexShader: vertex, fragmentShader: COMMON + (lit ? HALL : '') + fragment, toneMapped: false, ...more });
   const put = (parent, geo, mat, order) => { const o = new THREE.Mesh(geo, mat); o.frustumCulled = false; o.renderOrder = order; parent.add(o); return o; };
@@ -715,7 +720,7 @@ export function createHall({ renderer, glass, coarse = false, pictures, games = 
   function onPage(walk) {
     const { d, eye } = view(walk), u = place.rest / place.f, ball = uniforms.uBall.value;
     row.k = place.rest / d;
-    row.x = -eye.x / u * row.k;
+    row.x = -eye.x / u * row.k + (walk.pass ? walk.pass.goneX * row.k : 0);   // (the way into chapter 05 is js/story.js's own)
     const k = place.f / (d - ball.z);
     row.ball.x = place.W / 2 + (ball.x - eye.x) * k; row.ball.y = place.H / 2 + (eye.y - ball.y) * k; row.ball.r = ball.w * k;
     return row;
@@ -762,6 +767,9 @@ export function createHall({ renderer, glass, coarse = false, pictures, games = 
     u.uWords.value = smooth(seg(fly, 0.72, 0.95)) * words;
     // (we are through the ring: the lamps along the wall come on, from the games outward)
     u.uFoot.value = 7 * seg(fly, 0.5, 0.82) ** 1.25;
+    const next = walk.pass;
+    if (next) u.uBeside.value.set(Math.cos(next.turn), Math.sin(next.turn), (next.edge - 0.5) * place.W / place.f, 0.075 * place.W / place.f);
+    else u.uBeside.value.z = 1e6;
     scene.updateMatrixWorld();
     return held;
   }
