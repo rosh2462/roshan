@@ -315,7 +315,7 @@ export async function startNow({ canvas, stage, state, words, quest, light, paus
     deep = d;
     let p = c <= OPEN[0] ? c : open ? OPEN[0] : known(c - OPEN[inside ? 2 : 0]);
     // without the headset the wafer has the first part to itself
-    if (!xr && p < 2.34) p = 2.34 - (2.34 - p) * 0.04;
+    if (!xr && p < 2.56) p = 2.56 - (2.56 - p) * 0.04;
     turning = turnBy(p, exit > 0 ? 0 : dt);
     placeWafer(p, T - paused); placeCamera(p); placeLights(p, T - paused, exit > 0 ? 0 : dt);
     const before = p < DIVE[1], on = c < LINE ? 0 : 1, wake = xr ? 1 : ramp(c, LINE, 0.45);
