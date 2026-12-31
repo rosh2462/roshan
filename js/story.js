@@ -590,17 +590,20 @@
   /* ---------- Chapter 05 · Education ----------
    * My degree in metal letters on a wall (js/degree/degree.js). It begins with the line of light that
    * chapter 04 ends in: the gap between two shutters. One opens, and the sun goes over the letters while
-   * the camera goes back from the wall; the page's words come up in the shade under them; then the other
-   * shutter closes the light to a line again, for chapter 06.
+   * the camera goes back from the wall; the page's words come up in the shade under them.
    *
    * The scroll says where in it the visitor is; the picture follows as the car's camera does, and takes
    * its time to open however hard the swipe was.
+   *
+   * It ends where the wall does: the camera goes on along it, and behind its edge chapter 06's headset
+   * stands. That chapter's stage lies over this one, cut off at the edge, and its camera goes the same
+   * way (NowState.pass), so the two canvases are one picture.
    */
   const WALL = {
-    // in screens: the line; it opens; everything stands and can be read; it closes; the line
-    wide: { line: 0.09, open: 0.59, shut: 0.5, last: 0.12 },
-    phone: { line: 0.09, open: 0.51, shut: 0.38, last: 0.12 },
-    OPENS: 1.35, SHUTS: 1,                 // seconds, at the least
+    // in screens: the line; it opens; everything stands and can be read; the way along the wall; and a moment
+    wide: { line: 0.09, open: 0.59, shut: 0.80, last: 0.02 },
+    phone: { line: 0.09, open: 0.51, shut: 0.72, last: 0.02 },
+    OPENS: 1.35, SHUTS: 1.7,               // seconds, at the least
     SPRING: 15,
     AHEAD: 0.9,                            // the page this far ahead: it hurries after it
     PATIENCE: 2500,                        // ms the line stands for a wall that is not made yet
@@ -611,6 +614,7 @@
     if (!stage) return null;
     const $ = (sel) => section.querySelector(sel);
     const canvas = $('.degree-wall'), line = $('.light-line'), words = $('.degree-words'), notes = $('.degree-notes');
+    const beyond = document.querySelector('#chapter-now .story-stage');
     const rows = [...notes.children], part = compact ? WALL.phone : WALL.wide;
     const wall = (window.DegreeState = window.DegreeState || { shown: false });
     const scenery = { id: 'chapter-education', transitions: [[0, 0.3], [0.72, 1]] };
@@ -620,18 +624,21 @@
     });
     section._sceneRange = range;
 
-    let S = 1, end = 2.3, late = 0, open = [0, 1], shut = [1, 2], plain = false;
+    let S = 1, end = 2.3, late = 0, over = 0, open = [0, 1], shut = [1, 2], plain = false;
     function measure() {
       S = stage.clientHeight || 1;
-      end = (range.end - range.start) / S;
+      // (--over: its stage stands that much longer, for a way that is not over yet when the page has come to its end)
+      over = parseFloat(getComputedStyle(section).getPropertyValue('--over')) || 0;
+      const all = (range.end - range.start) / S;
+      end = all - over;
       late = parseFloat(getComputedStyle(section).getPropertyValue('--late')) || 0;
       open = [part.line, part.line + part.open];
       shut = [end - part.last - part.shut, end - part.last];
       // the chapter's own measure, for the dial and the stops: 0.5 is where everything can be read
-      const rest = (open[1] + 0.3 * (shut[0] - open[1])) / end;
+      const rest = (open[1] + 0.3 * (shut[0] - open[1])) / all;
       range._unmap = (t) => (t < 0.5 ? rest * t * 2 : rest + (1 - rest) * (t * 2 - 1));
       range._remap = (p) => (p < rest ? p / rest / 2 : 0.5 + (p - rest) / (1 - rest) / 2);
-      section._stops = [[range._remap((open[1] + 0.02) / end), range._remap((shut[0] - 0.05) / end)]];
+      section._stops = [[range._remap((open[1] + 0.02) / all), range._remap((shut[0] - 0.05) / all)]];
       wall.lip = parseFloat(getComputedStyle(canvas).scrollMarginBottom) || 0;
       wall.scene?.fit().then(() => wall.changed?.());
       place();
@@ -661,7 +668,13 @@
         if (lineOn !== false) window.SceneIdle?.claim('degree');
         if (!wall.scene.draw(now, still)) setPlain(true);        // (the graphics card has let it go)
       } else if (window.SceneIdle?.leaving('degree')) wall.scene?.release();
-      const on = !lit;
+      // where chapter 06's stage begins: at the wall's edge (js/degree/degree.js, `way`)
+      const next = (window.NowState = window.NowState || { progress: 0, visible: false }), passing = wall.drawing && now.close > 0;
+      next.pass = passing ? { ...wall.scene.way } : null;
+      wall.door = passing ? next.pass.edge : wall.closed ? 0 : 1;
+      beyond.style.clipPath = passing && next.pass.edge > 0 ? `inset(0 0 0 ${(100 * Math.min(1, next.pass.edge)).toFixed(3)}%)` : '';
+      window.NowCover?.();
+      const on = now.open <= 0;
       if (on !== lineOn) { lineOn = on; line.style.visibility = on ? 'visible' : 'hidden'; }
       const there = smooth(seg(now.open, 0.25, 0.7)) * (1 - smooth(seg(now.close, 0.3, 0.75)));
       if (plain) words.style.opacity = there.toFixed(3);
@@ -692,7 +705,7 @@
       const y = window.scrollY - range.start, before = goal;
       goal = Math.min(end, Math.max(0, y / S));
       // (chapter 04 has closed to its line first; and once its own stage scrolls away, in any case)
-      const inside = y >= 0 && y < (end + 1) * S, behind = inside && window.HiWiLabState?.over === false && y < late * S;
+      const inside = y >= 0 && y < (end + over + 1) * S, behind = inside && window.HiWiLabState?.over === false && y < late * S;
       const on = inside && !behind;
       if (on !== shown) {
         shown = wall.shown = on;
@@ -703,7 +716,7 @@
       let to = goal;
       if (!wall.scene && !plain && s > open[0] && s < shut[1]) { s = open[0]; v = 0; }   // (jumped into, before it is made)
       const idle = s <= open[0] || s >= shut[1], held = window.NowState?.covers && goal < shut[1];
-      if (held) to = Math.max(to, shut[1]);                      // (chapter 06 has not closed to its line yet)
+      if (held) to = Math.max(to, shut[1]);                      // (chapter 06 has not come back to its first picture yet)
       if (idle && plain && wall.scene && !wall.failed) setPlain(false);
       if (idle && !plain && shown && to > open[0] && to < shut[1] && !wall.scene) {
         // it is not made yet: the line stands a moment longer
@@ -712,11 +725,11 @@
         else to = s <= open[0] ? Math.min(to, open[0]) : Math.max(to, shut[1]);
       } else waits = 0;
       if (!wall.scene && !plain && (to <= open[0] || to >= shut[1])) { s = to; v = 0; }   // (gone past before it is made: there is nothing to play)
-      const out = goal <= open[0] || goal >= shut[1];            // on the way out nothing holds it up,
-      // and before that it goes as fast as it must to be a line again when the page gets there
+      const out = goal <= open[0] || y > (end + over - 0.15) * S;   // on the way out nothing holds it up,
+      // and before that it goes as fast as it must to be there when the page is
       if (dt) pace += ((goal - before) / dt - pace) * (1 - Math.exp(-dt * 25));
       let must = 0, aim = to;
-      if (pace > 0.05 && goal > shut[0] - 0.1) must = (shut[1] - s) * pace / Math.max(0.02, end - 0.05 - goal);
+      if (pace > 0.05 && goal > shut[0] - 0.1) must = (shut[1] - s) * pace / Math.max(0.02, end + over - 0.15 - y / S);
       else if (pace < -0.05 && goal < open[1] + 0.1) must = (open[0] - s) * pace / Math.max(0.02, goal - 0.03);
       const spring = WALL.SPRING * (out || must ? 1.7 : 1);
       if (must && !waits && !held) aim = Math.min(end, Math.max(0, to + pace * 2 / spring));   // (a spring is always this much late)
@@ -768,10 +781,8 @@
   }
 
   /* ---------- Chapter 06 · Now ----------
-   * The current role. The line of light that chapter 05 closes to is a lamp: it moves aside and lights
-   * the headset; into its chip, which opens, down to its transistors and back, and out over the wafer such
-   * chips are made on, which leans back, turns a little with the visitor's finger or mouse, and comes to the
-   * middle. Real-time 3D (js/now/), driven by one number written here; what happens when, the words' comings
+   * The current role. Behind the end of chapter 05's wall stands a headset; it turns to glass, the camera goes
+   * to the one thing that is lit in it, its main chip, and starts back again. Real-time 3D (js/now/), driven by one number written here; what happens when, the words' comings
    * and goings with it, is js/now/boot.js's.
    */
   const NOW = {
@@ -781,7 +792,7 @@
     build(tl, { $, screens }) {
       const state = (window.NowState = window.NowState || { progress: 0, visible: false });
       state.visible = state.soon = false;   // (the triggers below say so again if it is on screen)
-      const section = document.getElementById('chapter-now'), stage = $('.story-stage'), lamp = $('.light-line');
+      const section = document.getElementById('chapter-now'), stage = $('.story-stage');
       const start = (at) => () => `top+=${screens('--early')} ${at()}`;
       // where the scroll is; js/now/boot.js follows it at the pace of a camera
       const note = (self) => { state.progress = self.progress; };
@@ -800,18 +811,19 @@
         trigger: '#chapter-education', start: 'top top', endTrigger: section, end: () => `bottom ${-innerHeight}px`, invalidateOnRefresh: true,
         onToggle: (self) => { state.soon = self.isActive; state.changed?.(); },
       });
-      /* Chapter 05 ends and this one begins with the same line of light, and the one takes over from the
-       * other while both show it. On the way back this one stays on top until its picture has closed to
-       * the line again, however fast the page went, and chapter 05 waits for that (setupWall). */
+      /* This stage lies over chapter 05's, which cuts it off at the edge of its wall (setupWall) and says from
+       * when on that edge can be seen. On the way back this one stays until its first picture is there again,
+       * however fast the page went, and chapter 05 waits for that. */
       let on = null, early = 0, raf = 0;
       function cover() {
         raf = 0;
-        const y = scrollY - range.start, open = on === true && !lamp.classList.contains('is-on');
-        const want = y >= 0 || (y > -early && (open || Boolean(window.DegreeState?.closed)));
+        const y = scrollY - range.start, open = on === true && Boolean(state.begun);
+        const want = y >= 0 || (y > -early && (open || (window.DegreeState?.door ?? 1) < 1));
         if (want !== on) { on = want; stage.style.visibility = on ? 'visible' : 'hidden'; }
         state.covers = on && open;
         if (on && y < 0) wake();
       }
+      window.NowCover = cover;
       function wake() { if (!raf) raf = requestAnimationFrame(cover); }
       const events = ['scroll', 'scenesettle'];
       events.forEach((type) => addEventListener(type, wake, { passive: true }));
@@ -821,7 +833,8 @@
         cancelAnimationFrame(raf);
         events.forEach((type) => removeEventListener(type, wake));
         ScrollTrigger.removeEventListener('refresh', measure);
-        stage.style.visibility = '';
+        stage.style.visibility = stage.style.clipPath = '';
+        window.NowCover = null;
         state.covers = false;
       };
     },

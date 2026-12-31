@@ -1,10 +1,11 @@
 /* Chapter 05 · Education: my degree in metal letters on a wall, and the sun that finds them.
  *
- * The chapter begins and ends with the line of light that joins the chapters (.light-line,
- * css/works.css). Here it is the gap between two shutters: one opens and the sun goes over the wall
+ * The chapter begins with the line of light that chapter 04 ends in (.light-line, css/works.css).
+ * Here it is the gap between two shutters: one opens and the sun goes over the wall
  * from left to right, over one letter after another, while the camera, close to the wall at first,
- * goes back until all of them stand before it; then the other shutter follows and closes the light
- * to a line again, on the far side of the words.
+ * goes back until all of them stand before it. Then the camera goes on along the wall, past the
+ * letters and the sun, to where the wall ends: behind that edge chapter 06's headset stands already
+ * (`way`: where the camera is on that way, for js/now/now.js, and the edge, for js/story.js).
  *
  * One rectangle and one shader (no models, no depth): for each pixel, the ray from the camera is
  * taken to the wall, and through the letters' thickness on the way (letters.js: distances); from
@@ -101,7 +102,7 @@ void main() {
   vec3 around = vec3(0.104, 0.110, 0.121) * (1.0 - 1.1 * dot(corner, corner));
   vec2 floor_ = (corner - vec2(0.12, -0.70)) * vec2(1.3, 2.2);
   around += vec3(0.160, 0.112, 0.072) * exp(-dot(floor_, floor_) * 1.9);
-  around *= uLight.y;
+  around *= uLight.y * (1.0 - 0.42 * smoothstep(uGap.y, uGap.y + 0.55 * uStage.x, p.x));   // (away from the window it gets darker)
   vec3 c = vec3(0.0);
 
   if (faced < 0.999) {
@@ -231,6 +232,7 @@ void main() {
   o = vec4(c + (hash(gl_FragCoord.xy) + hash(gl_FragCoord.yx + 7.7) - 1.0) / 255.0 * (1.0 - uLight.z), 1.0);
 }`;
 
+const FACE = 0.47;                     // which way the camera looks in the end: as in chapter 06's first picture (js/now/now.js)
 const SIDE = 150;                      // the concrete's fine layer repeats after so many centimetres
 const MOST = 5.4e6;                    // the largest picture, in pixels
 
@@ -260,25 +262,33 @@ export function startDegree({ canvas, state, pause = () => Promise.resolve(), on
 
   /* ---- the camera and the light, at a moment of the chapter ---- */
   const view = { eye: [0, 0, 1], look: [1, 0, 1, 0], gap: [0, 0, 1, 1], pane: [0, 0, 0, 1], bar: [0, 1, 1], glow: [0, 0], focus: [1, 0], exposure: 1, room: 1, line: 0 };
+  const way = { x: 0, z: 0, turn: 0, edge: 9 };   // (the first two as shares of how far the wall is in the end)
   const set = (to, a, b, c, d) => { to[0] = a; to[1] = b; if (to.length > 2) { to[2] = c; if (to.length > 3) to[3] = d; } };
   function pose({ open, close, rest }) {
     const { box, size, tall } = plan, D = 1.32 * Math.max(W, H * 0.72), wide = box.x1 - box.x0, middle = (box.y0 + box.y1) / 2;
-    // the line stands where the words begin, and at the end where they end
-    const from = box.x0 - wide * 0.035, to = box.x1 + wide * 0.02;
-    const goes = soft(0.02, 1, open), leaves = soft(0, 0.98, close), near = 1 / (tall ? 1.45 : 1.7);
-    const far = D * mix(near, 1, goes) * mix(1, near, leaves), scale = D / far;
-    const turn = (tall ? 0.62 : 0.70) * (1 - goes) - 0.62 * leaves + (-0.15 + (0.5 - rest) * 0.12) * goes * (1 - leaves);
-    const x = mix(mix(from, 0, goes), to, leaves), y = mix(mix(middle, 0, goes), middle, leaves) * 0.8, c = Math.cos(turn), s = Math.sin(turn);
-    set(view.eye, x - s * far, y, c * far);
-    set(view.look, c, s, D, 0);
-    // the shutters: the right one opens first, the left one closes after it
+    // the line stands where the words begin
+    const from = box.x0 - wide * 0.035;
+    const goes = soft(0.02, 1, open), near = 1 / (tall ? 1.45 : 1.7);
+    const far = D * mix(near, 1, goes), scale = D / far;
+    const turn = (tall ? 0.62 : 0.70) * (1 - goes) + (-0.15 + (0.5 - rest) * 0.12) * goes;
+    const x = mix(from, 0, goes) - Math.sin(turn) * far, off = Math.cos(turn) * far, y = mix(middle, 0, goes) * 0.8, c = Math.cos(turn);
+    // on along the wall: it turns the way it goes, and comes a little nearer (with chapter 06's own lens in the end)
+    const lens = H / 2 / Math.tan((W < H ? 25 : 17) * Math.PI / 180), off1 = 0.80 * lens, edge = W * (tall ? 1.24 : 1.06);
+    const x1 = edge - off1 * Math.tan(FACE - Math.atan(W / 2 / lens)) + W * (tall ? 0.10 : 0.08);
+    const on = smooth(0, 1, close), turns = smooth(0, 0.72, close), t = mix(turn, FACE, turns), ct = Math.cos(t), st = Math.sin(t), D1 = mix(D, lens, turns);
+    set(view.eye, mix(x, x1, on), y, mix(off, off1, turns));
+    set(view.look, ct, st, D1, 0);
+    way.x = (view.eye[0] - x1) / off1; way.z = view.eye[2] / off1 - 1; way.turn = t - FACE;
+    const deep = st * (edge - view.eye[0]) + ct * view.eye[2];
+    way.edge = close <= 0 ? 9 : deep <= 0 ? -1 : 0.5 + D1 * (ct * (edge - view.eye[0]) - st * view.eye[2]) / deep / W;
+    // the shutters: the right one opens
     const core = Math.max(1.25, 0.0016 * H) / scale / c;
-    const left = mix(from - core, to - core, soft(0, 1, close));
-    const right = mix(mix(from + core, W * 0.75, soft(0, 0.94, open) ** 1.25), to + core, soft(0, 0.8, close));
+    const left = from - core;
+    const right = mix(from + core, W * 0.75, soft(0, 0.94, open) ** 1.25);
     const gap = right - left;
     set(view.gap, left, right, clamp(gap * 0.25, 0.4, 2.8), clamp(gap * 0.25, 0.4, 7));
     // how high it stands: as the line at first, then as the window it is; the sun being where it is, it slopes
-    const line = H * 0.28 / scale, tallNow = soft(0, 0.42, open) * (1 - soft(0.6, 1, close)), slope = plan.low ? -0.05 : -0.085;
+    const line = H * 0.28 / scale, tallNow = soft(0, 0.42, open), slope = plan.low ? -0.05 : -0.085;
     set(view.pane, mix(y + line, box.y1 + size * 0.60 - slope * box.x1, tallNow), mix(y - line, box.y0 - size * 0.5 - slope * box.x0, tallNow), slope * tallNow, clamp(gap * 0.2, 1, 3.6));
     set(view.bar, box.x1 + wide * (tall ? 0.3 : 0.058), size * 0.085, 4);
     // the eye gets used to the light: a thin line glares, a sunny wall does not
@@ -286,8 +296,8 @@ export function startDegree({ canvas, state, pause = () => Promise.resolve(), on
     view.exposure = mix(2.1, 1, smooth(0, 0.6, lit));
     view.room = lit ** 0.6 * mix(0.75, 1, lit);
     set(view.glow, mix(0.10, 0.006, smooth(0, 0.22, lit)), mix(0.004, 0.018, smooth(0, 0.3, lit)));
-    set(view.focus, far, 5 * smooth(0, 0.08, lit));
-    view.line = Math.max(1 - smooth(0.0, 0.07, open), smooth(0.93, 1, close));
+    set(view.focus, mix(far, off1, turns), 5 * smooth(0, 0.08, lit));
+    view.line = 1 - smooth(0.0, 0.07, open);
   }
 
   /* ---- made once for a size: the letters' sheet and the concrete ---- */
@@ -356,7 +366,7 @@ export function startDegree({ canvas, state, pause = () => Promise.resolve(), on
   canvas.addEventListener('webglcontextlost', (event) => { event.preventDefault(); picture = wall = null; if (!disposed) onLost?.(); });
   canvas.addEventListener('webglcontextrestored', () => { if (disposed) return; none = gl.createVertexArray(); fit().then(() => right() && onFound?.()); });
   return {
-    ready: fit(), draw, fit, release,
+    ready: fit(), draw, fit, release, way,
     // where the words and the light stand on the stage, for the page's own text: the words' left edge, the light's lower one there
     get place() {
       if (!plan) return null;

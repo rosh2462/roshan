@@ -73,7 +73,7 @@
       window.OpeningActive = true; window.HeroHold = true; window.HeroFromOpening = true;
       // what it needs, fetched from the start; the headset is handed to js/scene-idle.js
       // (as a preload link Safari downloaded it twice, and it then came too late to play)
-      const pre = document.createElement('link'); pre.rel = 'preload'; pre.as = 'script'; pre.href = 'js/lab/lab.bundle.js?v=155';
+      const pre = document.createElement('link'); pre.rel = 'preload'; pre.as = 'script'; pre.href = 'js/lab/lab.bundle.js?v=156';
       document.head.appendChild(pre);
       if (location.protocol !== 'file:') window.QuestFetch = fetch('assets/now/quest3-packed.glb?v=1').catch(() => null);
       // If its script never comes, the page must not stay dark behind it.
@@ -131,7 +131,7 @@
   }
 </script>
 <link id="portfolioFonts" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="css/style.css?v=213" />
+<link rel="stylesheet" href="css/style.css?v=214" />
 <link rel="stylesheet" href="css/portrait-mask.css?v=8" />
 <link rel="stylesheet" href="css/bmw-drive.css?v=5" />
 <link rel="stylesheet" href="css/hero-particles.css?v=19" />
@@ -790,35 +790,30 @@
       </div>
     </section>
 
-    <!-- CHAPTER 06: NOW — the current role. The line of light chapter 05 ends in is a lamp: it moves
-         aside and lights a Meta Quest 3; the camera goes to its main chip, which opens along one cut,
-         and down to the transistors in it; then back out, past hundreds of such chips on a silicon
-         wafer. The wafer leans back slowly, turns a little with the visitor's finger or mouse, and
-         comes to the middle. Real-time 3D (js/now/), driven by js/story.js (NOW). Without it, the
-         words below still read as a page. -->
+    <!-- CHAPTER 06: NOW — the current role. Behind the end of chapter 05's wall stands a Meta Quest 3; its
+         shell turns to glass, with one thing lit in it, the main chip; the camera goes to that chip and
+         starts back again. Real-time 3D (js/now/), driven by js/story.js (NOW). Without it, the words
+         below still read as a page. -->
     <section class="story story--now" id="chapter-now">
-      <span class="scene-anchor" id="now" style="--at: calc(var(--stage-h) * 0.6)"></span>
+      <span class="scene-anchor" id="now" style="--at: calc(var(--stage-h) * 0.3)"></span>
       <div class="story-stage">
         <div class="now-scene">
-          <canvas class="now-canvas" aria-label="A VR headset turns to glass and shows the chip inside it. The chip opens along one straight cut: under its coloured face lie storeys of copper wires, finer and finer, and at the bottom rows of transistors, thin fins of silicon with golden bars across them. The chip closes again, and it is one of hundreds on a silicon wafer. The wafer, a dark mirror with colours where the light meets it, leans back slowly, turns to the front and comes to the middle. All of this was seen inside the headset."></canvas>
+          <canvas class="now-canvas" aria-label="A white VR headset turns to clear glass, and one thing is lit inside it: its main computer chip, a small square in a metal frame, with a face of gold, blue and violet fields. The camera goes to the chip until it is all there is, then moves back, out through the headset’s two lenses, in which the chip can still be seen."></canvas>
         </div>
-        <i class="light-line" aria-hidden="true"></i>
 
         <header class="slate">
           <p class="slate-index"><span class="now-live">Now</span> · Chapter 06</p>
           <h2 class="slate-org">OVGU</h2>
           <p class="slate-role">XR Researcher</p>
           <p class="slate-lede">I’m building a semiconductor training simulator in VR.</p>
-          <p class="slate-more">People put on a headset and learn how computer chips are made.</p>
           <p class="slate-place">Otto von Guericke University Magdeburg</p>
         </header>
         <p class="slate-dock" aria-hidden="true"><b>06</b>OVGU<span>XR Researcher</span></p>
 
         <div class="moments">
-          <p class="moment"><span class="moment-text">Inside, it runs on chips.</span></p>
-          <p class="moment"><span class="moment-text">Billions of tiny switches.</span><span class="moment-note">They’re called transistors. Each one is far smaller than a speck of dust.</span></p>
-          <p class="moment"><span class="moment-kicker">Why VR</span><span class="moment-text">One speck of dust can ruin a chip. <span>So people practise in VR.</span></span><span class="moment-note">Chips are made on discs like this, in clean rooms that are hard to get into. In my simulator you use just your hands, no controllers.</span></p>
-          <p class="now-last">All of this happens in VR.</p>
+          <p class="moment"><span class="moment-text">It teaches people how computer chips are made.</span><span class="moment-note">Like the one in this headset.</span></p>
+          <p class="now-why">You can’t just walk into a chip factory.</p>
+          <p class="now-last">So you practise in VR, using only your hands.</p>
         </div>
       </div>
     </section>
@@ -977,7 +972,7 @@
   </section>
 
   <!-- First, so the opening never waits for the rest: deferred scripts run in order. -->
-  <script src="js/scene-idle.js?v=37" defer fetchpriority="high"></script>
+  <script src="js/scene-idle.js?v=38" defer fetchpriority="high"></script>
   <script src="js/opening.js?v=52" defer fetchpriority="high"></script>
   <!-- Local particles initialize independently of the chapter animation library. -->
   <script src="assets/hero-bmw-points.js?v=1" defer></script>
@@ -987,7 +982,7 @@
   <script src="js/vendor/gsap-3.12.5.min.js" defer></script>
   <script src="js/vendor/ScrollTrigger-3.12.5.min.js" defer></script>
   <script src="js/chapters.js?v=104" defer></script>
-  <script src="js/story.js?v=101" defer></script>
+  <script src="js/story.js?v=102" defer></script>
   <script src="js/works.js?v=14" defer></script>
   <script src="js/dial-feel.js?v=6" defer></script>
   <script src="js/court.js?v=1" defer></script>
@@ -1005,6 +1000,6 @@
        only once the visitor nears that chapter. -->
   <script src="js/lab/boot.js?v=102" defer></script>
   <script src="js/degree/boot.js?v=1" defer></script>
-  <script src="js/now/boot.js?v=72" defer></script>
+  <script src="js/now/boot.js?v=73" defer></script>
 </body>
 </html>

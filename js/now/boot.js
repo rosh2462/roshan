@@ -44,7 +44,8 @@
     let u = 0, run = 0, was = 0, hold = 0, jumped = false;
     addEventListener('scenesettle', () => { jumped = true; });   // (js/chapters.js: the dial, a link)
     function clock(dt) {
-      const told = clamp(state.progress || 0) * END, out = way(clamp(state.leave || 0)), at = told + out * 1.8;
+      // (while the camera still goes along chapter 05's wall, this chapter has not begun)
+      const told = state.pass ? 0 : clamp(state.progress || 0) * END, out = way(clamp(state.leave || 0)), at = told + out * 1.8;
       const jump = jumped || c === null || dt >= 1 || Math.abs(at - was) > 1.5;
       was = at; jumped = false;
       if (jump) hold = 0; else if (u > 0.03) hold = END; else if (hold) hold -= (1.3 + 3 * clamp(hold - told - 0.5)) * dt;
@@ -52,7 +53,9 @@
       const goal = hold || told;
       if (jump) { c = goal; pace = 0; } else {
         const x = c - goal, e = Math.exp(-W * dt), k = (pace + W * x) * dt, to = goal + (x + k) * e, v = (pace - W * k) * e;
-        c = to; pace = v;
+        // (and it has a top speed, so one swipe doesn't rush through a picture nobody has seen yet)
+        const most = 1.15 * (1 + 2 * Math.max(0, Math.abs(at - c) - 1.5)) * dt;
+        pace = Math.abs(to - c) > most ? Math.sign(to - c) * most / (dt || 1) : v; c += clamp(to - c, -most, most);
         if (Math.abs(c - goal) < 1e-4 && Math.abs(pace) < 1e-3) { c = goal; pace = 0; }
       }
       state.begun = c > 0.02;                     // (chapter 05 waits with its wall until this is over: js/story.js)
