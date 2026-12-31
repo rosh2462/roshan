@@ -227,9 +227,9 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   const HERO = [[from(S, -1.0, 0.9, 0.2), s, 0.4, 1.8, 2.2], [from(S, 0.9, 0.9, 0.9), s, 1.6, 0.12, 2.0], [from(S, 1.3, 0.2, -0.3), s, 0.2, 1.4, 2.0]];
   const CHIP = [HERO[0], [from(S, 0.35, 0.42, 1.0), s, 1.9, 0.9, 1.5], HERO[2]];
   // (as it leans back: a dark mirror, and one thin light whose colours run over it once)
-  const LEAN = (up) => [[from(S, -1.2, 0.9, 0.4), s, 0.2, 1.6, 0.3], [{ off: [-0.05, up, -0.6] }, s, 1.0, 0.09, 1.8], [from(S, 1.3, 0.2, -0.1), s, 0.3, 1.6, 0.3]];
+  const LEAN = (across, up) => [[from(S, -1.2, 0.9, 0.4), s, 0.2, 1.6, 0.3], [{ off: [across, up, 0.75] }, s, 0.8, 0.08, 2.4], [from(S, 1.3, 0.2, -0.1), s, 0.3, 1.6, 0.3]];
   // (as it comes to lie flat: a band of light across it, and its colours beside that)
-  const TURNED = [[from(S, -0.32, 1.50, -1.00), s, 0.5, 1.4, 1.6], [{ off: [0, -0.62, -0.3] }, s, 1.0, 0.09, 4.2], [from(S, 1.1, 0.5, -0.55), s, 0.3, 1.5, 2.0]];
+  const TURNED = [[from(S, -0.32, 1.50, -1.00), s, 0.5, 1.4, 1.6], [{ off: [0.10, -0.50, 0.75] }, s, 0.8, 0.08, 3.4], [from(S, 1.1, 0.5, -0.55), s, 0.3, 1.5, 2.0]];
   const LAID = [from(S, -1.15, -0.10, 0.45), s, 0.6, 1.5, 2.0];
   // (the layers: a wide one low behind them, that each mirrors, and the ones above it are seen against; one at the left for their edges)
   const LOW = [[from(S, -0.02, 0.95, -1.30), s, 1.35, 1.2, 1.35], [from(S, -1.15, -0.10, 0.45), s, 0.6, 1.5, 3.2], [from(S, 1.1, 0.5, -0.55), s, 0.3, 1.5, 3.0]];
@@ -240,7 +240,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   const BACK = (across, up) => [[from(S, 0.3, 1.4, -0.5), s, 1.6, 0.7, 0.5], [{ off: [across, up, 0.8] }, s, 0.10, 1.2, 2.8], [from(S, 1.3, 0.2, 0.2), s, 0.3, 1.6, 0.6]];
   const LIGHTS = [
     [0.90, SLATE], [1.20, SLATE], [1.42, [HERO[0], [from(S, 0.55, 0.35, 1.1), s, 0.5, 1.4, 2.2], HERO[2]]], [1.74, CHIP], [1.86, CHIP], [2.26, HERO], [2.62, HERO],
-    [2.76, [LEAN(0)[0], HERO[1], LEAN(0)[2]]], [2.94, LEAN(-0.48)], [3.28, LEAN(-0.60)], [3.46, TURNED], [3.52, TURNED], [3.76, HIGH], [3.86, HIGH], [4.10, LOW], [4.44, SWEPT], [4.66, DOWN], [4.78, DOWN], [4.88, [[from(S, 0.05, 1.40, -0.90), s, 1.0, 1.4, 1.5], BACK(-1.00, -0.95)[1], TURNED[2]]], [4.98, BACK(-0.74, -0.72)], [5.22, BACK(-0.44, -0.44)], [LAST, BACK(-0.42, -0.42)],
+    [2.76, [LEAN(0, 0)[0], HERO[1], LEAN(0, 0)[2]]], [2.96, LEAN(0.36, -0.27)], [3.28, LEAN(0.22, -0.42)], [3.38, [[...TURNED[0].slice(0, 4), 0.2], LEAN(0.18, -0.45)[1], LEAN(0, 0)[2]]], [3.50, TURNED], [3.54, TURNED], [3.76, HIGH], [3.86, HIGH], [4.10, LOW], [4.44, SWEPT], [4.66, DOWN], [4.78, DOWN], [4.88, [[from(S, 0.05, 1.40, -0.90), s, 1.0, 1.4, 1.5], BACK(-1.00, -0.95)[1], TURNED[2]]], [4.98, BACK(-0.74, -0.72)], [5.22, BACK(-0.44, -0.44)], [LAST, BACK(-0.42, -0.42)],
   ];
   const n1 = V(0, 0, 0), n2 = V(0, 0, 0), n3 = V(0, 0, 0), eye = V(0, 0, 0);
   function hang(p, out) {
@@ -251,7 +251,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   }
   // how far it has to be turned round itself for that (`studio.set` hangs it level)
   function level(at, to) {
-    pose.extractBasis(n1, n2, n3); n3.copy(to).sub(at).normalize(); n2.set(0, 1, 0).cross(n3).normalize();
+    pose.extractBasis(n1, n2, n3); n3.copy(to).sub(at).normalize(); n2.copy(studio.above(n3)).cross(n3).normalize();
     return Math.atan(n1.dot(eye.crossVectors(n3, n2)) / n1.dot(n2));
   }
   const TINTS = [[1, 0.95, 0.88], [1, 0.97, 0.93], [0.92, 0.96, 1]], la = V(0, 0, 0), lb = V(0, 0, 0), lt = V(0, 0, 0);
@@ -350,7 +350,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     wafer.group.visible = on > 0 && (!inside || !xr);
     wafer.U.uLit.value = wake;
     // (leaning back it is a dark mirror first, with colours only where the light meets its lines at the right angle)
-    wafer.U.uPrism.value = 1.12 - 0.32 * ramp(p, 2.62, 2.90) - 0.50 * ramp(p, 3.26, 3.42) * (1 - ramp(p, 4.80, 4.96)); wafer.U.uGloss.value = 1 - 0.65 * ramp(p, 2.64, 2.76);
+    wafer.U.uPrism.value = 1.12 - 0.32 * ramp(p, 2.62, 2.90) - 0.50 * ramp(p, 3.30, 3.42) * (1 - ramp(p, 4.80, 4.96)); wafer.U.uGloss.value = 1 - 0.65 * ramp(p, 2.64, 2.76);
     wafer.U.uRim.value = ramp(p, 2.60, 2.80);   // (its edge as one even line)
     studio.wall.uWall.value = on * ramp(c, 0.10, 0.60);
     pu.uVig.value = on * ramp(c, LINE, 0.4); pu.uGrain.value = on * ramp(c, LINE, 0.3);

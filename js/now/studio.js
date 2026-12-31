@@ -20,12 +20,13 @@ export function makeStudio() {
   };
   const wall = { uMid: { value: new THREE.Vector4(0, 0, 1, 1) }, uWall: { value: 0 }, uPx: { value: new THREE.Vector2(1, 1) } };
   const x = V(0, 0, 0), y = V(0, 0, 0), up = V(0, 1, 0), alt = V(0, 0, 1);
+  const above = (d) => (Math.abs(d.y) > 0.98 ? alt : up);   // (what is up for a light that looks along d)
   return {
-    U, wall,
+    U, wall, above,
     // light number i, at `at`, looking at `to`, w by h, turned by `roll`
     set(i, at, to, w, h, color, power, roll = 0) {
       const n = U.lC.value[i].copy(at), d = x.copy(to).sub(n).normalize();
-      const side = y.crossVectors(Math.abs(d.y) > 0.98 ? alt : up, d).normalize();
+      const side = y.crossVectors(above(d), d).normalize();
       const top = U.lV.value[i].crossVectors(d, side);
       const c = Math.cos(roll), s = Math.sin(roll);
       const sx = side.x * c + top.x * s, sy = side.y * c + top.y * s, sz = side.z * c + top.z * s;
