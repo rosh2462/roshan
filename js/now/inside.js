@@ -257,12 +257,17 @@ void main() {
 }`;
 
 /* The coloured face is the wafer's own material. Its colours change with where one looks from; so that it stays the same chip while the
-   camera goes down, they are worked out for an eye that hardly leaves its place (uFaceEye), and for where each spot was before the front part moved. */
+   camera goes down, they are worked out for an eye that hardly leaves its place (uFaceEye), and for where each spot was before the front part moved.
+   (uCrisp: from near its picture is larger than the screen's own points. All in it is boxes, so between two of its points it changes within one of the screen's.) */
 function skinOf(wafer, U_) {
   const m = wafer.mat.clone(), put = (s, a, b) => { if (!s.includes(a)) throw new Error('inside.js: wafer.js has changed: ' + a); return s.replace(a, b); };
   m.uniforms = { ...wafer.U, ...U_ }; m.depthFunc = THREE.AlwaysDepth;   // (it lies on top of everything, for as long as one sees it)
   m.vertexShader = put(put(m.vertexShader, 'vP = w.xyz;', 'vP = uHome + position; vS = w.xyz;'), 'attribute float aKind;', 'attribute float aKind; uniform vec3 uHome; varying vec3 vS;');
-  m.fragmentShader = put(put(put(m.fragmentShader, 'cameraPosition - vP', 'uFaceEye - vP'), 'uniform sampler2D tChip;', 'uniform sampler2D tChip; uniform vec3 uFaceEye; uniform vec4 uLip, uFall; varying vec3 vS;'), 'gl_FragColor = vec4(c, 1.0);', `
+  m.fragmentShader = put(put(put(put(m.fragmentShader, 'textureGrad(tChip, g, gx, gy)', 'textureGrad(tChip, crisp(g, gx, gy), gx, gy)'), 'cameraPosition - vP', 'uFaceEye - vP'), 'uniform sampler2D tChip;', `uniform sampler2D tChip; uniform vec3 uFaceEye; uniform vec4 uLip, uFall; uniform float uCrisp; varying vec3 vS;
+  vec2 crisp(vec2 g, vec2 gx, vec2 gy) {
+    vec2 size = vec2(textureSize(tChip, 0)), t = g * size - 0.5, k = floor(t), w = clamp((abs(gx) + abs(gy)) * size, 0.02, 1.0);
+    return mix(g, (k + clamp((t - k - 0.5) / w + 0.5, 0.0, 1.0) + 0.5) / size, uCrisp);
+  }`), 'gl_FragColor = vec4(c, 1.0);', `
   // (as the cut opens, each side of it catches the light on its edge; and the light falls off towards the back)
   c *= exp(-pow(max(0.0, (vS.y - uFall.x) * uFall.y), 2.0)) * mix(1.0, uFall.w, uFall.z);
   float q = abs(vH.y - uLip.x), w_ = fwidth(vH.y); c = mix(c, uLip.w * vec3(0.62, 0.66, 0.72), uLip.z * smoothstep(w_ * 2.0, w_ * 0.9, q));
@@ -318,7 +323,7 @@ export async function buildInside({ studio, wafer, light, pause }) {
   const sheet = add(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-X, 0, 0, X, 0, 0, X, 0, FACE, -X, 0, FACE], 3)).setIndex([0, 1, 2, 0, 2, 3]), mat('varying vec3 vP; void main() { vP = position; vP.y -= 0.0004 / 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(vP, 1.0); gl_Position.z -= 1.2e-4 * gl_Position.w; }', GLASS_FRAG, glass, { defines: { N }, is: { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, side: THREE.DoubleSide } }), 5);
 
   /* the coloured face, in two parts: the wafer's own material, so what is seen at d = 0 is the very same picture */
-  const SK = { uHome: { value: V(0, 0, 0) }, uFaceEye: { value: V(0, 0, 1) }, uLip: { value: new THREE.Vector4(CUT * U, 0, 0, 1) }, uFall: { value: new THREE.Vector4(0, 0, 0, 0.9) } }, skin = skinOf(wafer, { ...own.U, ...SK });
+  const SK = { uHome: { value: V(0, 0, 0) }, uFaceEye: { value: V(0, 0, 1) }, uLip: { value: new THREE.Vector4(CUT * U, 0, 0, 1) }, uFall: { value: new THREE.Vector4(0, 0, 0, 0.9) }, uCrisp: { value: 0 } }, skin = skinOf(wafer, { ...own.U, ...SK });
   const face = (y0, y1) => { const h = TILE / 2, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-h, y0, 0, h, y0, 0, h, y1, 0, -h, y1, 0], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3)); g.setAttribute('aKind', new THREE.Float32BufferAttribute([0, 0, 0, 0], 1)); g.setIndex([0, 1, 2, 0, 2, 3]); const m = new THREE.Mesh(g, skin); m.frustumCulled = false; m.renderOrder = 2; group.add(m); return m; };
   const kept = face(CUT * U, TILE / 2), gone = face(-TILE / 2, CUT * U);
 
@@ -352,7 +357,7 @@ export async function buildInside({ studio, wafer, light, pause }) {
     for (let i = 0; i < 3; i++) { hang(studio, i, s, OURS[i], t); hang(low, i, s, LOWS[i], t); const o = s.base[i]; own.set(i, la.fromArray(o.at), s.at, o.w, o.h, o.c, o.p, null); }
     // the coloured face: its eye stays where it was, but for a little
     SK.uHome.value.copy(s.at); la.copy(cam.position); const first = WAY[0][tall ? 4 : 3] / (2 * (tall ? hv : hh)) * U; SK.uFaceEye.value.set(s.at.x, s.at.y, s.at.z + first).lerp(la, 0.05 * ramp(d, 0.05, 0.4));
-    SK.uLip.value.z = 0.8 * ramp(d, 0.032, 0.055); SK.uLip.value.w = lerp(1, 0.7, ramp(d, 0.2, 0.4)); SK.uFall.value.set(s.at.y + CUT * U, ramp(d, 0.02, 0.14) / (lerp(3000, 420, ramp(d, 0.10, 0.36)) * U), ramp(d, 0.08, 0.30), 0.72);
+    SK.uCrisp.value = ramp(d, 0.05, 0.13); SK.uLip.value.z = 0.8 * ramp(d, 0.032, 0.055); SK.uLip.value.w = lerp(1, 0.7, ramp(d, 0.2, 0.4)); SK.uFall.value.set(s.at.y + CUT * U, ramp(d, 0.02, 0.14) / (lerp(3000, 420, ramp(d, 0.10, 0.36)) * U), ramp(d, 0.08, 0.30), 0.72);
     /* the studio seems as large beside what is seen as it is beside the whole chip, so long things have light that changes along them */
     UNI.uS.value.copy(s.at); UNI.uK.value = lerp(U, 0.42 / far, ramp(d, 0.2, 0.5)); UNI.uFar.value = 1 / far; UNI.uPool.value.set(at.x, at.y, at.z, lerp(0, 0.75, ramp(d, 0.3, 0.6))); UNI.uSide.value.set(tall ? 0 : -Math.cos(az), tall ? 0 : -Math.sin(az), 0, 10 * ramp(d, 0.62, 0.95)); UNI.uSink.value = 0.9 * ramp(d, 0.52, 0.86); UNI.uKey.value.z = 1 / Math.max(4.6, 0.25 * seen); UNI.uKey.value.w = 0.7 * ramp(d, 0.30, 0.55);
     UNI.uSlit.value.set(Math.max(1, slide(d)), 2.2 * (1 - ramp(d, 0.06, 0.17)));
