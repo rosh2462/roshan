@@ -69,8 +69,9 @@
     const y = scrollY, end = y + v * COAST_MS;
     if (Math.abs(v) < 0.5) { setMark(null); return; }
     // the first text on the way, not counting the one the swipe began on. (One the finger itself has
-    // just drawn in still counts while its place lies ahead: it used to be coasted past.)
-    const ahead = innerHeight * 0.12;
+    // just drawn in still counts while its place lies well ahead, out of the reach of the fast finger
+    // before the mark is there: it used to be coasted past.)
+    const ahead = Math.max(innerHeight * 0.12, Math.abs(v) * 50);
     const next = v > 0 ? zones.find((z) => z[0] > y + 4 || (z !== begun && spot(z) > y + ahead))
       : zones.filter((z) => z[1] < y - 4 || (z !== begun && spot(z) < y - ahead)).pop();
     const at = next ? spot(next) : null;
