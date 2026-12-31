@@ -153,7 +153,9 @@
       const box = (q) => contact.querySelector(q).getBoundingClientRect(), s = box('.story-stage'), a = box('.finale'), b = box('.finale-footer');
       const w = Math.max(1, s.width), h = Math.max(1, s.height), end = (a.right - s.left) / w, tall = w < h;
       // (on a phone the dial's hint comes up just over the last lines)
-      return tall ? [0.05, 0.95, (box('.reach').bottom - s.top + 14) / h, (b.top - s.top - (w > 480 ? 10 : 36)) / h] : [end, 1, 0, 1];
+      // (measured as if they had not come up yet, whenever it is asked: the headset must not change its size)
+      const low = b.top - s.top + 16 - new DOMMatrixReadOnly(getComputedStyle(contact.querySelector('.finale-footer')).transform).m42;
+      return tall ? [0.05, 0.95, (box('.reach').bottom - s.top + 14) / h, (low - (w > 480 ? 10 : 36)) / h] : [end, 1, 0, 1];
     }
     return { clock, draw, noHeadset, low, room, still: () => pace === 0 && run === 0 };
   })();
