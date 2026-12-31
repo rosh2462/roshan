@@ -129,36 +129,41 @@ function parts() {
 const VERT = 'attribute float aKind; varying vec3 vP, vN, vL; varying float vKind; void main() { vL = position; vKind = aKind; vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }';
 const FRAG = /* glsl */ `
 ${STUDIO}
-uniform sampler2D tChip; uniform float uLit, uFrame; varying vec3 vP, vN, vL; varying float vKind;
+uniform sampler2D tChip; uniform float uLit, uFrame, uSweep; varying vec3 vP, vN, vL; varying float vKind;
 float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash1(i.x + i.y * 57.0), hash1(i.x + 1.0 + i.y * 57.0), f.x), mix(hash1(i.x + i.y * 57.0 + 57.0), hash1(i.x + i.y * 57.0 + 58.0), f.x), f.y); }
 void main() {
   vec3 v = normalize(cameraPosition - vP), n = normalize(vN); if (dot(n, v) < 0.0) n = -n;
   vec3 r = reflect(-v, n), c, matt = room(n) * 2.0; int kind = int(vKind + 0.5);
   for (int i = 0; i < 3; i++) matt += falls(i, vP, n) * lE[i];
   float cosv = max(0.0, dot(n, v)), F = 0.045 + 0.955 * pow(1.0 - cosv, 5.0), up = step(0.7, n.z); vec2 q = vL.xy, a = abs(q); float m = max(a.x, a.y);
+  // (one long soft light goes over all of it, from left to right)
+  float band = (dot(q, vec2(0.88, 0.47)) / ${(PACK / 2).toFixed(5)} - uSweep) / 0.42, shine = exp(-band * band);
   if (kind == 0) {
     // dark lacquer; under it the tracks run straight out from the chip on every side
     float along = a.x > a.y ? q.y : q.x, w = fwidth(along) / 0.00026, line = smoothstep(0.30 + w, 0.30 - w, abs(fract(along / 0.00026) - 0.5)) * (1.0 - smoothstep(0.5, 1.4, w)) * up;
     float close = smoothstep(${(PACK / 2 - 0.0021 + 0.0002).toFixed(5)}, ${(PACK / 2 - 0.0021 - 0.0011).toFixed(5)}, m) * mix(0.55, 1.0, smoothstep(${(DIE / 2).toFixed(5)}, ${(DIE / 2 + 0.0022).toFixed(5)}, m));   // (in the corners between the frame and the chip less light gets there)
-    c = matt * mix(vec3(0.010, 0.022, 0.019), vec3(0.030, 0.048, 0.036), line) * mix(0.35, 1.0, close) + mirrored(vP, r, vec2(0.14)) * F * 0.55 * close;
+    c = matt * mix(vec3(0.010, 0.022, 0.019), vec3(0.030, 0.048, 0.036), line) * mix(0.35, 1.0, close) + mirrored(vP, r, vec2(0.14)) * F * 0.55 * close + shine * up * close * mix(vec3(0.004, 0.0065, 0.0055), vec3(0.012, 0.017, 0.013), line);
     if (up < 0.5) { float s = smoothstep(0.25, 0.4, abs(fract((vL.z + ${TOP.toFixed(5)}) / 0.00025) - 0.5)); c = matt * mix(vec3(0.050, 0.046, 0.030), vec3(0.020, 0.024, 0.018), s) + mirrored(vP, r, vec2(0.3)) * F * 0.4; }
   } else if (kind == 1) {
     // satin nickel, drawn along each bar
     vec2 g = a.x > a.y ? q.yx : q; float brush = noise(vec2(g.x * 520.0, g.y * 26000.0)) + 0.6 * noise(vec2(g.x * 260.0, g.y * 9000.0)) - 0.8;
     vec3 k = normalize(n + (a.x > a.y ? vec3(brush, 0.0, 0.0) : vec3(0.0, brush, 0.0)) * 0.07 * up);
-    c = mirrored(vP, reflect(-v, k), vec2(0.30)) * vec3(0.50, 0.488, 0.47) * (0.92 + 0.16 * brush) + matt * vec3(0.052, 0.051, 0.050) * (1.0 + 0.25 * brush);
+    c = (mirrored(vP, reflect(-v, k), vec2(0.30)) * vec3(0.50, 0.488, 0.47) * (0.92 + 0.16 * brush) + matt * vec3(0.052, 0.051, 0.050) * (1.0 + 0.25 * brush)) * 0.50
+      + shine * vec3(0.60, 0.585, 0.56) * (0.85 + 0.35 * brush) * mix(0.35, 1.0, up);
   } else if (kind == 2) c = matt * vec3(0.014, 0.0145, 0.016) + mirrored(vP, r, vec2(0.20)) * F * 0.7;
   else if (kind == 4) c = matt * vec3(0.30, 0.215, 0.145) + mirrored(vP, r, vec2(0.20)) * F * 0.6;
   else if (kind == 5) c = mirrored(vP, r, vec2(0.22)) * vec3(0.66, 0.66, 0.64) + matt * 0.13;
-  else if (up < 0.5 || m > ${(DIE / 2 - 0.00006).toFixed(5)}) c = min(vec3(0.16), mirrored(vP, r, vec2(0.20)) * vec3(0.30, 0.31, 0.335)) + matt * vec3(0.040, 0.041, 0.045);
+  else if (up < 0.5) c = matt * vec3(0.012, 0.0125, 0.014);
   else {
     // its face: metal wires finer than the eye, under clear coats that give each field a colour of its own
     vec2 g = q / ${DIE.toFixed(4)} + 0.5; vec3 t = texture2D(tChip, g).rgb; float px = max(length(dFdx(g)), length(dFdy(g)));
     float fine = smoothstep(0.0011, 0.0003, px), rows = t.b > 0.5 ? g.y : g.x; t.r *= 1.0 + fine * 0.30 * (smoothstep(0.25, 0.4, abs(fract(rows * 640.0) - 0.5)) - 0.45) * step(0.3, t.b);
-    float f = t.g + 0.16 * (1.0 - cosv);
-    vec3 tint = mix(vec3(1.00, 0.60, 0.27), vec3(0.17, 0.46, 0.78), smoothstep(0.20, 0.60, f)); tint = mix(tint, vec3(0.50, 0.30, 0.72), 0.8 * smoothstep(0.66, 0.92, f)); tint = mix(vec3(0.70), tint, 0.90);
+    float f = t.g + 1.1 * (dot(r.xy, vec2(0.8, -0.6)) - 0.377);   // (the colours change with where one stands)
+    vec3 tint = mix(vec3(1.00, 0.52, 0.17), vec3(0.07, 0.36, 0.80), smoothstep(0.20, 0.60, f)); tint = mix(tint, vec3(0.44, 0.17, 0.74), 0.85 * smoothstep(0.66, 0.92, f)); tint = mix(vec3(0.62), tint, 0.93);
     float metal = 0.10 + 0.90 * t.r * t.r * 1.5;
-    c = mirrored(vP, r, vec2(0.10)) * tint * metal * 1.15 + matt * tint * (0.010 + 0.085 * t.r * t.r) + mirrored(vP, r, vec2(0.05)) * F * 0.35;
+    c = mirrored(vP, r, vec2(0.10)) * tint * metal * 0.62 + matt * tint * (0.006 + 0.050 * t.r * t.r) + mirrored(vP, r, vec2(0.05)) * F * 0.35;
+    c += shine * (tint * metal * 1.15 + vec3(0.020, 0.021, 0.024));
+    c *= smoothstep(0.0, max(0.00005, 1.6 * fwidth(m)), ${(DIE / 2 - 0.00004).toFixed(5)} - m);   // (its rim, soft: as a hard one it was a row of teeth)
   }
   if (kind == 1 || kind == 5) c *= uFrame;   // (small, in the headset, its frame would outshine its face)
   c *= uLit; c /= 1.0 + 0.30 * max(c.r, max(c.g, c.b));
@@ -167,7 +172,7 @@ void main() {
 
 export async function buildChip({ studio, coarse, pause }) {
   const face = await paintChip(coarse ? 1024 : 2048, pause); face.wrapS = face.wrapT = THREE.ClampToEdgeWrapping;
-  const U = { ...studio.U, tChip: { value: face }, uLit: { value: 1 }, uFrame: { value: 1 } };
+  const U = { ...studio.U, tChip: { value: face }, uLit: { value: 1 }, uFrame: { value: 1 }, uSweep: { value: -2 } };
   const mesh = new THREE.Mesh(parts(), new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: FRAG }));
   mesh.frustumCulled = false;
   return { mesh, U };

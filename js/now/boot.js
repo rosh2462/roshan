@@ -30,7 +30,7 @@
        tenth less, css/style.css). It follows the scroll as js/bmw/drive.js does, like a camera on a
        spring: a jerky or hard scroll still reads as one smooth move, and a still page is still. After a
        jump (the dial, a link) it is simply there. */
-    const END = 2.2, W = 15;
+    const END = 2.06, W = 15;
     let c = null, pace = 0;
     /* Then chapter 07's way out of the headset (js/now/rest.js): u, how far through it, 0..1. It begins
        as this chapter comes to its last picture, and on the way back this chapter waits for it and then
@@ -104,12 +104,12 @@
       contact?.classList.toggle('is-there', now > 0.7);
     }
 
-    // Two lines belong to the way out: one comes as the camera starts back from the chip, the other when both
-    // lenses can be seen. They stand together, over the headset and under it, and go together.
-    const PAIR = [{ el: $('.now-why'), at: [0.03, 0.09] }, { el: $('.now-last'), at: [0.29, 0.34] }], GONE = [0.362, 0.42];
-    function say() {
+    // Two lines belong together: one comes while the camera is still on its way to the chip, the other when both
+    // lenses can be seen. They stand over the headset and under it, and go together.
+    const PAIR = [{ el: $('.now-why'), at: [1.66, 1.84], near: true }, { el: $('.now-last'), at: [0.29, 0.34] }], GONE = [0.362, 0.42];
+    function say(now) {
       for (const ln of PAIR) {
-        const up = smooth(clamp((u - ln.at[0]) / (ln.at[1] - ln.at[0]))), k = up * (1 - smooth(clamp((u - GONE[0]) / (GONE[1] - GONE[0])))), key = k.toFixed(3);
+        const up = smooth(clamp(((ln.near ? now : u) - ln.at[0]) / (ln.at[1] - ln.at[0]))), k = up * (1 - smooth(clamp((u - GONE[0]) / (GONE[1] - GONE[0])))), key = k.toFixed(3);
         if (key === ln.last) continue;
         ln.last = key; ln.el.style.opacity = key; ln.el.style.transform = `translate3d(0, ${((1 - up) * 14).toFixed(1)}px, 0)`;
       }
@@ -117,7 +117,7 @@
 
     // One part after another, by opacity and place alone.
     function draw(now) {
-      reach(); say();
+      reach(); say(now);
       for (const ln of lines) {
         const [a, b, d, e] = ln.at, up = clamp((now - a) / (b - a));
         const off = smooth(clamp((now - d) / (e - d)));

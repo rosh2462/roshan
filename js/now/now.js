@@ -31,8 +31,8 @@ const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeou
 /* ---------------- when things happen, in screens ---------------- */
 const GLASS = [0.62, 1.00];              // the shell clears
 const LIT = [0.92, 1.20];                // the chip in it lights up
-const DIVE = [1.46, 2.02];               // to the chip
-const LAST = 2.2;                        // the last picture (END, js/now/boot.js)
+const DIVE = [1.46, 1.98];               // to the chip
+const LAST = 2.06;                       // the last picture (END, js/now/boot.js)
 
 export async function startNow({ canvas, stage, state, words, quest, pause = nextFrame }) {
   // Loading is done in small steps, one per frame (or per pause in the
@@ -145,7 +145,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   const CHIP = [[from(S, -0.80, 0.85, 0.75), s, 1.0, 1.0, 4.6], [from(S, 0.60, -0.10, 0.90), s, 0.60, 0.75, 2.2], [from(S, 0.15, 1.15, 0.30), s, 1.6, 0.35, 3.0]];
   // (inside the glass the second one stands where the chip's face mirrors it)
   const GLASSY = [SLATE[0], [from(S, 0.50, 0.02, 0.95), s, 0.62, 0.8, 1.9], SLATE[2]];
-  const LIGHTS = [[0.80, SLATE], [1.18, GLASSY], [DIVE[0], GLASSY], [2.0, CHIP], [LAST + 1, CHIP]];
+  const LIGHTS = [[0.80, SLATE], [1.18, GLASSY], [DIVE[0], GLASSY], [1.96, CHIP], [LAST + 1, CHIP]];
   const TINTS = [[1, 0.95, 0.88], [1, 0.97, 0.93], [0.92, 0.96, 1]], SUN = [1.05, 0.80, 0.54], sunny = [1, 1, 1], la = V(0, 0, 0), lt = V(0, 0, 0);
   function placeLights(c, T, dt) {
     const k = 1 - Math.exp(-dt * 3.5);
@@ -218,8 +218,10 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     if (xr) {
       const near = ramp(c, DIVE[0] + 0.05, DIVE[1] - 0.05);
       // (inside the headset it is lit a little brighter than in the end, when it is all there is)
-      xr.update(seg(c, GLASS[0], GLASS[1]), 1 - ramp(c, DIVE[0] + 0.02, DIVE[0] + 0.30), 0.028 * (1 - ramp(c, DIVE[0] + 0.10, DIVE[1] - 0.14)), lerp(lerp(0.12, 1.7, ramp(c, LIT[0], LIT[1])), 1, near), lerp(0.30, 1, near));
+      xr.update(seg(c, GLASS[0], GLASS[1]), 1 - ramp(c, DIVE[0] + 0.02, DIVE[0] + 0.30), 0.028 * (1 - ramp(c, DIVE[0] + 0.10, DIVE[1] - 0.14)), lerp(lerp(0.12, 2.4, ramp(c, LIT[0], LIT[1])), 1, near), lerp(0.45, 1, near));
     }
+    // (as the camera comes to it, a light goes over the chip, and comes to rest on it; it never stands quite still)
+    chip.U.uSweep.value = lerp(-1.9, 0.10, seg(c, DIVE[0] + 0.06, LAST) ** 0.8) + 0.10 * Math.sin((T - paused) * 0.45) * ramp(c, 1.8, LAST);
     studio.wall.uWall.value = 1; pu.uVig.value = 1; pu.uGrain.value = 1;
     drawn = 1;
     if (exit > 0) leave(exit, () => placeLights(c, T - paused, 0), c > LAST - 0.002); else { kept = false; post.render(scene, camera); }

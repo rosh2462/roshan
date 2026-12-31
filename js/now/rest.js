@@ -35,6 +35,8 @@ export const REST = 0.35;                     // where in it both lenses stand b
 const SPREAD = 0.62;                          // how much of the table the shadows are worked out for (half)
 // an opening's outline, as the model has it: not quite round
 const OUT = [25.88, 0.051, 0.285, -0.733, -0.715, 0.22, 0.345, -0.046, -0.491, -0.013, 0.061];
+// (the lens itself is round, and so is the rim round it: only where that goes into the soft part does it follow the model)
+const ROUND = 0.02588, GLASS_R = 0.870;
 const outline = (a, side) => { const t = side > 0 ? a : Math.PI - a; let r = OUT[0]; for (let k = 1; k < 6; k++) r += OUT[2 * k - 1] * Math.cos(k * t) + OUT[2 * k] * Math.sin(k * t); return r / 1000; };
 
 /* ---------------- the light version of the headset, for the shadows ---------------- */
@@ -75,7 +77,7 @@ vec3 around(vec3 d) {
 const HEAD_VERT = 'uniform mat4 uOwn; centroid varying vec3 vP, vN, vL; centroid varying vec2 vUv2; void main() { vUv2 = uv; vL = (uOwn * vec4(position, 1.0)).xyz; vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }';
 const HEAD = /* glsl */ `
 ${COMMON}
-uniform sampler2D tMap, tOrm, tNor; uniform vec2 uNor; uniform highp sampler2DShadow tKey; uniform mat4 uKeyM, uKeyV; uniform float uTable, uUp;
+uniform sampler2D tMap, tOrm, tNor; uniform vec2 uNor; uniform highp sampler2DShadow tKey; uniform mat4 uKeyM, uKeyV; uniform float uTable, uUp, uCup;
 // (centroid: at its edges as well, only what is on it is looked up)
 centroid varying vec3 vP, vN, vL; centroid varying vec2 vUv2;
 // how much of the lamp gets here (each look is tilted as the surface is, or it would shade itself)
@@ -111,42 +113,52 @@ void main() {
   vec3 seen = lamp(0, vP, r, wide) * key + lamp(1, vP, r, wide) + lamp(2, vP, r, wide) * open_ + around(r) * open_;
   if (r.y < 0.0) seen = mix(seen, vec3(0.030, 0.018, 0.010) * lE[0] * 0.10, smoothstep(0.0, -0.3, r.y));
   vec3 c = min(vec3(3.0), base * (1.0 - metal) * matt + seen * f);
-  gl_FragColor = vec4(c * uUp * (1.0 - 0.85 * behind * smoothstep(0.0325, 0.0300, length(off))), 1.0);
+  c *= uUp * (1.0 - behind * smoothstep(0.0350, 0.0315, length(off)));
+  // (what the lenses show lights the soft cushion round them a little)
+  c += eyes(vP, normalize(vN) * side) * vec3(0.0105, 0.0105, 0.0110) * behind * uCup;
+  gl_FragColor = vec4(c, 1.0);
 }`;
 const RING_VERT = 'attribute float aKind; attribute vec2 aOff; varying vec3 vP, vN; varying vec2 vO; varying float vK; void main() { vK = aKind; vO = aOff; vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }';
 const RING = /* glsl */ `
 ${COMMON}
-uniform sampler2D tPicture; uniform float uNear; varying vec3 vP, vN; varying vec2 vO; varying float vK;
+uniform float uNear, uRim, uCup; varying vec3 vP, vN; varying vec2 vO; varying float vK;
 void main() {
   vec3 v = normalize(cameraPosition - vP), n = normalize(vN); if (dot(n, v) < 0.0) n = -n; vec3 r = reflect(-v, n);
   float F = 0.05 + 0.95 * pow(1.0 - max(0.0, dot(n, v)), 5.0);
   vec3 c = (lamp(0, vP, r, vec2(0.16)) + lamp(1, vP, r, vec2(0.16)) + lamp(2, vP, r, vec2(0.16)) + room(r) * 0.4) * (0.04 + 0.5 * F) + (lE[0] * falls(0, vP, n) + lE[1] * falls(1, vP, n)) * 0.007;
-  c += (textureLod(tPicture, vec2(-vO.x, vO.y) * KEEP_ + 0.5, 4.6).rgb * 0.55 + 0.004) * vK * vK;   // (its inner side stands in the light of the picture)
-  // (its outermost part lies in the soft stuff round it, and shows through it here and there: black, or that would glitter)
-  gl_FragColor = vec4(c * uNear * (1.0 - 0.97 * smoothstep(0.0250, 0.0257, length(vO))), 1.0);
+  // (its outermost part lies in the soft stuff round it, and shows through it here and there: as dark as that, or it would glitter)
+  float k = length(vO) / ROUND_, lip = smoothstep(0.850, 0.880, k) * smoothstep(0.985, 0.930, k), high = 0.72 + 0.28 * dot(vO / length(vO), vec2(0.6, 0.8));
+  c *= uNear * 0.35 * smoothstep(0.985, 0.955, k);
+  // one even, closed rim: the light of the picture on its lip, brightest where the glass sits in it
+  c += vec3(0.80, 0.88, 1.0) * uRim * (0.034 * lip + 0.060 * exp(-pow((k - 0.882) / 0.014, 2.0))) * high;
+  c += eyes(vP, n) * vec3(0.0105, 0.0105, 0.0110) * uCup * smoothstep(0.95, 1.0, k);
+  gl_FragColor = vec4(c, 1.0);
 }`;
 const GLASS_VERT = 'attribute vec3 aAt; attribute float aSide; varying vec3 vP, vL, vN, vAt; varying float vSide; void main() { vL = position; vAt = aAt; vSide = aSide; vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }';
 /* A lens: the picture stands a little way behind it, so it moves in it as the camera does, and is gone
    when seen from too far aside. uLive: it is not drawn here, but already there, under the lens. */
 const GLASS = /* glsl */ `
 ${COMMON}
-uniform sampler2D tPicture; uniform vec3 uCam; uniform float uLive, uSoft, uNear, uBend; varying vec3 vP, vL, vN, vAt; varying float vSide;
+uniform sampler2D tPicture; uniform vec3 uCam; uniform vec2 uMid; uniform float uLive, uSoft, uNear, uBend, uRim; varying vec3 vP, vL, vN, vAt; varying float vSide;
 void main() {
   vec3 d = normalize(vL - uCam), v = normalize(cameraPosition - vP), n = normalize(vN);
   float rim = 1.0 - smoothstep(1.0 - uSoft, 1.0, vAt.z), aside = smoothstep(0.50, 0.90, d.z);
-  vec2 hit = vL.xy + d.xy * (${(LZ + DEEP).toFixed(4)} - vL.z) / max(0.08, d.z) - vec2(vSide * (${EYE[0]} + uBend * 0.0034), ${EYE[1]}), q = vec2(-hit.x, hit.y) / ${KEEP.toFixed(4)};
-  // (uBend also moves the two apart a little, so that seen from between them each stands in the middle of its lens)
-  q *= 1.0 + uBend * 0.06 * dot(q, q);
+  vec2 hit = vL.xy + d.xy * (${(LZ + DEEP).toFixed(4)} - vL.z) / max(0.08, d.z) - vec2(vSide * ${EYE[0]}, ${EYE[1]});
+  // (in each lens the picture goes along with whoever looks, so that it always stands whole in its middle; and the lens makes it larger)
+  vec3 to = vec3(vSide * ${EYE[0]}, ${EYE[1]}, ${LZ}) - uCam; hit -= to.xy * ${DEEP.toFixed(4)} / max(0.02, to.z) * (vSide < 0.0 ? uMid.x : uMid.y);
+  vec2 q = vec2(-hit.x, hit.y) / ${KEEP.toFixed(4)} / (1.0 + 0.24 * uBend); q *= 1.0 + uBend * 0.05 * dot(q, q);
   vec3 c = vec3(0.0); float a = 1.0;
   if (uLive > 0.5 && vSide < 0.0) a = 1.0 - rim * aside;
   else {
     vec2 out_ = smoothstep(vec2(1.0), vec2(0.90), abs(q)); float k = uBend * 0.010 * dot(q, q);
     c = vec3(texture2D(tPicture, q * (0.5 - k) + 0.5).r, texture2D(tPicture, q * 0.5 + 0.5).g, texture2D(tPicture, q * (0.5 + k) + 0.5).b);
-    c *= rim * aside * out_.x * out_.y;
+    c *= rim * aside * out_.x * out_.y * (1.0 + 0.45 * uBend);
   }
-  // the coats on it mirror the lights violet and green
-  float F = 0.03 + 0.97 * pow(1.0 - max(0.0, dot(n, v)), 5.0); vec3 r = reflect(-v, n), m = reflect(-v, normalize(n * vec3(-0.6, -0.6, 1.0)));
-  c += (mirrored(vP, r, vec2(0.03)) * vec3(0.92, 0.82, 1.05) * F * 0.20 + mirrored(vP, m, vec2(0.10)) * vec3(0.004, 0.0075, 0.0065)) * uNear;
+  // the coats on it mirror the lights a little violet; and along its upper edge lies a soft bow of light, as on any curved glass
+  float F = 0.03 + 0.97 * pow(1.0 - max(0.0, dot(n, v)), 5.0); vec3 r = reflect(-v, n);
+  c += (mirrored(vP, r, vec2(0.03)) * vec3(0.92, 0.82, 1.05) * F * 0.20) * uNear;
+  float k = vAt.z / 1.03, bow = smoothstep(0.76, 0.90, k) * smoothstep(0.985, 0.94, k) * smoothstep(0.62, 0.98, dot(normalize(vAt.xy + 1e-6), vec2(0.66, 0.75)));
+  c += vec3(0.78, 0.88, 1.0) * 0.050 * bow * uRim * aside;
   c += vec3(0.006, 0.0055, 0.008) * uNear * (1.0 - aside);
   gl_FragColor = vec4(c, a);
 }`;
@@ -233,7 +245,7 @@ function grains(N = 256) {
 export async function buildRest({ xr, renderer, pause, coarse, studio, through }) {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(34, 1, 0.004, 12), head = new THREE.Group(); scene.add(head); head.matrixAutoUpdate = false;
   const U = { ...studio.U, uEyeA: { value: V(0, 0, 0) }, uEyeB: { value: V(0, 0, 0) }, uEyeN: { value: V(0, 0, -1) }, uGlow: { value: V(0, 0, 0) }, uWarm: { value: V(0.55, 0.05, -0.83).normalize() }, uRoomLit: { value: 1 },
-    uTable: { value: TABLE }, uNear: { value: 0 }, uKeyM: { value: new THREE.Matrix4() }, uKeyV: { value: new THREE.Matrix4() } };
+    uTable: { value: TABLE }, uNear: { value: 0 }, uCup: { value: 0 }, uRim: { value: 0 }, uKeyM: { value: new THREE.Matrix4() }, uKeyV: { value: new THREE.Matrix4() } };
 
   /* ---- the headset: chapter 06's own model, in this light ---- */
   let model = null; xr.q3.traverse((o) => { if (o.isMesh) model = o; });
@@ -241,7 +253,7 @@ export async function buildRest({ xr, renderer, pause, coarse, studio, through }
   const hold = (mesh, matrix) => { mesh.matrixAutoUpdate = false; mesh.matrix.copy(matrix); mesh.frustumCulled = false; head.add(mesh); return mesh; };
   const FINE = coarse ? 768 : 1024, depth = new THREE.DepthTexture(FINE, FINE, THREE.UnsignedIntType); depth.compareFunction = THREE.LessEqualCompare; depth.minFilter = depth.magFilter = THREE.LinearFilter;
   const keyRT = new THREE.WebGLRenderTarget(FINE, FINE, { depthTexture: depth, generateMipmaps: false });
-  const headMat = new THREE.ShaderMaterial({ uniforms: { ...U, tMap: { value: src.map }, tOrm: { value: src.roughnessMap }, tNor: { value: src.normalMap }, uNor: { value: src.normalScale }, uOwn: { value: own }, uUp: { value: 1 }, tKey: { value: depth } }, vertexShader: HEAD_VERT, fragmentShader: HEAD, side: THREE.DoubleSide, defines: { EX: EYE[0].toFixed(5), EY: `(${EYE[1].toFixed(5)})`, LZ: LZ.toFixed(5) } });
+  const headMat = new THREE.ShaderMaterial({ uniforms: { ...U, tMap: { value: src.map }, tOrm: { value: src.roughnessMap }, tNor: { value: src.normalMap }, uNor: { value: src.normalScale }, uOwn: { value: own }, uUp: { value: 1 }, uCup: U.uCup, tKey: { value: depth } }, vertexShader: HEAD_VERT, fragmentShader: HEAD, side: THREE.DoubleSide, defines: { EX: EYE[0].toFixed(5), EY: `(${EYE[1].toFixed(5)})`, LZ: LZ.toFixed(5) } });
   hold(new THREE.Mesh(geo, headMat), own);
   const pane = xr.panes.children[0].material, glassy = new THREE.ShaderMaterial({ uniforms: { ...pane.uniforms, uScan: { value: -9 }, uBoxes: { value: 1 } }, vertexShader: pane.vertexShader, fragmentShader: pane.fragmentShader, defines: pane.defines, side: pane.side });
   for (const m of xr.panes.children) { m.updateMatrixWorld(true); hold(new THREE.Mesh(m.geometry, glassy), m.matrixWorld); }
@@ -255,7 +267,7 @@ export async function buildRest({ xr, renderer, pause, coarse, studio, through }
     const P = [], Nn = [], K = [], O = [], I = [];
     for (const side of [-1, 1]) {
       const from = P.length / 3;
-      rows.forEach(([k, h, nr, nh], j) => { for (let i = 0; i <= N; i++) { const a = (i / N) * TAU, r = outline(a, side) * k, x = Math.cos(a) * r, y = Math.sin(a) * r; P.push(side * EYE[0] + x, EYE[1] + y, LZ + 0.0004 - h + TILT * y); Nn.push(Math.cos(a) * nr, Math.sin(a) * nr, -nh); K.push(j > rows.length - 2 ? 1 : j > rows.length - 3 ? 0.3 : 0); O.push(x, y); } });
+      rows.forEach(([k, h, nr, nh], j) => { for (let i = 0; i <= N; i++) { const a = (i / N) * TAU, r = lerp(outline(a, side), ROUND, clamp((1.125 - k) / 0.14)) * k, x = Math.cos(a) * r, y = Math.sin(a) * r; P.push(side * EYE[0] + x, EYE[1] + y, LZ + 0.0004 - h + TILT * y); Nn.push(Math.cos(a) * nr, Math.sin(a) * nr, -nh); K.push(j > rows.length - 2 ? 1 : j > rows.length - 3 ? 0.3 : 0); O.push(x, y); } });
       for (let j = 0; j < rows.length - 1; j++) for (let i = 0; i < N; i++) { const a = from + j * (N + 1) + i, b = a + N + 1; I.push(a, b, a + 1, a + 1, b, b + 1); }
     }
     rings.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); rings.setAttribute('normal', new THREE.Float32BufferAttribute(Nn, 3)); rings.setAttribute('aKind', new THREE.Float32BufferAttribute(K, 1)); rings.setAttribute('aOff', new THREE.Float32BufferAttribute(O, 2)); rings.setIndex(I);
@@ -265,8 +277,8 @@ export async function buildRest({ xr, renderer, pause, coarse, studio, through }
     for (const side of [-1, 1]) {
       const from = P.length / 3;
       for (let j = 0; j <= M; j++) for (let i = 0; i <= N; i++) {
-        const f = j / M, a = (i / N) * TAU, r = outline(a, side) * 0.842 * f, x = Math.cos(a) * r, y = Math.sin(a) * r, n = V(x / 0.026, y / 0.026 - TILT, -1).normalize();
-        P.push(side * EYE[0] + x, EYE[1] + y, LZ - 0.0003 + TILT * y + 0.0030 * f * f); Nn.push(n.x, n.y, n.z); A.push(x, y, f * 0.842 / 0.81); S.push(side);
+        const f = j / M, a = (i / N) * TAU, r = ROUND * GLASS_R * f, x = Math.cos(a) * r, y = Math.sin(a) * r, n = V(x / 0.026, y / 0.026 - TILT, -1).normalize();
+        P.push(side * EYE[0] + x, EYE[1] + y, LZ - 0.0003 + TILT * y + 0.0030 * f * f); Nn.push(n.x, n.y, n.z); A.push(x, y, f * 1.03); S.push(side);
       }
       for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) { const a = from + j * (N + 1) + i, b = a + N + 1; I.push(a, a + 1, b, a + 1, b + 1, b); }
     }
@@ -274,8 +286,8 @@ export async function buildRest({ xr, renderer, pause, coarse, studio, through }
   }
   const picture = new THREE.WebGLRenderTarget(coarse ? 704 : 896, coarse ? 704 : 896, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
   picture.texture.anisotropy = 4;
-  hold(new THREE.Mesh(rings, new THREE.ShaderMaterial({ uniforms: { ...U, tPicture: { value: picture.texture } }, defines: { KEEP_: (0.42 / KEEP).toFixed(3) }, vertexShader: RING_VERT, fragmentShader: RING, side: THREE.DoubleSide })), one);
-  const glassU = { ...U, tPicture: { value: picture.texture }, uCam: { value: V(0, 0, 0) }, uLive: { value: 0 }, uSoft: { value: 0.2 }, uBend: { value: 0 } };
+  hold(new THREE.Mesh(rings, new THREE.ShaderMaterial({ uniforms: U, defines: { ROUND_: ROUND.toFixed(5) }, vertexShader: RING_VERT, fragmentShader: RING, side: THREE.DoubleSide })), one);
+  const glassU = { ...U, tPicture: { value: picture.texture }, uCam: { value: V(0, 0, 0) }, uLive: { value: 0 }, uSoft: { value: 0.2 }, uBend: { value: 0 }, uMid: { value: new THREE.Vector2(0, 0.94) } };
   hold(new THREE.Mesh(glass, new THREE.ShaderMaterial({ uniforms: glassU, vertexShader: GLASS_VERT, fragmentShader: GLASS, side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor })), one);
   // (while the picture in the first lens is the live one, nothing that is behind that lens may be drawn over it)
   const first = new THREE.BufferGeometry(); first.setAttribute('position', glass.attributes.position); first.setIndex([...glass.index.array.slice(0, glass.index.count / 2)]);
@@ -334,8 +346,10 @@ export async function buildRest({ xr, renderer, pause, coarse, studio, through }
   U.uKeyV.value.copy(keyCam.matrixWorldInverse);
   const keyScene = new THREE.Scene(), keyMesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide })); keyMesh.matrixAutoUpdate = false; keyMesh.frustumCulled = false; keyScene.add(keyMesh);
   function light(u, glow) {
-    // (it comes up only as the headset has backed away: before, its strap goes past behind the words)
-    const up = lerp(0.55, 1, ramp(u, 0.12, 0.55)) * lerp(0.05, 1, ramp(u, 0.300, 0.352)); headMat.uniforms.uUp.value = lerp(0.22, 1, ramp(u, 0.292, 0.345));
+    // (it comes up only as the headset has backed away: before, its strap goes past behind the words, and is black. And
+    //  while the lenses stand before the camera the strap stays dim: what they show is what is looked at)
+    const come = ramp(u, 0.306, REST), up = lerp(0.55, 1, ramp(u, 0.12, 0.55)) * come; headMat.uniforms.uUp.value = lerp(0.34, 1, ramp(u, 0.375, 0.56)) * come;
+    U.uRoomLit.value = come; U.uCup.value = ramp(u, 0.02, 0.10) * (1 - ramp(u, 0.40, 0.50)); U.uRim.value = ramp(u, 0.01, 0.06) * (1 - ramp(u, 0.42, 0.52));
     studio.set(0, LAMP[0], LAMP[1], 0.40, 0.40, WARM, 19 * up);
     studio.set(1, p.set(-0.75, 0.70, 0.95), LAMP[1], 0.9, 0.5, [1, 0.94, 0.87], 4.2 * ramp(u, 0.30, 0.66));
     studio.set(2, p.set(-0.95, 0.55, -1.55), LAMP[1], 1.7, 0.42, [1, 0.80, 0.62], 1.7 * up);
@@ -366,7 +380,7 @@ export async function buildRest({ xr, renderer, pause, coarse, studio, through }
       end *= Math.max((x1 - x0) / (2 * halfH * wide), (y1 - y0) / (2 * halfV * high)); cx = (x0 + x1) / 2 / halfH; cy = (y0 + y1) / 2 / halfV;
     }
     // (so far that there is room for a line over the headset and one under it)
-    const back = tall ? Math.max(0.36, 0.126 / halfH) : 0.180 / halfV;
+    const back = tall ? Math.max(0.31, 0.107 / halfH) : 0.168 / halfV;
     const K = [
       [0, x, y, LZ, Math.PI, 0, d0, 0],
       [0.05, x, y, LZ, Math.PI, 0, d0 * 1.16, 0],
@@ -408,10 +422,10 @@ export async function buildRest({ xr, renderer, pause, coarse, studio, through }
     // the picture in the lens: as large as this against the whole of the camera's own
     const away = LZ - camera.position.z; S.live = u < 0.20; S.u = u; S.k = (d0 + DEEP) / (away + DEEP);
     S.x = (camera.position.x + EYE[0]) / ((away + DEEP) * halfV * aspect); S.y = (EYE[1] - camera.position.y) / ((away + DEEP) * halfV);
-    const hx = 0.0225 / (away * halfV * aspect), hy = 0.0235 / (away * halfV), mx = (camera.position.x + EYE[0]) / (away * halfV * aspect), my = (EYE[1] - camera.position.y) / (away * halfV);
+    const hx = 0.0236 / (away * halfV * aspect), hy = 0.0236 / (away * halfV), mx = (camera.position.x + EYE[0]) / (away * halfV * aspect), my = (EYE[1] - camera.position.y) / (away * halfV);
     const x0 = clamp((mx - hx + 1) / 2), x1 = clamp((mx + hx + 1) / 2), y0 = clamp((my - hy + 1) / 2), y1 = clamp((my + hy + 1) / 2); S.box = [x0, y0, x1 - x0, y1 - y0];
     glassU.uLive.value = S.live ? 1 : 0; hole.visible = S.live;
-    glassU.uSoft.value = lerp(0.20, 0.05, ramp(away, 0.05, 0.22)); U.uNear.value = ramp(away, 0.045, 0.16); glassU.uBend.value = ramp(u, 0.20, 0.30);
+    glassU.uSoft.value = lerp(0.20, 0.05, ramp(away, 0.05, 0.22)); U.uNear.value = ramp(away, 0.045, 0.16); glassU.uBend.value = ramp(u, 0.20, 0.33); glassU.uMid.value.x = 0.94 * ramp(u, 0.20, 0.25);
     glassU.uCam.value.copy(camera.position).applyMatrix4(back.copy(pose).invert());
     U.uEyeA.value.set(-EYE[0], EYE[1], LZ - 0.002).applyMatrix4(pose); U.uEyeB.value.set(EYE[0], EYE[1], LZ - 0.002).applyMatrix4(pose); U.uEyeN.value.set(0, 0, -1).transformDirection(pose);
     light(u, glow);
