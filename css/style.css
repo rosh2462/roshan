@@ -3029,6 +3029,8 @@ a:focus-visible, button:focus-visible {
 @media (max-width: 720px), (max-height: 600px) {
   .has-story .story--now { height: calc((0.9 * var(--len) + 1 + var(--exit, 0)) * var(--stage-h)); }
 }
+/* (there the dial, while it is awake, stands under the end of that line) */
+@media (max-width: 720px) { .has-story .story--now .now-last { bottom: calc(max(13%, 118px) + var(--lip)); } }
 
 /* As an ordinary page: when nothing here moves with the scroll (no .has-story), or when the 3D can't
    start (.is-plain, js/now/boot.js). The words are the chapter then, in the page's own flow, over the
