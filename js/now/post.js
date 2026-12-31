@@ -130,10 +130,24 @@ export function createNowPost(renderer) {
   const targets = new Map();
   let size = [4, 4];
   const targetFor = (n) => {
-    if (!targets.has(n)) { const t = hdr(true); t.samples = n; t.setSize(size[0], size[1]); targets.set(n, t); }
+    if (!targets.has(n)) { const t = hdr(true); t.samples = n; t.resolveDepthBuffer = false; t.setSize(size[0], size[1]); targets.set(n, t); }
     return targets.get(n);
   };
   let sceneRT = targetFor(0);
+  // three gives a multisampled target a second depth buffer of the same size, for a copy of its depth. Nobody
+  // reads one here, so no copy is made (resolveDepthBuffer), and the buffer goes: 14 MB on an iPad.
+  function toScene() {
+    if (sceneRT.samples) {
+      renderer.initRenderTarget(sceneRT);
+      const gl = renderer.getContext(), made = renderer.properties.get(sceneRT);
+      if (made.__webglMultisampledFramebuffer && made.__webglDepthbuffer) {
+        renderer.state.bindFramebuffer(gl.FRAMEBUFFER, made.__webglFramebuffer);
+        gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, null);
+        gl.deleteRenderbuffer(made.__webglDepthbuffer); delete made.__webglDepthbuffer;
+      }
+    }
+    renderer.setRenderTarget(sceneRT);
+  }
   const near = [hdr(false), hdr(false)], far = [hdr(false), hdr(false)];
   const ldr = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false });   // the finished picture, before FXAA
 
@@ -175,7 +189,7 @@ export function createNowPost(renderer) {
     },
     // `over`: a second scene, with a camera of its own, drawn over the first; of that only `box` is seen (x, y, w, h: shares of the picture)
     render(scene, camera, over = null) {
-      renderer.setRenderTarget(sceneRT);
+      toScene();
       if (over) {
         const [W, H] = size, [x, y, w, h] = over.box;
         renderer.clear(); renderer.autoClear = false;
@@ -194,7 +208,7 @@ export function createNowPost(renderer) {
     },
     // the scene kept as a picture, for as long as it is needed
     keep(scene, camera, target) {
-      renderer.setRenderTarget(sceneRT); renderer.render(scene, camera);
+      toScene(); renderer.render(scene, camera);
       copy.uniforms.tDiffuse.value = sceneRT.texture; run(copy, target);
     },
     setSize(w, h, dpr) {
