@@ -7,8 +7,7 @@
  * blurred copy of its bright parts is the glow: a quarter-size and a
  * sixteenth-size layer, a handful of passes, nearly all of them tiny. One
  * full-size pass then does everything else at once: adds the glow and the vignette,
- * the tone mapping and the sRGB encode, and over all of that the
- * line of light the chapter opens on. FXAA smooths the edges last, where the
+ * the tone mapping and the sRGB encode. FXAA smooths the edges last, where the
  * screen's own pixel density doesn't.
  *
  * Fewer, smaller programs also means less to compile while the page loads.
@@ -66,9 +65,7 @@ const COMPOSITE = /* glsl */ `
   #include <tonemapping_pars_fragment>
   uniform sampler2D tDiffuse, tNear, tFar;
   uniform float uNear, uFar, uVig, uGrain;
-  uniform vec4 uLine;    // the line of light: where its middle is, half its width, its two ends (in the page's own pixels)
-  uniform vec2 uGlow;    // how far its glow reaches (there too), and how strong the whole line is
-  uniform vec2 uSize; uniform vec3 uBlack;
+  uniform vec3 uBlack;
   varying vec2 vUv;
   vec3 at(vec2 uv) { return clamp(texture2D(tDiffuse, uv).rgb, vec3(0.0), vec3(24.0)); }
   void main() {
@@ -85,12 +82,6 @@ const COMPOSITE = /* glsl */ `
     o.rgb = uBlack + o.rgb * (1.0 - uBlack);
     // (a step's worth of noise, the same one every time: the soft light in the dark has no bands)
     vec3 k = fract(vec3(gl_FragCoord.xyx) * 0.1031); k += dot(k, k.yzx + 33.33); o.rgb += (fract((k.x + k.y) * k.z) - 0.5) * uGrain / 170.0;
-    // the line of light, exactly as the page itself draws it (.light-line, css/style.css): the one takes over from the other
-    if (uGlow.y > 0.0) {
-      vec2 p = vec2(vUv.x, 1.0 - vUv.y) * uSize; float x = abs(p.x - uLine.x), ends = clamp((p.y - uLine.z) / (0.015 * uSize.y), 0.0, 1.0) * clamp((uLine.w - p.y) / (0.015 * uSize.y), 0.0, 1.0) * uGlow.y;
-      o.rgb = mix(o.rgb, vec3(1.0, 0.8392, 0.6314), 0.22 * exp(-x / uGlow.x) * ends);
-      o.rgb = mix(o.rgb, vec3(1.0, 0.9529, 0.8627), clamp(uLine.y + 0.5 - x, 0.0, 1.0) * ends);
-    }
     gl_FragColor = o;
   }`;
 
@@ -157,7 +148,7 @@ export function createNowPost(renderer) {
   const composite = mat(COMPOSITE, {
     tDiffuse: { value: sceneRT.texture }, tNear: { value: near[0].texture }, tFar: { value: far[0].texture },
     uNear: { value: 0 }, uFar: { value: 0 }, uVig: { value: 0 }, uGrain: { value: 0 },
-    uLine: { value: new THREE.Vector4() }, uGlow: { value: new THREE.Vector2(1, 0) }, uSize: { value: new THREE.Vector2(1, 1) }, uBlack: { value: new THREE.Vector3() },
+    uSize: { value: new THREE.Vector2(1, 1) }, uBlack: { value: new THREE.Vector3() },
   });
   composite.defines = { ACES_FILMIC_TONE_MAPPING: '' };
   if (THREE.ColorManagement.getTransfer(renderer.outputColorSpace) === THREE.SRGBTransfer) composite.defines.SRGB_TRANSFER = '';
