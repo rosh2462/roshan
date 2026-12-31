@@ -715,7 +715,8 @@
       if (to === q && now.pass === pass) return;
       if (!q) window.SceneIdle?.claim('degree');
       q = to; now.pass = pass;
-      edge = q >= 1 ? 0 : pass ? pass.edge : 1 - smooth(q);
+      if (wall.failed) setPlain(true);
+      edge = q >= 1 ? 0 : pass && !wall.failed ? pass.edge : 1 - smooth(seg(q, 0.1, 0.6));
       came = true; look();
       if (shown || touched) { touched = settled = false; drawn = s; show(s, false); }
       wake();
