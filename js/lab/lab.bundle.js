@@ -5608,7 +5608,7 @@ void main() {
       float metal = 0.10 + 0.90 * t.r * t.r * 1.5;
       vec3 soft, sharp; coated(vP, r, 0.10, 0.05, soft, sharp);
       vec3 d = soft * tint * metal * 0.40 + matt * tint * (0.004 + 0.034 * t.r * t.r) + sharp * F * 0.35;
-      d += shine * tint * metal * 1.35 + smoothstep(0.95, 0.70, abs(band + 0.15)) * vec3(0.030, 0.032, 0.036);   // (in its metal the light is soft, on the clear coat over it sharper)
+      d += shine * tint * metal * 1.15 + smoothstep(0.95, 0.70, abs(band + 0.15)) * vec3(0.014, 0.015, 0.018);   // (in its metal the light is soft, on the clear coat over it sharper)
       c += done * d;
     }
     // in the light: the pattern itself, nearly white, that cools down to its colours
