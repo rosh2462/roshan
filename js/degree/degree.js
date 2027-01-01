@@ -264,7 +264,7 @@ export function startDegree({ canvas, state, pause = () => Promise.resolve(), on
     set(view.gap, left, W * 0.75, 2.8, 7); set(view.pane, up, low, slope, 3.6);
     // (the edge that comes, and the one that follows it as the sun goes)
     const a = smooth(0, 1, (come - COMES) / (1 - COMES)), b = smooth(0, 1, close), { gap, pane } = view;
-    if (tall) { pane[1] = mix(up, low, a); pane[0] = mix(up, low, b); } else { if (a < 1) gap[1] = mix(left, W * 0.66, a); gap[0] = mix(left, W * 0.62, b); }
+    if (tall) { pane[1] = mix(up, low, a); pane[0] = mix(up, low, b); } else { if (a < 1) gap[1] = mix(left, W * 0.66, a); gap[0] = mix(left, W * 0.51, b); }
     const open = tall ? pane[0] - pane[1] : gap[1] - gap[0], part = a * (1 - b);
     view.dark = part < 1e-4;
     set(view.bar, box.x1 + wide * (tall ? 0.3 : 0.058), size * 0.085, 4, Math.min(1, open / (tall ? 7.2 : 9.8)));
