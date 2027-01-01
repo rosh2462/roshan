@@ -18,11 +18,11 @@ const PICTURES = 0, MOUTH = 1, BEAM = 2, HEAD = 3;
 /* The five passages. `when`: the first and last grain leave, the first and last arrive. The ribbon, in halves of a picture's
  * width: the way it leads, its length and width, how far it swings and is deep, its twist and how fast that travels. */
 const WAYS = [
-  { a: MOUTH, b: PICTURES, when: [0, 0.34, 0.70, 0.988], order: 0, ribbon: [0.50, -0.87, 1.80, 0.64], bend: [0.34, 0.60, 2.5, 3.0] },
+  { a: MOUTH, b: PICTURES, when: [-0.10, 0.26, 0.70, 0.988], order: 0, ribbon: [0.50, -0.87, 1.80, 0.64], bend: [0.34, 0.60, 2.5, 3.0] },
   { a: PICTURES, b: PICTURES, when: [0.012, 0.31, 0.69, 0.988], order: 0, ribbon: [0.50, -0.87, 1.80, 0.64], bend: [0.34, 0.60, 2.5, 3.0] },
   { a: PICTURES, b: PICTURES, when: [0.012, 0.31, 0.69, 0.988], order: 1, ribbon: [-0.50, -0.87, 1.80, 0.64], bend: [-0.34, 0.60, -2.5, -3.0] },
   { a: PICTURES, b: BEAM, when: [0.012, 0.28, 0.66, 0.98], order: 0, ribbon: [0.50, -0.87, 1.80, 0.64], bend: [0.34, 0.60, 2.5, 3.0], gold: [0, 1] },
-  { a: BEAM, b: HEAD, when: [0, 0.25, 0.56, 0.84], order: 1, ribbon: [-0.30, -0.95, 1.5, 0.45], bend: [-0.30, 0.50, -2.3, -2.6], gold: [1, 0] },
+  { a: BEAM, b: HEAD, when: [0, 0.20, 0.50, 0.90], order: 1, ribbon: [-0.30, -0.95, 1.5, 0.45], bend: [-0.30, 0.50, -2.3, -2.6], gold: [1, 0] },
 ];
 
 export function startDust({ canvas, state, pictures, pause = () => Promise.resolve(), onLost, onFound }) {
@@ -72,7 +72,7 @@ export function startDust({ canvas, state, pictures, pause = () => Promise.resol
       if (i >= 0) { small[k * 12 + 8] = cells[i * 4]; small[k * 12 + 9] = cells[i * 4 + 1]; }
       small[k * 12 + 10] = random() * 255; small[k * 12 + 11] = random() * 255;
     }
-    return { cells, points, wide, heads: new Float32Array((STARS + GRAINS) * 2) };
+    return { cells, points, wide, heads: new Float32Array((STARS + GRAINS) * 3) };
   }
   const fetched = pictures.map(async (url) => {
     const image = new Image(); image.src = url; await image.decode(); return image;
@@ -99,26 +99,27 @@ export function startDust({ canvas, state, pictures, pause = () => Promise.resol
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.UNSIGNED_SHORT, true, 12, 0);
     gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.UNSIGNED_BYTE, true, 12, 8);
     gl.bindBuffer(gl.ARRAY_BUFFER, heads); gl.bufferData(gl.ARRAY_BUFFER, plan.heads.byteLength, gl.DYNAMIC_DRAW);
-    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 0, 0);
+    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 3, gl.FLOAT, false, 0, 0);
     for (const u of [points, quads]) { gl.useProgram(u.program); gl.uniform1i(u.at('uPicA'), 0); gl.uniform1i(u.at('uPicB'), 1); gl.uniform1i(u.at('uCells'), 2); gl.uniform1f(u.at('uSide'), side); }
     made = { points, quads, cells, pics, vertices, heads, none: gl.createVertexArray() };
-    headsOf = null;
+    headsOf = null; told.fill(NaN);
+    await pause(); warm();
   }
 
   /* ---- where the grains land on the headset: neighbours stay neighbours. Its points are put into columns, each of them
      sorted by height; a grain takes the point as far across and as far down as its own cell is ---- */
   let headsOf = null, headsFor = 0;
-  function settle(head, W, H) {
-    if (headsOf === head && headsFor === W * 1e4 + H) return;
+  function settle(head, when) {
     headsOf = head; headsFor = W * 1e4 + H;
     const n = head.length >> 1, order = Array.from({ length: n }, (_, i) => i).sort((a, b) => head[a * 2] - head[b * 2]), rows = Math.max(1, Math.round(Math.sqrt(n * 0.6))), columns = Math.ceil(n / rows);
     for (let c = 0; c < columns; c++) order.splice(c * rows, rows, ...order.slice(c * rows, (c + 1) * rows).sort((a, b) => head[a * 2 + 1] - head[b * 2 + 1]));
-    const { wide, heads } = plan;
+    const { wide, heads } = plan, timed = when?.length === n && when[n - 1] > when[0];
     for (let k = STARS; k < STARS + GRAINS; k++) {
       const c = Math.min(columns - 1, Math.floor((wide[k * 6] / 65536) * columns)), high = Math.min(rows, n - c * rows), down = (wide[k * 6 + 1] / 65536) * high, r = Math.min(high - 1, Math.floor(down));
       const i = order[c * rows + r], j = order[c * rows + Math.min(high - 1, r + 1)], x = head[i * 2], y = head[i * 2 + 1], dx = head[j * 2] - x, dy = head[j * 2 + 1] - y;
       const on = dx * dx + dy * dy < 200 ? down - r : 0;      // (between two points that are neighbours anywhere, but not across an opening)
-      heads[k * 2] = x + dx * on - W / 2 + (wide[k * 6 + 2] / 65535 - 0.5) * 3; heads[k * 2 + 1] = y + dy * on - H / 2 + (wide[k * 6 + 3] / 65535 - 0.5) * 3;
+      heads[k * 3] = x + dx * on - W / 2 + (wide[k * 6 + 2] / 65535 - 0.5) * 3; heads[k * 3 + 1] = y + dy * on - H / 2 + (wide[k * 6 + 3] / 65535 - 0.5) * 3;
+      heads[k * 3 + 2] = timed ? (when[i] - when[0]) / (when[n - 1] - when[0]) : i / n;
     }
     gl.bindBuffer(gl.ARRAY_BUFFER, made.heads); gl.bufferSubData(gl.ARRAY_BUFFER, 0, heads);
   }
@@ -126,32 +127,32 @@ export function startDust({ canvas, state, pictures, pause = () => Promise.resol
   /* ---- a picture of a moment ---- */
   const A = new Float32Array(4), B = new Float32Array(4), cropA = new Float32Array(4), cropB = new Float32Array(4), there = new Float32Array(4), look = new Float32Array(4), mouthAt = { x: 0, y: 0, known: false };
   const put = (to, a, b, c, d) => { to[0] = a; to[1] = b; to[2] = c; to[3] = d; };
-  function place(to, kind, i, W, H, scale) {
-    if (kind === PICTURES) { const b = state.boxes[i]; put(to, b.x + b.w / 2 - W / 2, b.y + b.h / 2 - H / 2, b.w / 2 * scale, b.h / 2 * scale); }
+  let now = state;
+  function place(to, kind, i, scale) {
+    if (kind === PICTURES) { const b = now.boxes[i]; put(to, b.x + b.w / 2 - W / 2, b.y + b.h / 2 - H / 2, b.w / 2 * scale, b.h / 2 * scale); }
     else if (kind === MOUTH) put(to, mouthAt.known ? mouthAt.x - W / 2 : 0, mouthAt.known ? mouthAt.y - H / 2 : 0, W / 2, W / 2);
-    else if (kind === BEAM) { const b = state.beam; if (b) put(to, b.x + b.w / 2 - W / 2, b.y + b.h / 2 - H / 2, b.w / 2 * 1.1, b.h / 2 * 1.1); else put(to, 0, -0.16 * H, W * 0.5, H * 0.34); }
+    else if (kind === BEAM) { const b = now.beam; if (b) put(to, b.x + b.w / 2 - W / 2, b.y + b.h / 2 - H / 2, b.w / 2 * 1.1, b.h / 2 * 1.1); else put(to, 0, -0.16 * H, W * 0.5, H * 0.34); }
     else if (kind === HEAD) {
-      const b = state.boxes[2], head = state.head; let x = W / 2, y = H * 0.72;
+      const b = now.boxes[2], head = now.head; let x = W / 2, y = H * 0.72;
       if (head?.length) { x = y = 0; const n = head.length >> 1, step = Math.max(1, Math.floor(n / 64)); let m = 0; for (let k = 0; k < n; k += step, m++) { x += head[k * 2]; y += head[k * 2 + 1]; } x /= m; y /= m; }
       put(to, x - W / 2, y - H / 2, b.w / 2, b.h / 2);
     }
   }
   function crop(to, kind, i) {
     if (kind !== PICTURES) { put(to, 0, 0, 1, 1); return; }
-    const p = made.pics[i], b = state.boxes[i], high = Math.min(1, (b.h / b.w) * p.w / p.h); put(to, 0, Math.min(TOP[i] / 1000, 1 - high), 1, high);
+    const p = made.pics[i], b = now.boxes[i], high = Math.min(1, (b.h / b.w) * p.w / p.h); put(to, 0, Math.min(TOP[i] / 1000, 1 - high), 1, high);
   }
-  let drawn = '', drift = 0;
-  function paint(W, H, dpr) {
-    const at = clamp(state.at, 0, 5), k = Math.min(4, Math.floor(at)), t = at - k, way = WAYS[k], { when } = way, { points, quads, pics } = made, rest = t === 0 || at === 5;
-    if (state.mouth) { mouthAt.x = state.mouth.x; mouthAt.y = state.mouth.y; mouthAt.known = true; }
-    const ia = k - 1, ib = k, half = (state.boxes[clamp(k === 0 ? 0 : ia, 0, 2)].w) / 2;
+  const level = (i, dpr) => Math.max(0, Math.log2(made.pics[i].w / (now.boxes[i].w * dpr)) - 0.35), hover = (i) => 1 + 0.10 * (now.hover?.[i] || 0);
+  function paint(dpr) {
+    const at = clamp(now.at, 0, 5), k = Math.min(4, Math.floor(at)), t = at - k, way = WAYS[k], { when } = way, { points, quads, pics } = made, rest = t === 0 || at === 5;
+    if (now.mouth) { mouthAt.x = now.mouth.x; mouthAt.y = now.mouth.y; mouthAt.known = true; }
+    const ia = k - 1, ib = k, half = (now.boxes[clamp(k === 0 ? 0 : ia, 0, 2)].w) / 2;
     // (a picture which lets go comes a little nearer, and the next comes from a little farther off)
-    place(A, way.a, ia, W, H, 1 + 0.02 * smooth(0, 0.5, t)); place(B, way.b, ib, W, H, mix(0.965, 1, smooth(0.55, 1, t)));
+    place(A, way.a, ia, 1 + 0.02 * smooth(0, 0.5, t)); place(B, way.b, ib, mix(0.965, 1, smooth(0.55, 1, t)));
     crop(cropA, way.a, ia); crop(cropB, way.b, ib);
-    const isA = way.a === PICTURES && t < when[1] && state.lifted !== ia, isB = way.b === PICTURES && t > when[2] && state.lifted !== ib;
+    const isA = way.a === PICTURES && t < when[1] && now.lifted !== ia, isB = way.b === PICTURES && t > when[2] && now.lifted !== ib;
     put(there, isA ? 1 : 0, t <= when[0] ? 1 : 0, isB ? 1 : 0, t >= when[3] ? 1 : 0);
-    const level = (i) => Math.max(0, Math.log2(pics[i].w / (state.boxes[i].w * dpr)) - 0.35), hover = (i) => 1 + 0.10 * (state.hover?.[i] || 0);
-    put(look, isA ? level(ia) : 0, isA ? hover(ia) : 1, isB ? level(ib) : 0, isB ? hover(ib) : 1);
+    put(look, isA ? level(ia, dpr) : 0, isA ? hover(ia) : 1, isB ? level(ib, dpr) : 0, isB ? hover(ib) : 1);
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -167,25 +168,71 @@ export function startDust({ canvas, state, pictures, pause = () => Promise.resol
       if (u === quads) { gl.uniform4fv(u.at('uLook'), look); gl.bindVertexArray(made.none); gl.drawArrays(gl.TRIANGLES, 0, 12); continue; }
       const [nx, ny, long, wide] = way.ribbon, [swing, deep, twist, travel] = way.bend, h = half;
       gl.uniform2f(u.at('uGrain'), half * 2 / side, Math.log2(800 / side)); gl.uniform2f(u.at('uCount'), STARS, STARS + MOTES); gl.uniform2f(u.at('uKind'), way.a, way.b);
-      if (state.mouth && at < 1) gl.uniform3f(u.at('uMouth'), state.mouth.x - W / 2, state.mouth.y - H / 2, state.mouth.r); else gl.uniform3f(u.at('uMouth'), 0, 0, 0);
+      if (now.mouth && at < 1) gl.uniform3f(u.at('uMouth'), now.mouth.x - W / 2, now.mouth.y - H / 2, now.mouth.r); else gl.uniform3f(u.at('uMouth'), 0, 0, 0);
       gl.uniform4f(u.at('uRibbon'), nx, ny, Math.min(long * h, 0.43 * H / Math.abs(ny)), wide * h); gl.uniform4f(u.at('uBend'), swing * h, deep * h, twist, travel);
       // (no stars over the sunny wall, and none left at the headset)
-      gl.uniform3f(u.at('uSky'), smooth(0, 0.2, at) * (at < 4 ? smooth(3.45, 3.2, at) : smooth(4.5, 4.65, at) * smooth(5, 4.85, at)), way.gold?.[0] || 0, way.gold?.[1] || 0);
+      gl.uniform3f(u.at('uSky'), smooth(0, 0.08, at) * (at < 4 ? smooth(3.45, 3.2, at) : smooth(4.5, 4.65, at) * smooth(5, 4.85, at)), way.gold?.[0] || 0, way.gold?.[1] || 0);
       gl.bindVertexArray(made.vertices);
       // (at a rest all grains are in the picture, or only the motes are seen)
       gl.drawArrays(gl.POINTS, 0, at === 5 ? 0 : !rest ? STARS + GRAINS : k === 4 ? STARS + MOTES : STARS);
     }
   }
 
+  // a graphics card gets ready at the first drawing: not while someone looks
+  function warm() {
+    if (!made || gl.isContextLost() || state.shown) return;
+    const box = { x: 0, y: 0, w: 10, h: 10 }, size = [W, H];
+    now = { at: 1.5, boxes: [box, box, box], lifted: -1 }; W = H = 10; paint(0.1);
+    now = state; [W, H] = size; gl.clear(gl.COLOR_BUFFER_BIT);
+  }
+
+  /* ---- when to draw: whenever anything has changed; and at a rest, where only the loose stars and the motes still float,
+     for some seconds, until they have come to a stop: after that a call costs nothing ---- */
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), told = new Float64Array(40);
+  let W = 0, H = 0, drift = 0, last = 0, moved = 0, shown = false, toldHead = null;
+  let n = 0, other = false;
+  const note = (v) => { if (told[n] !== v) { told[n] = v; other = true; } n++; };
+  function changed(dpr) {
+    n = 0; other = toldHead !== state.head; toldHead = state.head;
+    note(state.at); note(W); note(H); note(dpr); note(state.lifted); note(state.mouth ? 1 : 0); note(state.beam ? 1 : 0);
+    for (const b of state.boxes) { note(b.x); note(b.y); note(b.w); note(b.h); }
+    for (const v of state.hover) note(v);
+    if (state.mouth) { note(state.mouth.x); note(state.mouth.y); note(state.mouth.r); }
+    if (state.beam) { note(state.beam.x); note(state.beam.y); note(state.beam.w); note(state.beam.h); }
+    return other;
+  }
+  function resize() { W = canvas.clientWidth; H = canvas.clientHeight; }
   function draw(time = performance.now()) {
     if (!made || gl.isContextLost()) return false;
-    const W = canvas.clientWidth, H = canvas.clientHeight; if (!W || !H) return false;
-    const dpr = Math.min(devicePixelRatio || 1, 2, Math.sqrt(MOST / (W * H))), w = Math.round(W * dpr), h = Math.round(H * dpr);
-    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-    drift = time / 1000;
-    if (state.head && state.at > 4) settle(state.head, W, H);
-    paint(W, H, dpr);
+    if (!state.shown) {
+      if (shown) { shown = false; told.fill(NaN); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); }
+      return false;
+    }
+    if (!W || !H) resize();
+    if (!W || !H || state.boxes.length < 3) return false;
+    const dpr = Math.min(devicePixelRatio || 1, window.SceneWeak ? 1.5 : 2, Math.sqrt(MOST / (W * H))), w = Math.round(W * dpr), h = Math.round(H * dpr), fresh = canvas.width !== w || canvas.height !== h;
+    const passed = Math.min(50, Math.max(0, time - last));
+    if (changed(dpr) || fresh || !shown) moved = time;
+    else {
+      const still = time - moved, sun = state.at === 4 ? 14000 : 7000, pace = calm.matches ? 0 : 1 - smooth(sun, sun + 7000, still);
+      if (!pace || passed < 30) return false;
+      drift += passed / 1000 * pace;
+    }
+    if (moved === time && !calm.matches) drift += passed / 1000;
+    last = time; shown = true;
+    if (fresh) { canvas.width = w; canvas.height = h; }
+    if (state.at > 4 && state.head?.length && (headsOf !== state.head || headsFor !== W * 1e4 + H)) settle(state.head, state.headWhen);
+    paint(dpr);
     return true;
   }
-  return { ready: make(), draw };
+  function release() { if (canvas.width > 1) canvas.width = canvas.height = 1; }
+
+  const sized = new ResizeObserver(() => { resize(); });
+  sized.observe(canvas);
+  canvas.addEventListener('webglcontextlost', (event) => { event.preventDefault(); made = null; if (!disposed) onLost?.(); });
+  canvas.addEventListener('webglcontextrestored', () => { if (!disposed) make().then(() => { if (made) onFound?.(); }, () => {}); });
+  return {
+    ready: make(), draw, resize, release,
+    dispose() { disposed = true; made = null; sized.disconnect(); release(); gl.getExtension('WEBGL_lose_context')?.loseContext(); },
+  };
 }

@@ -24,7 +24,7 @@ float lands(float o) { return mix(uWhen.z, uWhen.w, o); }
 export const POINTS = SHARED + /* glsl */ `
 layout(location = 0) in vec4 aCell;     // the middle of its cell in the picture, two dice
 layout(location = 1) in vec4 aDice;     // its place in the two orders, two dice
-layout(location = 2) in vec2 aHead;     // where it lands on the headset
+layout(location = 2) in vec3 aHead;     // where it lands on the headset, and when the light comes there, 0 to 1
 uniform vec2 uGrain;                    // how wide a cell is; which level of a picture has one texel to a cell
 uniform vec2 uCount;                    // how many of the points are loose stars; the number of the last mote
 uniform vec2 uKind;                     // what A and B are: 0 a picture, 1 the ring's mouth, 2 the sunbeam, 3 the headset
@@ -72,7 +72,7 @@ void main() {
   }
 
   /* ---- a grain: where it is from and where it goes ---- */
-  float o = turn(aDice.xy), from = leaves(o), to = lands(o), s = (t - from) / (to - from);
+  float o = turn(aDice.xy), from = leaves(o), to = lands(uKind.y > 2.5 ? aHead.z : o), s = (t - from) / (to - from);
   bool mote = float(gl_VertexID) < uCount.y;
   if (uKind.x < 1.5 && s <= 0.0 || uKind.y < 0.5 && s >= 1.0) { nothing(); return; }   // (it is a part of the picture)
   s = clamp(s, 0.0, 1.0);
@@ -87,7 +87,7 @@ void main() {
       w += (wander(q * 2.0 + aCell.zw * 5.0, uTell.z * 0.22) * 0.013 + vec2(0.0, 0.010) * sin(uTell.z * 0.17 + aCell.w * 6.3)) * (1.0 + 0.5 * deep);
       vec2 in_ = smoothstep(vec2(1.0), vec2(0.72), abs(w));
       home[i] = vec3(b.xy + w * b.zw, deep * 0.22 * uStage.w); lit[i] = mote ? in_.x * in_.y * 0.5 : 0.0;
-    } else home[i] = vec3(aHead, 0.0);
+    } else home[i] = vec3(aHead.xy, 0.0);
   }
 
   /* ---- the ribbon: a long bend in depth, twisted; the twist travels along it, the grains themselves go little ---- */
@@ -114,8 +114,8 @@ void main() {
   vec3 tint = mix(own[0] / max(max(own[0].r, own[0].g), max(own[0].b, 0.02)), own[1] / max(max(own[1].r, own[1].g), max(own[1].b, 0.02)), half_);
   vec3 way = mix(mix(star, tint, (0.25 + 0.5 * drawn) * (1.0 - 0.8 * rare)), GOLD * mix(0.9, 1.1, aDice.w), mix(uSky.y, uSky.z, smoothstep(0.25, 0.75, s))) * shine;
   vec3 color = mix(mix(own[0], way, gone), own[1], back);
-  float light = mix(mix(lit.x, 1.0, smoothstep(0.0, uKind.x < 1.5 ? 0.16 : 0.35, s)), lit.y, smoothstep(0.55, 1.0, s));
-  if (uKind.y > 2.5) light *= mix(1.0, 0.62, smoothstep(0.5, 1.0, s)) * (1.0 - smoothstep(0.80 + 0.06 * o, 0.89 + 0.06 * o, t));     // (on the headset it goes out: that stands in the light then)
+  float light = mix(mix(lit.x, 1.0, smoothstep(0.0, uKind.x < 1.5 ? 0.16 : 0.35, s)) * (uKind.x == 1.0 ? mix(0.65, 1.0, smoothstep(0.08, 0.36, s)) : 1.0), lit.y, smoothstep(0.55, 1.0, s));
+  if (uKind.y > 2.5) light *= mix(1.0, 0.62, smoothstep(0.5, 1.0, s)) * (1.0 - smoothstep(0.62 + 0.33 * aHead.z, 0.70 + 0.29 * aHead.z, t));   // (on the headset it goes out as the light comes there)
   if (p.z < -0.12 * uB.z) light *= 1.0 - max(stands(p.xy, uA, uThere.xy, false), stands(p.xy, uB, uThere.zw, true));
   if (light < 0.004) { nothing(); return; }
   show(p.xy, mix(uGrain.x * 1.16, (0.95 + 0.80 * rare) * mix(1.0, clamp(near, 0.35, 2.2), 0.6) * (uKind.y > 2.5 ? mix(1.0, 0.85, smoothstep(0.5, 1.0, s)) : 1.0), loose), vec4(color * light, 1.0 - loose));
