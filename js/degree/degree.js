@@ -353,15 +353,18 @@ export function startDegree({ canvas, state, pause = () => Promise.resolve(), on
   canvas.addEventListener('webglcontextrestored', () => { if (disposed) return; none = gl.createVertexArray(); fit().then(() => right() && onFound?.()); });
   return {
     ready: fit(), draw, fit, release,
-    // where the words and the light stand on the stage, for the page's own text: the words' left edge, the light's lower one there
+    // where the words and the light stand on the stage, for the page's own text: the words' left edge, the light's lower one there;
+    // and the sun's whole place there, for the star dust that hangs in it (js/dust): its box, and how its upper and lower edge slope
     get place() {
       if (!plan || !wall) return null;
       pose({});
-      const { eye, look, pane } = view, { x0, x1 } = plan.box;
+      const { eye, look, pane, gap } = view, { x0, x1 } = plan.box;
       const seen = (x, y) => { const at = look[2] / (look[1] * (x - eye[0]) + look[0] * eye[2]); return [W / 2 + at * (look[0] * (x - eye[0]) - look[1] * eye[2]), H / 2 - at * (y - eye[1])]; };
       const under = (x) => pane[1] + pane[2] * x;            // (the light's lower edge)
       const from = seen(x0, under(x0)), to = seen(x1, under(x1));
-      return { left: from[0], low: from[1], slope: (to[1] - from[1]) / (to[0] - from[0]), tall: plan.tall };
+      const slope = (to[1] - from[1]) / (to[0] - from[0]), x = seen(gap[0], 0)[0], upper = seen(x0, pane[0] + pane[2] * x0);
+      const high = Math.max(0, upper[1] + slope * ((slope < 0 ? W : x) - from[0])), deep = Math.min(H, from[1] + slope * ((slope < 0 ? x : W) - from[0]));
+      return { left: from[0], low: from[1], slope, tall: plan.tall, beam: { x, y: high, w: W - x, h: deep - high, slope } };
     },
     dispose() { disposed = true; release(); gl.getExtension('WEBGL_lose_context')?.loseContext(); },
   };

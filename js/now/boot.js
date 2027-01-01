@@ -71,10 +71,10 @@
     let waited = false, u = 0, run = 0, was = 0, hold = 0, jumped = false;
     addEventListener('scenesettle', () => { jumped = true; });   // (js/chapters.js: the dial, a link)
     function clock(dt) {
-      // (while the camera still goes along chapter 05's wall, this chapter has not begun)
-      const told = state.pass ? 0 : clamp(state.progress || 0) * END, out = way(clamp(state.leave || 0)), at = told + out * 1.8;
+      // (until all of its light is there, this chapter has not begun: js/story.js)
+      const dark = state.light < 1, told = dark ? 0 : clamp(state.progress || 0) * END, out = way(clamp(state.leave || 0)), at = told + out * 1.8;
       const jump = jumped || c === null || dt >= 1 || (Math.abs(at - was) > 1.5 && !waited);
-      was = at; jumped = false; waited = Boolean(state.pass || state.late);   // (let go from behind chapter 05's wall: no jump, the camera goes after the page)
+      was = at; jumped = false; waited = Boolean(dark || state.late);   // (let go after chapter 05: no jump, the camera goes after the page)
       if (jump) hold = 0; else if (u > 0.03) hold = END; else if (hold) hold -= (1.3 + 3 * clamp(hold - told - 0.5)) * dt;
       if (u <= 0.03 && hold <= told) hold = 0;
       const far = Math.max(0, Math.abs(at - c) - 1.5 + 2 * (state.above || 0));   // (left far behind, it hurries: but over the print only on the way back)
