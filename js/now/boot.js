@@ -21,6 +21,8 @@
   if (!document.documentElement.classList.contains('has-story')) return;
 
   const state = (window.NowState = window.NowState || { progress: 0, visible: false });
+  // (a phone may take the graphics away: then the words stand on the dark stage, not before a white square)
+  canvas.addEventListener('webglcontextlost', () => { canvas.style.visibility = 'hidden'; });
 
   /* ---------------- the words, and the clock ---------------- */
   const words = (() => {
@@ -218,7 +220,7 @@
   const shorten = () => window.SceneIdle.quiet(200, 2500).then(goPlain);
   function fail(err) {
     console.warn('Now chapter: 3D scene unavailable —', err);
-    failed = true;
+    failed = state.made = true;
     stage.classList.add('is-failed');
     shorten();
   }
@@ -248,7 +250,7 @@
         };
         const quest = await model;
         api = await bundle.startNow({ canvas, stage, state, words, quest, pause });
-        window.NowScene = api;
+        window.NowScene = api; state.made = true;   // (js/story.js: the star dust may have been waiting for it)
         // (someone already in it sees the picture come up behind the words instead of cutting in)
         stage.classList.toggle('is-late', Boolean(state.visible));
         stage.classList.add('is-ready');

@@ -19,6 +19,7 @@
   const touch = matchMedia('(hover: none) and (pointer: coarse)');
   const PINNED = ['bmw-chapter', 'chapter-bosch', 'chapter-beyond', 'chapter-work', 'chapter-education', 'chapter-now'];
   const REACH = 0.6;        // how far before a text the page may still glide on to it, in screens
+  const ONWARD = 0.2;       // and of a way on which the star dust glides: once this part of it is behind, all of it
   const REST_MS = 200;      // no scrolling for this long: it has stopped
   const MIN_MOVE = 60;      // px; less than this wasn't going anywhere
 
@@ -33,7 +34,8 @@
       if (!section?._stops || !range || !(range.end > range.start)) continue;
       const list = id === 'chapter-now' ? [...section._stops, ...(window.NowStops?.() || [])] : section._stops;
       const y = (t) => range.start + (range._unmap ? range._unmap(t) : t) * (range.end - range.start);
-      for (const [a, b] of list) out.push([y(a), y(b)]);
+      // (dust: between these the star dust glides, js/dust: half of such a way is no place to stand)
+      list.forEach(([a, b], i) => out.push([y(a), y(b), id === 'chapter-work' || id === 'chapter-education' || (id === 'chapter-now' && !i)]));
     }
     const contact = document.getElementById('chapter-contact'), said = contact && window.NowLastStop?.();
     if (said) { const y = pageTop(contact); out.push(said.map((u) => y + u * (max - y))); }
@@ -41,10 +43,15 @@
     const drive = window.BMWDriveStops?.();
     if (drive) out.splice(0, out.length, ...out.filter(([a]) => a < drive.from || a > drive.to), ...drive.zones);
     out.push([max - H * 0.12, max]);
-    return out.map(([a, b]) => [Math.max(0, a), Math.min(max, b)]).filter(([a, b]) => b > a).sort((p, q) => p[0] - q[0]);
+    return out.map(([a, b, dust]) => [Math.max(0, a), Math.min(max, b), dust]).filter(([a, b]) => b > a).sort((p, q) => p[0] - q[0]);
   }
   // where in its zone a text is stopped on: a little way in, so everything has settled
   const spot = ([a, b]) => Math.round(b >= maxScroll() - 1 ? b : a + Math.min((b - a) * 0.4, innerHeight * 0.3));
+  // how far a page must get to be carried on to z, if it is the dust that leads there from the rest before
+  const edge = (z, dir) => {
+    const before = zones[zones.indexOf(z) - dir], [from, to] = dir > 0 ? [before?.[1], z[0]] : [before?.[0], z[1]];
+    return z[2] && before?.[2] ? from + (to - from) * ONWARD : null;
+  };
 
   /* ---- touch: a mark for a hard swipe to come to rest on ---- */
   const COAST_MS = 480;     // a swipe let go at v px/ms coasts about v * this (Chrome and Safari alike)
@@ -82,7 +89,7 @@
     if (next && (there - spot(next)) * Math.sign(v) > 0) next = after(there);
     const at = next ? spot(next) : null;
     // (or one it would fall just short of)
-    const passes = at !== null && (v > 0 ? end > at - innerHeight * 0.15 : end < at + innerHeight * 0.15);
+    const passes = at !== null && (end - (edge(next, Math.sign(v)) ?? at - Math.sign(v) * innerHeight * 0.15)) * Math.sign(v) > 0;
     setMark(passes ? at : null);
   }
   addEventListener('touchstart', (event) => {
@@ -136,7 +143,8 @@
     if (zones.some(([a, b]) => y >= a - 2 && y <= b + 2)) return;
     const next = dir > 0 ? zones.find(([a]) => a > y) : zones.filter(([, b]) => b < y).pop();
     if (!next) return;
-    if (Math.abs((dir > 0 ? next[0] : next[1]) - y) > innerHeight * REACH) return;
+    const on = edge(next, dir);
+    if (Math.abs((dir > 0 ? next[0] : next[1]) - y) > innerHeight * REACH && (on === null || (y - on) * dir < 0)) return;
     glide(dir > 0 ? spot(next) : Math.round(Math.max(spot(next), next[1] - innerHeight * 0.3)));
   }
   addEventListener('scroll', () => {

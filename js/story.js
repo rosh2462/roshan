@@ -20,6 +20,7 @@
   const clamp01 = (x) => Math.min(1, Math.max(0, x));
   const smooth = (x) => { x = clamp01(x); return x * x * (3 - 2 * x); };
   const seg = (x, a, b) => clamp01((x - a) / (b - a));
+  const mix = (a, b, t) => a + (b - a) * t;
 
   document.documentElement.classList.add('has-story');
   // (Chapter 03's headset clip, js/headset.js, has moved on: the headset is now chapter 01's
@@ -379,28 +380,33 @@
     // ---- what a moment of it looks like
     const pose = { fly: 0, step: 0 }, open = { x: 0, y: 0, r: 0 };   // (open: behind the ring nothing hides any of the dust)
     const set = new Map(); let home = 1;   // (home: is the stage at its place? A hard flick back may take it away before the last picture is gone: then there are no words)
-    function line(el, up, gone = 0) {
-      const v = up * (1 - gone) * home, y = (1 - up) * 14 - gone * 8, said = `${v.toFixed(3)} ${y.toFixed(1)}`;
+    // (each has its moments to come and to go; those of the way back are others: there too the words go before the picture
+    // does, and come as it is nearly whole. From the one to the other it changes softly, wherever somebody turns round)
+    const lit = (up, gone) => up * (1 - gone), high = (up, gone) => (1 - up) * 14 - gone * 8;
+    function line(el, up, gone, up2, gone2) {
+      const v = mix(lit(up, gone), lit(up2, gone2), back) * home, y = mix(high(up, gone), high(up2, gone2), back), said = `${v.toFixed(3)} ${y.toFixed(1)}`;
       if (set.get(el) === said) return;
       set.set(el, said);
       el.style.opacity = v.toFixed(3);
       el.style.transform = y ? `translate3d(0, ${y.toFixed(1)}px, 0)` : 'none';
     }
-    let drawn = NaN, words = NaN, shaded = '', blank = null, past = null, plain = null, on = null;
+    let drawn = NaN, words = NaN, shaded = '', blank = null, past = null, plain = null, on = null, asked = -1;   // (asked: the game a hand has just asked for)
     function show(c, now) {
       const at = through(ways, c), q = clamp01(at - 3), dusty = Boolean(window.Dust && made && !window.Dust.fail);
       pose.fly = clamp01(c / RING);
       pose.step++;
       home = 1 - smooth(seg(first - where, 0.01, 0.1));
       // the words come as the picture is nearly whole, one line after the other, and are gone before the next ones come
-      const come = (from, i) => smooth(seg(at, from + i * 0.05, from + 0.17 + i * 0.05)), go = (from, i) => smooth(seg(at, from + i * 0.015, from + 0.10 + i * 0.015));
-      heading.forEach((el, i) => line(el, come(0.56, i), go(1, i)));
-      line(dock, come(1.3, 0), go(3, 0));
-      games.forEach(({ lines }, i) => lines.forEach((el, k) => line(el, come(i + 0.68, k), go(i + 1, k))));
-      const near = Math.round(at), reach = near >= 1 && near <= 3 && home > 0.5 && Math.abs(at - near) < 0.12 ? near - 1 : -1;
-      if (reach !== on) { on = reach; games.forEach(({ el }, i) => el.classList.toggle('is-here', i === on)); }
-      // (without the dust: one picture goes and the next one comes)
+      // (without the dust they come and go with their picture)
       if (plain !== !dusty) { plain = !dusty; section.classList.toggle('is-dusty', dusty); }
+      const come = (x, i) => (plain ? smooth(seg(x, 0, 0.3)) : smooth(seg(x, i * 0.05, 0.17 + i * 0.05))), go = (x, i) => (plain ? smooth(seg(x, 0.1, 0.4)) : smooth(seg(x, i * 0.015, 0.10 + i * 0.015)));
+      const stand = (el, n, early, i) => line(el, come(at - n + early, i), go(at - n, i), come(n + early - at, i), go(n - at, i));
+      heading.forEach((el, i) => stand(el, 1, 0.44, i));
+      line(dock, come(at - 1.3, 0), go(at - 3, 0), come(3.32 - at, 0), go(1.72 - at, 0));
+      games.forEach(({ lines }, i) => lines.forEach((el, k) => stand(el, i + 1, 0.32, k)));
+      const near = Math.round(at), reach = near >= 1 && near <= 3 && home > 0.5 && Math.abs(at - near) < 0.12 ? near - 1 : -1;
+      if (reach !== on) { on = reach; if (on === asked) asked = -1; games.forEach(({ el }, i) => el.classList.toggle('is-here', i === on)); }
+      // (without the dust: one picture goes and the next one comes)
       if (plain) games.forEach(({ picture }, i) => { picture.style.opacity = (1 - smooth(seg(Math.abs(at - 1 - i), 0.12, 0.54))).toFixed(3); });
 
       // chapter 03's own words, and the shade under them, go as the camera leaves
@@ -446,7 +452,8 @@
     }
 
     // ---- the clock
-    let c = 0, v = 0, goal = 0, where = 0, ahead = 0, last = 0, raf = 0, held = false, hurried = false, more = false, waits = 0, stirred = 0, odd = false;
+    let c = 0, v = 0, goal = 0, where = 0, ahead = 0, last = 0, raf = 0, held = false, hurried = false, more = false, waits = 0, stirred = 0, odd = false, back = 0, backs = 0;
+    // (back: is it on its way back, 0 or 1, and softly from the one to the other)
     // (ahead: how many screens the page is past the place where the letters of chapter 05 stand)
     const seek = () => { where = (window.scrollY - y0) / S; goal = through(places, where); ahead = Math.max(0, where - places.at(-1)[0]); hurried = where > end + under; };
     /* The lab's own number. It is chapter 03's, but the lab stands finished for as long as the camera
@@ -487,8 +494,10 @@
       }
       if (Math.abs(to - c) < 2e-4 && Math.abs(v) < 2e-3) { c = to; v = 0; }
       c = Math.min(END, Math.max(0, c));
+      if (Math.abs(v) > 0.02) backs = v < 0 ? 1 : 0;
+      back += Math.max(-dt * 5, Math.min(dt * 5, backs - back));
       build(dt);
-      let busy = c !== to || to !== goal || (held && c <= 0.0005) || (to === 0 && goal > 0) || (blank && c < RING);
+      let busy = c !== to || back !== backs || to !== goal || (held && c <= 0.0005) || (to === 0 && goal > 0) || (blank && c < RING);
       games.forEach(({ picture }, i) => {
         const want = i === on && picture.classList.contains('is-hover') ? 1 : 0, was = dust.hover[i];
         if (was === want) return;
@@ -524,15 +533,18 @@
 
     // the games by hand: a swipe across goes to the next one, a link reached by keyboard comes to the front
     section._show = (i, how = 'smooth') => {
+      asked = i === on ? -1 : i;
       window.scrollTo({ top: Math.round(y0 + (plan.stands[i][0] + (i ? 0.16 : 0.1)) * S), behavior: how });
       if (how === 'instant') window.SceneKit.settle();
     };
     let down = null;
     const onDown = (e) => { down = e.touches.length === 1 ? [e.touches[0].clientX, e.touches[0].clientY] : null; };
     const onUp = (e) => {
-      if (!down || on < 0) return;
-      const x = e.changedTouches[0].clientX - down[0], y = e.changedTouches[0].clientY - down[1], i = on - Math.sign(x);
-      if (Math.abs(x) > 36 && Math.abs(x) > 1.6 * Math.abs(y) && i >= 0 && i < games.length) section._show(i);
+      // (the dust may still be on its way there: the next one counts from where it is going)
+      const from = asked >= 0 ? asked : on;
+      if (!down || from < 0) return;
+      const x = e.changedTouches[0].clientX - down[0], y = e.changedTouches[0].clientY - down[1], i = from - Math.sign(x);
+      if (Math.abs(x) > 36 && Math.abs(x) > 1.6 * Math.abs(y)) { if (i >= 0 && i < games.length) section._show(i); } else if (Math.abs(y) > 12) asked = -1;
     };
     const onFocus = (e) => { const i = games.findIndex(({ links }) => links.includes(e.target)); if (i >= 0 && i !== on) section._show(i, on < 0 ? 'instant' : 'smooth'); };
     const events = [[window, 'scroll', wake], [window, 'scenesettle', jump], [window, 'worksplayer', touch], [window, 'courtopen', touch], [window, 'load', dustMade],
@@ -592,7 +604,8 @@
     SHUTS: 2.1, LEAST: 1.15,               // seconds for that way: in a calm swipe, and however hard it was
     SPRING: 15,
     AHEAD: 0.9,                            // the page this many screens ahead: it hurries after it
-    PATIENCE: 2500,                        // ms to wait for a wall that is not made yet
+    PATIENCE: 2500,                        // ms to wait for a wall that is not made yet,
+    MISSED: 4000,                          // and for a headset
   };
   function setupWall(compact) {
     const section = document.getElementById('chapter-education');
@@ -717,7 +730,7 @@
     }
 
     // ---- the clock
-    let s = 0, v = 0, goal = 0, last = 0, raf = 0, waiting = 0, blown = 0, stirred = 0, came = false, touched = false;
+    let s = 0, v = 0, goal = 0, last = 0, raf = 0, waiting = 0, blown = 0, stirred = 0, missed = 0, came = false, touched = false;
     const where = () => { const y = window.scrollY - range.start; goal = Math.min(end, Math.max(part.comes, y / S)); return y; };
     // whether anything of it is to be seen
     function look() {
@@ -734,6 +747,9 @@
       let to = q < 1 ? part.comes : goal;                        // (the sun is still on its way in)
       const held = window.NowState?.covers && goal < shut[1];
       if (held) to = shut[1];                                    // (chapter 06 has not come back to its first picture yet)
+      // (or is not made yet: the dust stays a ribbon in the dark until there is a headset to land on, for a moment)
+      const dark = shut[0] + WALL.DARK * part.shut, pends = !next.made && shown && to > dark && s <= dark + 0.01 && y < (end + over - 0.15) * S;
+      if (!pends) missed = 0; else { missed ||= time; if (time - missed < WALL.MISSED) to = dark; }
       if (plain && wall.scene && !wall.failed && (!shown || wall.dark)) setPlain(false);
       if (shown && !plain && !wall.scene) wall.ready(time); else if (wall.scene) waiting = 0;
       // (a page so fast that chapter 06's stage is gone before its headset is: then there is only the dust of it)
@@ -755,7 +771,7 @@
       else if (still && !settled) { settled = true; show(s, true); }
       // (while nothing else moves, what floats in the sun does with half as many pictures)
       if (!still || time - blown > 30) { blown = time; blow(time); }
-      if (!still || waits || held || (dust.shown && q >= 1 && time - stirred < 25000)) wake();   // (by then what floats in the sun has come to a stop: js/dust/dust.js)
+      if (!still || waits || held || pends || (dust.shown && q >= 1 && time - stirred < 25000)) wake();   // (by then what floats in the sun has come to a stop: js/dust/dust.js)
     }
     let settled = false;
     function wake() { if (!raf) raf = requestAnimationFrame(step); }

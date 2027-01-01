@@ -111,7 +111,9 @@ export function startDust({ canvas, state, pictures, pause = () => Promise.resol
   /* ---- where the grains land on the headset: neighbours stay neighbours. Its points are put into columns, each of them
      sorted by height; a grain takes the point as far across and as far down as its own cell is ---- */
   let headsOf = null, headsFor = 0; const headBox = [0, 0, 0, 0];
-  function settle(head, when) {
+  let moves = null;
+  function settle(head, when, softly) {
+    const was = softly ? { heads: plan.heads.slice(), box: headBox.slice(), t: 0 } : null;
     headsOf = head; headsFor = W * 1e4 + H;
     const n = head.length >> 1, order = Array.from({ length: n }, (_, i) => i).sort((a, b) => head[a * 2] - head[b * 2]), rows = Math.max(1, Math.round(Math.sqrt(n * 0.6))), columns = Math.ceil(n / rows);
     for (let c = 0; c < columns; c++) order.splice(c * rows, rows, ...order.slice(c * rows, (c + 1) * rows).sort((a, b) => head[a * 2 + 1] - head[b * 2 + 1]));
@@ -128,7 +130,17 @@ export function startDust({ canvas, state, pictures, pause = () => Promise.resol
       heads[k * 3] = x + dx * on - W / 2 + Math.cos(turn) * off; heads[k * 3 + 1] = y + dy * on - H / 2 + Math.sin(turn) * off;
       heads[k * 3 + 2] = timed ? (when[i] - when[0]) / (when[n - 1] - when[0]) : i / n;
     }
-    gl.bindBuffer(gl.ARRAY_BUFFER, made.heads); gl.bufferSubData(gl.ARRAY_BUFFER, 0, heads);
+    moves = was && { ...was, heads2: heads.slice(), box2: headBox.slice() };
+    if (!moves) tell();
+  }
+  function tell() { gl.bindBuffer(gl.ARRAY_BUFFER, made.heads); gl.bufferSubData(gl.ARRAY_BUFFER, 0, plan.heads); }
+  // (the headset was made while the dust was waiting for it: a second in which the cloud becomes it)
+  function move(dt) {
+    const m = moves, { heads } = plan; m.t = Math.min(1, m.t + dt / 0.9); const e = smooth(0, 1, m.t);
+    for (let i = STARS * 3; i < heads.length; i++) heads[i] = m.heads[i] + (m.heads2[i] - m.heads[i]) * e;
+    for (let i = 0; i < 4; i++) headBox[i] = mix(m.box[i], m.box2[i], e);
+    if (m.t === 1) moves = null;
+    tell();
   }
 
   // where the headset will be, as long as it isn't made yet (or can't be): a cloud of its size
@@ -232,7 +244,7 @@ export function startDust({ canvas, state, pictures, pause = () => Promise.resol
     if (!shown || Math.round(state.at) === state.at) weak = Boolean(window.SceneWeak);   // (a slow device: fewer pixels, but never from one picture to the next on the way)
     const dpr = Math.min(devicePixelRatio || 1, weak ? 1.5 : 2, Math.sqrt(MOST / (W * H))), w = Math.round(W * dpr), h = Math.round(H * dpr), fresh = canvas.width !== w || canvas.height !== h;
     const passed = Math.min(50, Math.max(0, time - last));
-    if (changed(dpr) || fresh || !shown) moved = time;
+    if (changed(dpr) || fresh || !shown || moves) moved = time;
     else {
       const still = time - moved, sun = state.at === 4 ? 14000 : 7000, pace = calm.matches ? 0 : 1 - smooth(sun, sun + 7000, still);
       if (!pace || passed < 30) return false;
@@ -240,10 +252,11 @@ export function startDust({ canvas, state, pictures, pause = () => Promise.resol
     }
     if (moved === time && !calm.matches) drift += passed / 1000;
     if (fresh) { canvas.width = w; canvas.height = h; }
-    // (at the rest before that way: it takes a moment. On the way no grain changes its goal)
+    // (at the rest before that way: it takes a moment. On the way no grain changes its goal at once)
     if (state.at >= 4) {
-      const head = state.head?.length ? state.head : somewhere(), resized = headsFor !== W * 1e4 + H;
-      if (resized || (headsOf !== head && (state.at === 4 || !shown))) settle(head, head === state.head ? state.headWhen : null);
+      const head = state.head?.length ? state.head : somewhere(), anew = headsFor !== W * 1e4 + H || state.at === 4 || !shown;
+      if (headsOf !== head || headsFor !== W * 1e4 + H) settle(head, head === state.head ? state.headWhen : null, !anew);
+      if (moves) move(passed / 1000);
     }
     last = time; shown = true;
     paint(dpr);

@@ -112,7 +112,7 @@ html:not(.has-story) .game__picture { aspect-ratio: 1; max-width: 560px; }
 .has-story .is-dusty .game__picture { opacity: 1; }
 .has-story .is-dusty .game__picture img { visibility: hidden; }   /* (there it is drawn by the dust) */
 /* (no star between two words: it would be read as a dot) */
-.has-story .is-dusty :is(.slate > *, .slate-dock, .game__words > *) { background: #000; }
+.has-story .is-dusty :is(.slate > *, .slate-dock, .game__words > :not(.game__more)) { background: #000; }
 .has-story .game.is-here :is(a, button) { pointer-events: auto; }
 
 /* Held upright: the heading above, the words under the picture, all in its left edge.
@@ -155,6 +155,8 @@ html:not(.has-story) .game__picture { aspect-ratio: 1; max-width: 560px; }
 /* A phone on its side, or a very low window. */
 @media (max-height: 600px) and (min-aspect-ratio: 9/10) {
   .has-story .story--works { --pic: min(43vw, 0.76 * var(--see)); --pic-top: calc((var(--see) - var(--pic)) / 2 + 12px); }
+  .has-story .game__picture { right: calc(var(--left) + 36px); }   /* (clear of the dial in the corner) */
+  .has-story .game__words { width: calc(100% - 2 * var(--left) - var(--pic) - 4vw - 24px); }
   .has-story .story--works .slate-org { margin-top: 4px; font-size: 1.7rem; }
   .has-story .story--works .slate-role { margin-top: 4px; font-size: 0.95rem; }
   .has-story .game__words .game__line { margin-top: 4px; font-size: 0.95rem; }
