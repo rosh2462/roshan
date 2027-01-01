@@ -5,7 +5,7 @@ import { seg, smooth } from './timeline.js';
 import { createMaterials, createEnvironment, createEnvironmentNow, applyEnvironment, paintTexture, paintAll } from './materials.js';
 import { createLighting } from './lighting.js';
 import { createCameraRig } from './camera-rig.js';
-import { createHall } from './hall.js';
+import { createRing } from './ring.js';
 import { createPost } from './post.js';
 import { compileInTurn, cardDone } from './compile.js';
 import { createGrid } from './components/grid.js';
@@ -27,7 +27,7 @@ import { releaseChair } from './shapes.js';
  * js/story.js owns that number — it is the scrubbed GSAP timeline — so
  * scrolling forward builds the lab and scrolling back takes it apart.
  *
- * Then the camera flies into the selected monitor, whose picture is a place of its own (hall.js):
+ * Then the camera flies into the selected monitor, whose picture is a place of its own (ring.js):
  * `state.walk`, also from js/story.js, says how far. Once the monitor's frame has left the screen
  * only that place is drawn.
  *
@@ -178,10 +178,10 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
   let requestInteractionFrame = () => {};
   const interaction = createInteraction({ workstation, stage,
     onChange: () => requestInteractionFrame(),
-    // The NeuroMaze preview leads on to chapter 04: js/works.js glides to the
-    // shelf with NeuroMaze in front; without it the page simply goes there.
+    // The NeuroMaze preview leads on to chapter 04, where the game waits (js/works.js);
+    // without it the page simply goes there.
     onOpen: () => {
-      if (window.WorksPlayer?.showShelf?.(0)) return;
+      if (window.WorksPlayer?.showGame?.(0)) return;
       const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
       document.getElementById('chapter-work')?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
     },
@@ -207,39 +207,38 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
   pieceAt = performance.now();
   applyEnvironment(scene, await createEnvironment(renderer));
   await piece('environment');
-  // What is behind the monitor's glass. (Its pictures are the games' own, assets/works; pages opened
-  // from disk can't hand picture files to WebGL and take the copies that are a script.)
-  const hall = createHall({
+  // What is behind the monitor's glass. (Its picture is the game's own; pages opened from disk can't
+  // hand picture files to WebGL and take the copy that is a script.)
+  const ring = createRing({
     renderer, glass: workstation.target.preview.glass, coarse: quality.low,
-    games: () => state.games?.() || null,
-    pictures: async () => {
-      if (location.protocol !== 'file:') return ['neuromaze-room.webp', 'neuromaze-card.webp?v=2', 'escapequest-card.webp?v=2', 'loopshoot-card.webp?v=2'].map((f) => `assets/works/${f}`);
-      await new Promise((done) => document.head.appendChild(Object.assign(document.createElement('script'), { src: 'assets/works/hall-pictures.js', onload: done, onerror: done })));
-      return window.HallPictures || [];
+    picture: async () => {
+      if (location.protocol !== 'file:') return 'assets/works/neuromaze-room.webp';
+      await new Promise((done) => document.head.appendChild(Object.assign(document.createElement('script'), { src: 'assets/works/neuromaze-room.js', onload: done, onerror: done })));
+      return window.NeuroMazeRoom;
     },
     onPicture: () => { stale = true; },
   });
-  const deskGlow = createDeskGlow({ ...workstation.desk, glass: monitorAt, pictures: hall.pictures });
+  const deskGlow = createDeskGlow({ ...workstation.desk, glass: monitorAt, pictures: ring.pictures });
   scene.add(deskGlow.group);
-  let stale = true;      // (the hall has to be drawn again although nothing in it has moved)
-  let inRoom = true, inHall = false; // which of the two are to be drawn
-  await piece('hall');
-  function drawHall() {
+  let stale = true;      // (what is behind the glass has to be drawn again although nothing in it has moved)
+  let inRoom = true, inGlass = false; // which of the two are to be drawn
+  await piece('ring');
+  function drawRing() {
     renderer.autoClear = false;
     if (inRoom) renderer.clearDepth();
-    else {   // (#050507: for post.js as light, with alpha 0, which leaves it alone; else as the screen's own number)
-      renderer.state.buffers.color.setClear(...(post ? [0.00152, 0.00152, 0.00212, 0] : [5 / 255, 5 / 255, 7 / 255, 1]), false);
+    else {   // (#050507, and black by the time we are through the ring: for post.js as light, with alpha 0, which leaves it alone; else as the screen's own number)
+      renderer.state.buffers.color.setClear(...[...(post ? [0.00152, 0.00152, 0.00212] : [5 / 255, 5 / 255, 7 / 255])].map((v) => v * ring.night), post ? 0 : 1, false);
       renderer.clear();
       renderer.setClearColor(PALETTE.bg, 1);
     }
-    // (straight to the canvas, the hall's alpha of 0 would let the page shine through)
+    // (straight to the canvas, its alpha of 0 would let the page shine through)
     const gl = renderer.getContext();
     if (!post) gl.colorMask(true, true, true, false);
-    renderer.render(hall.scene, hall.camera);
+    renderer.render(ring.scene, ring.camera);
     if (!post) gl.colorMask(true, true, true, true);
     renderer.autoClear = true;
   }
-  const post = quality.bloom ? createPost(renderer, scene, camera, drawHall) : null;
+  const post = quality.bloom ? createPost(renderer, scene, camera, drawRing) : null;
   let bloomOn = !!post;
 
   // ---- sizing ------------------------------------------------------------
@@ -271,16 +270,16 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
       cameraRig.resize(w, h);
       poseRevision++;
     }
-    layoutHall();
+    layoutRing();
     state.sharp = false;
     // A new size clears the picture: draw it again at once. (Driven mode has nothing
     // to keep until it has drawn once: its first draw waits for the visitor.)
     if (!driven || (drawn > 0 && primed)) drawFrame();
     return true;
   }
-  function layoutHall() {
+  function layoutRing() {
     const { fov, dist } = cameraRig.end();
-    hall.layout(size.w, size.h, fov, dist);
+    ring.layout(size.w, size.h, fov, dist);
     stale = true;
   }
   /* Parked about three seconds after the visitor has gone, and back at full size, and drawn, before
@@ -290,8 +289,8 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
   let parking = 0;
   let prepared = false;
   const letGo = () => {
-    // (`over`: the page has gone on into chapter 05, whose wall stands before all of it: js/story.js)
-    if (disposed || parked || (nearby && !state.over) || running) return;
+    // (`away`: the page has gone on to the games, and nothing of the lab is seen from there: js/story.js)
+    if (disposed || parked || (nearby && !state.away) || running) return;
     clearTimeout(parking);
     parking = 0;
     parked = true;
@@ -310,7 +309,7 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
     if (driven && !primed) prepare(); // (the graphics were taken away meanwhile)
   }
   function arrive() {
-    if (parked && prepared && !state.over && isNear(0.25, 0.25)) { nearby = true; unpark(); }
+    if (parked && prepared && !state.away && isNear(0.25, 0.25)) { nearby = true; unpark(); }
   }
   function fit() {
     if (nearby) {
@@ -318,7 +317,7 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
       clearTimeout(parking);
       parking = 0;
       // (in a pause of the scrolling if there is one soon: the first picture at a new size is a slow one)
-      if (prepared && parked && !state.over) (idle ? idle.quiet(120, 400) : Promise.resolve()).then(() => { if (nearby && !state.over) unpark(); });
+      if (prepared && parked && !state.away) (idle ? idle.quiet(120, 400) : Promise.resolve()).then(() => { if (nearby && !state.away) unpark(); });
     } else if (!running && window.SceneIdle?.leaving('lab')) {
       letGo();
     } else if (!parked && !parking) {
@@ -388,7 +387,7 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
   }
 
   // Puts everything where it belongs for this moment; says whether anything to be seen has changed.
-  const AT_REST = { fly: 0, side: 0, drift: 0, lit: [0.9, 0.9, 0.9] };
+  const AT_REST = { fly: 0 };
   function pose(progress, t, preview = false) {
     const walk = (driven && state.walk) || AT_REST;
     const walked = walk !== posedWalk || walk.step !== posedStep;
@@ -398,7 +397,7 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
     const leave = Math.min(1, walk.fly / LEAVE.over);
     const screenOn = workstation.target.preview;
     // (behind the frame, on the way in, the room is not seen any more)
-    inRoom = walk.fly === 0 || hall.view(walk).z > hall.place.open;
+    inRoom = walk.fly === 0 || ring.view(walk).z > ring.place.open;
     if (changed && inRoom) {
       grid.update(progress);
       floor.update(progress);
@@ -425,7 +424,7 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
     if (changed) {
       workstation.update(progress);
       monitorAt.y = workstation.target.center.y + LIFT;
-      cameraRig.update(progress, walk.fly > 0 ? hall.view(walk) : null);
+      cameraRig.update(progress, walk.fly > 0 ? ring.view(walk) : null);
     }
     const interactionChanged = interaction.update(progress, camera, size, preview, leave);
     if (changed) {
@@ -435,9 +434,9 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
       posedWalk = walk;
       posedStep = walk.step;
     }
-    inHall = screenOn.open > 0;
+    inGlass = screenOn.open > 0;
     monitorAt.y = workstation.target.center.y + workstation.target.group.position.y;
-    if (inHall && (changed || stale)) hall.update(walk, camera, monitorAt, screenOn.open);
+    if (inGlass && (changed || stale)) ring.update(walk, camera, monitorAt, screenOn.open);
     if (!inRoom) return changed;
     if (changed || interactionChanged) {
       scene.updateMatrixWorld();
@@ -485,12 +484,12 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
     paintRest(); // (normally done already, while the lab prepared)
     checkShadowInputs();
     const updateShadow = renderer.shadowMap.enabled && renderer.shadowMap.needsUpdate;
-    if (post) post.render(inRoom, inHall);
+    if (post) post.render(inRoom, inGlass);
     else {
       if (inRoom) renderer.render(scene, camera);
-      if (inHall) drawHall();
+      if (inGlass) drawRing();
     }
-    stale = inHall && hall.moved;
+    stale = false;
     state.sharp = true;   // (what is on the canvas is this moment's picture, at full size)
     if (updateShadow) shadowUpdates++;
     if (reveal && !live) {
@@ -501,7 +500,7 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
   }
   function drawFrame(always = true) {
     if (disposed) return false;
-    // (in the hall nothing moves by itself: at rest there is nothing to draw)
+    // (behind the glass nothing moves by itself: at rest there is nothing to draw)
     if (!pose(L, time) && !stale && !always) return false;
     render();
     return true;
@@ -829,7 +828,7 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
     const turns = [];
     for (let i = 0; i < firsts.length; i += 3) turns.push(firsts.slice(i, i + 3));
     for (let i = 0; i < others.length; i += 40) turns.push(others.slice(i, i + 40));
-    turns.push(null);   // (the hall)
+    turns.push(null);   // (what is behind the glass)
     firstTurns = turns.length;
     try {
       for (const things of turns) {
@@ -842,9 +841,9 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
             renderer.shadowMap.needsUpdate = true;
             renderer.render(stand, camera);
           } else {
-            hall.update(AT_REST, camera, monitorAt, 1);
-            hall.scene.traverse((o) => { o.visible = true; });
-            renderer.render(hall.scene, hall.camera);
+            ring.update(AT_REST, camera, monitorAt, 1);
+            ring.scene.traverse((o) => { o.visible = true; });
+            renderer.render(ring.scene, ring.camera);
             stale = true;
           }
         } finally { renderer.setRenderTarget(before); }
@@ -870,7 +869,7 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
       const steps = [
         ...scene.children.filter((o) => !o.isLight).map((o, i) => [`room${i}`, () => compileFor(o, !post, scene), true]),
         ['room', () => compileFor(scene, !post)],
-        ['hall', () => compileFor(hall.scene, !post)],
+        ['ring', () => compileFor(ring.scene, !post)],
         ['shadows', () => compileFor(shadowStandIns(), false, scene)],
         post && ['post', () => compileFor(postStandIns(false), false).then(() => compileFor(postStandIns(true), true))],
       ].filter(Boolean);
@@ -887,15 +886,15 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
         await done;
         prepareLog.push({ step: name, ms: Math.round(performance.now() - started), programs: renderer.info.programs?.length });
       }
-      await Promise.race([hall.ready, wait(4000)]);
-      for (const objects of [scene, hall.scene, ...standIns]) {
+      await Promise.race([ring.ready, wait(4000)]);
+      for (const objects of [scene, ring.scene, ...standIns]) {
         await pause(150, 1500);
         if (disposed || generation !== contextGeneration) return false;
         const t0 = performance.now();
         firstUse(objects);
         prepareLog.push({ step: 'firstUse', ms: Math.round(performance.now() - t0) });
       }
-      for (const texture of [...sceneTextures(), ...hall.textures()]) {
+      for (const texture of [...sceneTextures(), ...ring.textures()]) {
         await pause(150, 1500);
         if (disposed || generation !== contextGeneration) return false;
         const t0 = performance.now();
@@ -916,11 +915,11 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
     });
     return preparation;
   }
-  // The page's own things over the hall (the games' names and links) are placed by this: js/story.js
-  // (measured by the page before the observer has told of the new size, in a slow turn of the device)
-  state.hall = { onPage: hall.onPage, place: hall.place, layout: () => { if (!resize()) layoutHall(); } };
+  // For the clock of the flight, js/story.js. (layout: the page is measured before the observer has told
+  // of the new size, in a slow turn of the device. fit: `away` has changed.)
+  state.ring = { layout: () => { if (!resize()) layoutRing(); }, fit: () => fit() };
   const warm = driven ? prepare() : Promise.resolve(false);
-  if (!driven) hall.ready.then(() => drawFrame());
+  if (!driven) ring.ready.then(() => drawFrame());
   warm.then(() => { prepared = true; fit(); });
   let nearIo = null;
   if (typeof IntersectionObserver !== 'undefined') {
@@ -995,8 +994,8 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
       canvas.removeEventListener('webglcontextlost', contextLost);
       canvas.removeEventListener('webglcontextrestored', contextRestored);
       interaction.dispose();
-      state.hall = null;
-      hall.dispose();
+      state.ring = null;
+      ring.dispose();
       post?.dispose();
       renderer.dispose();
     },

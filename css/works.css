@@ -1,6 +1,6 @@
 /* ================= 04 · Creative works: the games and the player =================
-   Three game cards; each opens a full-screen player (js/works.js).
-   Without scripts the cards are links and the posters below them read as
+   Three games; each opens a full-screen player (js/works.js).
+   Without scripts they are links, and the posters below them read as
    an ordinary page. */
 
 .visually-hidden {
@@ -20,333 +20,144 @@
 html { scrollbar-gutter: stable; }
 html.is-player-open body { overflow: hidden; }
 
-/* ---- the games ---- */
-.story--works {
-  --card-w: min(25vw, 336px, calc((var(--stage-h) - 300px) * 0.8));
-}
-.shelf {
-  position: relative;
-  display: flex;
-  flex-direction: column;
+/* ---- the games ----
+   One at a time: its picture, its name, one line, and the way in (the same button as in chapter 05).
+   Here as a plain page of it, one game under the other; below, `.has-story`, in one place. */
+.story--works { --left: clamp(24px, 7.5vw, 160px); --sun: #ecdcb8; }
+.game__picture { display: block; overflow: hidden; border-radius: 4%; -webkit-tap-highlight-color: transparent; }
+.game__picture img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; transition: transform 0.5s var(--ease-fluid); }
+.game:nth-child(3) img { object-position: 50% 12%; }
+.game__picture.is-hover img { transform: scale(1.02); }
+.game__picture.is-lifted { visibility: hidden; }
+.games { margin: 0; padding: 0; list-style: none; }
+.game__words > * { margin: 0; }
+.game__name { font-size: clamp(1.65rem, 2.7vw, 3rem); font-weight: 600; line-height: 1.1; letter-spacing: -0.02em; color: var(--text); }
+.game__words .game__line { margin-top: 0.5em; max-width: 24em; font-size: clamp(1rem, 1.35vw, 1.5rem); line-height: 1.45; color: #c9c6c0; text-wrap: balance; }
+.game__words .game__more { margin-top: clamp(16px, 2.6vh, 30px); }
+.story--works .degree-link { box-shadow: none; }
+/* the way into the hoop game (js/court.js), quieter than the button beside it */
+.hoops {
+  display: inline-flex;
   align-items: center;
-  gap: clamp(26px, 4.5vh, 46px);
-  padding: 0 24px 96px;
-}
-.shelf-cards {
-  display: flex;
-  justify-content: center;
-  gap: clamp(18px, 2.8vw, 44px);
+  gap: 0.6em;
+  min-height: max(46px, 2.9em);
   margin: 0;
   padding: 0;
-  list-style: none;
-}
-.shelf-cards li { flex: none; }
-.shelf-cards li:nth-child(2) .game-card { --n: 1; }
-.shelf-cards li:nth-child(3) .game-card { --n: 2; }
-.shelf-hint {
-  margin: 0;
-  text-align: center;
-  font-family: 'Space Grotesk', 'Inter', sans-serif;
-  font-size: clamp(0.76rem, 1vw, 0.94rem);
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: clamp(0.95rem, 1.35vmax, 1.3rem);
   font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.74);
+  color: #d8d0c4;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 0.25s ease;
 }
-.shelf-hint::before {
-  content: '';
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  margin: 0 12px 2px 0;
-  vertical-align: middle;
-  border-radius: 50%;
-  background: var(--accent);
-  animation: works-ping-dot 2.4s ease-out infinite;
-}
-.shelf-hint .shelf-ball { align-items: baseline; }   /* (the words in one line, not lifted by the little ball) */
-.shelf-hint .shelf-ball__ball { top: 3px; }
-@keyframes works-ping-dot {
-  0% { box-shadow: 0 0 0 0 rgba(var(--accent-rgb), 0.55); }
-  70%, 100% { box-shadow: 0 0 0 9px rgba(var(--accent-rgb), 0); }
+.hoops:hover { color: #fff6e2; }
+.hoops__ball { width: 1.2em; height: 1.2em; transition: rotate 0.6s var(--ease-fluid); }
+.hoops:hover .hoops__ball { rotate: 70deg; }
+.story--works :is(.degree-link, .hoops):focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 2em; }
+
+/* without the story: all three, as a page */
+html:not(.has-story) .story--works { padding: 110px var(--left) 120px; }
+html:not(.has-story) .story--works .slate { position: static; width: auto; margin: 0; text-align: left; text-shadow: none; }
+html:not(.has-story) .story--works .slate-org { margin-left: -0.04em; font-size: clamp(2.3rem, 5.4vw, 4.8rem); }
+html:not(.has-story) .story--works .slate-role { color: var(--text); }
+html:not(.has-story) .story--works .slate-dock { display: none; }
+html:not(.has-story) .game { display: grid; align-items: center; gap: 24px clamp(40px, 7vw, 130px); margin-top: clamp(64px, 9vw, 120px); }
+html:not(.has-story) .game__picture { aspect-ratio: 1; max-width: 560px; }
+@media (min-aspect-ratio: 9/10) and (min-width: 600px) {
+  html:not(.has-story) .game { grid-template-columns: 1fr min(42vw, 560px); }
+  html:not(.has-story) .game__picture { order: 2; }
 }
 
-@media (max-width: 720px) {
-  .story--works { --card-w: min(74vw, 320px); }
-  .shelf-cards { flex-direction: column; align-items: center; }
-}
-
-/* ---- the hall (js/story.js, WALK; js/lab/hall.js) ----
+/* ---- in the story (js/story.js, WALK) ----
    This chapter's stage lies over chapter 03's, whose canvas goes on under it: both let go of the
    screen at the same moment. --walk: how many screens that is, from the end of chapter 03's own
    story (its last half screen is the flight's first: the flight takes --walk and that together).
-   --rest: where in it the camera comes to rest before the games (#work, the link target).
-   --late: and so many screens longer, under chapter 05: the hall is still beside that chapter's wall while
-   the camera comes to it, and after a hard flick that takes a moment.
-   The hall's panels take their places from the cards here, so this is where they are arranged. */
-.has-story { --walk: 4.42; --rest: 2.22; --late: 4; }
+   --rest: where in it the first game stands (#work, the link target).
+   --late: and so many screens longer, under chapter 05: the dust is still on its way into the sun there,
+   and after a hard flick that takes a moment.
+   The dust takes the places of the pictures from here: this is where everything is arranged. */
+.has-story { --walk: 4.42; --rest: 2.1; --late: 4; }
 .has-story .story--works {
   height: calc((1 + var(--walk) + var(--late)) * var(--stage-h));
   margin-top: calc(-1 * (1 + var(--walk) + var(--late)) * var(--stage-h));
-  --card-w: min(25.5vw, 480px, calc((var(--stage-h) - 375px) * 0.8));
-  --row-top: calc(50% - var(--card-w) * 0.625 + 5.5 * var(--stage-h) / 100);
+  --see: calc(var(--stage-h) - var(--lip));          /* (what a phone's own bars leave of the screen) */
+  --pic: min(43vw, 0.7 * var(--see), 860px);
+  --pic-top: calc((var(--see) - var(--pic)) / 2 + 0.015 * var(--see));
 }
 .has-story .story--works .story-stage { pointer-events: none; overflow: clip; background: none; }
-.has-story .story--works .slate { top: calc(9.5 * var(--stage-h) / 100); }
-.has-story .story--works .slate-org { margin-top: 8px; font-size: clamp(2.6rem, 5.2vw, 4.6rem); }
-.has-story .story--works .slate-role { margin-top: 10px; color: var(--text); }
-.has-story .story--works :is(.slate, .slate-dock, .shelf-cards, .shelf-hint) { visibility: hidden; will-change: opacity, transform; }
-.has-story .shelf { position: absolute; inset: 0; display: block; padding: 0; }
-.has-story .shelf-cards { position: absolute; left: 0; right: 0; top: var(--row-top); flex-direction: row; }
-.has-story .shelf-hint {
+.has-story .games { position: absolute; inset: 0; }
+.has-story .game__picture { position: absolute; top: var(--pic-top); right: var(--left); width: var(--pic); height: var(--pic); }
+.has-story .game__words {
   position: absolute;
-  left: 0;
-  right: 0;
-  top: min(calc(var(--row-top) + var(--card-w) * 1.25 + 5 * var(--stage-h) / 100), calc(100% - 44px - var(--lip)));
+  top: var(--pic-top);
+  left: var(--left);
+  width: calc(100% - 2 * var(--left) - var(--pic) - 4vw);
+  height: var(--pic);
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  align-items: center;
+  gap: 0 clamp(20px, 2vw, 34px);
 }
-.has-story .is-here :is(.shelf-cards a, .shelf-ball) { pointer-events: auto; }
+.has-story .game__words > :is(.game__name, .game__line) { flex: 0 0 100%; }
+.has-story .game__play { margin-top: clamp(16px, 2.6vh, 30px); }
+.has-story .story--works .slate { left: var(--left); right: auto; top: calc(0.125 * var(--see)); width: auto; margin: 0; text-align: left; text-shadow: none; }
+.has-story .story--works .slate-org { margin: 0.12em 0 0 -0.04em; font-size: clamp(2.3rem, 4.5vw, 5.4rem); }
+.has-story .story--works .slate-role { margin-top: 0.5em; font-size: clamp(1rem, 1.35vw, 1.5rem); font-weight: 500; color: #c9c6c0; }
+.has-story .story--works .slate-dock { left: var(--left); top: calc(0.125 * var(--see)); text-shadow: none; }
+/* (js/story.js brings them up; the links can always be reached by keyboard) */
+.has-story .story--works :is(.slate > *, .slate-dock, .game__words > *) { opacity: 0; will-change: opacity, transform; }
+.has-story .game__picture { opacity: 0; }
+.has-story .is-dusty .game__picture { opacity: 1; }
+.has-story .is-dusty .game__picture img { visibility: hidden; }   /* (there it is drawn by the dust) */
+.has-story .game.is-here :is(a, button) { pointer-events: auto; }
 
-/* An upright screen: wider cards. A phone: one game at a time, the next one looking in. */
+/* Held upright: the heading above, the words under the picture, all in its left edge. */
 @media (max-aspect-ratio: 9/10) {
-  .has-story { --walk: 4.12; }
-  .has-story .story--works { --card-w: min(28.5vw, 400px); }
-  .has-story .story--works .slate { top: calc(var(--row-top) - 210px); }
-  .has-story .game-card__title { font-size: 1.2rem; }
+  .has-story { --walk: 4.12; --rest: 1.74; }
+  .has-story .story--works {
+    --pic: min(70vw, 0.58 * var(--see));
+    --left: calc((100vw - var(--pic)) / 2);
+    --head: 190px;
+    --foot: 230px;
+    --free: max(0px, calc(var(--see) - var(--pic) - var(--head) - var(--foot)));
+    --pic-top: calc(var(--head) + 0.4 * var(--free));
+  }
+  .has-story .game__picture { left: var(--left); right: auto; }
+  .has-story .game__words { top: calc(var(--pic-top) + var(--pic) + 26px); width: calc(100vw - var(--left) - 24px); height: auto; align-content: start; }
+  .has-story .story--works .slate { top: auto; bottom: calc(100% - var(--pic-top) + 28px); }
+  .has-story .story--works .slate-dock { top: calc(var(--pic-top) - 50px); }
 }
 @media (max-width: 720px) and (max-aspect-ratio: 9/10) {
-  .has-story { --walk: 4.12; --rest: 1.9; }
   .has-story .story--works {
-    --card-w: min(74vw, 420px, calc((var(--stage-h) - var(--lip) - 268px) * 0.8));
-    --row-top: max(174px, calc(50% - var(--card-w) * 0.625 - var(--lip) / 2 - 4px));
+    --pic: min(84vw, 400px, calc(var(--see) - 352px));
+    --head: 158px;
+    --foot: 194px;
   }
-  .has-story .shelf-cards { flex-direction: row; justify-content: flex-start; gap: 6vw; padding-left: calc(50% - var(--card-w) / 2); }
-  .has-story .story--works .slate { top: max(64px, calc(var(--row-top) - 150px)); }
-  .has-story .story--works .slate-org { font-size: clamp(2.3rem, 11vw, 3.2rem); }
-  .has-story .story--works .slate-role { margin-top: 8px; font-size: 1.05rem; }
-  .has-story .story--works .slate-dock { top: 70px; left: 0; right: 0; justify-content: center; }
-  .has-story .story--works .slate-dock span { display: none; }
-  .has-story .shelf-hint { top: calc(var(--row-top) + var(--card-w) * 1.25 + 26px); font-size: min(0.72rem, 2.9vw); letter-spacing: 0.08em; }
-  .has-story .game-card__title { font-size: min(1.45rem, 6.2vw); }
-  .has-story .game-card__genre { font-size: min(0.72rem, 3vw); letter-spacing: 0.07em; }
-}
-/* A narrow card: its button beside the name, so that the line below has the whole width. */
-@media (max-aspect-ratio: 9/10) and (min-width: 721px), (max-aspect-ratio: 9/10) and (max-width: 350px) {
-  .has-story .game-card__meta { left: 16px; right: 12px; bottom: 17px; }
-  .has-story .game-card__genre { font-size: min(0.68rem, 3.2vw); letter-spacing: 0.03em; white-space: nowrap; }
-  .has-story .game-card__play { width: 40px; height: 40px; right: 13px; bottom: 40px; }
+  .has-story .story--works .slate { bottom: calc(100% - var(--pic-top) + 18px); }
+  .has-story .story--works .slate-org { margin-top: 6px; font-size: clamp(2rem, 9.6vw, 2.6rem); }
+  .has-story .story--works .slate-role { margin-top: 6px; }
+  .has-story .story--works .slate-dock { top: calc(var(--pic-top) - 34px); }
+  .has-story .game__words { top: calc(var(--pic-top) + var(--pic) + 18px); }
+  .has-story .game__words .game__line { margin-top: 4px; font-size: 1rem; line-height: 1.4; }
+  .has-story .game__words .game__more { margin-top: 14px; }
+  .has-story .game__play { flex: 0 0 100%; margin-top: 2px; }   /* (under the button: beside it is the dial) */
 }
 /* A phone on its side, or a very low window. */
 @media (max-height: 600px) and (min-aspect-ratio: 9/10) {
-  .has-story { --walk: 4.48; --rest: 2.28; }
-  .has-story .story--works {
-    --card-w: min(27vw, calc((var(--stage-h) - var(--lip) - 158px) * 0.8));
-    --row-top: 112px;
-  }
-  .has-story .story--works .slate { top: 46px; }
-  .has-story .story--works .slate-index { display: none; }
-  .has-story .story--works .slate-org { margin: 0; font-size: 1.7rem; }
-  .has-story .story--works .slate-role { margin-top: 2px; font-size: 0.86rem; }
-  .has-story .shelf-hint { top: calc(var(--row-top) + var(--card-w) * 1.25 + 15px); font-size: 0.68rem; letter-spacing: 0.1em; }
-  .has-story .game-card__meta { left: 14px; right: 14px; bottom: 19px; }
-  .has-story :is(.game-card__index, .game-card__genre) { display: none; }
-  .has-story .game-card__title { margin: 0; font-size: min(1.05rem, 2.2vw); white-space: nowrap; }
-  .has-story .game-card__play { width: 34px; height: 34px; right: 12px; bottom: 12px; }
+  .has-story .story--works { --pic: min(43vw, 0.76 * var(--see)); --pic-top: calc((var(--see) - var(--pic)) / 2 + 12px); }
+  .has-story .story--works .slate { top: calc(var(--pic-top) - 2px); }
+  .has-story .story--works .slate-org { margin-top: 4px; font-size: 1.7rem; }
+  .has-story .story--works .slate-role { margin-top: 4px; font-size: 0.95rem; }
+  .has-story .story--works .slate-dock { top: var(--pic-top); }
+  .has-story .game__words { align-content: end; }
+  .has-story .game__words .game__line { margin-top: 4px; font-size: 0.95rem; }
 }
-/* (where the 3D can't run, there is no flight) */
-.has-story.has-no-lab { --walk: 2.3; --rest: 0.45; }
-@media (max-width: 720px) and (max-aspect-ratio: 9/10) { .has-story.has-no-lab { --walk: 2.65; --rest: 0.5; } }
-
-/* In the hall the panels are real: a card keeps its words and its link, and the picture and
-   frame are the panel's. */
-.is-in-hall .game-card { border-radius: 0; }
-.is-in-hall .game-card::after { content: none; }
-.is-in-hall .game-card__tilt { background: none; box-shadow: none !important; transform: none; }
-.is-in-hall .game-card__tilt::before { content: none; }
-.is-in-hall .game-card__art { inset: calc(var(--card-w) * 0.015); background-size: 0 0 !important; transform: none; }
-.is-in-hall .game-card__shine { display: none; }
-.is-in-hall .game-card__tilt::after { content: none; }
-.is-in-hall .game-card.is-called .game-card__tilt { animation: none; }
-/* the ball on the floor beside the last one (js/court.js): the way into the hoop game */
-.is-in-hall .shelf-ball__ball {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: var(--ball-size);
-  height: var(--ball-size);
-  margin: calc(var(--ball-size) / -2) 0 0 calc(var(--ball-size) / -2);
-  translate: var(--ball);
-  animation: none;
-  background: none;
-  box-shadow: none;
-  cursor: pointer;
-}
-.is-in-hall .shelf-ball__ball::after { content: ''; position: absolute; inset: min(0px, calc((var(--ball-size) - 52px) / 2)); border-radius: 50%; }
-
-/* ---- a game card ---- */
-.game-card {
-  --px: 0.5;
-  --py: 0.5;
-  --n: 0;
-  position: relative;
-  display: block;
-  width: var(--card-w);
-  aspect-ratio: 4 / 5;
-  border-radius: 22px;
-  color: #fff;
-  text-decoration: none;
-  outline: none;
-  -webkit-tap-highlight-color: transparent;
-}
-/* A pool of the game's own light on the floor beneath it. */
-.game-card::after {
-  content: '';
-  position: absolute;
-  left: 8%;
-  right: 8%;
-  bottom: -34px;
-  height: 44px;
-  background: radial-gradient(ellipse at 50% 0%, rgba(var(--card-glow), 0.42), transparent 70%);
-  opacity: 0.4;
-  pointer-events: none;
-  transition: opacity 0.6s ease, transform 0.6s var(--ease-fluid);
-}
-.game-card__tilt {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  border-radius: inherit;
-  background: #0d0d12;
-  box-shadow: 0 26px 50px -20px rgba(0, 0, 0, 0.9);
-  transform: perspective(1000px) translate3d(0, var(--lift, 0px), 0)
-    rotateX(calc((0.5 - var(--py)) * 12deg)) rotateY(calc((var(--px) - 0.5) * 16deg)) scale(var(--press, 1));
-  transition: transform 0.7s var(--ease-fluid), box-shadow 0.6s var(--ease-fluid);
-  will-change: transform;
-}
-.game-card__tilt::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: inherit;
-  pointer-events: none;
-  transition: border-color 0.4s ease;
-}
-.game-card__tilt::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  background: linear-gradient(to top, rgba(6, 6, 10, 0.94) 0%, rgba(6, 6, 10, 0.5) 34%, transparent 60%);
-  pointer-events: none;
-}
-.game-card__art {
-  position: absolute;
-  inset: -5%;
-  background-position: center;
-  background-size: cover;
-  background-repeat: no-repeat;
-  transform: translate3d(calc((0.5 - var(--px)) * 18px), calc((0.5 - var(--py)) * 14px), 0) scale(var(--zoom, 1));
-  transition: transform 0.9s var(--ease-fluid);
-}
-.game-card__shine {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  background: radial-gradient(circle at calc(var(--px) * 100%) calc(var(--py) * 100%), rgba(255, 255, 255, 0.16), transparent 46%);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.4s ease;
-}
-.game-card__meta {
-  position: absolute;
-  z-index: 2;
-  left: 20px;
-  right: 74px;
-  bottom: 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-.game-card__index {
-  font-family: 'Space Grotesk', 'Inter', sans-serif;
-  font-size: 0.68rem;
-  font-weight: 600;
-  letter-spacing: 0.22em;
-  color: rgb(var(--card-glow));
-}
-.game-card__title {
-  font-family: 'Space Grotesk', 'Inter', sans-serif;
-  font-size: clamp(1.25rem, var(--card-w) * 0.066, 2rem);
-  font-weight: 700;
-  line-height: 1.05;
-  letter-spacing: -0.02em;
-}
-.game-card__genre {
-  font-size: clamp(0.72rem, var(--card-w) * 0.029, 0.88rem);
-  font-weight: 600;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.74);
-}
-.game-card__play {
-  position: absolute;
-  z-index: 2;
-  right: 16px;
-  bottom: 18px;
-  display: grid;
-  place-items: center;
-  width: 46px;
-  height: 46px;
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  border-radius: 50%;
-  background: rgba(12, 12, 16, 0.55);
-  transition: transform 0.5s var(--ease-fluid), background 0.3s ease, border-color 0.3s ease, box-shadow 0.4s ease;
-}
-/* An unhurried invitation: each card's button pings in turn. */
-.game-card__play::after {
-  content: '';
-  position: absolute;
-  inset: -1px;
-  border-radius: 50%;
-  border: 1px solid rgba(var(--card-glow), 0.9);
-  opacity: 0;
-  animation: works-ping 3.6s ease-out infinite;
-  animation-delay: calc(var(--n) * 1.2s + 1s);
-}
-@keyframes works-ping {
-  0% { opacity: 0.9; transform: scale(1); }
-  32%, 100% { opacity: 0; transform: scale(1.7); }
-}
-.game-card__play svg { width: 18px; height: 18px; margin-left: 2px; fill: #fff; }
-
-.game-card.is-hover::after,
-.game-card:focus-visible::after { opacity: 1; transform: scaleX(1.08); }
-.game-card.is-hover .game-card__tilt,
-.game-card:focus-visible .game-card__tilt {
-  --lift: -10px;
-  --zoom: 1.06;
-  box-shadow: 0 40px 70px -26px rgba(0, 0, 0, 0.95), 0 20px 64px -14px rgba(var(--card-glow), 0.5);
-  transition: transform 0.28s ease-out, box-shadow 0.6s var(--ease-fluid);
-}
-.game-card.is-hover .game-card__art,
-.game-card:focus-visible .game-card__art { --zoom: 1.06; transition-duration: 0.45s; }
-.game-card.is-hover .game-card__tilt::before,
-.game-card:focus-visible .game-card__tilt::before { border-color: rgba(var(--card-glow), 0.6); }
-.game-card.is-hover .game-card__shine { opacity: 1; }
-.game-card.is-hover .game-card__play,
-.game-card:focus-visible .game-card__play {
-  transform: scale(1.12);
-  border-color: transparent;
-  background: rgb(var(--card-glow));
-  box-shadow: 0 0 0 7px rgba(var(--card-glow), 0.18), 0 10px 30px rgba(var(--card-glow), 0.55);
-}
-/* The card's own lift and glow are its focus state. */
-a.game-card:focus-visible { outline: none; }
-.game-card:active .game-card__tilt { --press: 0.97; transition-duration: 0.12s; }
-.game-card.is-lifted { visibility: hidden; }
-.game-card.is-landing :is(.game-card__meta, .game-card__play) { animation: works-card-land 0.6s var(--ease-fluid) both; }
-@keyframes works-card-land { from { opacity: 0; translate: 0 8px; } }
+/* (where the 3D can't run, there is nothing to fly through) */
+.has-story.has-no-lab { --walk: 2.6; --rest: 0.3; }
 
 /* ---- the player ---- */
 .player__backdrop, .player__ui { display: none; }
@@ -460,13 +271,13 @@ html.is-player-covered body > :not(.player, .court) { visibility: hidden; }
   to { transform: scale(1.07) translate3d(-1.4%, -0.9%, 0); }
 }
 
-/* The card's own art, over the window as it leaves or returns to a card. */
+/* The game's own picture, over the window as it leaves its place or comes back to it. */
 .player__ghost {
   position: absolute;
   left: 0;
   top: 0;
   z-index: 5;
-  background: center / cover no-repeat;
+  background: 50% 0 / cover no-repeat;
   opacity: 0;
   pointer-events: none;
 }
@@ -652,32 +463,8 @@ html.is-player-covered body > :not(.player, .court) { visibility: hidden; }
   .has-works .player .poster-desc { max-width: 520px; font-size: 0.86rem; }
 }
 
-/* A card called from the lab's monitor (js/works.js showShelf) glows once
-   in its game's colour as it comes into view. */
-.game-card.is-called .game-card__tilt { animation: works-card-call 1.4s cubic-bezier(0.3, 0.7, 0.3, 1); }
-@keyframes works-card-call {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(var(--card-glow), 0); }
-  35% { box-shadow: 0 0 0 6px rgba(var(--card-glow), 0.45), 0 0 48px rgba(var(--card-glow), 0.35); }
-}
-
-/* --lit: how much of the light is on a card (js/story.js). Where the 3D can't be drawn, a card out
-   of the light: a shade over its picture, not a filter on it. */
-.has-story .story--works .game-card__art::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: #07070a;
-  opacity: calc(0.6 * (1 - var(--lit, 1)));
-  will-change: opacity;
-}
-.has-story .story--works.is-in-hall .game-card__art::after { content: none; }
-.has-story .story--works .game-card.is-hover,
-.has-story .story--works .game-card:focus-visible,
-.has-story .story--works .game-card.is-called { --lit: 1 !important; }
-
 @media (prefers-reduced-motion: reduce) {
-  .game-card__tilt, .game-card__art { transform: none !important; transition: none; }
-  .shelf-hint::before, .game-card__play::after, .game-card.is-called .game-card__tilt,
+  .game__picture img, .hoops__ball { transition: none; }
   .has-works .player .poster--neuromaze.is-active .poster-capture,
   .has-works .player .poster--escapequest.is-active .eq-feed { animation: none; }
   .has-works .player .poster-content > *,

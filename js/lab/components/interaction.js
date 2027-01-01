@@ -15,7 +15,7 @@ import { seg, smooth, easeOutCubic } from '../timeline.js';
  *
  * The visitor can then use it: hovering lifts the preview's play button, and
  * a click/tap on the monitor (or its label, also a keyboard button) presses
- * it — a flash — and `onOpen` takes the page on to chapter 04's shelf, where
+ * it — a flash — and `onOpen` takes the page on to chapter 04, where
  * NeuroMaze waits. The label says so: the game is up next, not a second door.
  *
  * Every value is a function of L (and of `leave`, as the room's lights go down at the

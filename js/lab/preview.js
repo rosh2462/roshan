@@ -3,15 +3,15 @@ import { drawTexture } from './materials.js';
 import { seg, smooth } from './timeline.js';
 
 /* NeuroMaze, on the selected monitor: what the screen writes over the game. The game itself, behind
- * the glass, is a real place (hall.js). REC, its name and a play button are one painted layer, over
+ * the glass, is a real place (ring.js). REC, its name and a play button are one painted layer, over
  * which the shader adds what moves: a CRT power-on, a slow ping round the button, a hover lift and
  * a flash when it is pressed. */
 
 const FONT = '"Space Grotesk", "Inter", "Segoe UI", system-ui, sans-serif';
 const W = 1024;
 const H = 614;
-// The play button's centre (uv, y up) and radius (in screen heights): low on the right, as on the
-// games' own cards, so the way through the ring is clear.
+// The play button's centre (uv, y up) and radius (in screen heights): low on the right, so
+// the way through the ring is clear.
 const BUTTON = { x: 0.895, y: 0.16, r: 0.085 };
 
 function spaced(g, text, x, y, spacing, align = 'left') {
@@ -40,8 +40,8 @@ function paintChrome(g, w, h) {
   g.fillStyle = '#fff3f3';
   g.fillText('NeuroMaze', 40, h - 48);
   g.restore();
-  // Just the title: the genre (too small to read at a monitor's size on a phone) is on the game's
-  // card, and where the game lives is the label's job ("Up next").
+  // Just the title: the genre (too small to read at a monitor's size on a phone) is on the
+  // game's own page, and where the game lives is the label's job ("Up next").
 }
 
 const vertexShader = /* glsl */ `
@@ -118,7 +118,7 @@ export function neuroMazePreview(geometry, { w, h }) {
     uFade: { value: 1 },
     uButton: { value: new THREE.Vector3(BUTTON.x, BUTTON.y, BUTTON.r) },
   };
-  // (laid over the picture; the picture's alpha stays as it is: hall.js)
+  // (laid over the picture; the picture's alpha stays as it is: ring.js)
   const material = new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader, toneMapped: false, transparent: true, depthWrite: false,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor });
   // It is drawn with the place behind the glass; in the room only its spot is kept.

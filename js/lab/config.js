@@ -93,7 +93,7 @@ export const CAMERA = {
 // Leaving the lab, after L has reached 1 and stands still, in the first half screen of the flight into
 // the monitor (0 to 1): the room's lights go down in turn until the game's red is what lights it.
 export const LEAVE = {
-  over: 0.22,         // this much of the flight
+  over: 0.314,        // this much of the flight
   label: [0, 0.35],   // the label and the outline go first
   lamps: [0.05, 0.55], // the desk lamps
   lights: [0.25, 0.95], // the daylight, and with it the windows, the whiteboard, the other screens

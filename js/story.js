@@ -291,31 +291,39 @@
   };
 
   /* ---------- Chapter 04 · Creative works ----------
-   * One flight, from the lab's monitor to the games and round them: the lab's camera goes in through
-   * the monitor's glass, through the ring in NeuroMaze's picture, and on into the hall whose three
-   * lights were already to be seen in it (js/lab/hall.js). The light goes from game to game, and the
-   * camera walks on along the hall's wall, to where the next chapter's stands in it (js/degree/passage.js:
-   * one camera for both, and this clock for both, until it has come to rest before the letters there).
+   * The lab's camera goes in through the monitor's glass and through the ring in NeuroMaze's picture
+   * (js/lab/ring.js). Out of the dark behind it comes a river of star dust, which gathers into the first
+   * game's picture, stands still, lets go, and glides on to the next: three games, one at a time, and then
+   * the dust in the sunbeam of chapter 05 (js/dust/). Nothing here turns or goes sideways: a picture stands
+   * where it stands, and only what is small moves.
    *
-   * All of it is told by one number, `s`, in screens of scroll from where the lab is left. On an
-   * upright phone the games stand wider than the screen, and the page's scroll moves the camera
-   * along them instead. Chapter 04's own stage lies over chapter 03's, which stands still under it
-   * (--walk, css/works.css): it holds the words, and each game's link exactly over its panel.
+   * `DustState.at` says where the dust is: 0 nothing yet; 1, 2, 3 a game's picture, whole and still; 4 the
+   * letters in the sun (from there on setupWall has it). Chapter 04's own stage lies over chapter 03's, which
+   * stands still under it (--walk, css/works.css), with the words and the links; where its pictures are laid
+   * out the dust's are drawn. Without the dust these show themselves.
    *
-   * The flight has a clock of its own. The page is scrolled by hand and goes as fast as it likes;
-   * the camera follows it like a camera, on a spring, and never faster than a flight can be watched.
+   * All of it follows one clock, `c`, in seconds at its usual pace. The page is scrolled by hand and goes as
+   * fast as it likes; the clock follows it softly, and never faster than it can be watched.
    */
   const WALK = {
-    // the flight; where it rests (a swipe stops there, the dial lands there), and the light's round of
-    // the games; how long before the chapter's end the camera leaves them (it arrives in the next: WALL)
-    wide: { fly: 2.6, rest: [2.62, 3.1], leave: 1.02 },
-    upright: { fly: 2.6, rest: [2.62, 3.1], leave: 0.72 },
-    tall: { fly: 2.2, rest: [2.24, 2.5], leave: 0.58 },
-    // without the 3D there is nothing to fly through: the cards come up at once
-    flat: { fly: 0.8, rest: [0.82, 1.3], leave: 0.47 },
-    TIME: 2.15,                            // the whole flight takes this many seconds at least (and a moment to slow down)
-    BRAKE: 1.6, SPRING: 15,                // screens a second squared; as the car's camera (js/bmw/drive.js)
-    AHEAD: 2.4,                            // the page this far ahead: the camera hurries after it
+    // in screens of scroll, from where the lab is left: through the ring; and where each game's picture
+    // stands (a swipe stops there, the dial lands on the first). Between them the dust is on its way.
+    wide: { ring: 1.82, stands: [[2.5, 2.92], [3.44, 3.86], [4.38, 4.76]] },
+    phone: { ring: 1.54, stands: [[2.14, 2.54], [3.06, 3.46], [3.98, 4.36]] },
+    // without the 3D there is nothing to fly through
+    flat: { ring: 0.3, stands: [[0.7, 1.1], [1.55, 1.95], [2.4, 2.75]] },
+    // and in seconds: to the ring (on the way there the dust begins to come out of it); on to the first picture;
+    // from one to the next; and on into the sun
+    RING: 1.5, POURS: 0.8, MOUTH: 0.42, FIRST: 1.1, NEXT: 1.35, SUN: 1.7,
+    BRAKE: 1.6, SPRING: 15,                // seconds of it a second squared; as the car's camera (js/bmw/drive.js)
+    AHEAD: 2.4,                            // the page this far ahead: it hurries after it,
+    HURRY: 1.23,                           // but never faster than this: a passage takes 1.1 seconds at the least
+  };
+  const through = (list, x) => {           // straight from point to point of a list of [x, y]
+    let i = 1;
+    while (i < list.length - 1 && x > list[i][0]) i++;
+    const [a, b] = list[i - 1], [d, e] = list[i];
+    return d > a ? b + (e - b) * clamp01((x - a) / (d - a)) : e;
   };
   let walk = null;
   function setupWalk(compact) {
@@ -324,12 +332,13 @@
     const stage = section?.querySelector('.story-stage');
     if (!stage || !beyond) return null;
     const $ = (sel) => section.querySelector(sel);
-    const cards = [...section.querySelectorAll('.game-card')];
-    const row = $('.shelf-cards'), title = $('.slate'), dock = $('.slate-dock'), hint = $('.shelf-hint'), ball = $('.shelf-ball__ball');
-    const shelf = $('.shelf'), scene = beyond.querySelector('.lab-scene');
+    const games = [...section.querySelectorAll('.game')].map((el) => ({ el, picture: el.querySelector('.game__picture'), lines: [...el.querySelector('.game__words').children], links: [...el.querySelectorAll('a, button')] }));
+    const heading = [...$('.slate').children], dock = $('.slate-dock');
+    const scene = beyond.querySelector('.lab-scene');
     const labStage = beyond.querySelector('.labspace'), consoleRoot = beyond.querySelector('.console');
     const lab = (window.HiWiLabState = window.HiWiLabState || { progress: 0 });
     const wall = (window.DegreeState = window.DegreeState || { shown: false });
+    const dust = (window.DustState = window.DustState || { at: 0, shown: false, boxes: [], hover: [0, 0, 0], lifted: -1, mouth: null, beam: null, head: null });
     const scenery = { id: 'chapter-work', transitions: [[0, 0.45], [0.8, 1]] };
     const late = () => parseFloat(getComputedStyle(section).getPropertyValue('--late')) || 0;   // (its stage goes on under chapter 05: css/works.css)
 
@@ -339,14 +348,10 @@
     });
     section._sceneRange = range;
 
-    // ---- measured with the page: where the flight begins, and how long each part of it is
-    let S = 1, y0 = 0, under = 0, above = 0, plan = WALK.wide, tall = false, flat = false, end = 5, visits = [3, 4], at = [], low = { x: 0, y: 0 };
-    // (go: the way into chapter 05, from the games to its letters; there from `door` on its wall is seen, and from `shut` on nothing else)
-    let way = null, go = [4, 5.6], door = 4.7, shut = 5;
-    const pose = { fly: 0, side: 0, drift: 0, round: 0, lit: [0.9, 0.9, 0.9], words: 1, pass: null, step: 0 };
-    // (the row as it comes to rest, from the layout alone, so no movement of its own counts)
-    const place = (el) => { let x = 0, y = 0; for (let n = el; n && n !== stage; n = n.offsetParent) { x += n.offsetLeft; y += n.offsetTop; } return { x, y, w: el.offsetWidth, h: el.offsetHeight }; };
-    lab.games = () => cards.map(place);
+    // ---- where on the clock a place of the page is, and what the dust does at that moment
+    const { RING } = WALK, FIRST = RING + WALK.FIRST, LAST = FIRST + 2 * WALK.NEXT, END = LAST + WALK.SUN;   // (the first picture, the last, the letters)
+    const ways = [[0, 0], [WALK.POURS, 0], [RING, WALK.MOUTH], [FIRST, 1], [LAST, 3], [END, 4]];
+    let S = 1, y0 = 0, end = 5, under = 0, above = 0, plan = WALK.wide, flat = false, places = [[0, 0], [1, END]];
     function measure() {
       flat = document.documentElement.classList.contains('has-no-lab');
       const from = beyond._sceneRange;
@@ -356,149 +361,94 @@
       end = (range.end - y0) / S;
       under = late();
       above = parseFloat(getComputedStyle(document.getElementById('chapter-education')).getPropertyValue('--early')) || 0;
-      tall = cards[2].offsetLeft + cards[2].offsetWidth > stage.clientWidth;
-      plan = flat ? WALK.flat : tall ? WALK.tall : stage.clientWidth < S * 0.9 ? WALK.upright : WALK.wide;
-      go = [end - plan.leave, end + (compact ? WALL.phone : WALL.wide).comes];
-      visits = tall ? [plan.fly, go[0]] : [plan.rest[1], go[0]];
-      // an upright phone: the camera stands before each game in turn
-      const each = (visits[1] - visits[0]) / 3;
-      at = cards.map((_, i) => visits[0] + each * i);
-      // the chapter's own measure, for the dial and the stops: 0.5 is where the flight comes to rest
-      const first = (range.start - y0) / S, p = (s) => (s - first) / (end - first), rest = p(plan.rest[0] + 0.1);
+      plan = flat ? WALK.flat : compact && stage.clientWidth < S * 0.9 ? WALK.phone : WALK.wide;
+      places = [[0, 0], [plan.ring, RING], ...plan.stands.flatMap(([a, b], i) => [[a, FIRST + i * WALK.NEXT], [b, FIRST + i * WALK.NEXT]]), [end + (compact ? WALL.phone : WALL.wide).comes, END]];
+      // the chapter's own measure, for the dial and the stops: 0.5 is before the first game
+      const first = (range.start - y0) / S, p = (x) => (x - first) / (end - first), rest = p(plan.stands[0][0] + 0.1);
       range._unmap = (t) => (t < 0.5 ? rest * t * 2 : rest + (1 - rest) * (t * 2 - 1));
       range._remap = (q) => (q < rest ? q / rest / 2 : 0.5 + (q - rest) / (1 - rest) / 2);
-      const t = (s) => range._remap(p(s));
-      section._stops = tall ? at.map((a, i) => [t(a + (i ? 0.42 : 0.04) * each), t(a + (i < 2 ? 0.55 : 0.95) * each)]) : [[t(plan.rest[0]), t(plan.rest[1])]];
-      low = place(hint);
-      row.style.transformOrigin = `50% ${S / 2 - row.offsetTop}px`;
-      lab.hall?.layout();
-      find();
+      section._stops = plan.stands.map(([a, b]) => [range._remap(p(a)), range._remap(p(b))]);
+      // (from the layout alone, so no movement of its own counts)
+      dust.boxes = games.map(({ picture }) => { let x = 0, y = 0; for (let n = picture; n && n !== stage; n = n.offsetParent) { x += n.offsetLeft; y += n.offsetTop; } return { x, y, w: picture.offsetWidth, h: picture.offsetHeight }; });
+      lab.ring?.layout();
       jump();
     }
-    // the way into chapter 05, with the hall's own lens (without the 3D bundle there is neither hall nor wall)
-    function find() {
-      const make = window.HiWiLabBundle?.passage;
-      if (!make) { door = go[0] + 0.02; shut = go[1]; return; }
-      const hall = lab.hall?.place;
-      way = hall ? make(stage.clientWidth, S, hall.f, hall.eye * hall.f / hall.rest) : make(stage.clientWidth, S, S * (tall ? 1.02 : 1.3));
-      way.hall = Boolean(lab.hall);
-      const s = (q) => go[0] + q * (go[1] - go[0]);
-      door = s(way.comes); shut = s(way.covers);
+
+    // ---- what a moment of it looks like
+    const pose = { fly: 0, step: 0 };
+    const set = new Map();
+    // (rise: from so far below it comes; gone: it leaves upwards)
+    function line(el, up, gone = 0) {
+      const v = up * (1 - gone), y = (1 - up) * 14 - gone * 8, said = `${v.toFixed(3)} ${y.toFixed(1)}`;
+      if (set.get(el) === said) return;
+      set.set(el, said);
+      el.style.opacity = v.toFixed(3);
+      el.style.transform = y ? `translate3d(0, ${y.toFixed(1)}px, 0)` : 'none';
     }
-
-    // ---- what a moment of the flight looks like
-    let drawn = NaN, words = NaN, shaded = '', blank = null, withHall = null, here = null, past = null, arrive = null;
-    const lit = cards.map(() => 0.9), over = cards.map(() => 0), told = [];
-    function show(s) {
-      pose.fly = clamp01(s / plan.fly);
-      const q = seg(s, go[0], go[1]);
-      if (q > 0 && (!way || way.hall !== Boolean(lab.hall))) find();
-      pose.pass = q > 0 && way ? way.at(q) : null;
-      const n = (s - visits[0]) / (visits[1] - visits[0]) * 3;   // which game the light is on
-      const going = smooth(seg(s, go[0] - 0.12, go[0] + 0.12));
-      pose.drift = tall ? 0 : smooth(seg(s, visits[0], go[0]));
-      // (an upright phone: a stand before each, and the way from one to the next)
-      pose.side = tall ? smooth(seg(n, 0.55, 1.35)) + smooth(seg(n, 1.55, 2.35)) : 0;
-      pose.round = tall ? pose.side % 1 : clamp01(n / 3);
-      cards.forEach((card, i) => {
-        let v;
-        if (tall) v = 0.45 + 0.55 * (1 - smooth(Math.abs(pose.side - i) / 0.7));
-        else {
-          const on = smooth(seg(n, i - 0.12, i + 0.22)) * (1 - smooth(seg(n, i + 0.88, i + 1.22)));
-          const busy = smooth(seg(n, -0.12, 0.22)) * (1 - smooth(seg(n, 2.88, 3.1)));
-          v = 0.9 + busy * (0.16 * on - 0.38 * (1 - on));
-        }
-        lit[i] = v + (0.95 - v) * going;
-        // (under the cursor: full light. While the player has it, it is not on the wall.)
-        pose.lit[i] = card.classList.contains('is-lifted') ? 0.05 : lit[i] + (1.12 - lit[i]) * over[i];
-        const said = lit[i].toFixed(2);
-        if (said !== told[i]) card.style.setProperty('--lit', told[i] = said);
-      });
-      // (the words go as the camera sets off)
-      const gone = pose.words = 1 - smooth(seg(s, go[0], go[0] + 0.22));
+    let drawn = NaN, words = NaN, shaded = '', blank = null, past = null, plain = null, on = null;
+    function show(c, now) {
+      const at = through(ways, c), q = clamp01(at - 3), dusty = Boolean(window.Dust && made && !window.Dust.fail);
+      pose.fly = clamp01(c / RING);
       pose.step++;
-
-      const hall = lab.hall && live ? lab.hall : null;
-      if (Boolean(hall) !== withHall) {
-        withHall = Boolean(hall);
-        section.classList.toggle('is-in-hall', withHall);
-      }
-      const on = lab.hall ? lab.hall.onPage(pose) : null;
-      // the row of links goes with the panels (without the 3D the cards are the panels)
-      const k = on ? on.k : flat ? 0.8 + 0.2 * smooth(pose.fly) : 0.14 + 0.86 * smooth(pose.fly) ** 1.6;
-      const x = on ? on.x : tall ? -pose.side * (cards[1].offsetLeft - cards[0].offsetLeft) : 0;
-      const seen = pose.pass;
-      row.style.transform = seen ? `perspective(${way.f}px) translateZ(${way.f}px) rotateY(${seen.turn.toFixed(5)}rad) translate3d(${(x / k - seen.goneX).toFixed(2)}px, ${seen.goneY.toFixed(2)}px, ${(-way.f / k - seen.goneZ).toFixed(2)}px)`
-        : q > 0 ? `translate3d(${(x - 1.5 * smooth(q) * stage.clientWidth).toFixed(1)}px, 0, 0) scale(${k.toFixed(5)})`
-          : Math.abs(k - 1) < 1e-4 && Math.abs(x) < 0.01 ? 'none' : `translate3d(${x.toFixed(3)}px, 0, 0) scale(${k.toFixed(5)})`;
-      if (on) {
-        ball.style.setProperty('--ball', `${(on.ball.x - low.x).toFixed(2)}px ${(on.ball.y - low.y).toFixed(2)}px`);
-        ball.style.setProperty('--ball-size', `${(on.ball.r * 2).toFixed(2)}px`);
-      }
-
-      // the words
-      // (without the hall the cards are the panels, and stay on the wall)
-      const names = smooth(withHall ? seg(pose.fly, 0.8, 0.95) : flat ? seg(pose.fly, 0.3, 0.7) : seg(pose.fly, 0.45, 0.7)) * (withHall ? gone : s < shut ? 1 : 0);
-      const head = smooth(flat ? seg(pose.fly, 0.55, 0.9) : seg(pose.fly, 0.74, 0.92)) * gone * (tall ? 1 - smooth(seg(pose.side, 0.1, 0.4)) : 1);
-      const small = tall ? smooth(seg(pose.side, 0.45, 0.75)) * gone : 0;
-      const last = smooth(seg(pose.fly, 0.9, 1)) * gone;
-      fade(row, names); fade(title, head, 14); fade(dock, small); fade(hint, last, 10);
-      const reach = pose.fly > 0.97 && gone > 0.6;
-      if (reach !== here) { here = reach; section.classList.toggle('is-here', reach); }
-      if (arrive && s === goal && reach) { arrive(); arrive = null; }
+      // the words come as the picture is nearly whole, one line after the other, and are gone before the next ones come
+      const come = (from, i) => smooth(seg(at, from + i * 0.05, from + 0.17 + i * 0.05)), go = (from, i) => smooth(seg(at, from + i * 0.02, from + 0.16 + i * 0.02));
+      heading.forEach((el, i) => line(el, come(0.56, i), go(1.03, i)));
+      line(dock, come(1.62, 0), go(3.03, 0));
+      games.forEach(({ lines }, i) => lines.forEach((el, k) => line(el, come(i + 0.68, k), go(i + 1.03, k))));
+      const near = Math.round(at), reach = near >= 1 && near <= 3 && Math.abs(at - near) < 0.12 ? near - 1 : -1;
+      if (reach !== on) { on = reach; games.forEach(({ el }, i) => el.classList.toggle('is-here', i === on)); }
+      // (without the dust: each picture in turn, and a moment of dark between them)
+      if (plain !== !dusty) { plain = !dusty; section.classList.toggle('is-dusty', dusty); }
+      if (plain) games.forEach(({ picture }, i) => { picture.style.opacity = (1 - smooth(seg(Math.abs(at - 1 - i), 0.1, 0.42))).toFixed(3); });
 
       // chapter 03's own words, and the shade under them, go as the camera leaves
-      const left = smooth(seg(s, 0, 0.2));
+      const away = Math.min(c / RING * plan.ring, 1), left = smooth(seg(away, 0, 0.2)), shade = (1 - smooth(seg(away, 0, 0.5))).toFixed(3);
       if (left !== words) {
         words = left;
         scene.classList.toggle('is-leaving', left > 0);
         scene.style.setProperty('--words', (1 - left).toFixed(3));
       }
-      const beyondLab = pose.fly > 0.5;
-      if (past !== beyondLab) { past = beyondLab; scene.classList.toggle('is-past', past); }   // (no sign of loading behind the cards)
-      const shade = (1 - smooth(seg(s, 0, 0.5))).toFixed(3);
-      if (shade !== shaded) {
-        shaded = shade;
-        scene.style.setProperty('--shade', shade);
-      }
-
-      // (on the way back the hall's canvas is given its size again: until it is drawn nothing of it is shown)
-      const want = Boolean(withHall && !lab.sharp && blank !== false);
+      if (shade !== shaded) { shaded = shade; scene.style.setProperty('--shade', shade); }
+      if (past !== pose.fly > 0.7) { past = pose.fly > 0.7; scene.classList.toggle('is-past', past); }   // (no sign of loading behind the games)
+      // (on the way back the lab's canvas is given its size again: until it is drawn nothing of it is shown)
+      const want = Boolean(live && lab.ring && !lab.sharp && blank !== false);
       if (want !== blank) { blank = want; consoleRoot.style.visibility = want ? 'hidden' : ''; }
-      wall.come?.(q, pose.pass);
+
+      wall.come?.(q);
       look();
-    }
-    const fades = new Map();
-    function fade(el, v, rise = 0) {
-      if (fades.get(el) === v) return;
-      fades.set(el, v);
-      el.style.opacity = v.toFixed(3);
-      el.style.visibility = v > 0.002 ? 'visible' : 'hidden';
-      if (rise) el.style.transform = v < 1 ? `translate3d(0, ${((1 - v) * rise).toFixed(1)}px, 0)` : 'none';
+      // (chapter 05's own clock has the dust from its letters on)
+      if (c < END || dust.at < 4) {
+        dust.at = at; dust.shown = at > 0;
+        dust.lifted = games.findIndex(({ picture }) => picture.classList.contains('is-lifted'));
+        if (dusty) window.Dust.draw(now);
+      }
     }
     // whether the lab's canvas is looked at at all
     function look() {
-      // (over: the camera has come to rest in chapter 05, and the page is not on its way back)
-      const over = s >= go[1] - 1e-4 && goal >= go[1] - 0.02, seen = Boolean(lab.near) && !(s >= shut && goal >= shut);
+      // (over: the letters of chapter 05 stand there, and the page is not on its way back. away: nor is it
+      // near the lab any more: from the second game on it lets its large buffers go, for those to come)
+      const over = c >= END - 1e-4 && goal >= END - 0.02, seen = Boolean(lab.near) && !(c >= RING && goal >= RING);
+      const gone = Math.min(c, goal) > FIRST + WALK.NEXT * (lab.away ? 0.3 : 0.6);
+      if (gone !== Boolean(lab.away)) { lab.away = gone; if (gone) window.SceneIdle?.claim('dust'); lab.ring?.fit(); }
       const turned = over !== Boolean(lab.over);
       lab.over = over;
       if (seen !== lab.visible) {
         lab.visible = seen;
         beyond.dispatchEvent(new Event('sceneprogress'));
       }
-      if (turned) { if (over) window.SceneIdle?.claim('degree'); window.NowSoon?.(); }   // (the hall lets its canvas go, and chapter 06 may take its own)
+      if (turned) { if (over) window.SceneIdle?.claim('degree'); window.NowSoon?.(); }   // (chapter 06 may take its own canvas)
     }
 
     // ---- the clock
-    let s = 0, v = 0, goal = 0, ahead = 0, last = 0, raf = 0, held = false, hurried = false, more = false;
-    // (ahead: how far the page is past the place where the camera comes to rest in chapter 05)
-    const seek = () => { const at = (window.scrollY - y0) / S; goal = Math.min(go[1], Math.max(0, at)); ahead = Math.max(0, at - go[1]); hurried = at > end + under; };
+    let c = 0, v = 0, goal = 0, where = 0, ahead = 0, last = 0, raf = 0, held = false, hurried = false, more = false, waits = 0, odd = false;
+    // (ahead: how many screens the page is past the place where the letters of chapter 05 stand)
+    const seek = () => { where = (window.scrollY - y0) / S; goal = through(places, where); ahead = Math.max(0, where - places.at(-1)[0]); hurried = where > end + under; };
     /* The lab's own number. It is chapter 03's, but the lab stands finished for as long as the camera
      * is away from it; when a quick hand is back in chapter 03 before the camera is back in the lab,
      * it catches up from there without a jump. */
     function build(dt = 0) {
       const g = lab.goal || 0;
-      if (s > 0.0005) { held = true; lab.progress = 1; return; }
+      if (c > 0.0005) { held = true; lab.progress = 1; return; }
       if (held) {
         const gap = lab.progress - g;
         const stepBy = dt * (0.5 + 4 * Math.max(0, gap - 0.4));
@@ -513,34 +463,37 @@
       last = now;
       seek();
       let to = goal;
-      if (!s && lab.progress < 1) to = 0;                                   // (the lab is not finished yet)
-      if (wall.leaves) to = go[1];                                          // (chapter 05's own way on is not back yet)
-      else if (to > door && s <= door && !wall.ready?.(now)) to = door;     // (its wall is not made yet)
-      else if (s >= shut && withHall && !lab.sharp && !hurried) to = Math.max(to, shut);   // (the hall's picture is being drawn again)
-      // (faster than any camera: one of the two stages is gone already)
-      if (goal >= go[1] && ((hurried && s < shut) || ahead > (wall.until ?? 0))) { s = go[1]; v = 0; }
-      if (s > door && goal < end - above) { s = door; to = goal; }
+      if (!c && lab.progress < 1) to = 0;                                   // (the lab is not finished yet)
+      if (wall.leaves) to = END;                                            // (chapter 05's own way on is not back yet)
+      else if (to > LAST && c <= LAST && !wall.ready?.(now)) to = LAST;     // (its wall is not made yet)
+      // (on the way back to the lab: its picture is being drawn again)
+      if (to < FIRST && c >= FIRST && live && lab.ring && !lab.sharp) { waits ||= now; if (now - waits < 1500) to = FIRST; } else waits = 0;
+      // (faster than any of this: the page is where chapter 04's stage, or chapter 05's, is gone already)
+      if (goal >= END && ((hurried && c < END) || ahead > (wall.until ?? 0))) { c = END; v = 0; }
+      if (c > LAST && where < end - above) { c = LAST; to = goal; }
       for (let left = dt; left > 0; left -= 0.008) {
-        const h = Math.min(left, 0.008), gap = to - s, far = Math.abs(gap);
-        const late = Math.max(0, far + 1.5 * ahead - WALK.AHEAD), most = plan.fly / WALK.TIME * (1 + 2.5 * late ** 2);
-        const limit = Math.min(most, Math.sqrt(2 * WALK.BRAKE * far) * (1 + late)), quick = 8 + 12 * ahead;
+        const h = Math.min(left, 0.008), gap = to - c, far = Math.abs(gap), dusty = c > RING;
+        const late = Math.max(0, far + 1.5 * ahead - WALK.AHEAD), most = Math.min(1 + 2.5 * late ** 2, dusty ? WALK.HURRY : 2.4);
+        const limit = Math.min(most, Math.sqrt(2 * WALK.BRAKE * far) * (1 + Math.min(1, late))), quick = dusty ? 4 : 8;
         const pull = (WALK.SPRING ** 2 * gap - 2 * WALK.SPRING * v) * h;
         v = Math.min(limit, Math.max(-limit, v + Math.min(quick * h, Math.max(-quick * h, pull))));
-        s += v * h;
+        c += v * h;
       }
-      if (Math.abs(to - s) < 2e-4 && Math.abs(v) < 2e-3) { s = to; v = 0; }
-      s = Math.min(go[1], Math.max(0, s));
+      if (Math.abs(to - c) < 2e-4 && Math.abs(v) < 2e-3) { c = to; v = 0; }
+      c = Math.min(END, Math.max(0, c));
       build(dt);
-      let busy = s !== to || to !== goal || (held && s <= 0.0005) || (to === 0 && goal > 0);
-      cards.forEach((card, i) => {
-        const want = card.classList.contains('is-hover') || card.matches(':focus-visible') || card.classList.contains('is-called') ? 1 : 0;
-        if (over[i] === want) return;
-        const near = Math.abs(want - over[i]) < 0.01;
-        over[i] = near ? want : over[i] + (want - over[i]) * (1 - Math.exp(-dt * 11));
+      let busy = c !== to || to !== goal || (held && c <= 0.0005) || (to === 0 && goal > 0);
+      games.forEach(({ picture }, i) => {
+        const want = i === on && picture.classList.contains('is-hover') ? 1 : 0, was = dust.hover[i];
+        if (was === want) return;
+        dust.hover[i] = Math.abs(want - was) < 0.01 ? want : was + (want - was) * (1 - Math.exp(-dt * 9));
         busy = true;
       });
-      if (s !== drawn || busy || touched || blank !== false) { drawn = s; touched = false; show(s); }
-      return (more = Boolean(busy));
+      // (standing still, a few loose stars drift on: every second picture is enough for them)
+      const drifts = c > WALK.POURS && c < END && !plain && !document.documentElement.matches('.is-player-covered, .is-court-covered');
+      odd = !odd;
+      if (c !== drawn || busy || touched || blank !== false || (drifts && odd)) { drawn = c; touched = false; show(c, now); }
+      return (more = Boolean(busy || drifts));
     }
     let touched = false;
     const frame = (now) => { raf = 0; if (step(now)) wake(); };
@@ -549,36 +502,35 @@
     // At once, where the page is: after a jump (the dial, a link) and when the page is measured anew.
     function jump() {
       seek();
-      s = goal; v = 0; held = false; drawn = s;
+      c = goal; v = 0; held = false; drawn = c;
       blank = null;
       build();
-      show(s);
+      show(c, performance.now());
       wake();
     }
     lab.walk = pose;
     lab.tick = step;
+    let made = false;
+    const dustMade = () => { window.Dust?.ready?.then(() => { made = true; touch(); }, () => {}); };
+    dustMade();
 
     // the games by hand: a swipe across goes to the next one, a link reached by keyboard comes to the front
-    const yOf = (i) => (tall ? y0 + (at[i] + (i ? 0.5 : 0.1) * (visits[1] - visits[0]) / 3) * S : y0 + (plan.rest[0] + 0.1) * S);
-    section._show = (i, how = 'smooth', then = null) => {
-      arrive = then;
-      window.scrollTo({ top: Math.round(yOf(i)), behavior: how });
+    section._show = (i, how = 'smooth') => {
+      window.scrollTo({ top: Math.round(y0 + (plan.stands[i][0] + (i ? 0.16 : 0.1)) * S), behavior: how });
       if (how === 'instant') window.SceneKit.settle();
     };
     let down = null;
     const onDown = (e) => { down = e.touches.length === 1 ? [e.touches[0].clientX, e.touches[0].clientY] : null; };
     const onUp = (e) => {
-      if (!down || !tall || !here) return;
-      const x = e.changedTouches[0].clientX - down[0], y = e.changedTouches[0].clientY - down[1];
-      const i = Math.round(pose.side) - Math.sign(x);
-      if (Math.abs(x) > 36 && Math.abs(x) > 1.6 * Math.abs(y) && i >= 0 && i < cards.length) section._show(i);
+      if (!down || on < 0) return;
+      const x = e.changedTouches[0].clientX - down[0], y = e.changedTouches[0].clientY - down[1], i = on - Math.sign(x);
+      if (Math.abs(x) > 36 && Math.abs(x) > 1.6 * Math.abs(y) && i >= 0 && i < games.length) section._show(i);
     };
-    const onFocus = (e) => { const i = cards.indexOf(e.target); if (i >= 0 && tall && e.target.matches(':focus-visible') && Math.round(pose.side) !== i) section._show(i); touch(); };
-    const on = [[window, 'scroll', wake], [window, 'scenesettle', jump], [window, 'worksplayer', touch], [stage, 'touchstart', onDown], [stage, 'touchend', onUp],
-      [row, 'focusin', onFocus], [row, 'focusout', touch], [row, 'pointerover', touch], [row, 'pointerout', touch]];
-    on.forEach(([el, type, fn]) => el.addEventListener(type, fn, { passive: true }));
-    // (the lab may come alive, or fail, while this is already on the screen)
-    // (and its canvas fades in, .lab-canvas: until that is done the cards keep their own pictures)
+    const onFocus = (e) => { const i = games.findIndex(({ links }) => links.includes(e.target)); if (i >= 0 && i !== on) section._show(i, on < 0 ? 'instant' : 'smooth'); };
+    const events = [[window, 'scroll', wake], [window, 'scenesettle', jump], [window, 'worksplayer', touch], [window, 'courtopen', touch], [window, 'load', dustMade],
+      [stage, 'touchstart', onDown], [stage, 'touchend', onUp], [section, 'focusin', onFocus], [section, 'lifted', touch]];
+    events.forEach(([el, type, fn]) => el.addEventListener(type, fn, { passive: true }));
+    // (the lab may come alive, or fail, while this is already on the screen; its canvas fades in, .lab-canvas)
     let live = labStage.classList.contains('is-live'), coming = 0;
     const watch = new MutationObserver(() => {
       const now = labStage.classList.contains('is-live');
@@ -598,16 +550,18 @@
       cancelAnimationFrame(raf);
       watch.disconnect();
       clearTimeout(coming);
-      on.forEach(([el, type, fn]) => el.removeEventListener(type, fn));
+      events.forEach(([el, type, fn]) => el.removeEventListener(type, fn));
       ScrollTrigger.removeEventListener('refresh', measure);
       range.kill();
       trackTransitions(scenery, { isActive: false, progress: 0 });
       section._sceneRange = section._stops = section._show = null;
-      lab.walk = lab.tick = lab.games = null;
-      lab.over = false;
-      section.classList.remove('is-in-hall', 'is-here');
+      lab.walk = lab.tick = null;
+      lab.over = lab.away = dust.shown = false;
+      section.classList.remove('is-dusty');
       scene.classList.remove('is-leaving', 'is-past');
-      [row, title, dock, hint, consoleRoot].forEach((el) => ['opacity', 'visibility', 'transform', 'transform-origin'].forEach((k) => { if (el !== consoleRoot || k === 'visibility') el.style.removeProperty(k); }));
+      consoleRoot.style.removeProperty('visibility');
+      games.forEach(({ el, picture }) => { el.classList.remove('is-here'); picture.style.removeProperty('opacity'); });
+      for (const el of set.keys()) ['opacity', 'transform'].forEach((k) => el.style.removeProperty(k));
     };
   }
 

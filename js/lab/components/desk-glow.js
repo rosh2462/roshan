@@ -5,7 +5,7 @@ import * as THREE from 'three';
  * A sheet that lies on the table top and takes the place of its daylight look: the red
  * light of a whole screen (not of a lamp), the soft shadows that the things on the desk throw in it,
  * away from the screen, and in the varnish the picture itself, blurred: the red room and its ring
- * (js/lab/hall.js), as deep behind the glass there as it is on the monitor. */
+ * (js/lab/ring.js), as deep behind the glass there as it is on the monitor. */
 
 const SOFT = 0.02;
 

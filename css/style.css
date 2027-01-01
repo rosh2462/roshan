@@ -2955,7 +2955,7 @@ html:not(.has-story) .story--now .moment > *, .has-story .story--now.is-plain .m
 .opening-load.is-on { opacity: 1; }
 .opening:is(.is-live, .is-leaving) .opening-load { opacity: 0; }
 /* until then, the pictures of the chapters below don't share the line with it */
-.has-opening:not(.opening-loaded) :is(.photo-plane, .zoom-bg-layer, .game-card__art, .poster-capture, .eq-feed, .quick__media) { background-image: none !important; }
+.has-opening:not(.opening-loaded) :is(.photo-plane, .zoom-bg-layer, .poster-capture, .eq-feed, .quick__media) { background-image: none !important; }
 /* "Tap to put it on": comes up once the headset has formed, goes as it is put on. A hairline
    gold ring with one slow ripple, and a quiet line under it (nothing blinks). */
 .opening-begin {

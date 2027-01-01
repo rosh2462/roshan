@@ -1,23 +1,26 @@
 (() => {
-  /* ---------- Chapter 04 · Creative works: the shelf and the player ----------
-   * The chapter is a shelf of three games. Each card leans toward the cursor
-   * and glows in its game's colour; opening one pops it out into a
-   * full-screen player — the card's own rounded frame growing until it meets
-   * the edges of the screen — where the work plays as a full-bleed poster.
-   * The tabs, arrows, arrow keys or a swipe move between games; Esc, the
-   * close button or a swipe down sends the player back into its card.
+  /* ---------- Chapter 04 · Creative works: the player ----------
+   * The chapter shows three games, one after the other. A tap on a game's
+   * picture, or on "See the game", lets that picture grow until it fills the
+   * screen, and there the work plays as a full-bleed poster. The tabs,
+   * arrows, arrow keys or a swipe move between games; Esc, the close button
+   * or a swipe down sends the player back into the picture of the game that
+   * was looked at last.
    *
-   * The shelf is the one place the games open from. The lab's monitor
-   * (chapter 03) is a signpost to it: tapping it takes the visitor on to
-   * the games, where NeuroMaze waits. Scrolling is never held back.
+   * The pictures are drawn by the star dust (js/dust/) exactly over the
+   * page's own; while one of them is out (.is-lifted) it is not drawn there.
+   *
+   * The lab's monitor (chapter 03) is a signpost to the chapter: tapping it
+   * takes the visitor on to the games, where NeuroMaze waits. Scrolling is
+   * never held back.
    *
    * The player is built to fit a phone's memory: only the game on screen is
    * rendered (its neighbour joins only while a swipe shows it), and once the
    * player covers the screen the page underneath is hidden, so the browser
    * can drop that page's layers until the player closes.
    *
-   * Without this file the cards are plain links to the posters, which read
-   * as an ordinary page below the shelf.
+   * Without this file the links lead to the posters, which read as an
+   * ordinary page below the games.
    */
   const section = document.getElementById('chapter-work');
   const player = document.getElementById('worksPlayer');
@@ -26,7 +29,6 @@
   const root = document.documentElement;
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const coarse = matchMedia('(pointer: coarse)').matches;
-  const finePointer = matchMedia('(hover: hover) and (pointer: fine)');
   const compact = matchMedia('(max-width: 720px), (max-height: 600px)');
 
   root.classList.add('has-works');
@@ -48,17 +50,16 @@
   const tabs = [...player.querySelectorAll('.player__dot')];
   const swipeHint = player.querySelector('.player__swipe');
   const status = player.querySelector('.player__status');
-  const shelf = section.querySelector('.shelf');
-  const cards = [...section.querySelectorAll('.game-card')];
+  const games = [...section.querySelectorAll('.game')];
+  const pictures = games.map((game) => game.querySelector('.game__picture'));
+  const links = games.map((game) => game.querySelector('.degree-link'));
   const titles = posters.map((poster) => poster.querySelector('.poster-title')?.textContent.trim() || '');
   const backgrounds = posters.map((poster) => poster.querySelector('.poster-bg'));
   const count = posters.length;
 
-  const verb = coarse ? 'Tap' : 'Click';
-  section.querySelectorAll('.shelf-hint__verb').forEach((node) => { node.textContent = verb; });
   if (swipeHint) swipeHint.textContent = coarse ? 'Swipe for more games · down to close' : '← → to browse · Esc to close';
 
-  // The card art, shown over the window while it leaves or returns to a card.
+  // The game's picture, shown over the window while it leaves its place or comes back to it.
   const ghost = document.createElement('div');
   ghost.className = 'player__ghost';
   ghost.setAttribute('aria-hidden', 'true');
@@ -102,7 +103,7 @@
 
   /* ---- the window's frame ------------------------------------------------
    * The poster is always laid out at full-screen size. To show it inside any
-   * smaller rectangle (a card, the monitor), it is scaled to cover that
+   * smaller rectangle (its picture's place), it is scaled to cover that
    * rectangle and clipped to it, with the corner radius divided by the scale
    * so the corners stay truly round on screen at every size. */
   const viewport = () => ({ x: 0, y: 0, width: win.clientWidth || innerWidth, height: win.clientHeight || innerHeight });
@@ -210,6 +211,7 @@
   function pauseLoops() { loops.forEach((loop) => loop?.pause()); }
   function present(i, on = true) { posters[i].classList.toggle('is-presented', on); }
 
+  const GLOW = ['255, 51, 85', '240, 110, 90', '132, 120, 255'];   // (each game's own colour)
   function updateNav() {
     tabs.forEach((tab, i) => {
       if (i === index) tab.setAttribute('aria-current', 'true');
@@ -219,7 +221,7 @@
     if (nextButton) nextButton.disabled = index === count - 1;
     if (status) status.textContent = `${titles[index]}, ${index + 1} of ${count}`;
     player.setAttribute('aria-label', `Creative works: ${titles[index]}`);
-    player.style.setProperty('--glow', cards[index]?.style.getPropertyValue('--card-glow') || '244, 207, 142');
+    player.style.setProperty('--glow', GLOW[index]);
   }
 
   /* ---- open / close -------------------------------------------------------- */
@@ -241,7 +243,13 @@
   document.addEventListener('keydown', () => { keyboardOpen = true; }, true);
   document.addEventListener('pointerdown', () => { keyboardOpen = false; }, true);
 
-  function open(i, { rect = null, radius = 18, art = '' } = {}) {
+  // Which picture is out of its place (-1: none). The dust is told at once: js/story.js.
+  function lift(i) {
+    pictures.forEach((picture, j) => picture.classList.toggle('is-lifted', j === i));
+    section.dispatchEvent(new Event('lifted'));
+  }
+
+  function open(i) {
     if (state !== 'closed') return false;
     state = 'opening';
     returnFocus = document.activeElement;
@@ -255,17 +263,16 @@
     render(index);
     updateNav();
     activate(index);
-    ghost.style.backgroundImage = art || 'none';
-    const card = cards[index];
-    card?.classList.add('is-lifted');
     const W = viewport().width;
     const H = viewport().height;
-    const start = rect && rect.width > 4 && rect.height > 4 ? rect
-      : { x: W * 0.3, y: H * 0.3, width: W * 0.4, height: H * 0.4 };
+    const place = placeOf(index);
+    const start = place || { x: W * 0.3, y: H * 0.3, width: W * 0.4, height: H * 0.4 };
+    const radius = start.width * 0.04;   // (as in css/works.css)
+    if (place) { showGhost(index); lift(index); }
     let presented = false;
     tween(860, (t) => {
       const e = spring(t);
-      frame(mix(start, viewport(), e), cornerRadius(radius, e), art ? 1 - smooth(t / 0.13) : 0);
+      frame(mix(start, viewport(), e), cornerRadius(radius, e), place ? 1 - smooth(t / 0.13) : 0);
       backdrop.style.opacity = clamp01(t * 2.4).toFixed(3);
       if (!presented && t > 0.36) { presented = true; present(index); }
     }).then(() => {
@@ -282,20 +289,19 @@
     return true;
   }
 
-  function cardFrame(i) {
-    const card = cards[i];
-    const face = card?.querySelector('.game-card__tilt');
-    if (!face) return null;
-    const rect = face.getBoundingClientRect();
+  // Where a game's picture is on the screen (null: it can't be seen now).
+  function placeOf(i) {
+    const game = games[i], r = pictures[i].getBoundingClientRect();
     const { width: W, height: H } = viewport();
-    if (rect.width < 4 || rect.bottom < 0 || rect.top > H || rect.right < 0 || rect.left > W) return null;
-    const radius = parseFloat(getComputedStyle(face).borderTopLeftRadius);   // (none in the hall: css/works.css)
-    return { rect: { x: rect.left, y: rect.top, width: rect.width, height: rect.height }, radius };
+    if (section._show && !game.classList.contains('is-here')) return null;
+    if (r.width < 4 || r.bottom < 0 || r.top > H || r.right < 0 || r.left > W) return null;
+    return { x: r.left, y: r.top, width: r.width, height: r.height };
   }
-  const artOf = (i) => {
-    const art = cards[i]?.querySelector('.game-card__art');
-    return art ? getComputedStyle(art).backgroundImage : '';
-  };
+  function showGhost(i) {
+    const image = pictures[i].querySelector('img');
+    ghost.style.backgroundImage = `url("${image.currentSrc || image.src}")`;
+    ghost.style.backgroundPosition = getComputedStyle(image).objectPosition;
+  }
 
   async function close() {
     if (state !== 'open') return;
@@ -304,19 +310,22 @@
     cover(false);
     ui.classList.remove('is-visible');
     present(index, false);
-    revealCard(index);
-    const target = cardFrame(index);
+    // Behind the player the page goes to the game that was looked at last, so that there is a place to go back to.
+    if (!placeOf(index)) {
+      if (section._show) section._show(index, 'instant');
+      else pictures[index].scrollIntoView({ block: 'center', behavior: 'instant' });
+    }
+    const target = placeOf(index);
     const from = current ? current.rect : viewport();
     const fromRadius = current ? current.radius : 0;
     player.classList.add('is-animating');
-    const card = cards[index];
     if (target) {
-      card.classList.add('is-lifted');
-      ghost.style.backgroundImage = artOf(index) || 'none';
+      lift(index);
+      showGhost(index);
+      const radius = target.width * 0.04;
       await tween(620, (t) => {
         const e = easeInOut(t);
-        const radius = lerp(fromRadius, target.radius, smooth(t / 0.5));
-        frame(mix(from, target.rect, e), Math.max(radius, cornerRadius(target.radius, 1 - e)), smooth((t - 0.72) / 0.24));
+        frame(mix(from, target, e), Math.max(lerp(fromRadius, radius, smooth(t / 0.5)), cornerRadius(radius, 1 - e)), smooth((t - 0.72) / 0.24));
         backdrop.style.opacity = (1 - easeOut(t)).toFixed(3);
       });
     } else {
@@ -327,7 +336,7 @@
         backdrop.style.opacity = (1 - e).toFixed(3);
       });
     }
-    finishClose(card);
+    finishClose(Boolean(target));
   }
   // Closed at once, under something that already covers it (the court's
   // finale, js/court.js, which carries the visitor on to Education).
@@ -337,12 +346,11 @@
     ui.classList.remove('is-visible');
     present(index, false);
     returnFocus = null;
-    cards.forEach((card) => card.classList.remove('is-lifted'));
-    finishClose(null);
+    finishClose(false);
   }
   const inset = (r, k) => ({ x: r.x + r.width * k, y: r.y + r.height * k, width: r.width * (1 - 2 * k), height: r.height * (1 - 2 * k) });
 
-  function finishClose(card) {
+  function finishClose(back) {
     clearFrame();
     win.style.opacity = '';
     backdrop.style.opacity = '0';
@@ -352,27 +360,12 @@
     pauseLoops();
     releaseClips();
     lockPage(false);
-    // The card the player opened from was lifted off the shelf; after a
-    // swipe to another game it is not the one being landed on, so every
-    // card goes back on the shelf here.
-    cards.forEach((c) => { if (c !== card) c.classList.remove('is-lifted'); });
-    if (card) {
-      card.classList.remove('is-lifted');
-      card.classList.add('is-landing');
-      setTimeout(() => card.classList.remove('is-landing'), 700);
-    }
+    lift(-1);
     state = 'closed';
-    // (opened from a card, focus goes to the card of the game that was looked at last)
-    const focusTarget = returnFocus && document.contains(returnFocus) && !(card && cards.includes(returnFocus)) ? returnFocus : card;
-    focusTarget?.focus?.({ preventScroll: true });
+    // (opened from a game, focus goes to the link of the one that was looked at last)
+    const focusTarget = back && (!returnFocus || section.contains(returnFocus) || returnFocus === document.body) ? links[index] : returnFocus;
+    if (focusTarget && document.contains(focusTarget)) focusTarget.focus({ preventScroll: true });
     returnFocus = null;
-  }
-
-  // On an upright phone the games stand wider than the screen: go to the one being returned to first
-  // (js/story.js, WALK), so the player has somewhere to land.
-  function revealCard(i) {
-    const card = cards[i]?.getBoundingClientRect();
-    if (card && section._show && (card.left < 0 || card.right > innerWidth)) section._show(i, 'instant');
   }
 
   /* ---- changing game ------------------------------------------------------ */
@@ -527,75 +520,29 @@
     }
   });
 
-  /* ---- the shelf ----------------------------------------------------------- */
-  cards.forEach((card, i) => {
-    card.addEventListener('click', (event) => {
-      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button > 0) return;
-      event.preventDefault();
-      const target = cardFrame(i);
-      open(i, { rect: target?.rect, radius: target?.radius, art: artOf(i) });
-    });
-    card.addEventListener('pointerenter', (event) => {
-      if (event.pointerType === 'mouse' && finePointer.matches) card.classList.add('is-hover');
-    });
-    let tiltFrame = 0;
-    let px = 0.5;
-    let py = 0.5;
-    card.addEventListener('pointermove', (event) => {
-      if (event.pointerType !== 'mouse' || !finePointer.matches) return;
-      const bounds = card.getBoundingClientRect();
-      px = clamp01((event.clientX - bounds.left) / bounds.width);
-      py = clamp01((event.clientY - bounds.top) / bounds.height);
-      if (tiltFrame) return;
-      tiltFrame = requestAnimationFrame(() => {
-        tiltFrame = 0;
-        card.style.setProperty('--px', px.toFixed(3));
-        card.style.setProperty('--py', py.toFixed(3));
-      });
-    });
-    card.addEventListener('pointerleave', () => {
-      cancelAnimationFrame(tiltFrame);
-      tiltFrame = 0;
-      card.classList.remove('is-hover');
-      card.style.removeProperty('--px');
-      card.style.removeProperty('--py');
-    });
+  /* ---- the ways in -------------------------------------------------------- */
+  [pictures, links].forEach((ways) => ways.forEach((way, i) => way.addEventListener('click', (event) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button > 0) return;
+    event.preventDefault();
+    open(i);
+  })));
+  // Under the mouse a picture comes a little nearer (drawn by the dust: js/story.js).
+  pictures.forEach((picture) => {
+    const hover = (on) => () => { picture.classList.toggle('is-hover', on && !coarse); section.dispatchEvent(new Event('lifted')); };
+    picture.addEventListener('pointerenter', hover(true));
+    picture.addEventListener('pointerleave', hover(false));
   });
 
-  /* ---- from the lab's monitor: on to the games ---------------------------- */
-  // The monitor is a signpost, not a second way in: it takes the visitor to
-  // the games, where the one it was showing waits and lights up once.
-  let calling = null;
-  function showShelf(i = 0) {
+  // From the lab's monitor: on to the games. The camera flies there on a clock of its own (js/story.js, WALK).
+  function showGame(i = 0) {
     if (state !== 'closed') return false;
-    const card = cards[i];
-    calling?.disconnect();
-    calling = null;
-    const call = () => {
-      card.classList.remove('is-called');
-      void card.offsetWidth;
-      card.classList.add('is-called');
-      setTimeout(() => card.classList.remove('is-called'), 1600);
-    };
-    if (section._show) {   // (the camera flies there on a clock of its own: js/story.js, WALK)
-      section._show(i, 'smooth', call);
-      return true;
-    }
-    if (card && typeof IntersectionObserver !== 'undefined') {
-      calling = new IntersectionObserver((entries) => {
-        if (!entries.some((entry) => entry.isIntersecting)) return;
-        calling.disconnect();
-        calling = null;
-        call();
-      }, { threshold: 0.75 });
-      calling.observe(card);
-    }
-    document.getElementById('work')?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+    if (section._show) section._show(i, 'smooth');
+    else games[i].scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
     return true;
   }
 
   window.WorksPlayer = {
-    open: (i = 0) => open(i), close, dismiss, go: (i) => go(i), showShelf, get state() { return state; },
+    open: (i = 0) => open(i), close, dismiss, go: (i) => go(i), showGame, get state() { return state; },
   };
 
   /* ---- each poster's scene, looping while it is on screen ----------------- */

@@ -19,7 +19,7 @@ import { track, seg, smooth, lerp } from './timeline.js';
  * shrinking to a postage stamp.
  *
  * After that (L stands at 1) it flies: straightens up before the selected monitor, goes in through
- * its glass and on (hall.js). */
+ * its glass and on (ring.js). */
 
 const BASE_FOV = CAMERA.fov[0][1]; // the lens the room is framed with
 const tracks = {
@@ -34,7 +34,7 @@ const tracks = {
 
 const RAD = Math.PI / 180;
 
-// (`glass`: the middle of the selected monitor's screen, which the camera flies into: hall.js)
+// (`glass`: the middle of the selected monitor's screen, which the camera flies into: ring.js)
 export function createCameraRig(glass) {
   const camera = new THREE.PerspectiveCamera(BASE_FOV, 1, 0.5, 160);
   let fitDistance = 40;
@@ -61,7 +61,7 @@ export function createCameraRig(glass) {
   const target = new THREE.Vector3();
   let lastFov = -1, lastNear = 0, lastLean = -1;
 
-  // (`way`: where the flight out of the lab has the camera, once it has begun: hall.js, view())
+  // (`way`: where the flight out of the lab has the camera, once it has begun: ring.js, view())
   function update(L, way = null) {
     const lean = way ? way.lean : 0;
     const az = lerp(tracks.az(L), 0, lean) * RAD;
@@ -82,7 +82,7 @@ export function createCameraRig(glass) {
 
     // (straight ahead by now: behind the glass there is nothing to look back at)
     if (lean < 1) camera.lookAt(target);
-    else camera.rotation.set(0, way.yaw, 0);
+    else camera.rotation.set(0, 0, 0);
 
     // Portrait screens are narrow; a wider lens keeps the workstation in frame.
     const fov = tracks.fov(L) * (portrait ? 1 + 0.25 * seg(L, ...SCHEDULE.approach) : 1), near = way ? way.near : 0.5;
@@ -91,7 +91,7 @@ export function createCameraRig(glass) {
       lastNear = camera.near = near;
       lastLean = lean;
       // The title sits above the scene and the caption below it; the caption is the lighter of the
-      // two, so the room rides a little low in frame. (In the hall the page's cards say where.)
+      // two, so the room rides a little low in frame. (The ring is in the middle.)
       camera.setViewOffset(size.w, size.h, 0, -low * (1 - lean), size.w, size.h);   // (and updates the projection)
     }
     camera.updateMatrixWorld();

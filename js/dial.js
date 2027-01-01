@@ -391,7 +391,7 @@
         if (!map.has(el)) map.set(el, { el, texts: [] });
         map.get(el).texts.push(n);
       }
-      document.body.querySelectorAll('a, button, input, select, textarea, img, video, .game-card').forEach((el) => {
+      document.body.querySelectorAll('a, button, input, select, textarea, img, video').forEach((el) => {
         if (!el.closest(SKIP)) map.set(el, { el, texts: null, media: el.matches('img, video') });
       });
       items = [...map.values()];

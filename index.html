@@ -73,7 +73,7 @@
       window.OpeningActive = true; window.HeroHold = true; window.HeroFromOpening = true;
       // what it needs, fetched from the start; the headset is handed to js/scene-idle.js
       // (as a preload link Safari downloaded it twice, and it then came too late to play)
-      const pre = document.createElement('link'); pre.rel = 'preload'; pre.as = 'script'; pre.href = 'js/lab/lab.bundle.js?v=162';
+      const pre = document.createElement('link'); pre.rel = 'preload'; pre.as = 'script'; pre.href = 'js/lab/lab.bundle.js?v=163';
       document.head.appendChild(pre);
       if (location.protocol !== 'file:') window.QuestFetch = fetch('assets/now/quest3-packed.glb?v=1').catch(() => null);
       // If its script never comes, the page must not stay dark behind it.
@@ -131,13 +131,13 @@
   }
 </script>
 <link id="portfolioFonts" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="css/style.css?v=222" />
+<link rel="stylesheet" href="css/style.css?v=223" />
 <link rel="stylesheet" href="css/portrait-mask.css?v=8" />
 <link rel="stylesheet" href="css/bmw-drive.css?v=5" />
 <link rel="stylesheet" href="css/hero-particles.css?v=19" />
-<link rel="stylesheet" href="css/works.css?v=20" />
+<link rel="stylesheet" href="css/works.css?v=21" />
 <link rel="stylesheet" href="css/dial.css?v=11" />
-<link rel="stylesheet" href="css/court.css?v=1" />
+<link rel="stylesheet" href="css/court.css?v=2" />
 <link rel="stylesheet" href="css/quick.css?v=2" />
 <style>#hero .stage-text { opacity: 1; }</style>
 </head>
@@ -502,12 +502,12 @@
       </div>
     </section>
 
-    <!-- CHAPTER 04: CREATIVE WORKS — three games. The camera flies here through the lab's monitor
-         (js/story.js, WALK): the games stand in a dark hall drawn on chapter 03's canvas
-         (js/lab/hall.js), and this stage lies over it with the words, each card's link exactly
-         over its game. A card opens the full-screen player below (js/works.js). Without the 3D
-         the cards show their own pictures; without scripts they are plain links to the posters,
-         which then read as a normal page. -->
+    <!-- CHAPTER 04: CREATIVE WORKS — three games, one at a time. The camera flies here through the
+         lab's monitor; star dust gathers into each game's picture and glides on to the next
+         (js/story.js, WALK; js/dust/), exactly where the pictures below are laid out. This stage lies
+         over chapter 03's with the words and the links. A game opens the full-screen player below
+         (js/works.js). Without the dust the pictures show themselves; without scripts the links lead
+         to the posters, which then read as a normal page. -->
     <section class="story story--works" id="chapter-work">
       <span class="scene-anchor" id="work" style="--at: calc(var(--stage-h) * var(--rest, 0))"></span>
       <div class="story-stage">
@@ -517,55 +517,35 @@
           <h2 class="slate-org">Creative works</h2>
           <p class="slate-role">Three games I helped make.</p>
         </header>
-        <p class="slate-dock" aria-hidden="true"><b>04</b>Creative works<span>Three games I helped make</span></p>
+        <p class="slate-dock" aria-hidden="true"><b>04</b>Creative works</p>
 
-        <div class="shelf">
-          <ul class="shelf-cards" aria-label="Creative works">
-          <li>
-            <a class="game-card game-card--neuromaze" href="#play-neuromaze" data-work="0" aria-haspopup="dialog" style="--card-glow: 255, 51, 85;">
-              <span class="game-card__tilt">
-                <span class="game-card__art" aria-hidden="true" style="background-image: url('assets/works/neuromaze-card.webp?v=2');"></span>
-                <span class="game-card__shine" aria-hidden="true"></span>
-                <span class="game-card__meta">
-                  <span class="game-card__index">01</span>
-                  <span class="game-card__title">NeuroMaze</span>
-                  <span class="game-card__genre">Unity · 3D Horror</span>
-                </span>
-                <span class="game-card__play" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5.5v13l10.5-6.5z"/></svg></span>
-              </span>
-            </a>
+        <ul class="games" aria-label="Creative works">
+          <li class="game">
+            <a class="game__picture" href="#play-neuromaze" tabindex="-1" aria-hidden="true"><img src="assets/works/neuromaze-card.webp?v=2" width="800" height="1000" alt="" decoding="async" loading="lazy" /></a>
+            <div class="game__words">
+              <h3 class="game__name">NeuroMaze</h3>
+              <p class="game__line">A 3D horror game in Unity, made by a team of four.</p>
+              <p class="game__more"><a class="degree-link" href="#play-neuromaze" aria-haspopup="dialog" aria-label="See the game: NeuroMaze">See the game <i aria-hidden="true">→</i></a></p>
+            </div>
           </li>
-          <li>
-            <a class="game-card game-card--escapequest" href="#play-escapequest" data-work="1" aria-haspopup="dialog" style="--card-glow: 240, 110, 90;">
-              <span class="game-card__tilt">
-                <span class="game-card__art" aria-hidden="true" style="background-image: url('assets/works/escapequest-card.webp?v=2');"></span>
-                <span class="game-card__shine" aria-hidden="true"></span>
-                <span class="game-card__meta">
-                  <span class="game-card__index">02</span>
-                  <span class="game-card__title">Escape Quest</span>
-                  <span class="game-card__genre">2D · Point &amp; Click Horror</span>
-                </span>
-                <span class="game-card__play" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5.5v13l10.5-6.5z"/></svg></span>
-              </span>
-            </a>
+          <li class="game">
+            <a class="game__picture" href="#play-escapequest" tabindex="-1" aria-hidden="true"><img src="assets/works/escapequest-card.webp?v=2" width="800" height="1000" alt="" decoding="async" loading="lazy" /></a>
+            <div class="game__words">
+              <h3 class="game__name">Escape Quest</h3>
+              <p class="game__line">A hand-drawn point-and-click horror game.</p>
+              <p class="game__more"><a class="degree-link" href="#play-escapequest" aria-haspopup="dialog" aria-label="See the game: Escape Quest">See the game <i aria-hidden="true">→</i></a></p>
+            </div>
           </li>
-          <li>
-            <a class="game-card game-card--loopshoot" href="#play-loopshoot" data-work="2" aria-haspopup="dialog" style="--card-glow: 132, 120, 255;">
-              <span class="game-card__tilt">
-                <span class="game-card__art" aria-hidden="true" style="background-image: url('assets/works/loopshoot-card.webp?v=2');"></span>
-                <span class="game-card__shine" aria-hidden="true"></span>
-                <span class="game-card__meta">
-                  <span class="game-card__index">03</span>
-                  <span class="game-card__title">LoopShoot VR</span>
-                  <span class="game-card__genre">Unity · VR · Multiplayer</span>
-                </span>
-                <span class="game-card__play" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5.5v13l10.5-6.5z"/></svg></span>
-              </span>
-            </a>
+          <li class="game">
+            <a class="game__picture" href="#play-loopshoot" tabindex="-1" aria-hidden="true"><img src="assets/works/loopshoot-card.webp?v=2" width="800" height="1000" alt="" decoding="async" loading="lazy" /></a>
+            <div class="game__words">
+              <h3 class="game__name">LoopShoot VR</h3>
+              <p class="game__line">Multiplayer basketball in VR, made in Unity.</p>
+              <p class="game__more"><a class="degree-link" href="#play-loopshoot" aria-haspopup="dialog" aria-label="See the game: LoopShoot VR">See the game <i aria-hidden="true">→</i></a></p>
+              <p class="game__play" hidden><button class="hoops" type="button"><i class="hoops__ball" aria-hidden="true"></i>Shoot some hoops</button></p>
+            </div>
           </li>
-          </ul>
-          <p class="shelf-hint"><span class="shelf-hint__verb">Click</span> a game to open it<span class="shelf-hint__or" hidden> · or <button class="shelf-ball" type="button"><i class="shelf-ball__ball" aria-hidden="true"></i>shoot some hoops</button></span></p>
-        </div>
+        </ul>
       </div>
 
       <!-- The player: a full-screen dialog once js/works.js runs. -->
@@ -855,7 +835,7 @@
 
 
   <!-- The court: LoopShoot VR's hoop, playable (js/court.js, css/court.css).
-       An optional game, opened by the ball beside the shelf's hint or the
+       An optional game, opened by the ball beside LoopShoot VR or the
        one in LoopShoot's poster; the chapter dial deals each ball. Hidden
        until it is opened, so the page never waits for it. -->
   <section class="court" id="chapter-court" role="dialog" aria-modal="true" aria-labelledby="courtTitle" tabindex="-1" hidden>
@@ -970,7 +950,7 @@
   </section>
 
   <!-- First, so the opening never waits for the rest: deferred scripts run in order. -->
-  <script src="js/scene-idle.js?v=42" defer fetchpriority="high"></script>
+  <script src="js/scene-idle.js?v=43" defer fetchpriority="high"></script>
   <script src="js/opening.js?v=52" defer fetchpriority="high"></script>
   <!-- Local particles initialize independently of the chapter animation library. -->
   <script src="assets/hero-bmw-points.js?v=1" defer></script>
@@ -980,12 +960,12 @@
   <script src="js/vendor/gsap-3.12.5.min.js" defer></script>
   <script src="js/vendor/ScrollTrigger-3.12.5.min.js" defer></script>
   <script src="js/chapters.js?v=104" defer></script>
-  <script src="js/story.js?v=106" defer></script>
-  <script src="js/works.js?v=14" defer></script>
+  <script src="js/story.js?v=107" defer></script>
+  <script src="js/works.js?v=15" defer></script>
   <script src="js/dial-feel.js?v=6" defer></script>
-  <script src="js/court.js?v=1" defer></script>
+  <script src="js/court.js?v=2" defer></script>
   <script src="js/quick.js?v=2" defer></script>
-  <script src="js/dial.js?v=27" defer></script>
+  <script src="js/dial.js?v=28" defer></script>
   <script src="js/stops.js?v=10" defer></script>
   <script src="js/face/boot.js?v=103" defer></script>
   <script src="js/bmw/boot.js?v=28" defer></script>

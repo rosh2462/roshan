@@ -1,7 +1,7 @@
 (() => {
   /* ---------- The court: LoopShoot VR, made playable ----------
    * An optional game, never in the way: the page reads exactly as it does
-   * without it. A small ball by the shelf's hint (and a "Play it here" ball in
+   * without it. A small ball beside LoopShoot VR (and a "Play it here" ball in
    * LoopShoot VR's poster) opens it; the court irises open from the ball that
    * was tapped and fills the screen. The hoop is LoopShoot's own, seen
    * first-person in the poster's language: violet glass, an orange rim, a
@@ -1258,11 +1258,11 @@
     resizeTimer = setTimeout(() => { if (!opened) return; layout(); if (!finale) resetCamera(); wake(); }, 80);
   }, { passive: true });
 
-  /* ---- the ways in: a ball by the shelf, and one in LoopShoot's poster ---- */
-  const shelfBall = document.querySelector('.shelf-ball');
-  if (shelfBall) {
-    shelfBall.closest('.shelf-hint__or')?.removeAttribute('hidden');
-    shelfBall.addEventListener('click', () => open(shelfBall.querySelector('.shelf-ball__ball') || shelfBall));
+  /* ---- the ways in: the ball beside LoopShoot VR, and one in its poster ---- */
+  const hoops = document.querySelector('.hoops'), hoopsBall = hoops?.querySelector('.hoops__ball');
+  if (hoops) {
+    hoops.parentElement.hidden = false;
+    hoops.addEventListener('click', () => open(hoopsBall));
   }
   const poster = document.querySelector('.poster--loopshoot .poster-content');
   if (poster) {
@@ -1283,7 +1283,7 @@
     get tuning() { return { nStar: { ...nStar }, aimBias, misses, V_IDEAL, T_IDEAL }; },
     // For tests and the keyboard path alike: a shot by numbers.
     shoot: (opts) => { if (state === 'ready') launch({ power: 1, aim: 0, spin: 0, type: 'test', ...opts }); },
-    open: () => open(shelfBall?.querySelector('.shelf-ball__ball') || shelfBall),
+    open: () => open(hoopsBall),
     close,
     // The same flight, run instantly and silently: for tuning the difficulty.
     simulate(opts) {

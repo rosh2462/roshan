@@ -100,7 +100,7 @@ const COMPOSITE = /* glsl */ `
   }
   void main() {
     vec4 base = texture2D(tDiffuse, vUv);
-    // (0 in the picture's alpha: the way out of the lab, js/lab/hall.js, whose colours are final)
+    // (0 in the picture's alpha: the way out of the lab, js/lab/ring.js, whose colours are final)
     #ifdef SRGB_TRANSFER
       vec4 asIs = sRGBTransferOETF(vec4(clamp(base.rgb, 0.0, 1.0), 1.0));
     #else
@@ -272,7 +272,7 @@ function outputDefines(material, renderer) {
 }
 
 // The place behind the monitor's glass, drawn over the room's picture (or alone, once we are in it).
-class HallPass extends Pass {
+class GlassPass extends Pass {
   constructor(draw) { super(); this.needsSwap = false; this.draw = draw; }
   render(renderer, writeBuffer, readBuffer) {
     renderer.setRenderTarget(this.renderToScreen ? null : readBuffer);
@@ -280,13 +280,13 @@ class HallPass extends Pass {
   }
 }
 
-// (`drawHall`: draws the hall into whatever is being drawn into, js/lab/lab.js)
-export function createPost(renderer, scene, camera, drawHall) {
+// (`drawRing`: draws that place into whatever is being drawn into, js/lab/lab.js)
+export function createPost(renderer, scene, camera, drawRing) {
   const target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 0 });
   const composer = new EffectComposer(renderer, target);
-  const room = new RenderPass(scene, camera), hall = new HallPass(drawHall);
+  const room = new RenderPass(scene, camera), glass = new GlassPass(drawRing);
   composer.addPass(room);
-  composer.addPass(hall);
+  composer.addPass(glass);
   const bloom = new LiteBloomPass();
   composer.addPass(bloom);
   outputDefines(bloom.composite, renderer);
@@ -295,9 +295,9 @@ export function createPost(renderer, scene, camera, drawHall) {
 
   return {
     // (without the room there is nothing that glows by itself)
-    render(withRoom, withHall) {
+    render(withRoom, withGlass) {
       room.enabled = bloom.glowing = withRoom;
-      hall.enabled = withHall;
+      glass.enabled = withGlass;
       composer.render();
     },
     // The scene draws into this target, never the screen; its programs are
