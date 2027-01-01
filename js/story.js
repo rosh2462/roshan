@@ -309,7 +309,7 @@
     // in screens of scroll, from where the lab is left: through the ring; and where each game's picture
     // stands (a swipe stops there, the dial lands on the first). Between them the dust is on its way.
     wide: { ring: 1.82, stands: [[2.5, 2.92], [3.44, 3.86], [4.38, 4.76]] },
-    phone: { ring: 1.54, stands: [[2.14, 2.54], [3.06, 3.46], [3.98, 4.36]] },
+    upright: { ring: 1.54, stands: [[2.14, 2.54], [3.06, 3.46], [3.98, 4.36]] },
     // without the 3D there is nothing to fly through
     flat: { ring: 0.3, stands: [[0.7, 1.1], [1.55, 1.95], [2.4, 2.75]] },
     // and in seconds: to the ring (on the way there the dust begins to come out of it); on to the first picture;
@@ -361,7 +361,7 @@
       end = (range.end - y0) / S;
       under = late();
       above = parseFloat(getComputedStyle(document.getElementById('chapter-education')).getPropertyValue('--early')) || 0;
-      plan = flat ? WALK.flat : compact && stage.clientWidth < S * 0.9 ? WALK.phone : WALK.wide;
+      plan = flat ? WALK.flat : matchMedia('(max-aspect-ratio: 9/10)').matches ? WALK.upright : WALK.wide;   // (as --walk in css/works.css)
       places = [[0, 0], [plan.ring, RING], ...plan.stands.flatMap(([a, b], i) => [[a, FIRST + i * WALK.NEXT], [b, FIRST + i * WALK.NEXT]]), [end + (compact ? WALL.phone : WALL.wide).comes, END]];
       // the chapter's own measure, for the dial and the stops: 0.5 is before the first game
       first = (range.start - y0) / S;
