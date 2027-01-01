@@ -76,9 +76,7 @@ export function startDust({ canvas, state, pictures, pause = () => Promise.resol
     }
     return { cells, points, wide, heads: new Float32Array((STARS + GRAINS) * 3) };
   }
-  const fetched = pictures.map(async (url) => {
-    const image = new Image(); image.src = url; await image.decode(); return image;
-  });
+  const fetched = pictures.map((url) => window.Line.picture(url, { at: 4, ahead: 2.2 }));
 
   async function make() {
     plan ||= await grains();

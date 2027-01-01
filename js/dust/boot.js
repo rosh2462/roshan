@@ -17,7 +17,7 @@
 
   let close = false, loading = null, tries = 0, scene = null, leaving = false, done;
   const step = () => window.SceneIdle.pauseUntil(() => close || state.shown, 120, 250);
-  const pictures = [...near.querySelectorAll('.game__picture img')].map((image) => image.src);   // (the page's own: one download)
+  const pictures = [...near.querySelectorAll('.game__picture img')].map((image) => image.dataset.picture);   // (the page's own: one download)
   const dust = (window.Dust = {
     fail: false,
     ready: new Promise((resolve) => { done = resolve; }),
