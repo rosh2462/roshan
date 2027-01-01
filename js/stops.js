@@ -13,6 +13,9 @@
    *   texts, close before the next one, the page glides the rest of the way, in the direction
    *   it was going. Any input ends the glide at once. Longer passages without words (the
    *   headset, the stars) are left where they are.
+   *
+   *   Between the rests of chapters 04 to 06 the star dust glides (js/dust): a swipe or a scroll that has
+   *   left one of them is carried on all the way to the next; half-way there is nothing to look at.
    */
   const root = document.documentElement;
   if (!root.classList.contains('has-story') || typeof ScrollTrigger === 'undefined') return;

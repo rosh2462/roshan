@@ -538,7 +538,8 @@
       if (how === 'instant') window.SceneKit.settle();
     };
     let down = null;
-    const onDown = (e) => { down = e.touches.length === 1 ? [e.touches[0].clientX, e.touches[0].clientY] : null; };
+    // (anywhere on the screen: between two games there is nothing of this stage under the finger)
+    const onDown = (e) => { down = e.touches.length === 1 && e.target.closest?.('.story-stage') ? [e.touches[0].clientX, e.touches[0].clientY] : null; };
     const onUp = (e) => {
       // (the dust may still be on its way there: the next one counts from where it is going)
       const from = asked >= 0 ? asked : on;
@@ -548,7 +549,7 @@
     };
     const onFocus = (e) => { const i = games.findIndex(({ links }) => links.includes(e.target)); if (i >= 0 && i !== on) section._show(i, on < 0 ? 'instant' : 'smooth'); };
     const events = [[window, 'scroll', wake], [window, 'scenesettle', jump], [window, 'worksplayer', touch], [window, 'courtopen', touch], [window, 'load', dustMade],
-      [stage, 'touchstart', onDown], [stage, 'touchend', onUp], [section, 'focusin', onFocus], [section, 'lifted', touch]];
+      [window, 'touchstart', onDown], [window, 'touchend', onUp], [section, 'focusin', onFocus], [section, 'lifted', touch]];
     events.forEach(([el, type, fn]) => el.addEventListener(type, fn, { passive: true }));
     // (the lab may come alive, or fail, while this is already on the screen; its canvas fades in, .lab-canvas)
     let live = labStage.classList.contains('is-live'), coming = 0;

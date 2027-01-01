@@ -83,6 +83,9 @@ transparent canvas over the stages of these chapters, two draw calls).
   `js/dust/shaders.js`, from the clock alone, so scrolling back runs it in reverse.
 - The sun (`js/degree/degree.js`) and the headset's light (`js/now/xray.js`) come and go on the
   same clock, each where the dust hangs or lands: `DustState.beam`, `DustState.head`.
+- A headset that is not made yet is waited for as a ribbon in the dark, four seconds at the most
+  (`WALL.MISSED`); then the dust lands as a cloud of its size.
+- A swipe that leaves one of the rests is carried on to the next (`js/stops.js`, `ONWARD`).
 - With reduced motion or without scripts none of it runs: the games and the degree are a page.
 
 `ResizeObserver` and `IntersectionObserver` have fallbacks. A lost WebGL context
