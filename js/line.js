@@ -101,9 +101,11 @@
   const put = (el, image) => { if (el.tagName === 'IMG') el.src = image.src; else el.style.backgroundImage = `url(${image.src})`; };
   line.fill = (root = document) => {
     for (const el of root.querySelectorAll('[data-picture]')) {
-      const url = el.dataset.picture;
-      line.picture(url, { at: +el.dataset.at || 0, ahead: +el.dataset.ahead || 0, size: (+el.dataset.size || 60) * 1e3, type: /jpg/.test(url) ? 'image/jpeg' : 'image/webp' })
-        .then((image) => { for (const one of document.querySelectorAll(`[data-picture="${url}"]`)) put(one, image); }, () => {});
+      const url = el.dataset.picture, small = innerWidth < 700 && el.dataset.small, at = +el.dataset.at || 0;
+      // (a phone: first as sharp as the step at rest shows it; the full one, for the camera going close, when its chapter is next)
+      if (small) line.picture(small, { at, ahead: +el.dataset.ahead || 0, size: 130e3 }).then((image) => { if (!el.dataset.full) for (const one of document.querySelectorAll(`[data-picture="${url}"]`)) put(one, image); }, () => {});
+      line.picture(url, { at, ahead: small ? 0.3 : +el.dataset.ahead || 0, size: (+el.dataset.size || 60) * 1e3, type: /jpg/.test(url) ? 'image/jpeg' : 'image/webp' })
+        .then((image) => { el.dataset.full = '1'; for (const one of document.querySelectorAll(`[data-picture="${url}"]`)) put(one, image); }, () => {});
     }
   };
   line.fill();
