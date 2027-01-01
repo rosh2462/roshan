@@ -11,18 +11,18 @@ const mix = (a, b, t) => a + (b - a) * t;
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const dice = (seed) => () => { seed = (seed + 0x6D2B79F5) | 0; let v = Math.imul(seed ^ (seed >>> 15), 1 | seed); v = (v + Math.imul(v ^ (v >>> 7), 61 | v)) ^ v; return ((v ^ (v >>> 14)) >>> 0) / 4294967296; };
 
-const STARS = 700, MOTES = 2600;        // the loose stars; the grains which are seen in the sunbeam
+const STARS = 700, MOTES = 2000;        // the loose stars; the grains which are seen in the sunbeam
 const MOST = 5.4e6;                     // the largest canvas, in pixels
 const TOP = [0, 0, 24];                 // how far down each picture is cut, of its 1000 rows
 const PICTURES = 0, MOUTH = 1, BEAM = 2, HEAD = 3;
 /* The five passages. `when`: the first and last grain leave, the first and last arrive. The ribbon, in halves of a picture's
  * width: the way it leads, its length and width, how far it swings and is deep, its twist and how fast that travels. */
 const WAYS = [
-  { a: MOUTH, b: PICTURES, when: [0, 0.46, 0.64, 0.985], order: 0, ribbon: [0.50, -0.87, 1.75, 0.50], bend: [0.34, 0.60, 2.5, 3.0] },
-  { a: PICTURES, b: PICTURES, when: [0.015, 0.33, 0.67, 0.985], order: 0, ribbon: [0.50, -0.87, 1.75, 0.50], bend: [0.34, 0.60, 2.5, 3.0] },
-  { a: PICTURES, b: PICTURES, when: [0.015, 0.33, 0.67, 0.985], order: 1, ribbon: [-0.50, -0.87, 1.75, 0.50], bend: [-0.34, 0.60, -2.5, -3.0] },
-  { a: PICTURES, b: BEAM, when: [0.015, 0.33, 0.62, 0.97], order: 0, ribbon: [0.50, -0.87, 1.75, 0.50], bend: [0.34, 0.60, 2.5, 3.0], gold: [0, 1] },
-  { a: BEAM, b: HEAD, when: [0, 0.25, 0.62, 0.92], order: 1, ribbon: [-0.30, -0.95, 1.5, 0.45], bend: [-0.30, 0.50, -2.3, -2.6], gold: [1, 0] },
+  { a: MOUTH, b: PICTURES, when: [0, 0.34, 0.70, 0.988], order: 0, ribbon: [0.50, -0.87, 1.80, 0.64], bend: [0.34, 0.60, 2.5, 3.0] },
+  { a: PICTURES, b: PICTURES, when: [0.012, 0.31, 0.69, 0.988], order: 0, ribbon: [0.50, -0.87, 1.80, 0.64], bend: [0.34, 0.60, 2.5, 3.0] },
+  { a: PICTURES, b: PICTURES, when: [0.012, 0.31, 0.69, 0.988], order: 1, ribbon: [-0.50, -0.87, 1.80, 0.64], bend: [-0.34, 0.60, -2.5, -3.0] },
+  { a: PICTURES, b: BEAM, when: [0.012, 0.28, 0.66, 0.98], order: 0, ribbon: [0.50, -0.87, 1.80, 0.64], bend: [0.34, 0.60, 2.5, 3.0], gold: [0, 1] },
+  { a: BEAM, b: HEAD, when: [0, 0.25, 0.56, 0.84], order: 1, ribbon: [-0.30, -0.95, 1.5, 0.45], bend: [-0.30, 0.50, -2.3, -2.6], gold: [1, 0] },
 ];
 
 export function startDust({ canvas, state, pictures, pause = () => Promise.resolve(), onLost, onFound }) {
@@ -115,8 +115,10 @@ export function startDust({ canvas, state, pictures, pause = () => Promise.resol
     for (let c = 0; c < columns; c++) order.splice(c * rows, rows, ...order.slice(c * rows, (c + 1) * rows).sort((a, b) => head[a * 2 + 1] - head[b * 2 + 1]));
     const { wide, heads } = plan;
     for (let k = STARS; k < STARS + GRAINS; k++) {
-      const c = Math.min(columns - 1, Math.floor((wide[k * 6] / 65536) * columns)), high = Math.min(rows, n - c * rows), i = order[c * rows + Math.min(high - 1, Math.floor((wide[k * 6 + 1] / 65536) * high))];
-      heads[k * 2] = head[i * 2] - W / 2 + (wide[k * 6 + 2] / 65535 - 0.5) * 2.4; heads[k * 2 + 1] = head[i * 2 + 1] - H / 2 + (wide[k * 6 + 3] / 65535 - 0.5) * 2.4;
+      const c = Math.min(columns - 1, Math.floor((wide[k * 6] / 65536) * columns)), high = Math.min(rows, n - c * rows), down = (wide[k * 6 + 1] / 65536) * high, r = Math.min(high - 1, Math.floor(down));
+      const i = order[c * rows + r], j = order[c * rows + Math.min(high - 1, r + 1)], x = head[i * 2], y = head[i * 2 + 1], dx = head[j * 2] - x, dy = head[j * 2 + 1] - y;
+      const on = dx * dx + dy * dy < 200 ? down - r : 0;      // (between two points that are neighbours anywhere, but not across an opening)
+      heads[k * 2] = x + dx * on - W / 2 + (wide[k * 6 + 2] / 65535 - 0.5) * 3; heads[k * 2 + 1] = y + dy * on - H / 2 + (wide[k * 6 + 3] / 65535 - 0.5) * 3;
     }
     gl.bindBuffer(gl.ARRAY_BUFFER, made.heads); gl.bufferSubData(gl.ARRAY_BUFFER, 0, heads);
   }
@@ -161,12 +163,12 @@ export function startDust({ canvas, state, pictures, pause = () => Promise.resol
       gl.useProgram(u.program);
       gl.uniform4f(u.at('uStage'), W, H, dpr, 1.15 * Math.max(W, H)); gl.uniform4fv(u.at('uA'), A); gl.uniform4fv(u.at('uB'), B);
       gl.uniform4fv(u.at('uCropA'), cropA); gl.uniform4fv(u.at('uCropB'), cropB); gl.uniform4fv(u.at('uThere'), there); gl.uniform4fv(u.at('uWhen'), when);
-      gl.uniform3f(u.at('uTell'), t, at * 0.10 + drift * 0.0012, drift); gl.uniform2f(u.at('uOrder'), 1 - way.order, way.order);
+      gl.uniform3f(u.at('uTell'), t, at * 0.05 + drift * 0.0012, drift); gl.uniform2f(u.at('uOrder'), 1 - way.order, way.order);
       if (u === quads) { gl.uniform4fv(u.at('uLook'), look); gl.bindVertexArray(made.none); gl.drawArrays(gl.TRIANGLES, 0, 12); continue; }
       const [nx, ny, long, wide] = way.ribbon, [swing, deep, twist, travel] = way.bend, h = half;
       gl.uniform2f(u.at('uGrain'), half * 2 / side, Math.log2(800 / side)); gl.uniform2f(u.at('uCount'), STARS, STARS + MOTES); gl.uniform2f(u.at('uKind'), way.a, way.b);
       if (state.mouth && at < 1) gl.uniform3f(u.at('uMouth'), state.mouth.x - W / 2, state.mouth.y - H / 2, state.mouth.r); else gl.uniform3f(u.at('uMouth'), 0, 0, 0);
-      gl.uniform4f(u.at('uRibbon'), nx, ny, long * h, wide * h); gl.uniform4f(u.at('uBend'), swing * h, deep * h, twist, travel);
+      gl.uniform4f(u.at('uRibbon'), nx, ny, Math.min(long * h, 0.43 * H / Math.abs(ny)), wide * h); gl.uniform4f(u.at('uBend'), swing * h, deep * h, twist, travel);
       // (no stars over the sunny wall, and none left at the headset)
       gl.uniform3f(u.at('uSky'), smooth(0, 0.2, at) * (at < 4 ? smooth(3.45, 3.2, at) : smooth(4.5, 4.65, at) * smooth(5, 4.85, at)), way.gold?.[0] || 0, way.gold?.[1] || 0);
       gl.bindVertexArray(made.vertices);
