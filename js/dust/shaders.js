@@ -53,7 +53,7 @@ float stands(vec2 at, vec4 b, vec2 there, bool second) {
 }
 void nothing() { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 1.0; vColor = vec4(0.0); vWide = 0.0; }
 void show(vec2 at, float wide, vec4 color) {
-  if (uMouth.z > 0.0) color *= 1.0 - smoothstep(uMouth.z - 3.0, uMouth.z, length(at - uMouth.xy));
+  if (uMouth.z > 0.0) color *= 1.0 - smoothstep(uMouth.z * 0.72, uMouth.z, length(at - uMouth.xy));
   vColor = color; vWide = wide * uStage.z; gl_PointSize = vWide + 1.5;
   gl_Position = vec4(at / uStage.xy * vec2(2.0, -2.0), 0.0, 1.0);
 }

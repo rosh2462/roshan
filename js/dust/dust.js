@@ -137,7 +137,7 @@ export function startDust({ canvas, state, pictures, pause = () => Promise.resol
   let now = state;
   function place(to, kind, i, scale) {
     if (kind === PICTURES) { const b = now.boxes[i]; put(to, b.x + b.w / 2 - W / 2, b.y + b.h / 2 - H / 2, b.w / 2 * scale, b.h / 2 * scale); }
-    else if (kind === MOUTH) put(to, mouthAt.known ? mouthAt.x - W / 2 : 0, mouthAt.known ? mouthAt.y - H / 2 : 0, W / 2, W / 2);
+    else if (kind === MOUTH) put(to, mouthAt.known ? mouthAt.x - W / 2 : 0, mouthAt.known ? mouthAt.y - H / 2 : 0, Math.min(W, 0.66 * H) / 2, Math.min(W, 0.66 * H) / 2);
     else if (kind === BEAM) { const b = now.beam; if (b) put(to, b.x + b.w / 2 - W / 2, b.y + b.h / 2 - H / 2, b.w / 2 * 1.1, b.h / 2 * 1.1); else put(to, 0, -0.16 * H, W * 0.5, H * 0.34); }
     else if (headsOf) put(to, (headBox[0] + headBox[2] - W) / 2, (headBox[1] + headBox[3] - H) / 2, (headBox[2] - headBox[0]) / 2, (headBox[3] - headBox[1]) / 2);
     else put(to, 0, 0.22 * H, W * 0.4, H * 0.2);
