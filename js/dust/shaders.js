@@ -27,6 +27,7 @@ layout(location = 1) in vec4 aDice;     // its place in the two orders, two dice
 layout(location = 2) in vec3 aHead;     // where it lands on the headset, and when the light comes there, 0 to 1
 uniform vec3 uGrain;                    // how wide a cell is; which level of a picture has one texel to a cell; how large the stars are
 uniform vec2 uCount;                    // how many of the points are loose stars; the number of the last mote
+uniform vec2 uRoom;                     // as far as the ribbon may go from its middle: the words stand there
 uniform vec2 uKind;                     // what A and B are: 0 a picture, 1 the ring's mouth, 2 the sunbeam, 3 the headset
 uniform vec3 uMouth;                    // the mouth: its middle, and how far from there anything can be seen
 uniform vec4 uRibbon;                   // the way it leads, half its length, half its width
@@ -106,6 +107,8 @@ void main() {
 
   /* ---- in depth, and its light: its own colour near a picture, a star's on the way ---- */
   vec2 mid = mix(uA.xy, uB.xy, ease(s)); float near = uStage.w / (uStage.w - p.z); p.xy = mid + (p.xy - mid) * near;
+  vec2 over = max(abs(p.xy - mid) - uRoom * 0.75, 0.0), soft_ = uRoom * 0.25;
+  p.xy -= sign(p.xy - mid) * (over - soft_ * (1.0 - exp(-over / soft_))) * smoothstep(0.0, 0.25, s) * smoothstep(1.0, 0.75, s);
   float loose = smoothstep(0.0, 0.14, s) * smoothstep(1.0, 0.86, s), gone = smoothstep(0.02, 0.34, s), back = smoothstep(0.66, 0.97, s);
   if (uKind.x > 0.5) { gone = 1.0; loose = smoothstep(1.0, 0.86, s); }
   if (uKind.y > 0.5) { back = 0.0; loose = uKind.x > 0.5 ? 1.0 : smoothstep(0.0, 0.14, s); }

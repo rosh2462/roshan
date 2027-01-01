@@ -17,11 +17,11 @@ const TOP = [0, 0, 24];                 // how far down each picture is cut, of 
 const PICTURES = 0, MOUTH = 1, BEAM = 2, HEAD = 3;
 /* The five passages. `when`: the first and last grain leave, the first and last arrive. The ribbon, in halves of a picture's
  * width: the way it leads, its length and width, how far it swings and is deep, its twist and how fast that travels. */
-const WAYS = [
-  { a: MOUTH, b: PICTURES, when: [-0.10, 0.26, 0.70, 0.988], order: 0, ribbon: [0.50, -0.87, 1.80, 0.64], bend: [0.34, 0.60, 2.5, 3.0] },
-  { a: PICTURES, b: PICTURES, when: [0.012, 0.31, 0.69, 0.988], order: 0, ribbon: [0.50, -0.87, 1.80, 0.64], bend: [0.34, 0.60, 2.5, 3.0] },
-  { a: PICTURES, b: PICTURES, when: [0.012, 0.31, 0.69, 0.988], order: 1, ribbon: [-0.50, -0.87, 1.80, 0.64], bend: [-0.34, 0.60, -2.5, -3.0] },
-  { a: PICTURES, b: BEAM, when: [0.012, 0.28, 0.66, 0.98], order: 0, ribbon: [0.50, -0.87, 1.80, 0.64], bend: [0.34, 0.60, 2.5, 3.0], gold: [0, 1] },
+export const WAYS = [
+  { a: MOUTH, b: PICTURES, when: [-0.10, 0.26, 0.70, 0.988], order: 0, ribbon: [0.66, -0.75, 1.75, 0.60], bend: [0.30, 0.60, 2.5, 3.0] },
+  { a: PICTURES, b: PICTURES, when: [0.012, 0.31, 0.69, 0.988], order: 0, ribbon: [0.66, -0.75, 1.75, 0.60], bend: [0.30, 0.60, 2.5, 3.0] },
+  { a: PICTURES, b: PICTURES, when: [0.012, 0.31, 0.69, 0.988], order: 1, ribbon: [-0.66, -0.75, 1.75, 0.60], bend: [-0.30, 0.60, -2.5, -3.0] },
+  { a: PICTURES, b: BEAM, when: [0.012, 0.28, 0.66, 0.98], order: 0, ribbon: [0.66, -0.75, 1.75, 0.60], bend: [0.30, 0.60, 2.5, 3.0], gold: [0, 1] },
   { a: BEAM, b: HEAD, when: [0, 0.20, 0.50, 0.90], order: 1, ribbon: [-0.30, -0.95, 1.5, 0.45], bend: [-0.30, 0.50, -2.3, -2.6], gold: [1, 0] },
 ];
 
@@ -145,6 +145,9 @@ export function startDust({ canvas, state, pictures, pause = () => Promise.resol
     const p = made.pics[i], b = now.boxes[i], high = Math.min(1, (b.h / b.w) * p.w / p.h); put(to, 0, Math.min(TOP[i] / 1000, 1 - high), 1, high);
   }
   const level = (i, dpr) => Math.max(0, Math.log2(made.pics[i].w / (now.boxes[i].w * dpr)) - 0.35), hover = (i) => 1 + 0.10 * (now.hover?.[i] || 0);
+  // how long the ribbon is: about as long as its picture's place is from corner to corner, and never over the words, which stand
+  // above and below it (upright), or beside it
+  const reach = (way, h, long, nx, ny) => way.b === HEAD ? Math.min(long * h, 0.43 * H / Math.abs(ny)) : W < H ? Math.min(long * h, (h + 14) / Math.abs(ny)) : Math.min(long * h, (h + 0.02 * W) / Math.abs(nx), 0.40 * H / Math.abs(ny));
   function paint(dpr) {
     const at = clamp(now.at, 0, 5), k = Math.min(4, Math.floor(at)), t = at - k, way = WAYS[k], { when } = way, { points, quads, pics } = made, rest = t === 0 || at === 5;
     if (now.mouth) { mouthAt.x = now.mouth.x; mouthAt.y = now.mouth.y; mouthAt.known = true; }
@@ -171,7 +174,8 @@ export function startDust({ canvas, state, pictures, pause = () => Promise.resol
       const [nx, ny, long, wide] = way.ribbon, [swing, deep, twist, travel] = way.bend, h = half;
       gl.uniform3f(u.at('uGrain'), half * 2 / side, Math.log2(800 / side), clamp((half / 165) ** 0.4, 0.9, 1.3)); gl.uniform2f(u.at('uCount'), STARS, STARS + MOTES); gl.uniform2f(u.at('uKind'), way.a, way.b);
       if (now.mouth && at < 1) gl.uniform3f(u.at('uMouth'), now.mouth.x - W / 2, now.mouth.y - H / 2, now.mouth.r); else gl.uniform3f(u.at('uMouth'), 0, 0, 0);
-      gl.uniform4f(u.at('uRibbon'), nx, ny, Math.min(long * h, 0.43 * H / Math.abs(ny)), wide * h); gl.uniform4f(u.at('uBend'), swing * h, deep * h, twist, travel);
+      gl.uniform4f(u.at('uRibbon'), nx, ny, reach(way, h, long, nx, ny), wide * h); const free = way.b === HEAD ? 1e5 : 1; gl.uniform2f(u.at('uRoom'), W < H ? 1e5 : (h + 0.045 * W) * free, W < H ? (h + 22) * free : 1e5);
+      gl.uniform4f(u.at('uBend'), swing * h, deep * h, twist, travel);
       // (no stars over the sunny wall, and none left at the headset)
       gl.uniform3f(u.at('uSky'), smooth(0, 0.08, at) * (at < 4 ? smooth(3.45, 3.2, at) : smooth(4.5, 4.65, at) * smooth(5, 4.85, at)), way.gold?.[0] || 0, way.gold?.[1] || 0);
       gl.bindVertexArray(made.vertices);
