@@ -30,44 +30,40 @@ during the same pauses. `HiWiLabState.prepareLog` records the steps.
 
 Once the monitor is selected it powers on (a CRT-style line opening into the
 picture) into NeuroMaze's red room: REC, the title and a pulsing play button
-(`preview.js`) over the first picture of the hall behind the glass (below).
+(`preview.js`) over the real room behind the glass (below).
 Mouse/pen hover lifts the button; a short click/tap on the monitor, or its
 "NeuroMaze · Up next" label (also a keyboard button), flashes the screen and
-takes the page on to chapter 04, where NeuroMaze waits and lights up once
-(`js/works.js`, `WorksPlayer.showShelf()`). The monitor is a signpost, not a
-second way in: the games open only from chapter 04, and scrolling past the lab
-is never held. Without works.js the label simply
-scrolls to the chapter.
+takes the page on to chapter 04's first game (`js/works.js`,
+`WorksPlayer.showGame(0)`). The monitor is a signpost, not a second way in: the
+games open only from chapter 04, and scrolling past the lab is never held.
+Without works.js the label simply scrolls to the chapter.
 
 Pointer listeners are passive: movement over 8 CSS pixels, pointer
 cancellation, a press over 500 ms, or changed lab scroll progress cancels a
 tap. Native page scrolling is preserved.
 
-## Out of the lab: the hall behind the glass
+## Out of the lab: through the ring, into the dark
 
-`hall.js` is a second scene, drawn by the same camera in the same canvas: behind
-the monitor's glass there is NeuroMaze's red room with its ring, and behind the
-ring the hall of chapter 04 with the three games on a wall. As the visitor scrolls
-on, the camera flies through the glass and the ring and stops before the games, so
-nothing is ever cut or faded; from there it goes on along the hall's wall, past its
-end, where chapter 05's wall of concrete stands (`js/degree/passage.js` has the
-camera of both chapters on that way).
+`ring.js` is a second scene, drawn by the same camera in the same canvas: behind
+the monitor's glass there is NeuroMaze's red room with its ring. As the visitor
+scrolls on, the camera flies through the glass and through the ring; behind it is
+only the dark with a few stars, so nothing is ever cut or faded. Out of the ring's
+middle comes the star dust that gathers into the games of chapter 04 (`js/dust/`).
 
 - `js/story.js` (`setupWalk`) owns the clock and says where the flight is
-  (`HiWiLabState.walk`); `hall.view()` turns that into a place for the camera, and
-  `hall.onPage()` into places for the page's own links and names over the panels.
-- The panels stand where the cards of chapter 04 are laid out (`css/works.css`).
-- The hall is lit by the panels, by a lamp at the foot of each rib of the wall (they
-  come on from the middle outward, `uFoot`). The ribs are lacquered: each shows every lamp as a thin bright line. One tall
-  lamp goes along before the games (`uLamp`) and is seen only as it passes over their
-  glass. The floor mirrors all of it by calculation, without a second drawing.
+  (`HiWiLabState.walk`); `ring.view()` turns that into a place for the camera.
+- While it is drawn, `ring.js` tells where the ring's middle is on the screen and how
+  large (`DustState.mouth`): no dust is seen outside it. Behind the ring `setupWalk`
+  says that everything is open, and hides the lab's canvas.
+- From the second game on the lab is left for good (`HiWiLabState.away`): it lets its
+  large buffers go, and gets them again on the way back before it is seen.
 - On the way in the game on the monitor is the lab's only light. `components/desk-glow.js`
   is what that does to the desk: its red light, the shadows of what stands there and the
   monitor's picture in the varnish. Move something on the desk in `workstation.js` and
   its place in `desk.things` there has to follow.
-- The pictures are in `assets/works/`. WebGL cannot read image files when the site
-  is opened from disk, so there `hall-pictures.js` (the same pictures as text) is
-  used instead: run `python3 js/lab/build-hall-pictures.py` after changing one.
+- The room's picture is `assets/works/neuromaze-room.webp`. WebGL cannot read image
+  files when the site is opened from disk, so there `neuromaze-room.js` (the same picture
+  as text) is used instead: run `python3 js/lab/build-room-picture.py` after changing it.
 
 `ResizeObserver` and `IntersectionObserver` have fallbacks. A lost WebGL context
 sleeps the renderer and restores its pose/shaders/shadows when available again.
@@ -122,7 +118,7 @@ same number, in `js/scene-idle.js`, so browsers fetch the new file.
 | `materials.js` | the material set (matte = cheap Lambert, glossy = PBR + reflections), reflection map, canvas-texture helpers |
 | `screens.js`, `logos.js` | everything painted onto a canvas: Blender/Unity/code screens, whiteboard, clock, locker fronts… |
 | `preview.js` | the NeuroMaze preview on the selected monitor (painted layers + a small shader) |
-| `hall.js` | the red room, the ring and the hall of chapter 04 behind the monitor's glass |
+| `ring.js` | the red room and its ring behind the monitor's glass, and the dark behind that |
 | `components/` | `floor`, `walls`, `desks`, `storage`, `island` (back table), `workstation` (the hero desk), `desk-glow` (that desk by the light of the monitor), `props`, `interaction` (ray, outline, label), `grid`, `atmosphere` |
 | `camera-rig.js`, `lighting.js` | the camera path and lens; the two lightings (viewport → Unity) |
 | `post.js` | light bloom, the colour grade with the output tone mapping folded in, FXAA — built to be cheap on integrated GPUs |
