@@ -12,9 +12,22 @@
    *   The rest  (the dial, a link, find in page, a focused link): the page ends on a step, always.
    *
    * What is on the screen depends on one number, the page's place, and it is the same for every chapter.
-   * A chapter with N steps gets it as x: 0 at its first step, 1 at its second ..; from -1 to 0 it comes (the
-   * chapter before it stands on its last step at -1), from N - 1 to N it goes. Before and after that nothing of
-   * it is seen. See Steps.scene below.
+   *
+   * What a chapter's scene agrees to (Steps.scene(id, { near, show, draw }), or Steps.follow for an old one):
+   *   1  A chapter with N steps (CHAPTERS, below) gets one number, x: 0 at its first step, 1 at its second ..
+   *      N - 1 at its last. From -1 to 0 it comes, while the chapter before it goes; from N - 1 to N it goes.
+   *   2  draw(x) draws that moment, whole, whatever was drawn before: from any x to any other in the next picture.
+   *      No clock of its own for anything the page's place decides, no longest speed, no waiting. (What moves by
+   *      itself at rest may: dust, a light. It must look right from any moment on.)
+   *   3  At every whole x there is a finished picture with its words, all of them readable, nothing half-way.
+   *      Words are up by 0.25 before their step and gone by 0.3 after it, so that two are never up at once.
+   *   4  At x <= -1 and x >= N nothing of it is seen: show(false) has hidden it. Nothing of it may hang on the
+   *      body, or on another chapter's stage.
+   *   5  Between two chapters both stages stand on the screen, the later one on top. On x from -1 to 0 the later
+   *      one decides what is seen of the earlier one; at 0 it covers the whole screen with a ground of its own
+   *      (the stage below it leaves from there on).
+   *   6  Not ready? Then the words and a quiet ground, and the picture comes up when it is there; x never waits.
+   *   7  near(true) is some three steps before: make it, in pieces, in pauses. near(false): let go of what is large.
    */
   const root = document.documentElement;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches || (!window.STEPS_BARE && (typeof gsap === 'undefined' || typeof ScrollTrigger === 'undefined'))) return;

@@ -1402,9 +1402,6 @@ p { margin: 0; }
 }
 .story .slate-dock { display: none; }
 
-/* Phones: a swipe comes to rest on the next text instead of flying past several (js/stops.js). */
-html.has-soft-stop { scroll-snap-type: y mandatory; }
-.soft-stop { position: absolute; top: 0; left: 0; width: 1px; height: 1px; pointer-events: none; visibility: hidden; scroll-snap-align: start; scroll-snap-stop: always; }
 .has-story .story { margin-top: calc(-1 * var(--stage-h)); pointer-events: none; }
 /* (--tail: its stage stands still that much longer than its own story runs: under chapter 04, whose
    games stand on this chapter's canvas. --walk: css/works.css) */
