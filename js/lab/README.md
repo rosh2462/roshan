@@ -49,9 +49,7 @@ tap. Native page scrolling is preserved.
 the monitor's glass there is NeuroMaze's red room with its ring, and behind the
 ring the hall of chapter 04 with the three games on a wall. As the visitor scrolls
 on, the camera flies through the glass and the ring and stops before the games, so
-nothing is ever cut or faded; from there it goes on along the hall's wall, past its
-end, where chapter 05's wall of concrete stands (`js/degree/passage.js` has the
-camera of both chapters on that way).
+nothing is ever cut or faded.
 
 - `js/story.js` (`setupWalk`) owns the clock and says where the flight is
   (`HiWiLabState.walk`); `hall.view()` turns that into a place for the camera, and
