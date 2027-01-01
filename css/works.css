@@ -111,6 +111,8 @@ html:not(.has-story) .game__picture { aspect-ratio: 1; max-width: 560px; }
 .has-story .game__picture { opacity: 0; }
 .has-story .is-dusty .game__picture { opacity: 1; }
 .has-story .is-dusty .game__picture img { visibility: hidden; }   /* (there it is drawn by the dust) */
+/* (no star between two words: it would be read as a dot) */
+.has-story .is-dusty :is(.slate > *, .slate-dock, .game__words > *) { background: #000; }
 .has-story .game.is-here :is(a, button) { pointer-events: auto; }
 
 /* Held upright: the heading above, the words under the picture, all in its left edge.
