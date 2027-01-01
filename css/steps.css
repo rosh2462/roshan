@@ -14,3 +14,13 @@ html.has-steps.is-steered { scroll-snap-type: none; }        /* (moved by the wh
   top: calc(var(--in) * var(--stage-h));
   height: calc((var(--out) - var(--in) + 1) * var(--stage-h));
 }
+
+/* What isn't in a chapter's own section (js/steps.js, frame): its piece of the page, and the stage that stands still in it. */
+.step-frame { position: absolute; left: 0; right: 0; top: calc(var(--in) * var(--stage-h)); height: calc((var(--out) - var(--in) + 1) * var(--stage-h)); pointer-events: none; }
+.step-frame__stage { position: sticky; top: 0; height: var(--stage-h); overflow: clip; }
+.step-frame__stage > * { position: absolute !important; z-index: auto !important; }
+/* The name: its section is a little longer than the screen, and it stands still in it for so long (then it is dust). */
+.has-steps .hero { overflow: clip; height: calc(1.35 * var(--stage-h)); min-height: 0; padding: 0; display: block; }
+.has-steps .hero-hold { position: sticky; top: 0; height: var(--stage-h); display: flex; align-items: center; justify-content: center; padding: 140px 24px calc(100px + var(--lip)); }
+.has-steps.hero-vortex-active #hero .hero-inner, .has-steps.hero-vortex-active #hero.is-text-pinned .hero-inner { position: relative; top: auto; left: auto; width: min(100%, 480px); transform: none; }
+.has-steps.hero-vortex-active #hero.is-text-pinned { min-height: 0; }

@@ -353,7 +353,8 @@
       crop.appendChild(image);
       photo.appendChild(crop);
       layer.append(black, canvas, photo, hint);
-      document.body.appendChild(layer);
+      const me = window.Steps?.first('chapter-beyond');
+      (me ? window.Steps.frame(me - 1, me + 1, 5) : document.body).appendChild(layer);
       const portraitData = await asset;
       presentation = portraitData.presentation || bundle.portraitPresentation;
       bounds = portraitData.bounds;

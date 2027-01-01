@@ -929,7 +929,8 @@
         layer.setAttribute('aria-hidden', 'true');
         portrait.append(matte, cover);
         layer.appendChild(portrait);
-        document.body.appendChild(layer);
+        const me = window.Steps?.first('chapter-beyond');
+        (me ? window.Steps.frame(me - 1, me, 4) : document.body).appendChild(layer);
         gsap.set(portrait, { autoAlpha: 0 });
         gsap.set(stage, { opacity: 0 });
         gsap.set(layer, { autoAlpha: 1 });

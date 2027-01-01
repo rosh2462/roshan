@@ -280,7 +280,8 @@
       canvas = document.createElement('canvas'); canvas.className = 'bmw-drive__canvas';
       const words = document.createElement('div'); words.className = 'bmw-drive__words scene-story scene-story--bmw';
       makeWords(words);
-      layer.append(canvas, source, target, words); document.body.append(layer);
+      layer.append(canvas, source, target, words); const me = window.Steps?.first('bmw-chapter');
+      (me ? window.Steps.frame(me, me + 4, 6) : document.body).append(layer);
       layout(true);
       await pause();
       experience = bundle.startBMWDrive({ canvas, state, model, display: shown,

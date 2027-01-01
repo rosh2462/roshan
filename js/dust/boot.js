@@ -13,7 +13,8 @@
   canvas.className = 'dust'; canvas.setAttribute('aria-hidden', 'true');
   canvas.style.cssText = 'position:fixed;z-index:3;top:0;left:0;width:100%;height:var(--stage-h);pointer-events:none';
   canvas.width = canvas.height = 1;
-  (near.parentElement || document.body).appendChild(canvas);
+  const me = window.Steps?.first('chapter-work');
+  (me ? window.Steps.frame(me - 1, window.Steps.first('chapter-now'), 3) : near.parentElement || document.body).appendChild(canvas);
 
   let close = false, loading = null, tries = 0, scene = null, leaving = false, done;
   const step = () => window.SceneIdle.pauseUntil(() => close || state.shown, 120, 250);

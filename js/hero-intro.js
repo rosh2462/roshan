@@ -53,7 +53,7 @@
     }
     state.flow = clamp(glide.near); state.flowFar = clamp(glide.far);
   }
-  let renderer, layer, canvas, darkness, frame = 0, timer = 0, resizeTimer = 0, observer;
+  let home = document.body, renderer, layer, canvas, darkness, frame = 0, timer = 0, resizeTimer = 0, observer;
   let failed = false, inView = true, lastPaint = 0, time = 0, fontsRequested = false, refreshing = false;
   let layoutDirty = true, geometryDirty = true;
   let heldWarm = 0;   // frames drawn, unseen, while the opening holds the name
@@ -300,7 +300,7 @@
     if (layer) {
       // Keep released name particles above the hero until its curtain is
       // clear; then share the car's compositor for the headlight formation.
-      const parent = entering ? sceneFrame : document.body;
+      const parent = entering ? sceneFrame : home;
       if (parent && layer.parentElement !== parent) parent.append(layer);
       layer.classList.toggle('is-bmw-entry', entering);
       state.surface = entering ? 'bmw-stage' : 'homepage';
@@ -477,9 +477,9 @@
     try {
       layer = document.createElement('div'); layer.className = 'hero-particle-journey';
       layer.setAttribute('aria-hidden', 'true'); canvas = document.createElement('canvas');
-      canvas.className = 'hero-particles'; layer.append(canvas); document.body.append(layer);
+      canvas.className = 'hero-particles'; layer.append(canvas); home = window.Steps?.frame(0, 1, 6) || document.body; home.append(layer);
       darkness = document.createElement('div'); darkness.className = 'hero-energy-darkness';
-      darkness.setAttribute('aria-hidden', 'true'); document.body.append(darkness);
+      darkness.setAttribute('aria-hidden', 'true'); (window.Steps?.frame(0, 1, 3) || document.body).append(darkness);
       layoutDirty = true; geometryDirty = true;
       renderer = window.createHeroFlow({ canvas, hero, title, onError: rendererError });
       if (!renderer) throw new Error('No particle renderer');

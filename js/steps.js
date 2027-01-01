@@ -83,6 +83,19 @@
     const link = c.section.querySelector('.scene-anchor');
     if (link) { link.style.top = `calc(${(at(c.first) - at(c.first - 1)).toFixed(4)} * var(--stage-h))`; link.style.margin = '0'; }
   }
+  /* Frames: nothing of a chapter is fixed to the screen. What isn't in a chapter's own section stands in a frame, a
+     piece of the page that reaches from the step where it is first seen to the step where it is last seen, with a stage
+     in it that stands still all that way. The page itself brings it and takes it away, in the browser's own scrolling:
+     however fast the page is thrown, whatever a clock still shows, and when no script runs for a second. */
+  function frame(from, to, z) {
+    const box = document.createElement('div'), stage = document.createElement('div');
+    box.className = 'step-frame'; stage.className = 'step-frame__stage'; stage.style.zIndex = z;
+    box.setAttribute('aria-hidden', 'true');
+    const spot = (r) => { const k = Math.min(LAST - 1, Math.floor(r)); return (at(k) + (at(k + 1) - at(k)) * (r - k)).toFixed(4); };
+    box.style.setProperty('--in', spot(from)); box.style.setProperty('--out', spot(to));
+    box.append(stage); main.append(box);
+    return stage;
+  }
   const row = document.createElement('div');
   row.className = 'step-marks'; row.setAttribute('aria-hidden', 'true');
   const marks = list.map((step) => { const el = document.createElement('i'); el.style.setProperty('--at', step.at.toFixed(4)); row.append(el); return el; });
@@ -122,6 +135,9 @@
     if (sudden || far > 2.2 * S) { shown = y; pace = 0; sudden = false; } else if (dt) {
       const gap = shown - y, e = Math.exp(-STIFF * dt), c = (pace + STIFF * gap) * dt;
       shown = y + (gap + c) * e; pace = (pace - STIFF * c) * e;
+      // (and never in another passage than the page itself: between the same two steps, so no chapter is drawn that the page has left)
+      const k = Math.min(LAST - 1, Math.floor(rowAt(y))), lo = spotOf(k), hi = spotOf(k + 1);
+      if (shown < lo || shown > hi) { shown = Math.max(lo, Math.min(hi, shown)); pace = 0; }
       if (Math.abs(shown - y) < 0.3 && Math.abs(pace) < 12) { shown = y; pace = 0; }
     }
     return shown;
@@ -334,7 +350,7 @@
   window.visualViewport?.addEventListener('resize', () => steer(window.visualViewport.scale > 1.02 || Boolean(way)), { passive: true });   // (looked at through a magnifying glass: it goes where it is pushed)
 
   window.Steps = {
-    list, last: LAST, time: frameTime, place, rowAt, placeAt, go, next, settle, measure,
+    list, last: LAST, frame, first: (id) => chapters.get(id).first, time: frameTime, place, rowAt, placeAt, go, next, settle, measure,
     get y() { return shown; },
     get at() { return rowAt(shown); },
     get screen() { return S; },
