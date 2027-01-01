@@ -425,7 +425,7 @@
         dust.at = at; dust.shown = at > 0;
         if (c >= RING) dust.mouth = open;   // (the lab, which tells it before, may never have drawn: a jump)
         dust.lifted = games.findIndex(({ picture }) => picture.classList.contains('is-lifted'));
-        if (dusty) window.Dust.draw(now);
+        if (dusty && c < END) window.Dust.draw(now);   // (from there on setupWall does; a page that is past it all needs none)
       }
     }
     // whether the lab's canvas is looked at at all
@@ -497,8 +497,8 @@
       });
       if (c !== drawn || busy || touched || blank === null) { drawn = c; stirred = now; touched = odd = false; show(c, now); }
       // (standing still, a few loose stars drift on for some seconds, and come to a stop: js/dust/dust.js. Every
-      // second picture is enough for them)
-      else if (c && (odd = !odd)) show(c, now);
+      // second picture is enough for them; further down the page there is nothing of it)
+      else if (c && c < END && (odd = !odd)) show(c, now);
       const drifts = c > WALK.POURS && c < END && !plain && now - stirred < 15000 && !document.documentElement.matches('.is-player-covered, .is-court-covered');
       return (more = Boolean(busy || drifts));
     }
@@ -520,7 +520,7 @@
     let made = false;
     const dustMade = () => { window.Dust?.ready?.then(() => { made = true; touch(); }, () => {}); };
     dustMade();
-    dust.changed = touch;   // (the dust is there, or has lost its graphics, or has them again)
+    dust.changed = () => { touch(); wall.changed?.(); };   // (the dust is there, or has lost its graphics, or has them again)
 
     // the games by hand: a swipe across goes to the next one, a link reached by keyboard comes to the front
     section._show = (i, how = 'smooth') => {
@@ -717,7 +717,7 @@
     }
 
     // ---- the clock
-    let s = 0, v = 0, goal = 0, last = 0, raf = 0, waiting = 0, blown = 0, came = false, touched = false;
+    let s = 0, v = 0, goal = 0, last = 0, raf = 0, waiting = 0, blown = 0, stirred = 0, came = false, touched = false;
     const where = () => { const y = window.scrollY - range.start; goal = Math.min(end, Math.max(part.comes, y / S)); return y; };
     // whether anything of it is to be seen
     function look() {
@@ -751,11 +751,11 @@
       if (!shown) { s = to; v = 0; }                             // (nobody sees it)
       const still = s === to && goal === before && !came, waits = shown && !plain && !wall.scene;
       came = false;
-      if (s !== drawn || touched) { drawn = s; touched = false; show(s, still); settled = still; }
+      if (s !== drawn || touched) { drawn = s; stirred = time; touched = false; show(s, still); settled = still; }
       else if (still && !settled) { settled = true; show(s, true); }
       // (while nothing else moves, what floats in the sun does with half as many pictures)
       if (!still || time - blown > 30) { blown = time; blow(time); }
-      if (!still || waits || held || (dust.shown && q >= 1 && window.Dust)) wake();
+      if (!still || waits || held || (dust.shown && q >= 1 && time - stirred < 25000)) wake();   // (by then what floats in the sun has come to a stop: js/dust/dust.js)
     }
     let settled = false;
     function wake() { if (!raf) raf = requestAnimationFrame(step); }
