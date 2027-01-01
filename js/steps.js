@@ -87,7 +87,7 @@
      piece of the page that reaches from the step where it is first seen to the step where it is last seen, with a stage
      in it that stands still all that way. The page itself brings it and takes it away, in the browser's own scrolling:
      however fast the page is thrown, whatever a clock still shows, and when no script runs for a second. */
-  function frame(from, to, z) {
+  function pageFrame(from, to, z) {
     const box = document.createElement('div'), stage = document.createElement('div');
     box.className = 'step-frame'; stage.className = 'step-frame__stage'; stage.style.zIndex = z;
     box.setAttribute('aria-hidden', 'true');
@@ -350,7 +350,7 @@
   window.visualViewport?.addEventListener('resize', () => steer(window.visualViewport.scale > 1.02 || Boolean(way)), { passive: true });   // (looked at through a magnifying glass: it goes where it is pushed)
 
   window.Steps = {
-    list, last: LAST, frame, first: (id) => chapters.get(id).first, time: frameTime, place, rowAt, placeAt, go, next, settle, measure,
+    list, last: LAST, frame: pageFrame, first: (id) => chapters.get(id).first, time: frameTime, place, rowAt, placeAt, go, next, settle, measure,
     get y() { return shown; },
     get at() { return rowAt(shown); },
     get screen() { return S; },
