@@ -32,6 +32,7 @@ uniform vec2 uKind;                     // what A and B are: 0 a picture, 1 the 
 uniform vec3 uMouth;                    // the mouth: its middle, and how far from there anything can be seen
 uniform vec4 uRibbon;                   // the way it leads, half its length, half its width
 uniform vec4 uBend;                     // how far it swings, how far it is deep, how it is twisted, how fast that travels
+uniform vec4 uBeam;                     // where the sun falls: how its edges slope, its upper one, its lower one, its left one
 uniform vec3 uSky;                      // how bright the loose stars are; the gold of A and of B
 out vec4 vColor; out float vWide;
 const vec3 GOLD = vec3(1.0, 0.80, 0.50);
@@ -74,7 +75,7 @@ void main() {
 
   /* ---- a grain: where it is from and where it goes ---- */
   float o = turn(aDice.xy); if (uKind.y > 2.5) o = aHead.z;      // (the first to land there are the first to leave: none has to hurry)
-  float from = leaves(uKind.y > 2.5 ? mix(o, aCell.z, 0.25) : o), to = lands(o), s = (t - from) / (to - from);
+  float from = leaves(uKind.y > 2.5 ? mix(o, aCell.z, 0.25) : uKind.x == 1.0 ? mix(o, aCell.z, 0.75) : o), to = lands(o), s = (t - from) / (to - from);
   bool mote = float(gl_VertexID) < uCount.y;
   if (uKind.x < 1.5 && s <= 0.0 || uKind.y < 0.5 && s >= 1.0) { nothing(); return; }   // (it is a part of the picture)
   s = clamp(s, 0.0, 1.0);
@@ -104,6 +105,7 @@ void main() {
   float twist = 0.9 + uBend.z * L - flow * uBend.w, swing = uBend.x * sin(L * 3.0 - flow * 2.4 + 0.3);
   vec3 ribbon = vec3(n * L * uRibbon.z + m * swing, (-L + 0.35 * sin(L * 2.2 + 1.0)) * uBend.y);
   ribbon += vec3(m * cos(twist), sin(twist)) * across * uRibbon.w * (1.0 - 0.45 * L * L);
+  if (uKind.x == 1.0) home[0] = vec3(uA.xy + ribbon.xy * 0.9, -2.2 * uStage.w);   // (in the ring's middle it is the same river, far away: it comes nearer)
   ribbon.xy += mix(mids[0], mids[1], ease(s));
   vec3 p = mix(mix(home[0], ribbon, u1), home[1], u2);
   p.xy += wander(p.xy / uStage.x * 2.0 + aCell.zw * 0.25, t * 2.0 + uTell.z * 0.2) * 0.022 * min(uStage.x, uStage.y) * 4.0 * k * (1.0 - k * 0.75);
@@ -115,17 +117,21 @@ void main() {
   float loose = smoothstep(0.0, 0.14, s) * smoothstep(1.0, 0.86, s), gone = smoothstep(0.02, 0.34, s), back = smoothstep(0.66, 0.97, s);
   if (uKind.x > 0.5) { gone = 1.0; loose = smoothstep(1.0, 0.86, s); }
   if (uKind.y > 0.5) { back = 0.0; loose = uKind.x > 0.5 ? 1.0 : smoothstep(0.0, 0.14, s); }
-  float shine = (0.045 + 1.05 * bright) * mix(0.70, 1.30, smoothstep(0.75, 1.25, near)) * mix(1.0, 0.50 + 0.50 * abs(cos(twist)), k);   // (where it is seen from the side it is dense enough)
+  float shine = (1.0 - 0.4 * k * exp(-across * across * 14.0)) * (0.045 + 1.05 * mix(bright, rare, 0.75 * k)) * mix(0.70, 1.30, smoothstep(0.75, 1.25, near)) * mix(1.0, 0.50 + 0.50 * abs(cos(twist)), k);   // (where it is seen from the side it is dense enough)
   float half_ = smoothstep(0.40, 0.60, s), drawn = abs(2.0 * smoothstep(0.1, 0.9, s) - 1.0);
   vec3 tint = mix(own[0] / max(max(own[0].r, own[0].g), max(own[0].b, 0.02)), own[1] / max(max(own[1].r, own[1].g), max(own[1].b, 0.02)), half_);
   vec3 way = mix(mix(star, tint, (0.25 + 0.5 * drawn) * (1.0 - 0.8 * rare)), GOLD * mix(0.9, 1.1, aDice.w), mix(uSky.y, uSky.z, uKind.y == 2.0 ? smoothstep(0.04, 0.42, s) : smoothstep(0.25, 0.75, s))) * shine;
   vec3 color = mix(mix(own[0], way, gone), own[1], back);
-  float light = mix(mix(lit.x, 1.0, smoothstep(0.0, uKind.x < 1.5 ? 0.16 : 0.35, s)) * (uKind.x == 1.0 ? mix(0.36, 1.0, smoothstep(0.12, 0.52, s)) : 1.0), lit.y, uKind.y == 2.0 && !mote ? smoothstep(0.42, 0.90, s) : smoothstep(0.55, 1.0, s));
+  float light = mix(mix(lit.x, 1.0, smoothstep(0.0, uKind.x < 1.5 ? 0.16 : 0.35, s)) * (uKind.x == 1.0 ? mix(0.62, 1.0, smoothstep(0.12, 0.52, s)) : 1.0), lit.y, uKind.y == 2.0 && !mote ? smoothstep(0.42, 0.90, s) : smoothstep(0.55, 1.0, s));
   if (uKind.y == 2.0 && !mote) light *= 1.0 - smoothstep(0.47, 0.67, t);      // (none is left hanging in the shade when the sun is there)
+  if (uKind.x == 2.0 && !mote) light *= mix(0.10, 1.0, smoothstep(0.24, 0.43, t));   // (it is seen as the sun goes, not in front of the letters)
   if (uKind.y > 2.5) light *= mix(1.0, 0.62, smoothstep(0.5, 1.0, s)) * (1.0 - smoothstep(0.62 + 0.33 * aHead.z, 0.70 + 0.29 * aHead.z, t));   // (on the headset it goes out as the light comes there)
   if (p.z < -0.12 * uB.z && uKind.y < 2.5) light *= 1.0 - max(stands(p.xy, uA, uThere.xy, false), stands(p.xy, uB, uThere.zw, true));
+  if (mote && (uKind.x == 2.0 || uKind.y == 2.0)) {    // (dust is seen where the sun falls: none in the shade, where the words stand)
+    float y = p.y - uBeam.x * p.x; light *= mix(smoothstep(uBeam.y, uBeam.y + 22.0, y) * (1.0 - smoothstep(uBeam.z - 26.0, uBeam.z - 6.0, y)) * smoothstep(uBeam.w, uBeam.w + 16.0, p.x), 1.0, k);
+  }
   if (light < 0.004) { nothing(); return; }
-  show(p.xy, mix(uGrain.x * 1.16, (0.95 + 0.80 * rare) * uGrain.z * mix(1.0, clamp(near, 0.35, 2.2), 0.6) * (uKind.y > 2.5 ? mix(1.0, 0.85, smoothstep(0.5, 1.0, s)) : 1.0), loose), vec4(color * light, 1.0 - loose));
+  show(p.xy, mix(uGrain.x * 1.16, (0.95 + 0.80 * rare) * mix(1.0, 0.84, k) * uGrain.z * mix(1.0, clamp(near, 0.35, 2.2), 0.6) * (uKind.y > 2.5 ? mix(1.0, 0.85, smoothstep(0.5, 1.0, s)) : 1.0), loose), vec4(color * light, 1.0 - loose));
 }`;
 
 // (bright on the dark, as light is; only where it is a part of a picture it covers what is behind it)

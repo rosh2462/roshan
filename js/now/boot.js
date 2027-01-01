@@ -68,12 +68,13 @@
        answers whoever scrolls), and then it sets off gently. */
     const REST = 0.35, HOLD = [0.33, 0.52], DRIFT = 0.08;
     const way = (x) => (x < HOLD[0] ? REST * x / HOLD[0] : REST + DRIFT * (x - HOLD[0]) + (1 - REST - DRIFT * (1 - HOLD[0])) * clamp((x - HOLD[1]) / (1 - HOLD[1])) ** 1.4);
-    let waited = false, u = 0, run = 0, was = 0, hold = 0, jumped = false;
+    let waited = false, u = 0, run = 0, was = 0, hold = 0, jumped = false, passed = 1, rising = false;
     addEventListener('scenesettle', () => { jumped = true; });   // (js/chapters.js: the dial, a link)
     function clock(dt) {
       // (until all of its light is there, this chapter has not begun: js/story.js)
       const dark = state.light < 1, told = dark ? 0 : clamp(state.progress || 0) * END, out = way(clamp(state.leave || 0)), at = told + out * 1.8;
       const jump = jumped || c === null || dt >= 1 || (Math.abs(at - was) > 1.5 && !waited);
+      passed = jump ? 1 : dt;
       was = at; jumped = false; waited = Boolean(dark || state.late);   // (let go after chapter 05: no jump, the camera goes after the page)
       if (jump) hold = 0; else if (u > 0.03) hold = END; else if (hold) hold -= (1.3 + 3 * clamp(hold - told - 0.5)) * dt;
       if (u <= 0.03 && hold <= told) hold = 0;
@@ -109,7 +110,7 @@
     // when each comes up, is there, starts to go and is gone
     const $ = (q) => section.querySelector(q), $$ = (q) => [...section.querySelectorAll(q)];
     const lines = [
-      { parts: $$('.slate > *'), at: [0.02, 0.20, 0.58, 0.66] },
+      { parts: $$('.slate > *'), at: [0.02, 0.20, 0.58, 0.66], calm: 0.75, up: 0 },   // (calm: the seconds it takes at the least: it follows the dust's soft landing)
       { parts: [...$('.moment').children], at: [0.76, 1.02, 1.36, 1.44] },   // It teaches people how computer chips are made.
       // (the small one in the corner comes once the large one has gone: on a phone it stands in the same place)
       { parts: $$('.slate-dock'), at: [0.70, 0.78, 1.36, 1.44], dock: true },
@@ -155,7 +156,8 @@
     function draw(now) {
       reach(); say();
       for (const ln of lines) {
-        const [a, b, d, e] = ln.at, up = clamp((now - a) / (b - a));
+        const [a, b, d, e] = ln.at; let up = clamp((now - a) / (b - a));
+        if (ln.calm) { const to = up; up = ln.up = Math.min(to, ln.up + passed / ln.calm); rising = up < to; }
         const off = smooth(clamp((now - d) / (e - d)));
         const key = `${up.toFixed(3)}|${off.toFixed(3)}`;
         if (key === ln.last) continue;
@@ -189,7 +191,7 @@
       const low = b.top - s.top + 16 - new DOMMatrixReadOnly(getComputedStyle(contact.querySelector('.finale-footer')).transform).m42;
       return tall ? [0.05, 0.95, (box('.reach').bottom - s.top + 14) / h, (low - (w > 480 ? 10 : 36)) / h] : [end, 1, 0, 1];
     }
-    return { clock, draw, low, room, still: () => pace === 0 && run === 0 && fresh === 0 };
+    return { clock, draw, low, room, still: () => pace === 0 && run === 0 && fresh === 0 && !rising };
   })();
 
   // Until the picture is there they run on their own, on the same clock.
