@@ -31,9 +31,9 @@ html.is-player-open body { overflow: hidden; }
 .game__picture.is-lifted { visibility: hidden; }
 .games { margin: 0; padding: 0; list-style: none; }
 .game__words > * { margin: 0; }
-.game__name { font-size: clamp(1.65rem, 2.7vw, 3rem); font-weight: 600; line-height: 1.1; letter-spacing: -0.02em; color: var(--text); }
-.game__words .game__line { margin-top: 0.5em; max-width: 24em; font-size: clamp(1rem, 1.35vw, 1.5rem); line-height: 1.45; color: #c9c6c0; text-wrap: balance; }
-.game__words .game__more { margin-top: clamp(16px, 2.6vh, 30px); }
+.game__name { font-size: clamp(1.65rem, 3.5vw, 4rem); font-weight: 600; line-height: 1.1; letter-spacing: -0.02em; color: var(--text); }
+.game__words .game__line { margin-top: 0.55em; font-size: clamp(1rem, 1.5vw, 1.7rem); line-height: 1.45; color: #c9c6c0; text-wrap: balance; }
+.game__words > :is(.game__more, .game__play) { margin-top: clamp(16px, 2.6vh, 30px); }
 .story--works .degree-link { box-shadow: none; }
 /* the way into the hoop game (js/court.js), quieter than the button beside it */
 .hoops {
@@ -98,16 +98,16 @@ html:not(.has-story) .game__picture { aspect-ratio: 1; max-width: 560px; }
   height: var(--pic);
   display: flex;
   flex-wrap: wrap;
-  align-content: center;
+  align-content: end;
   align-items: center;
   gap: 0 clamp(20px, 2vw, 34px);
 }
 .has-story .game__words > :is(.game__name, .game__line) { flex: 0 0 100%; }
-.has-story .game__play { margin-top: clamp(16px, 2.6vh, 30px); }
-.has-story .story--works .slate { left: var(--left); right: auto; top: calc(0.125 * var(--see)); width: auto; margin: 0; text-align: left; text-shadow: none; }
-.has-story .story--works .slate-org { margin: 0.12em 0 0 -0.04em; font-size: clamp(2.3rem, 4.5vw, 5.4rem); }
-.has-story .story--works .slate-role { margin-top: 0.5em; font-size: clamp(1rem, 1.35vw, 1.5rem); font-weight: 500; color: #c9c6c0; }
-.has-story .story--works .slate-dock { left: var(--left); top: calc(0.125 * var(--see)); text-shadow: none; }
+.has-story .story--works .slate { left: var(--left); right: auto; top: var(--pic-top); width: auto; margin: 0; text-align: left; text-shadow: none; }
+.has-story .story--works .slate-org { margin: 0.16em 0 0 -0.04em; font-size: clamp(2.3rem, 4.7vw, 5.6rem); }
+.has-story .story--works .slate-role { margin-top: 0.55em; font-size: clamp(1rem, 1.5vw, 1.7rem); font-weight: 500; color: #c9c6c0; }
+.has-story .story--works .slate-dock { left: var(--left); top: var(--pic-top); text-shadow: none; }
+.has-story .story--works :is(.slate-index, .slate-dock) { font-size: clamp(0.74rem, 0.9vmax, 1.05rem); }   /* (as chapter 05's) */
 /* (js/story.js brings them up; the links can always be reached by keyboard) */
 .has-story .story--works :is(.slate > *, .slate-dock, .game__words > *) { opacity: 0; will-change: opacity, transform; }
 .has-story .game__picture { opacity: 0; }
@@ -115,45 +115,48 @@ html:not(.has-story) .game__picture { aspect-ratio: 1; max-width: 560px; }
 .has-story .is-dusty .game__picture img { visibility: hidden; }   /* (there it is drawn by the dust) */
 .has-story .game.is-here :is(a, button) { pointer-events: auto; }
 
-/* Held upright: the heading above, the words under the picture, all in its left edge. */
+/* Held upright: the heading above, the words under the picture, all in its left edge.
+   (--head, --foot: what the two of them need at the least) */
 @media (max-aspect-ratio: 9/10) {
   .has-story { --walk: 4.12; --rest: 1.74; }
   .has-story .story--works {
-    --pic: min(70vw, 0.58 * var(--see));
+    --head: 210px;
+    --foot: 236px;
+    --pic: min(70vw, calc(var(--see) - var(--head) - var(--foot)));
+    --pic-top: calc(var(--head) + 0.4 * (var(--see) - var(--pic) - var(--head) - var(--foot)));
     --left: calc((100vw - var(--pic)) / 2);
-    --head: 190px;
-    --foot: 230px;
-    --free: max(0px, calc(var(--see) - var(--pic) - var(--head) - var(--foot)));
-    --pic-top: calc(var(--head) + 0.4 * var(--free));
   }
   .has-story .game__picture { left: var(--left); right: auto; }
   .has-story .game__words { top: calc(var(--pic-top) + var(--pic) + 26px); width: calc(100vw - var(--left) - 24px); height: auto; align-content: start; }
+  .has-story .game__name { font-size: 2.5rem; }
+  .has-story .game__words .game__line { margin-top: 6px; font-size: 1.35rem; }
+  .has-story .game__words > :is(.game__more, .game__play) { margin-top: 20px; }
   .has-story .story--works .slate { top: auto; bottom: calc(100% - var(--pic-top) + 28px); }
+  .has-story .story--works .slate-org { font-size: 3.7rem; }
+  .has-story .story--works .slate-role { font-size: 1.35rem; }
   .has-story .story--works .slate-dock { top: calc(var(--pic-top) - 50px); }
 }
 @media (max-width: 720px) and (max-aspect-ratio: 9/10) {
   .has-story .story--works {
-    --pic: min(84vw, 400px, calc(var(--see) - 352px));
-    --head: 158px;
-    --foot: 194px;
+    --head: clamp(128px, 0.235 * var(--see), 158px);
+    --foot: clamp(196px, 196px + 0.4 * (600px - var(--see)), 216px);   /* (a line may take two there) */
+    --pic: min(84vw, 400px, calc(var(--see) - var(--head) - var(--foot)));
   }
   .has-story .story--works .slate { bottom: calc(100% - var(--pic-top) + 18px); }
   .has-story .story--works .slate-org { margin-top: 6px; font-size: clamp(2rem, 9.6vw, 2.6rem); }
-  .has-story .story--works .slate-role { margin-top: 6px; }
+  .has-story .story--works .slate-role { margin-top: 6px; font-size: clamp(0.94rem, 4.2vw, 1.15rem); }
   .has-story .story--works .slate-dock { top: calc(var(--pic-top) - 34px); }
-  .has-story .game__words { top: calc(var(--pic-top) + var(--pic) + 18px); }
-  .has-story .game__words .game__line { margin-top: 4px; font-size: 1rem; line-height: 1.4; }
-  .has-story .game__words .game__more { margin-top: 14px; }
-  .has-story .game__play { flex: 0 0 100%; margin-top: 2px; }   /* (under the button: beside it is the dial) */
+  .has-story .game__words { top: calc(var(--pic-top) + var(--pic) + 18px); width: calc(100vw - var(--left) - 16px); }
+  .has-story .game__name { font-size: clamp(1.6rem, 6.8vw, 1.9rem); }
+  .has-story .game__words .game__line { margin-top: 4px; font-size: clamp(0.94rem, 4.2vw, 1.15rem); line-height: 1.4; }
+  .has-story .game__words > .game__more { margin-top: 14px; }
+  .has-story .game__words > .game__play { flex: 0 0 100%; margin-top: 2px; }   /* (under the button: beside it is the dial) */
 }
 /* A phone on its side, or a very low window. */
 @media (max-height: 600px) and (min-aspect-ratio: 9/10) {
   .has-story .story--works { --pic: min(43vw, 0.76 * var(--see)); --pic-top: calc((var(--see) - var(--pic)) / 2 + 12px); }
-  .has-story .story--works .slate { top: calc(var(--pic-top) - 2px); }
   .has-story .story--works .slate-org { margin-top: 4px; font-size: 1.7rem; }
   .has-story .story--works .slate-role { margin-top: 4px; font-size: 0.95rem; }
-  .has-story .story--works .slate-dock { top: var(--pic-top); }
-  .has-story .game__words { align-content: end; }
   .has-story .game__words .game__line { margin-top: 4px; font-size: 0.95rem; }
 }
 /* (where the 3D can't run, there is nothing to fly through) */

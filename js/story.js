@@ -410,8 +410,10 @@
       }
       if (shade !== shaded) { shaded = shade; scene.style.setProperty('--shade', shade); }
       if (past !== pose.fly > 0.7) { past = pose.fly > 0.7; scene.classList.toggle('is-past', past); }   // (no sign of loading behind the games)
-      // (on the way back the lab's canvas is given its size again: until it is drawn nothing of it is shown)
-      const want = Boolean(live && lab.ring && !lab.sharp && blank !== false);
+      // (behind the ring there is only the page's own black. On the way back the lab's canvas is given its
+      // size again: until it is drawn nothing of it is shown)
+      if (c >= RING && !blank) lab.sharp = false;
+      const want = c >= RING || Boolean(live && lab.ring && !lab.sharp && blank !== false);
       if (want !== blank) { blank = want; consoleRoot.style.visibility = want ? 'hidden' : ''; }
 
       wall.come?.(q);
@@ -427,7 +429,7 @@
     function look() {
       // (over: the letters of chapter 05 stand there, and the page is not on its way back. away: nor is it
       // near the lab any more: from the second game on it lets its large buffers go, for those to come)
-      const over = c >= END - 1e-4 && goal >= END - 0.02, seen = Boolean(lab.near) && !(c >= RING && goal >= RING);
+      const over = c >= END - 1e-4 && goal >= END - 0.02, seen = Boolean(lab.near) && (c < RING || goal < RING || (goal < FIRST && goal < c - 0.02));
       const gone = Math.min(c, goal) > FIRST + WALK.NEXT * (lab.away ? 0.3 : 0.6);
       if (gone !== Boolean(lab.away)) { lab.away = gone; if (gone) window.SceneIdle?.claim('dust'); lab.ring?.fit(); }
       const turned = over !== Boolean(lab.over);
@@ -467,7 +469,7 @@
       if (wall.leaves) to = END;                                            // (chapter 05's own way on is not back yet)
       else if (to > LAST && c <= LAST && !wall.ready?.(now)) to = LAST;     // (its wall is not made yet)
       // (on the way back to the lab: its picture is being drawn again)
-      if (to < FIRST && c >= FIRST && live && lab.ring && !lab.sharp) { waits ||= now; if (now - waits < 1500) to = FIRST; } else waits = 0;
+      if (to < RING && c >= RING && live && lab.ring && !lab.sharp) { waits ||= now; if (now - waits < 1500) to = RING; } else waits = 0;
       // (faster than any of this: the page is where chapter 04's stage, or chapter 05's, is gone already)
       if (goal >= END && ((hurried && c < END) || ahead > (wall.until ?? 0))) { c = END; v = 0; }
       if (c > LAST && where < end - above) { c = LAST; to = goal; }
