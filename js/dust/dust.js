@@ -178,6 +178,7 @@ export function startDust({ canvas, state, pictures, pause = () => Promise.resol
       if (now.mouth && at < 1) gl.uniform3f(u.at('uMouth'), now.mouth.x - W / 2, now.mouth.y - H / 2, now.mouth.r); else gl.uniform3f(u.at('uMouth'), 0, 0, 0);
       gl.uniform4f(u.at('uRibbon'), nx, ny, reach(way, h, r[2], nx, ny), wide * h); const free = way.b >= BEAM ? 1e5 : 1; gl.uniform3f(u.at('uRoom'), W < H ? 1e5 : (h + 0.045 * W) * free, W < H ? (h + 22) * free : 1e5, way.flow ?? 0.36);
       gl.uniform4f(u.at('uBend'), d[0] * h, d[1] * h, d[2], d[3]);
+      const b = now.beam, e = b?.slope || 0; if (b) gl.uniform4f(u.at('uBeam'), e, b.y - H / 2 - e * (b.x - W / 2), b.y + b.h - H / 2 - e * W / 2, b.x - W / 2); else gl.uniform4f(u.at('uBeam'), 0, -1e5, 1e5, -1e5);
       // (no stars over the sunny wall, and none left at the headset)
       gl.uniform3f(u.at('uSky'), smooth(0, 0.08, at) * (at < 4 ? smooth(3.45, 3.2, at) : smooth(4.5, 4.65, at) * smooth(5, 4.85, at)), way.gold?.[0] || 0, way.gold?.[1] || 0);
       gl.bindVertexArray(made.vertices);

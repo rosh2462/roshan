@@ -32,6 +32,7 @@ uniform vec2 uKind;                     // what A and B are: 0 a picture, 1 the 
 uniform vec3 uMouth;                    // the mouth: its middle, and how far from there anything can be seen
 uniform vec4 uRibbon;                   // the way it leads, half its length, half its width
 uniform vec4 uBend;                     // how far it swings, how far it is deep, how it is twisted, how fast that travels
+uniform vec4 uBeam;                     // where the sun falls: how its edges slope, its upper one, its lower one, its left one
 uniform vec3 uSky;                      // how bright the loose stars are; the gold of A and of B
 out vec4 vColor; out float vWide;
 const vec3 GOLD = vec3(1.0, 0.80, 0.50);
@@ -89,7 +90,7 @@ void main() {
     else if (kind < 2.5) {                                // (in the sunbeam it hangs at all depths; only some of it is seen)
       vec2 w = q + 0.16 * wander(q * 1.3, 0.0) + (aCell.zw - 0.5) * 0.2; float deep = aDice.w * 2.0 - 1.0;
       w += (wander(q * 2.0 + aCell.zw * 5.0, uTell.z * 0.22) * 0.013 + vec2(0.0, 0.010) * sin(uTell.z * 0.17 + aCell.w * 6.3)) * (1.0 + 0.5 * deep);
-      vec2 in_ = smoothstep(vec2(1.0, 0.82), vec2(0.72, 0.60), abs(w));   // (none below it: there are the words)
+      vec2 in_ = smoothstep(vec2(1.0), vec2(0.72), abs(w));
       home[i] = vec3(mids[i] + w * b.zw, deep * 0.22 * uStage.w); lit[i] = mote ? in_.x * in_.y * 0.5 : 0.0;
     } else home[i] = vec3(aHead.xy, 0.0);
   }
@@ -126,6 +127,9 @@ void main() {
   if (uKind.x == 2.0 && !mote) light *= mix(0.10, 1.0, smoothstep(0.24, 0.43, t));   // (it is seen as the sun goes, not in front of the letters)
   if (uKind.y > 2.5) light *= mix(1.0, 0.62, smoothstep(0.5, 1.0, s)) * (1.0 - smoothstep(0.62 + 0.33 * aHead.z, 0.70 + 0.29 * aHead.z, t));   // (on the headset it goes out as the light comes there)
   if (p.z < -0.12 * uB.z && uKind.y < 2.5) light *= 1.0 - max(stands(p.xy, uA, uThere.xy, false), stands(p.xy, uB, uThere.zw, true));
+  if (mote && (uKind.x == 2.0 || uKind.y == 2.0)) {    // (dust is seen where the sun falls: none in the shade, where the words stand)
+    float y = p.y - uBeam.x * p.x; light *= mix(smoothstep(uBeam.y, uBeam.y + 22.0, y) * (1.0 - smoothstep(uBeam.z - 26.0, uBeam.z - 6.0, y)) * smoothstep(uBeam.w, uBeam.w + 16.0, p.x), 1.0, k);
+  }
   if (light < 0.004) { nothing(); return; }
   show(p.xy, mix(uGrain.x * 1.16, (0.95 + 0.80 * rare) * uGrain.z * mix(1.0, clamp(near, 0.35, 2.2), 0.6) * (uKind.y > 2.5 ? mix(1.0, 0.85, smoothstep(0.5, 1.0, s)) : 1.0), loose), vec4(color * light, 1.0 - loose));
 }`;
