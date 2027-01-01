@@ -108,17 +108,22 @@ export function startDust({ canvas, state, pictures, pause = () => Promise.resol
 
   /* ---- where the grains land on the headset: neighbours stay neighbours. Its points are put into columns, each of them
      sorted by height; a grain takes the point as far across and as far down as its own cell is ---- */
-  let headsOf = null, headsFor = 0;
+  let headsOf = null, headsFor = 0; const headBox = [0, 0, 0, 0];
   function settle(head, when) {
     headsOf = head; headsFor = W * 1e4 + H;
     const n = head.length >> 1, order = Array.from({ length: n }, (_, i) => i).sort((a, b) => head[a * 2] - head[b * 2]), rows = Math.max(1, Math.round(Math.sqrt(n * 0.6))), columns = Math.ceil(n / rows);
     for (let c = 0; c < columns; c++) order.splice(c * rows, rows, ...order.slice(c * rows, (c + 1) * rows).sort((a, b) => head[a * 2 + 1] - head[b * 2 + 1]));
+    // (how far apart they are, mostly: a grain may land anywhere between two neighbours, but not across an opening; and the
+    // closer together they are, as along the edges, the closer it keeps to them)
+    const gap = Float32Array.from({ length: n - 1 }, (_, i) => Math.hypot(head[order[i + 1] * 2] - head[order[i] * 2], head[order[i + 1] * 2 + 1] - head[order[i] * 2 + 1])).sort()[n >> 1];
     const { wide, heads } = plan, timed = when?.length === n && when[n - 1] > when[0];
+    headBox.fill(0); headBox[0] = headBox[1] = 1e9;
+    for (let i = 0; i < n; i++) { const x = head[i * 2], y = head[i * 2 + 1]; if (x < headBox[0]) headBox[0] = x; if (y < headBox[1]) headBox[1] = y; if (x > headBox[2]) headBox[2] = x; if (y > headBox[3]) headBox[3] = y; }
     for (let k = STARS; k < STARS + GRAINS; k++) {
       const c = Math.min(columns - 1, Math.floor((wide[k * 6] / 65536) * columns)), high = Math.min(rows, n - c * rows), down = (wide[k * 6 + 1] / 65536) * high, r = Math.min(high - 1, Math.floor(down));
-      const i = order[c * rows + r], j = order[c * rows + Math.min(high - 1, r + 1)], x = head[i * 2], y = head[i * 2 + 1], dx = head[j * 2] - x, dy = head[j * 2 + 1] - y;
-      const on = dx * dx + dy * dy < 200 ? down - r : 0;      // (between two points that are neighbours anywhere, but not across an opening)
-      heads[k * 3] = x + dx * on - W / 2 + (wide[k * 6 + 2] / 65535 - 0.5) * 3; heads[k * 3 + 1] = y + dy * on - H / 2 + (wide[k * 6 + 3] / 65535 - 0.5) * 3;
+      const i = order[c * rows + r], j = order[c * rows + Math.min(high - 1, r + 1)], x = head[i * 2], y = head[i * 2 + 1], dx = head[j * 2] - x, dy = head[j * 2 + 1] - y, apart = Math.hypot(dx, dy);
+      const on = apart < gap * 2.2 ? down - r : 0, turn = (wide[k * 6 + 2] / 65535) * 6.2832, off = Math.sqrt(wide[k * 6 + 3] / 65535) * 0.85 * Math.min(apart || gap, gap);
+      heads[k * 3] = x + dx * on - W / 2 + Math.cos(turn) * off; heads[k * 3 + 1] = y + dy * on - H / 2 + Math.sin(turn) * off;
       heads[k * 3 + 2] = timed ? (when[i] - when[0]) / (when[n - 1] - when[0]) : i / n;
     }
     gl.bindBuffer(gl.ARRAY_BUFFER, made.heads); gl.bufferSubData(gl.ARRAY_BUFFER, 0, heads);
@@ -132,11 +137,8 @@ export function startDust({ canvas, state, pictures, pause = () => Promise.resol
     if (kind === PICTURES) { const b = now.boxes[i]; put(to, b.x + b.w / 2 - W / 2, b.y + b.h / 2 - H / 2, b.w / 2 * scale, b.h / 2 * scale); }
     else if (kind === MOUTH) put(to, mouthAt.known ? mouthAt.x - W / 2 : 0, mouthAt.known ? mouthAt.y - H / 2 : 0, W / 2, W / 2);
     else if (kind === BEAM) { const b = now.beam; if (b) put(to, b.x + b.w / 2 - W / 2, b.y + b.h / 2 - H / 2, b.w / 2 * 1.1, b.h / 2 * 1.1); else put(to, 0, -0.16 * H, W * 0.5, H * 0.34); }
-    else if (kind === HEAD) {
-      const b = now.boxes[2], head = now.head; let x = W / 2, y = H * 0.72;
-      if (head?.length) { x = y = 0; const n = head.length >> 1, step = Math.max(1, Math.floor(n / 64)); let m = 0; for (let k = 0; k < n; k += step, m++) { x += head[k * 2]; y += head[k * 2 + 1]; } x /= m; y /= m; }
-      put(to, x - W / 2, y - H / 2, b.w / 2, b.h / 2);
-    }
+    else if (headsOf) put(to, (headBox[0] + headBox[2] - W) / 2, (headBox[1] + headBox[3] - H) / 2, (headBox[2] - headBox[0]) / 2, (headBox[3] - headBox[1]) / 2);
+    else put(to, 0, 0.22 * H, W * 0.4, H * 0.2);
   }
   function crop(to, kind, i) {
     if (kind !== PICTURES) { put(to, 0, 0, 1, 1); return; }
@@ -151,7 +153,7 @@ export function startDust({ canvas, state, pictures, pause = () => Promise.resol
     place(A, way.a, ia, 1 + 0.02 * smooth(0, 0.5, t)); place(B, way.b, ib, mix(0.965, 1, smooth(0.55, 1, t)));
     crop(cropA, way.a, ia); crop(cropB, way.b, ib);
     const isA = way.a === PICTURES && t < when[1] && now.lifted !== ia, isB = way.b === PICTURES && t > when[2] && now.lifted !== ib;
-    put(there, isA ? 1 : 0, t <= when[0] ? 1 : 0, isB ? 1 : 0, t >= when[3] ? 1 : 0);
+    put(there, isA ? 1 : 0, t <= when[0] ? 1 : 0, isB || way.b === HEAD ? 1 : 0, t >= when[3] || way.b === HEAD ? 1 : 0);   // (no star shines through the headset)
     put(look, isA ? level(ia, dpr) : 0, isA ? hover(ia) : 1, isB ? level(ib, dpr) : 0, isB ? hover(ib) : 1);
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
@@ -167,7 +169,7 @@ export function startDust({ canvas, state, pictures, pause = () => Promise.resol
       gl.uniform3f(u.at('uTell'), t, at * 0.05 + drift * 0.0012, drift); gl.uniform2f(u.at('uOrder'), 1 - way.order, way.order);
       if (u === quads) { gl.uniform4fv(u.at('uLook'), look); gl.bindVertexArray(made.none); gl.drawArrays(gl.TRIANGLES, 0, 12); continue; }
       const [nx, ny, long, wide] = way.ribbon, [swing, deep, twist, travel] = way.bend, h = half;
-      gl.uniform2f(u.at('uGrain'), half * 2 / side, Math.log2(800 / side)); gl.uniform2f(u.at('uCount'), STARS, STARS + MOTES); gl.uniform2f(u.at('uKind'), way.a, way.b);
+      gl.uniform3f(u.at('uGrain'), half * 2 / side, Math.log2(800 / side), clamp((half / 165) ** 0.4, 0.9, 1.3)); gl.uniform2f(u.at('uCount'), STARS, STARS + MOTES); gl.uniform2f(u.at('uKind'), way.a, way.b);
       if (now.mouth && at < 1) gl.uniform3f(u.at('uMouth'), now.mouth.x - W / 2, now.mouth.y - H / 2, now.mouth.r); else gl.uniform3f(u.at('uMouth'), 0, 0, 0);
       gl.uniform4f(u.at('uRibbon'), nx, ny, Math.min(long * h, 0.43 * H / Math.abs(ny)), wide * h); gl.uniform4f(u.at('uBend'), swing * h, deep * h, twist, travel);
       // (no stars over the sunny wall, and none left at the headset)

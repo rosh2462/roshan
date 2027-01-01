@@ -25,7 +25,7 @@ export const POINTS = SHARED + /* glsl */ `
 layout(location = 0) in vec4 aCell;     // the middle of its cell in the picture, two dice
 layout(location = 1) in vec4 aDice;     // its place in the two orders, two dice
 layout(location = 2) in vec3 aHead;     // where it lands on the headset, and when the light comes there, 0 to 1
-uniform vec2 uGrain;                    // how wide a cell is; which level of a picture has one texel to a cell
+uniform vec3 uGrain;                    // how wide a cell is; which level of a picture has one texel to a cell; how large the stars are
 uniform vec2 uCount;                    // how many of the points are loose stars; the number of the last mote
 uniform vec2 uKind;                     // what A and B are: 0 a picture, 1 the ring's mouth, 2 the sunbeam, 3 the headset
 uniform vec3 uMouth;                    // the mouth: its middle, and how far from there anything can be seen
@@ -67,7 +67,7 @@ void main() {
     float light = (0.28 + 0.72 * bright) * smoothstep(0.0, 0.25, z) * smoothstep(1.0, 0.86, z) * mix(0.5, 1.0, z) * uSky.x;
     if (light < 0.01) { nothing(); return; }
     light *= 1.0 - max(stands(at, uA, uThere.xy, false), stands(at, uB, uThere.zw, true));
-    show(at, (0.9 + 1.0 * rare) * mix(0.8, 1.15, z), vec4(star * light, 0.0));
+    show(at, (0.9 + 1.0 * rare) * mix(0.8, 1.15, z) * uGrain.z, vec4(star * light, 0.0));
     return;
   }
 
@@ -116,9 +116,9 @@ void main() {
   vec3 color = mix(mix(own[0], way, gone), own[1], back);
   float light = mix(mix(lit.x, 1.0, smoothstep(0.0, uKind.x < 1.5 ? 0.16 : 0.35, s)) * (uKind.x == 1.0 ? mix(0.65, 1.0, smoothstep(0.08, 0.36, s)) : 1.0), lit.y, smoothstep(0.55, 1.0, s));
   if (uKind.y > 2.5) light *= mix(1.0, 0.62, smoothstep(0.5, 1.0, s)) * (1.0 - smoothstep(0.62 + 0.33 * aHead.z, 0.70 + 0.29 * aHead.z, t));   // (on the headset it goes out as the light comes there)
-  if (p.z < -0.12 * uB.z) light *= 1.0 - max(stands(p.xy, uA, uThere.xy, false), stands(p.xy, uB, uThere.zw, true));
+  if (p.z < -0.12 * uB.z && uKind.y < 2.5) light *= 1.0 - max(stands(p.xy, uA, uThere.xy, false), stands(p.xy, uB, uThere.zw, true));
   if (light < 0.004) { nothing(); return; }
-  show(p.xy, mix(uGrain.x * 1.16, (0.95 + 0.80 * rare) * mix(1.0, clamp(near, 0.35, 2.2), 0.6) * (uKind.y > 2.5 ? mix(1.0, 0.85, smoothstep(0.5, 1.0, s)) : 1.0), loose), vec4(color * light, 1.0 - loose));
+  show(p.xy, mix(uGrain.x * 1.16, (0.95 + 0.80 * rare) * uGrain.z * mix(1.0, clamp(near, 0.35, 2.2), 0.6) * (uKind.y > 2.5 ? mix(1.0, 0.85, smoothstep(0.5, 1.0, s)) : 1.0), loose), vec4(color * light, 1.0 - loose));
 }`;
 
 // (bright on the dark, as light is; only where it is a part of a picture it covers what is behind it)
