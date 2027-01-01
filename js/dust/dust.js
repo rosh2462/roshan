@@ -171,7 +171,7 @@ export function startDust({ canvas, state, pictures, pause = () => Promise.resol
       gl.useProgram(u.program);
       gl.uniform4f(u.at('uStage'), W, H, dpr, 1.15 * Math.max(W, H)); gl.uniform4fv(u.at('uA'), A); gl.uniform4fv(u.at('uB'), B);
       gl.uniform4fv(u.at('uCropA'), cropA); gl.uniform4fv(u.at('uCropB'), cropB); gl.uniform4fv(u.at('uThere'), there); gl.uniform4fv(u.at('uWhen'), when);
-      gl.uniform3f(u.at('uTell'), t, at * 0.034 + drift * 0.0012, drift); gl.uniform2f(u.at('uOrder'), 1 - way.order, way.order);
+      gl.uniform3f(u.at('uTell'), t, at * 0.08 + drift * 0.0012, drift); gl.uniform2f(u.at('uOrder'), 1 - way.order, way.order);
       if (u === quads) { gl.uniform4fv(u.at('uLook'), look); gl.bindVertexArray(made.none); gl.drawArrays(gl.TRIANGLES, 0, 12); continue; }
       const r = way.ribbon, d = way.bend, nx = r[0], ny = r[1], wide = r[3], h = half;
       gl.uniform3f(u.at('uGrain'), half * 2 / side, Math.log2(800 / side), clamp((half / 165) ** 0.4, 0.9, 1.3)); gl.uniform2f(u.at('uCount'), STARS, STARS + MOTES); gl.uniform2f(u.at('uKind'), way.a, way.b);
