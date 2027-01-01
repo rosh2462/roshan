@@ -89,7 +89,7 @@ html:not(.has-story) .game__picture { aspect-ratio: 1; max-width: 560px; }
   --pic: min(43vw, 0.7 * var(--see), 860px);
   --pic-top: calc((var(--see) - var(--pic)) / 2 + 0.015 * var(--see));
 }
-.has-story .story--works .story-stage { pointer-events: none; overflow: clip; background: none; }
+.has-story .story--works .story-stage { z-index: 4; pointer-events: none; overflow: clip; background: none; }   /* (the words over the dust) */
 .has-story .games { position: absolute; inset: 0; }
 .has-story .game__picture { position: absolute; top: var(--pic-top); right: var(--left); width: var(--pic); height: var(--pic); }
 .has-story .game__words {
