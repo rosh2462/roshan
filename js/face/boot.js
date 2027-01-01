@@ -169,7 +169,6 @@
   }
   if (plain) root.classList.add('has-plain-portrait');
 
-  let photoShown = 0, photoClock = 0, photoFrame = 0;
   function sync() {
     const bosch = source._sceneProgress || 0;
     // Both sides use the rendered camera clock. During a fast reverse flick,
@@ -201,17 +200,8 @@
       // (all of it before the words begin, on the chapter's stretched first part: js/story.js)
       : 0.22 + 0.78 * clamp(intro / 0.12);
     // The photograph comes up through the gathering stars (they go out as they arrive:
-    // js/face/renderer.js), so a dotted copy of his face is never held on screen. It
-    // follows the scroll with about a third of a second's ease, so no flick makes it pop.
-    const photoGoal = smooth((state.progress - 0.68) / 0.2);
-    const photoNow = performance.now();
-    const photoDt = photoClock ? Math.min(0.1, (photoNow - photoClock) / 1000) : 0;
-    photoClock = photoNow;
-    photoShown += (photoGoal - photoShown) * (1 - Math.exp(-photoDt / 0.32));
-    if (Math.abs(photoGoal - photoShown) < 0.004) photoShown = photoGoal;
-    state.photoOpacity = photoShown;
-    if (photoShown !== photoGoal && !photoFrame) photoFrame = requestAnimationFrame(() => { photoFrame = 0; sync(); });
-    if (photoShown === photoGoal) photoClock = 0;
+    // js/face/renderer.js), so a dotted copy of his face is never held on screen.
+    state.photoOpacity = smooth((state.progress - 0.68) / 0.2);
     const inIntro = intro < 0.50;
     state.textProgress = [0.12, 0.14, 0.16].map((start) => textReady ? clamp((intro - start) / 0.115) : 0);
     state.textOpacity = state.textProgress.map((progress) => smooth((progress - 0.86) / 0.14));

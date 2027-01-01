@@ -32,20 +32,31 @@
   const near = () => {
     const a = bmw._sceneRange;
     return Boolean(a && state.end > 0 && window.SceneKit
-      && window.SceneKit.scrollPosition() > a.start + (state.start - a.start) * .18);
+      && window.SceneKit.scrollPosition() > a.start + (state.start - a.start) * .1);
   };
   const style = (node, key, value) => {
     if (node.style[key] !== value) node.style[key] = value;
   };
 
+  /* Where on its way the scene stands at a place of the row (js/steps.js), x counted in the BMW chapter's steps:
+     it takes over from that chapter's picture as the title has gone (FROM), stands at each of its three lines
+     (RESTS, places on its own way), and is the Bosch chapter's picture at TO. Between two of them the camera
+     goes at an even pace. */
+  const FROM = .16, TO = 3.7, RESTS = [.3, .505, .748];
+  let way = null, wayKey = '';
   function ranges() {
-    const a = bmw._sceneRange, b = bosch._sceneRange;
-    if (!a || !b) return false;
-    const from = window.BMWDriveFrom;
-    state.start = a.start + (a.end - a.start) * (a._unmap ? a._unmap(from) : from);
-    state.end = b.start + (b.end - b.start) * (b._unmap ? b._unmap(0.22) : 0.22);
+    const c = window.Steps?.chapter('bmw-chapter');
+    if (!c || !bmw._sceneRange || !bosch._sceneRange) return false;
+    state.start = window.Steps.placeAt(c.first + FROM);
+    state.end = window.Steps.placeAt(c.first + TO);
+    const key = state.ready ? layoutKey : '-';
+    if (key !== wayKey) {
+      wayKey = key;
+      way = window.Steps.table([[FROM, 0], ...RESTS.map((u, i) => [i + 1, state.ready ? experience.when(u) : u]), [TO, 1]]);
+    }
     return state.end > state.start;
   }
+  const along = (y) => way.at(window.Steps.rowAt(y) - window.Steps.chapter('bmw-chapter').first);
 
   function clear() {
     state.visible = false;
@@ -77,7 +88,6 @@
     loads++;   // (a load still under way was for the canvas that is gone)
     state.ready = false;
     clear();
-    window.SoftStops?.refresh();
     experience?.dispose();
     layer?.remove();
     experience = layer = null;
@@ -183,13 +193,6 @@
     if (u > .65 && u < .79) say(live.wind, String(Math.round(experience.wind(u))));
     style(dock, 'opacity', (1 - smooth(.985, .994, u)).toFixed(3));
   }
-  // Where each line is fully up, in pixels of the page (js/stops.js).
-  window.BMWDriveStops = () => {
-    if (!state.ready || failed || !ranges()) return null;
-    const y = (u) => state.start + (state.end - state.start) * experience.when(u);
-    return { from: state.start, to: state.end, zones: experience.moments.map(([from, to, , rest]) => (rest || [from + (to - from) * .34, to - (to - from) * .24]).map(y)) };
-  };
-
   // The chapters' own pictures, only at the very ends: they are of this same 3D car, seen from
   // the same place, so nothing is seen to change.
   function paint(t) {
@@ -222,18 +225,12 @@
   function sync() {
     if (!ranges()) { clear(); return; }
     const y = window.SceneKit.scrollPosition();
-    const p = clamp((y - state.start) / (state.end - state.start));
+    const p = along(y);
     state.progress = p;
     if (!loading && !failed && !motion.matches && !document.hidden && near() && y < state.end + state.viewport.height) load();
     if (deferEntry && (p === 0 || p === 1)) deferEntry = false;
     const able = state.ready && !failed && !motion.matches && !deferEntry;
-    // The camera follows the scroll with a little weight. Past either end it may still be on
-    // its last stretch: it finishes that before the chapter takes over (unless the page jumped).
-    const inside = y >= state.start && y <= state.end;
-    const room = state.viewport.height * .6;
-    const finishing = able && state.visible && !inside && Math.abs(experience.shown - p) > .0005
-      && y > state.start - room && y < state.end + room;
-    if (!able || !(inside || finishing)) {
+    if (!able || y < state.start || y > state.end) {
       if (state.visible || experience?.shown !== p) experience?.snap(p);
       clear();
       return;
@@ -306,7 +303,6 @@
       deferEntry = p >= LATE_ENTRY_LIMIT && p < .98;
       state.ready = true;
       sync();
-      window.SoftStops?.refresh();
       await pause();
       if (mine === loads) unpack();
     } catch (error) { if (mine === loads) fallback(error); }
@@ -329,7 +325,7 @@
   window.SceneIdle?.prepare(1, () => { if (!motion.matches) return load(); });
   window.addEventListener('sceneclock', sync);
   // (the photos are only copied again if a refresh really moved them)
-  window.ScrollTrigger?.addEventListener('refresh', () => { layout(); sync(); if (state.ready) window.SoftStops?.refresh(); });
+  window.ScrollTrigger?.addEventListener('refresh', () => { layout(); sync(); });
   state.viewport.height = bmw.querySelector('.chapter-zoom-bg').clientHeight || innerHeight;
   sync();
   document.addEventListener('visibilitychange', () => { sync(); again(); });

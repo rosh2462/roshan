@@ -138,24 +138,25 @@
     document.documentElement.classList.toggle('is-scene-transition', transitioning.size > 0);
   }
 
-  // Bosch, Beyond, the monitor handoff and Works share an absolute scroll clock. Separate scrub tweens
-  // clamp at their chapter ends, so a fast flick used to finish the camera
-  // and unlock an already-completed portrait in a single frame.
+  // These chapters are timelines that are set to the page's place, once for each picture, all to the same
+  // one (js/steps.js): nothing of a chapter can lag behind another.
   const sharedScenes = new Set();
   const sharedScroll = { y: window.scrollY };
-  const compactClock = matchMedia('(max-width: 720px), (max-height: 600px)');
-  let sharedScrollTrigger;
   function renderSharedScenes() {
     for (const { timeline, range } of sharedScenes) {
       const span = range.end - range.start;
-      if (span <= 0) continue;
-      const p = Math.max(0, Math.min(1, (sharedScroll.y - range.start) / span));
-      // A scene may hold its timeline still over part of its scroll (chapter
-      // 03 holds on the dark beat while the headset clip plays; js/story.js).
-      timeline.progress(range._remap ? range._remap(p) : p);
+      if (span > 0) timeline.progress(range._remap(Math.max(0, Math.min(1, (sharedScroll.y - range.start) / span))));
     }
     // Cross-chapter overlays read one completed pose, after both photo scenes.
     window.dispatchEvent(new Event('sceneclock'));
+  }
+  window.Steps.follow((y) => { if (y !== sharedScroll.y) { sharedScroll.y = y; renderSharedScenes(); } });
+  /* Which moment of a chapter's timeline belongs to which place in the row: [[x, moment], ..], x counted in
+   * the chapter's own steps (-1: the last step of the chapter before; js/steps.js). */
+  function timed(section, range, points) {
+    const table = window.Steps.table(points), { first } = window.Steps.chapter(section.id);
+    range._remap = (p) => table.at(window.Steps.rowAt(range.start + p * (range.end - range.start)) - first);
+    range._unmap = (t) => (window.Steps.placeAt(first + table.when(t)) - range.start) / (range.end - range.start);
   }
   function driveSharedScene(section, timeline, range) {
     const entry = { timeline, range };
@@ -167,36 +168,13 @@
       section._sceneRange = range;
     }
     const invalidate = () => {
-      // BMW must refresh from its dark entry, not capture the current lit
-      // pose as a new tween start. The shared clock restores the pose after
-      // measurement, preserving particle-before-headlight order on resize.
       // Rewind every paused timeline before invalidating its captured starts.
       // Resizing mid-scene otherwise captures visible pages as their hidden start.
       timeline.progress(0, true);
       timeline.invalidate();
     };
     ScrollTrigger.addEventListener('refreshInit', invalidate);
-    if (!sharedScrollTrigger) {
-      const clock = gsap.fromTo(sharedScroll, { y: 0 }, {
-        y: () => ScrollTrigger.maxScroll(window),
-        duration: 1, ease: 'none', immediateRender: false,
-        onUpdate: renderSharedScenes,
-        scrollTrigger: {
-          start: 0,
-          end: () => ScrollTrigger.maxScroll(window),
-          scrub: compactClock.matches ? 0.20 : 0.28,
-          invalidateOnRefresh: true,
-          // Measure both chapter ranges before restoring their shared pose.
-          refreshPriority: -10,
-          onRefresh: renderSharedScenes,
-        },
-      });
-      sharedScrollTrigger = clock.scrollTrigger;
-      compactClock.addEventListener('change', () => {
-        sharedScrollTrigger.scrubDuration(compactClock.matches ? 0.20 : 0.28);
-      });
-      ScrollTrigger.addEventListener('refresh', renderSharedScenes);
-    }
+    if (!driveSharedScene.on) { driveSharedScene.on = true; ScrollTrigger.addEventListener('refresh', renderSharedScenes); }
     renderSharedScenes();
     return () => {
       sharedScenes.delete(entry);
@@ -419,41 +397,7 @@
     const tl = gsap.timeline(shared ? { paused: true } : { scrollTrigger: scrollConfig });
     const range = shared ? ScrollTrigger.create(scrollConfig) : tl.scrollTrigger;
 
-    /* A scene can slow down over one stretch of its timeline (`stretch`: from, to, which
-       CSS property says how many extra screens of scroll it gets, and where to publish
-       0..1 through it), while something plays over it at the visitor's pace. Before and
-       after the stretch the scene runs exactly as before. BMW stretches its render sweep
-       (the real car becoming its virtual prototype) for the goggles (js/bmw/goggles.js). */
-    if (scene.stretch) {
-      const { from, to, size, key } = scene.stretch;
-      let extra = 0;
-      const measureStretch = () => {
-        extra = (parseFloat(getComputedStyle(section).getPropertyValue(size)) || 0) * bg.clientHeight;
-      };
-      measureStretch();
-      ScrollTrigger.addEventListener('refreshInit', measureStretch);
-      const spans = () => { const all = range.end - range.start - (range._readsPx || 0); return { all, base: all - extra }; };
-      range._remap = (p) => {
-        const { all, base } = spans();
-        if (!(extra > 0 && base > 0)) { section[key] = 0; return p; }
-        const x = p * all, A = from * base, B = to * base + extra;
-        const k = Math.max(0, Math.min(1, (x - A) / (B - A)));
-        section[key] = k;
-        return x < A ? x / base : x < B ? from + k * (to - from) : (x - extra) / base;
-      };
-      range._unmap = (t) => {
-        const { all, base } = spans();
-        if (!(extra > 0 && base > 0)) return t;
-        const A = from * base, B = to * base + extra;
-        return (t <= from ? t * base : t >= to ? t * base + extra : A + ((t - from) / (to - from)) * (B - A)) / all;
-      };
-    }
-
-    // More scroll where the words are up (see addReads).
-    if (scene.reads) {
-      addReads(section, bg, range, scene.reads);
-      section._stops = scene.stops;
-    }
+    timed(section, range, scene.moments);
 
     // A scene that carries straight on from the one before it overlaps it
     // by a screen (.chapter-container--continues), so that one's last frame
@@ -575,9 +519,9 @@
   const DRIVE_FROM = window.BMWDriveFrom = 0.475;
   const BMW_SCENE = {
     id: 'bmw-chapter',
-    // the title card; the lines about the work
-    reads: [[0.385, 0.42, 0.8], [0.5, 0.84, 1.6]],
-    stops: [[0.375, 0.42], ...[0, 1, 2, 3].map((i) => [0.526 + i * 0.084, 0.56 + i * 0.084])],
+    // the name; the title card; the three lines about the work; gone. (From DRIVE_FROM on the 3D car has its own
+    // places: js/bmw/boot.js. These are for the pictures, where it can't play.)
+    moments: [[-1, 0], [0, 0.418], [0.16, 0.475], [1, 0.54], [2, 0.624], [3, 0.708], [3.4, 0.85], [4, 1]],
     // Where the lamps are in assets/m4-front.webp, in its own pixel space:
     // their centre and size (js/bmw/shoot-front.mjs prints them).
     image: { w: 2160, h: 3840 },
@@ -595,7 +539,6 @@
     // 0.268 (the name's light has traced the headlamps in the empty dark; the lamps have
     // not yet ignited) for extra scroll while the headset goes on, in first person
     // (js/bmw/goggles.js); then the lamps ignite and the car is revealed, in VR.
-    stretch: { from: 0.268, to: 0.268, size: '--goggles', key: '_gogglesProgress' },
     // The light arriving, and the crane out into the next chapter.
     transitions: [[0, 0.405], [0.86, 1]],
 
@@ -709,15 +652,13 @@
    * camera moves through the dashboard display into the particle field
    * that assembles the portrait opening Chapter 03.
    */
-  // The way round the car and in to this display (js/bmw/drive.js) needs room of its own: this
-  // many extra screens of scroll. None where it cannot play; the crane below is what it was.
-  const DRIVE = window.BMWDriveLength = window.WebGL2RenderingContext && location.protocol !== 'file:' ? 0.75 : 0;
-  document.getElementById('chapter-bosch')?.style.setProperty('--drive', DRIVE);
+  // (the way round the car and in to this display, js/bmw/drive.js: where it can play)
+  const DRIVE = window.BMWDriveLength = window.WebGL2RenderingContext && location.protocol !== 'file:' ? 1 : 0;
   const BOSCH_SCENE = {
     id: 'chapter-bosch',
-    // (the drive); the title card; each of the display's three pages
-    reads: [...(DRIVE ? [[0, 0.2, DRIVE]] : []), [0.325, 0.38, 0.5], [0.58, 0.605, 0.3], [0.677, 0.7, 0.3], [0.745, 0.775, 0.3]],
-    stops: [[0.315, 0.38], [0.565, 0.605], [0.665, 0.7], [0.735, 0.778]],
+    // the last line about the car; in the car (0.22: the 3D car's last picture is this one's); the title card; the
+    // display's three pages; into the display, which is behind the camera at half of the way
+    moments: [[-1, 0], [-0.3, 0.22], [0, 0.37], [1, 0.592], [2, 0.69], [3, 0.77], [3.5, 1], [4, 1]],
     continues: true,
     // The car's own cabin, taken by js/bmw/shoot-cockpit.cjs, which also
     // prints the places below. In units of half a pixel of the @2x frame
@@ -1039,73 +980,14 @@
   // instant jump: the works player landing, the chapter dial's cuts).
   const settle = () => {
     ScrollTrigger.update();
+    window.Steps.settle();
     ScrollTrigger.getAll().forEach((trigger) => {
       const scrub = trigger.getTween?.();
       if (scrub && typeof scrub.progress === 'function') scrub.progress(1);
     });
     window.dispatchEvent(new Event('scenesettle'));   // (and what follows the scroll on a clock of its own: js/story.js, WALK)
   };
-  /* ---------- Time to read ----------
-   * A chapter plays on the scroll, so a line used to be readable only for as long as the
-   * timeline happened to leave it up: a third of a screen for a title card, which one flick
-   * went straight past. `reads` lists the stretches of a scene's timeline where its words are
-   * all up, [from, to, extra]: each gets `extra` more screens of scroll, over which the scene
-   * drifts on slowly instead of standing dead still. Everything outside them runs as before.
-   * The section grows by the same amount (--reads, css/style.css). It wraps whatever stretch
-   * the scene already has (_remap / _unmap). js/stops.js settles the page on them. */
-  function addReads(section, stage, range, reads) {
-    const total = reads.reduce((sum, r) => sum + r[2], 0);
-    section.style.setProperty('--reads', total.toFixed(3));
-    const inner = range._remap, innerBack = range._unmap;
-    let segs = null, key = '';
-    const measure = () => { range._readsPx = total * stage.clientHeight; segs = null; };
-    measure();
-    ScrollTrigger.addEventListener('refreshInit', measure);
-    const spans = () => {
-      const all = range.end - range.start, base = all - range._readsPx;
-      const k = `${all}|${base}`;
-      if (!segs || key !== k) {
-        key = k;
-        segs = reads.map(([from, to, extra]) => ({
-          a: (innerBack ? innerBack(from) : from) * base,
-          b: (innerBack ? innerBack(to) : to) * base,
-          extra: extra * stage.clientHeight,
-        }));
-      }
-      return { all, base };
-    };
-    range._remap = (p) => {
-      const { all, base } = spans();
-      if (!(all > 0 && base > 0)) return inner ? inner(p) : p;
-      let x = p * all, off = 0;
-      for (const s of segs) {
-        const at = s.a + off, len = s.b - s.a + s.extra;
-        if (x < at) break;
-        if (x < at + len) { off = x - (s.a + ((x - at) / len) * (s.b - s.a)); break; }
-        off += s.extra;
-      }
-      x = Math.min(1, (x - off) / base);
-      return inner ? inner(x) : x;
-    };
-    range._unmap = (t) => {
-      const { all, base } = spans();
-      if (!(all > 0 && base > 0)) return innerBack ? innerBack(t) : t;
-      const x = (innerBack ? innerBack(t) : t) * base;
-      let off = 0;
-      for (const s of segs) {
-        if (x <= s.a) break;
-        if (x < s.b) { off += ((x - s.a) / (s.b - s.a)) * s.extra; break; }
-        off += s.extra;
-      }
-      return (x + off) / all;
-    };
-    return () => {
-      ScrollTrigger.removeEventListener('refreshInit', measure);
-      section.style.removeProperty('--reads');
-      range._remap = inner; range._unmap = innerBack; range._readsPx = 0;
-    };
-  }
-  window.SceneKit = { addReads, trackTransitions, driveSharedScene, settle, scrollPosition: () => sharedScroll.y };
+  window.SceneKit = { timed, trackTransitions, driveSharedScene, settle, scrollPosition: () => sharedScroll.y };
 
   /* ---------- The hero lifting away ----------
    * The hero is a curtain over the BMW scene, which starts a screen early,

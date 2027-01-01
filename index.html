@@ -73,7 +73,7 @@
       window.OpeningActive = true; window.HeroHold = true; window.HeroFromOpening = true;
       // what it needs, fetched from the start; the headset is handed to js/scene-idle.js
       // (as a preload link Safari downloaded it twice, and it then came too late to play)
-      const pre = document.createElement('link'); pre.rel = 'preload'; pre.as = 'script'; pre.href = 'js/lab/lab.bundle.js?v=166';
+      const pre = document.createElement('link'); pre.rel = 'preload'; pre.as = 'script'; pre.href = 'js/lab/lab.bundle.js?v=167';
       document.head.appendChild(pre);
       if (location.protocol !== 'file:') window.QuestFetch = fetch('assets/now/quest3-packed.glb?v=1').catch(() => null);
       // If its script never comes, the page must not stay dark behind it.
@@ -139,6 +139,7 @@
 <link rel="stylesheet" href="css/dial.css?v=11" />
 <link rel="stylesheet" href="css/court.css?v=2" />
 <link rel="stylesheet" href="css/quick.css?v=2" />
+<link rel="stylesheet" href="css/steps.css?v=1" />
 <style>#hero .stage-text { opacity: 1; }</style>
 </head>
 <body>
@@ -959,16 +960,16 @@
   <!-- GSAP 3.12.5, unmodified, served from here so the chapters depend on no other site. -->
   <script src="js/vendor/gsap-3.12.5.min.js" defer></script>
   <script src="js/vendor/ScrollTrigger-3.12.5.min.js" defer></script>
-  <script src="js/chapters.js?v=104" defer></script>
-  <script src="js/story.js?v=111" defer></script>
+  <script src="js/steps.js?v=1" defer></script>
+  <script src="js/chapters.js?v=105" defer></script>
+  <script src="js/story.js?v=112" defer></script>
   <script src="js/works.js?v=15" defer></script>
   <script src="js/dial-feel.js?v=6" defer></script>
   <script src="js/court.js?v=2" defer></script>
   <script src="js/quick.js?v=2" defer></script>
-  <script src="js/dial.js?v=29" defer></script>
-  <script src="js/stops.js?v=11" defer></script>
-  <script src="js/face/boot.js?v=103" defer></script>
-  <script src="js/bmw/boot.js?v=28" defer></script>
+  <script src="js/dial.js?v=30" defer></script>
+  <script src="js/face/boot.js?v=104" defer></script>
+  <script src="js/bmw/boot.js?v=29" defer></script>
   <script src="js/bmw/goggles.js?v=25" defer></script>
   <script src="js/bmw-smoke.js?v=60" defer></script>
   <script src="js/main.js?v=15" defer></script>
@@ -979,6 +980,6 @@
   <script src="js/lab/boot.js?v=102" defer></script>
   <script src="js/dust/boot.js?v=2" defer></script>
   <script src="js/degree/boot.js?v=1" defer></script>
-  <script src="js/now/boot.js?v=85" defer></script>
+  <script src="js/now/boot.js?v=86" defer></script>
 </body>
 </html>

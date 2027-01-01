@@ -1,0 +1,16 @@
+/* ---------- Steps: one swipe, one step (js/steps.js) ----------
+   The page is a row of steps, and every swipe comes to rest on the next one: that is the browser's own
+   scroll snapping, on one mark for each step. A chapter's section reaches from the last step of the
+   chapter before it (--in) to the first step of the one after it (--out), in screens, and its stage
+   stands still all that way: a stage never slides across the screen. */
+html.has-steps { scroll-snap-type: y mandatory; overflow-anchor: none; }
+html.has-steps.is-steered { scroll-snap-type: none; }        /* (moved by the wheel, a key, the dial) */
+.step-marks { position: absolute; top: 0; left: 0; width: 1px; height: var(--stage-h); visibility: hidden; pointer-events: none; }
+.step-marks i { position: absolute; top: calc(var(--at) * var(--stage-h)); left: 0; width: 1px; height: 1px; scroll-snap-align: start; scroll-snap-stop: always; }
+.step-marks i.is-off { scroll-snap-align: none; }            /* (behind a swipe that is under way) */
+.has-steps main { position: relative; height: calc(var(--steps) * var(--stage-h)); }
+.has-steps main > section:not(.hero) {
+  position: absolute; left: 0; right: 0; margin: 0;
+  top: calc(var(--in) * var(--stage-h));
+  height: calc((var(--out) - var(--in) + 1) * var(--stage-h));
+}

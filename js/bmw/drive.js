@@ -71,15 +71,10 @@ const KEYS = [
   [0.984, COCKPIT.at, COCKPIT.to, [1, 0, 0], [1, 0, 0]],
   [1.0, COCKPIT.at, COCKPIT.to, [1, 0, 0], [1, 0, 0]],
 ];
-// What is told on the way, each in its own stretch of it: [from, to, how much of the scroll it gets
-// on top of what the camera's move there takes]. In turn: the shaders, the parts, and the sound
-// in the wind tunnel.
-// (and where a hard swipe comes to rest, where that is not simply its middle: once the wind blows at
-// its strongest)
-export const MOMENTS = [[0.185, 0.365, 0.209], [0.4, 0.6, 0.139], [0.655, 0.785, 0.165, [0.738, 0.755]]];
+// What is told on the way, each in its own stretch of it: [from, to]. In turn: the shaders, the parts, and the
+// sound in the wind tunnel. (Where the page rests in each: js/bmw/boot.js.)
+export const MOMENTS = [[0.185, 0.365], [0.4, 0.6], [0.655, 0.785]];
 const LAID = [0.212, 0.24];
-// ... and one without words: the camera has arrived, and the red line opens into the Bosch picture.
-const RESTS = [...MOMENTS, [0.976, 0.9935, 0.044]];
 
 // A cubic through the keys, even in time.
 function track(column) {
@@ -405,12 +400,7 @@ export function startBMWDrive({ canvas, state, model, display, low = false, onFr
     const level = even(moves.map((x) => [x]), 5).map((x) => x[0]), most = Math.max(...level);
     // (the travelled way, as the eye sees it; shared out evenly over the scroll, with a slow start
     // and a slow arrival)
-    const n = level.length - 1, gone = [0], cost = level.map((x) => Math.max(x, most * 0.004) ** 0.92), whole = cost.reduce((a, b) => a + b);
-    const extra = RESTS.reduce((a, m) => a + m[2], 0);
-    for (const [from, to, share] of RESTS) {
-      const w = cost.map((_, i) => smooth(from, mix(from, to, 0.35), i / n) * (1 - smooth(mix(from, to, 0.65), to, i / n))), sum = w.reduce((a, b) => a + b);
-      w.forEach((x, i) => { cost[i] += x / sum * whole * share / (1 - extra); });
-    }
+    const n = level.length - 1, gone = [0], cost = level.map((x) => Math.max(x, most * 0.004) ** 0.92);
     for (let i = 1; i <= n; i++) gone.push(gone[i - 1] + cost[i]);
     const ease = (q) => smooth(-0.02, 0.08, q) * (1 - 0.6 * smooth(0.9, 1.03, q));
     const M1 = 800, run = [0];
@@ -805,9 +795,7 @@ export function startBMWDrive({ canvas, state, model, display, low = false, onFr
     renderer.state.reset(); renderer.setClearColor(0x000000, 0);
   }
 
-  // The camera follows the scroll with a little weight, so a mouse wheel's steps don't show.
-  // A jump (a link, the dial) is not followed: it is simply there.
-  let late = 0, frames = 0, span = 0, pace = 0, doubt = '', judging = false, saving = -1e9, drawn = 0;
+  let late = 0, frames = 0, span = 0, doubt = '', judging = false, saving = -1e9, drawn = 0;
   // A device that can't keep up draws fewer pixels, once and for good. But a phone saving its
   // battery shows 30 pictures a second whatever is drawn, and keeps its sharpness. So when the
   // pictures came late, a few with nothing drawn are timed at the next rest: late as well, it is
@@ -834,11 +822,7 @@ export function startBMWDrive({ canvas, state, model, display, low = false, onFr
     const was = last, gap = was ? now - was : 16, dt = Math.min(64, gap || 16); last = now;
     // (over some time, not some number of pictures: the slowest device shows the fewest)
     if (!slow) { frames++; span += gap; if (gap > 30) late++; if (span > 700 && frames > 5) { if (late > frames / 2) doubt ||= dpr > Math.min(devicePixelRatio || 1, low ? 1.75 : 2) + 0.01 ? 'close' : 'all'; frames = late = span = 0; } }
-    // a spring that never swings: it gathers speed and lets it go again, with no jerk at either
-    const goal = state.progress, w = 15, h = dt / 1000, x = q - goal, e = Math.exp(-w * h), c = (pace + w * x) * h;
-    let next = goal + (x + c) * e;
-    pace = (pace - w * c) * e;
-    if (Math.abs(x) > 0.5 || (next - goal) * x <= 0 || (Math.abs(next - goal) < 0.0004 && Math.abs(pace) < 0.02)) { next = goal; pace = 0; }
+    const next = state.progress;   // (exactly where the page is: js/steps.js)
     const moved = next !== q; q = next;
     approach(q);
     // (what moves by itself goes on while the page rests: the light over the paint, the water, the wind)
@@ -910,7 +894,7 @@ export function startBMWDrive({ canvas, state, model, display, low = false, onFr
     moments: MOMENTS, wind,
     // how far each of the shader's layers has come, from the first (the triangles) to the last (the water)
     laid: (u) => [0, 1, 2, 3, 4].map((k) => smooth(LAID[0] + 0.009 * k + 0.012, LAID[1] + 0.0085 * k, u)),
-    snap(t) { q = t; pace = 0; dirty = true; wake(); },
+    snap(t) { q = t; dirty = true; wake(); },
     setActive(on) { if (on === active) { if (on) wake(); return; } active = on; if (on) { if (released) resize(); dirty = true; last = 0; wake(); } else if (raf) { cancelAnimationFrame(raf); raf = 0; } },
     // its screen-size buffers given back while another scene needs the room (js/scene-idle.js)
     release() { if (active || released) return; released = true; renderer.setSize(1, 1, false); },
