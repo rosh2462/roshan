@@ -138,7 +138,10 @@ void main() {
 export const GRAIN = /* glsl */ `#version 300 es
 precision highp float;
 in vec4 vColor; in float vWide; out vec4 o;
-void main() { o = vColor * clamp(vWide * 0.5 + 0.5 - length(gl_PointCoord - 0.5) * (vWide + 1.5), 0.0, 1.0); }`;
+void main() {
+  o = vColor * clamp(vWide * 0.5 + 0.5 - length(gl_PointCoord - 0.5) * (vWide + 1.5), 0.0, 1.0);
+  o.a = max(o.a, 0.04 * max(o.r, max(o.g, o.b)));   // (a breath of cover: a browser that converts colours may drop light which has none at all)
+}`;
 
 export const QUADS = SHARED + /* glsl */ `
 out vec2 vAt; flat out int vSecond;

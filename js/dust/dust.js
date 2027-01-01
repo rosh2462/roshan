@@ -131,6 +131,16 @@ export function startDust({ canvas, state, pictures, pause = () => Promise.resol
     gl.bindBuffer(gl.ARRAY_BUFFER, made.heads); gl.bufferSubData(gl.ARRAY_BUFFER, 0, heads);
   }
 
+  // where the headset will be, as long as it isn't made yet (or can't be): a cloud of its size
+  let guess = null, guessFor = 0;
+  function somewhere() {
+    if (guess && guessFor === W * 1e4 + H) return guess;
+    const n = 600, tall = W < H, x = W * (tall ? 0.47 : 0.685), y = H * (tall ? 0.76 : 0.51), wide = tall ? W * 0.42 : Math.min(W * 0.2, H * 0.34), high = wide * (tall ? 0.72 : 0.62);
+    guessFor = W * 1e4 + H; guess = new Float32Array(n * 2);
+    for (let i = 0; i < n; i++) { const r = Math.sqrt((i + 0.5) / n); guess[i * 2] = x + Math.cos(i * 2.39996) * r * wide; guess[i * 2 + 1] = y + Math.sin(i * 2.39996) * r * high; }
+    return guess;
+  }
+
   /* ---- a picture of a moment ---- */
   const A = new Float32Array(4), B = new Float32Array(4), cropA = new Float32Array(4), cropB = new Float32Array(4), there = new Float32Array(4), look = new Float32Array(4), mouthAt = { x: 0, y: 0, known: false };
   const put = (to, a, b, c, d) => { to[0] = a; to[1] = b; to[2] = c; to[3] = d; };
@@ -187,18 +197,18 @@ export function startDust({ canvas, state, pictures, pause = () => Promise.resol
     }
   }
 
-  // a graphics card gets ready at the first drawing: not while someone looks
+  // a graphics card gets ready at the first drawing: not while someone looks (this moment needs both programs)
   function warm() {
     if (!made || gl.isContextLost() || state.shown) return;
     const box = { x: 0, y: 0, w: 10, h: 10 }, size = [W, H];
-    now = { at: 1.5, boxes: [box, box, box], lifted: -1 }; W = H = 10; paint(0.1);
+    now = { at: 1.2, boxes: [box, box, box], lifted: -1 }; W = H = 10; paint(0.1);
     now = state; [W, H] = size; gl.clear(gl.COLOR_BUFFER_BIT);
   }
 
   /* ---- when to draw: whenever anything has changed; and at a rest, where only the loose stars and the motes still float,
      for some seconds, until they have come to a stop: after that a call costs nothing ---- */
   const calm = matchMedia('(prefers-reduced-motion: reduce)'), told = new Float64Array(40);
-  let W = 0, H = 0, drift = 0, last = 0, moved = 0, shown = false, toldHead = null;
+  let W = 0, H = 0, drift = 0, last = 0, moved = 0, shown = false, weak = false, toldHead = null;
   let n = 0, other = false;
   const note = (v) => { if (told[n] !== v) { told[n] = v; other = true; } n++; };
   function changed(dpr) {
@@ -219,7 +229,8 @@ export function startDust({ canvas, state, pictures, pause = () => Promise.resol
     }
     if (!W || !H) resize();
     if (!W || !H || state.boxes.length < 3) return false;
-    const dpr = Math.min(devicePixelRatio || 1, window.SceneWeak ? 1.5 : 2, Math.sqrt(MOST / (W * H))), w = Math.round(W * dpr), h = Math.round(H * dpr), fresh = canvas.width !== w || canvas.height !== h;
+    if (!shown || Math.round(state.at) === state.at) weak = Boolean(window.SceneWeak);   // (a slow device: fewer pixels, but never from one picture to the next on the way)
+    const dpr = Math.min(devicePixelRatio || 1, weak ? 1.5 : 2, Math.sqrt(MOST / (W * H))), w = Math.round(W * dpr), h = Math.round(H * dpr), fresh = canvas.width !== w || canvas.height !== h;
     const passed = Math.min(50, Math.max(0, time - last));
     if (changed(dpr) || fresh || !shown) moved = time;
     else {
@@ -228,9 +239,13 @@ export function startDust({ canvas, state, pictures, pause = () => Promise.resol
       drift += passed / 1000 * pace;
     }
     if (moved === time && !calm.matches) drift += passed / 1000;
-    last = time; shown = true;
     if (fresh) { canvas.width = w; canvas.height = h; }
-    if (state.at > 4 && state.head?.length && (headsOf !== state.head || headsFor !== W * 1e4 + H)) settle(state.head, state.headWhen);
+    // (at the rest before that way: it takes a moment. On the way no grain changes its goal)
+    if (state.at >= 4) {
+      const head = state.head?.length ? state.head : somewhere(), resized = headsFor !== W * 1e4 + H;
+      if (resized || (headsOf !== head && (state.at === 4 || !shown))) settle(head, head === state.head ? state.headWhen : null);
+    }
+    last = time; shown = true;
     paint(dpr);
     return true;
   }
