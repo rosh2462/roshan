@@ -22,14 +22,22 @@ fs.mkdirSync(out, { recursive: true });
 
 // The steps: their place on the car's way (js/bmw/drive.js), and how long what moves by itself has been moving.
 export const STEPS = [['shaders', 0.29, 0], ['parts', 0.51, 0], ['sound', 0.747, 2.6]];
-/* The pictures: w x h as they are sent, `lens` the focal length in their pixels (a tall screen's is 1.02 of its width, times
-   the step's own), how far right and down the middle of the view stands. Tall: as wide as the screen, and as high as the
-   longest phone (2.2 : 1) needs. Wide: room for 4 : 3 as well as for 21 : 9. Twice as large is drawn, and brought down. */
+/* The pictures. `lens`: its focal length in their pixels, before the step's own factor: 1.02 of a tall screen's width (so 880
+   pixels of picture are its width; `tablet` is the same for an iPad held upright), and for wide ones that of a 1920 x 1080
+   window and a little more. `from`, `to`: the slimmest and the widest screen each has to fill (width / height); as large as
+   the lot of them needs, the picture is. Twice as large is drawn, and brought down. */
 const SHAPES = {
-  tall: { w: 880, h: 2000, up: 0.60, across: 0.5 },
-  wide: { w: 2400, h: 1240, up: 0.55, across: 0.5 },
+  tall: { lens: 880 * 1.02, from: 1 / 2.25, to: 0.68, tall: true },
+  tablet: { lens: 1480 * 1.02, from: 0.68, to: 0.999, tall: true },
+  wide: { lens: 1600, from: 1.001, to: 2.4 },
 };
-const BIG = 2;
+const BIG = 2, FOOT = 0.21;   // (drawn a fifth higher: the floor ends softly above the foot of whatever screen it is on, .stills::after in css/style.css, and not in the picture)
+// how far the picture reaches from the middle of the view, in lenses: to the left, right, up and down
+function reach(S, { k, right, down }) {
+  const at = (r) => { const lens = (S.tall ? 1.02 * r : Math.min(1.3, 0.8 * r)) * k; return [r * right / lens, r * (1 - right) / lens, down / lens, (1 - down) / lens]; };   // (the screen's height is 1)
+  const all = [S.from, 0.5, 0.56, 1.3 / 0.8, S.to].filter((r) => r >= S.from && r <= S.to).map(at);
+  return [0, 1, 2, 3].map((i) => Math.max(...all.map((a) => a[i])));
+}
 
 const page = `
 import * as THREE from 'three';
@@ -45,20 +53,25 @@ window.start = async () => {
 };
 // what moves by itself, as it is after so many seconds
 window.run = (u, seconds) => { set(64, 128); drive.resize(); drive.snap(drive.when(u)); drive.seconds = 0; drive.seconds = seconds; return drive.seconds; };
-window.take = (u, W, H, up, across) => {
-  set(W, H); drive.resize();
-  const cam = {};
+// how the step is framed on a screen of this shape: the lens in the scene's measure, and where the middle of the view stands
+window.framing = (u, tall) => {
+  const [W, H] = tall ? [600, 1240] : [1600, 1000], cam = {}; set(W, H); drive.resize(); state.ratio = tall ? 0 : 1.6;   // (the layers' edges, as they stand on a screen of middle width)
   drive.draw(0, u, (camera) => {
-    const P = camera.projectionMatrix.elements, lens = P[0] * W / 2, cx = W * (1 - P[8]) / 2, cy = H * (1 + P[9]) / 2;
-    const X = cx + (across - 0.5) * W, Y = up * H, k = camera.near / lens;
+    const P = camera.projectionMatrix.elements;
+    Object.assign(cam, { k: P[0] * W / 2 / (tall ? W * 1.02 : Math.min(H * 1.3, W * 0.8)), right: (1 - P[8]) / 2, down: (1 + P[9]) / 2 });
+  });
+  return cam;
+};
+window.take = (u, W, high, lens, X, Y, foot) => {
+  const H = high + foot; set(W, H); drive.resize();
+  drive.draw(0, u, (camera) => {
+    const k = camera.near / lens;
     camera.projectionMatrix.makePerspective(-X * k, (W - X) * k, Y * k, -(H - Y) * k, camera.near, camera.far);
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
-    // (the step's own framing, in the scene's measure: js/stills.js)
-    Object.assign(cam, { lens, cx: X, cy: Y, k: lens / (H > W ? W * 1.02 : Math.min(H * 1.3, W * 0.8)), right: cx / W, down: cy / H });
   });
-  const gl = canvas.getContext('webgl2'), px = new Uint8Array(W * H * 4);
-  gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px);
-  window.px = px; return cam;
+  const gl = canvas.getContext('webgl2'), px = new Uint8Array(W * high * 4);
+  gl.readPixels(0, foot, W, high, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  window.px = px; return gl.isContextLost() || gl.drawingBufferWidth !== W || gl.drawingBufferHeight !== H;
 };
 window.rows = (W, from, to) => { let s = ''; const b = px.subarray(from * W * 4, to * W * 4); for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode.apply(null, b.subarray(i, i + 32768)); return btoa(s); };
 `;
@@ -74,20 +87,23 @@ const tab = await (await browser.newContext({ viewport: { width: 800, height: 60
 tab.on('pageerror', (e) => console.log(e.message)); tab.on('console', (m) => { if (/error/i.test(m.text())) console.log(m.text().slice(0, 600)); });
 await tab.goto(`http://127.0.0.1:${server.address().port}/`);
 await tab.evaluate(() => start());
-const BG = [8, 9, 15], list = {};   // (the page's own dark, which the live canvas is added to)
+const BG = [8, 9, 15], list = process.env.ONLY ? JSON.parse(fs.readFileSync(path.join(out, '01.json'))) : {};   // (the page's own dark, which the live canvas is added to)
+const only = process.env.ONLY;   // (a part of the names, to take just those again)
 for (const [name, u, seconds] of STEPS) {
   await tab.evaluate(([a, b]) => run(a, b), [u, seconds]);
   for (const [shape, S] of Object.entries(SHAPES)) {
-    const W = S.w * BIG, H = S.h * BIG;
-    const cam = await tab.evaluate((a) => take(...a), [u, W, H, S.up, S.across]);
+    if (only && !`${name}-${shape}`.includes(only)) continue;
+    const cam = await tab.evaluate((a) => framing(...a), [u, Boolean(S.tall)]), f = S.lens * cam.k, [left, right, up, down] = reach(S, cam).map((v) => Math.ceil(v * f + 2));
+    const w = left + right, h = up + down, W = w * BIG, H = h * BIG;
+    if (await tab.evaluate((a) => take(...a), [u, W, H, f * BIG, left * BIG, up * BIG, Math.round(H * FOOT)])) throw new Error(`too large for this graphics card: ${W} x ${H}`);
     const raw = Buffer.concat(await (async () => { const all = []; for (let y = 0; y < H; y += 200) all.push(Buffer.from(await tab.evaluate((a) => rows(...a), [W, y, Math.min(H, y + 200)]), 'base64')); return all; })());
     // (without its cover first: it is zero, and a picture brought down with it would be black)
     const solid = await sharp(raw, { raw: { width: W, height: H, channels: 4 } }).removeAlpha().flip().raw().toBuffer();
-    const png = await sharp(solid, { raw: { width: W, height: H, channels: 3 } }).resize(S.w, S.h, { kernel: 'lanczos3' }).linear([1, 1, 1], BG).png().toBuffer();
+    const png = await sharp(solid, { raw: { width: W, height: H, channels: 3 } }).resize(w, h, { kernel: 'lanczos3' }).linear([1, 1, 1], BG).png().toBuffer();
     if (process.env.KEEP) fs.writeFileSync(path.join(process.env.KEEP, `01-${name}-${shape}.png`), png);
     const file = path.join(out, `01-${name}-${shape}.webp`);
     await sharp(png).webp({ quality: 82, effort: 6, smartSubsample: true }).toFile(file);
-    list[`${name}-${shape}`] = { w: S.w, h: S.h, f: +(cam.lens / BIG).toFixed(2), x: +(cam.cx / BIG).toFixed(2), y: +(cam.cy / BIG).toFixed(2), k: +cam.k.toFixed(5), cx: +cam.right.toFixed(5), cy: +cam.down.toFixed(5), kb: Math.round(fs.statSync(file).size / 1024), seconds };
+    list[`${name}-${shape}`] = { w, h, f: +f.toFixed(2), x: left, y: up, k: +cam.k.toFixed(5), cx: +cam.right.toFixed(5), cy: +cam.down.toFixed(5), kb: Math.round(fs.statSync(file).size / 1000), seconds };
     console.log(name, shape, JSON.stringify(list[`${name}-${shape}`]));
   }
 }

@@ -440,7 +440,7 @@ export function startBMWDrive({ canvas, state, model, display, low = false, onFr
   /* The shader's layers: their edges set out from the nose one after the other, stand on the car side by
      side while it is told about them, and leave over the tail; last the water dries off. */
   function layers(t) {   // (LAID: when the first one comes and stands)
-    const k = H > W ? 1 : 0.6 * clamp((1.85 - W / H) / 0.5), rest = [-3.9, mix(0.52, 0.35, k), mix(0.95, 1.0, k), mix(1.33, 1.35, k), mix(1.72, 1.75, k)];
+    const k = H > W ? 1 : 0.6 * clamp((1.85 - (state.ratio || W / H)) / 0.5), rest = [-3.9, mix(0.52, 0.35, k), mix(0.95, 1.0, k), mix(1.33, 1.35, k), mix(1.72, 1.75, k)];
     const edge = (k) => (t < 0.28 ? mix(3.1, rest[k], smooth(LAID[0] + 0.009 * k, LAID[1] + 0.0085 * k, t)) : mix(rest[k], -3.9, smooth(0.316 + 0.004 * k, 0.348 + 0.005 * k, t)));
     if (t < 0.18) shared.uLayer.value.set(9, 9, 9, 9); else if (t > 0.37) shared.uLayer.value.set(-9, -9, -9, -9);
     else shared.uLayer.value.set(edge(0), edge(1), edge(2), edge(3));
@@ -715,7 +715,7 @@ export function startBMWDrive({ canvas, state, model, display, low = false, onFr
     const k = 0.5, w = Math.max(4, Math.round(W * dpr * k)), h = Math.max(4, Math.round(H * dpr * k));
     if (pool.width !== w || pool.height !== h) pool.setSize(w, h);
     ground.material.uniforms.uSize.value.set(W * dpr, H * dpr);
-    ground.material.uniforms.uFocal.value = lens * dpr * k;
+    ground.material.uniforms.uFocal.value = camera.projectionMatrix.elements[0] * W / 2 * dpr * k;   // (the lens, in pixels)
     const frame = shared.uFrame.value, hidden = [ground, night, ...indoors].filter((o) => o.visible);
     shared.uFrame.value = 0; for (const o of hidden) o.visible = false;
     renderer.setRenderTarget(pool); renderer.clear(); renderer.render(scene, mirror); renderer.setRenderTarget(null);

@@ -3077,6 +3077,7 @@ html:not(.has-story) .story--now .moment > *, .has-story .story--now.is-plain .m
 
 /* ---------- The stills of the chapters' steps (js/stills.js) ---------- */
 .stills { position: absolute; inset: 0; z-index: 4; overflow: hidden; pointer-events: none; }
+.stills::after { content: ''; position: absolute; z-index: 1; inset: auto 0 0; height: 17%; background: linear-gradient(to top, var(--bg), rgb(8 9 15 / .844) 25%, rgb(8 9 15 / .5) 50%, rgb(8 9 15 / .156) 75%, rgb(8 9 15 / 0)); }   /* (the floor ends softly above the foot of the page, as in js/bmw/drive.js) */
 .still { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 0 0; visibility: hidden; will-change: transform; }
 /* (the player's two pictures are for the player) */
 html:not(.is-player-open) :is(.poster-capture, .eq-feed) { background-image: none !important; }
