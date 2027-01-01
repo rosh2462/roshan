@@ -1,6 +1,7 @@
 /* Chapter 06 · Now: OVGU, XR Researcher. One headset, the chip in it, one camera, one move:
  *
- *   it stands behind the end of chapter 05's wall, and the camera that went along the wall comes to it
+ *   it stands in the dark that chapter 05's sun has left; the star dust lands on it (js/dust), and the studio's light
+ *   comes over it from one side to the other (`state.light`, 0..1: js/story.js)        (js/now/xray.js, outline.js)
  *   its shell clears to glass, with one thing lit in it: the main chip                 (js/now/xray.js, chip.js)
  *   the camera goes to that chip, until there is only its silicon, nearly bare, and as the visitor scrolls on, a
  *   light goes up over it and leaves its pattern there                                 (js/now/chip.js)
@@ -92,7 +93,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
      For the chip alone: how much of the picture's width it takes on a tall screen, and of its height on a wide
      one (the third number: of an upright tablet's width, where the lens it is then seen in is smaller); and last, how
      far under the middle it is put. */
-  const FACE = 0.47;   // (which way it looks as it comes along chapter 05's wall: js/degree/degree.js, FACE)
+  const FACE = 0.47;
   const KEYS = [
     [0, [0, -0.004, 0], -FACE, 0.07, [0.112, 0.092], 0.10, 1, 0],
     [0.60, [0, -0.004, 0], -FACE + 0.02, 0.075, [0.111, 0.091], 0.10, 1, 0],
@@ -121,7 +122,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     const cs = keys.map((k) => k[0]), one = (f) => through(cs, keys.map(f));
     path = { x: one((k) => k[1][0]), y: one((k) => k[1][1]), z: one((k) => k[1][2]), az: one((k) => k[2]), el: one((k) => k[3]), d: one((k, i) => Math.log(far[i])), putX: one((k) => (narrow ? 0 : 0.37 * k[6])), putY: one((k, i) => (narrow ? high - 0.96 : -0.01) * k[6] - (KEYS[i][9] || 0)), lean: one((k) => k[7]), far };
   }
-  const look = V(0, 0, 0), mid3 = V(0, 0, 0), UP = V(0, 1, 0);
+  const look = V(0, 0, 0);
   function placeCamera(c) {
     const d = Math.exp(path.d(c)), az = path.az(c), el = path.el(c);
     look.set(path.x(c), path.y(c), path.z(c));
@@ -130,15 +131,8 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     camera.fov = fov; camera.aspect = VW / VH; camera.near = Math.max(0.0003, d * 0.05); camera.far = d * 12 + 3;
     camera.position.set(look.x + Math.sin(az) * Math.cos(el) * d, look.y + Math.sin(el) * d, look.z + Math.cos(az) * Math.cos(el) * d);
     camera.up.set(0, 1, 0); camera.lookAt(look); camera.rotateZ(path.lean(c));
-    // coming along the wall: the camera is so far back on its way, and the wall nearer than the headset
-    const way = state.pass, wide = Math.min(1, VW / VH);
-    if (way && c < 0.3) {
-      const near = d * Math.cos(az) * (VW < VH ? 0.58 : 0.42);
-      camera.position.x += way.x * near; camera.position.z += way.z * near; camera.rotateOnWorldAxis(UP, -way.turn);
-    }
-    const y = path.putY(c); let x = path.putX(c);
+    const y = path.putY(c), x = path.putX(c), wide = Math.min(1, VW / VH);
     aim(x, y);
-    if (way && c < 0.3) x = mid3.copy(look).project(camera).x;   // (the light on the wall far behind it goes with it)
     studio.wall.uMid.value.set(x, y + 0.12, 1.15 * Math.max(1, wide), 1.0 / Math.max(0.62, wide));
   }
   // moves the middle of the picture aside, as a view camera's sliding back does: nothing in it leans
@@ -160,13 +154,11 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   const GLASSY = [SLATE[0], [from(S, 0.50, 0.02, 0.95), s, 0.62, 0.8, 1.9], SLATE[2]];
   const PRINT = PRINT_LAMPS.map(([at, w, h, power]) => [from(S, ...at), s, w, h, power]);
   const LIGHTS = [[0.74, SLATE], [1.10, GLASSY], [DIVE[0], GLASSY], [DIVE[1] - 0.06, PRINT], [PRINTED[0], PRINT], [PRINTED[1], CHIP], [LAST + 1, CHIP]];
-  const TINTS = [[1, 0.95, 0.88], [1, 0.97, 0.93], [0.92, 0.96, 1]], SUN = [1.05, 0.80, 0.54], sunny = [1, 1, 1], la = V(0, 0, 0), lt = V(0, 0, 0);
+  const TINTS = [[1, 0.95, 0.88], [1, 0.97, 0.93], [0.92, 0.96, 1]], la = V(0, 0, 0), lt = V(0, 0, 0);
   function placeLights(c, T, dt) {
     const k = 1 - Math.exp(-dt * 3.5);
     hand.sx += ((hand.on ? clamp((hand.x / VW) * 2 - 1, -1, 1) : 0) - hand.sx) * k; hand.sy += ((hand.on ? clamp(1 - (hand.y / VH) * 2, -1, 1) : 0) - hand.sy) * k;
     studio.U.uFade.value = 0;
-    // (as the wall's edge goes by, the sun of that room is still on it)
-    const sun = state.pass && c < 0.3 ? 0.85 * ramp(-state.pass.x, 0, 0.16) : 0;
     let i = 0; while (i < LIGHTS.length - 2 && c > LIGHTS[i + 1][0]) i++;
     const a = LIGHTS[i], b = LIGHTS[i + 1], t = ramp(c, a[0], b[0]);
     for (let j = 0; j < 3; j++) {
@@ -174,7 +166,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
       la.set(lerp(p[0][0], r[0][0], t), lerp(p[0][1], r[0][1], t), lerp(p[0][2], r[0][2], t)); lt.set(lerp(p[1][0], r[1][0], t), lerp(p[1][1], r[1][1], t), lerp(p[1][2], r[1][2], t));
       // (a slow drift of their own, so what the chip mirrors is always just moving)
       la.x += Math.sin(T * 0.31 + j * 2.1) * 0.045 + hand.sx * 0.24; la.y += Math.sin(T * 0.23 + j * 1.3) * 0.035 + hand.sy * 0.16;
-      studio.set(j, la, lt, lerp(p[2], r[2], t), lerp(p[3], r[3], t), sun ? sunny.map((_, n) => lerp(TINTS[j][n], SUN[n], sun)) : TINTS[j], lerp(p[4], r[4], t));
+      studio.set(j, la, lt, lerp(p[2], r[2], t), lerp(p[3], r[3], t), TINTS[j], lerp(p[4], r[4], t));
     }
   }
 
@@ -222,9 +214,10 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     words.draw(c);
     // (without the headset there is no way out of it: the last picture goes down behind chapter 07's words)
     if (!rest) { const d = (1 - 0.9 * ramp(state.exit || 0, 0.40, 0.62)).toFixed(3); if (d !== dim) canvas.style.opacity = dim = d; }
-    const way = state.pass; turning = Boolean(way) && way.x !== came; came = way ? way.x : 0;
+    const light = state.light ?? 1; turning = light !== came;
     if (!paint && !turning) return;
-    if ((state.unseen || (way && way.edge >= 1)) && drawn > 0) return;   // (chapter 05's wall is still in front of all of it)
+    if (state.unseen && drawn > 0 && !turning) return;   // (not on the screen: then it only keeps the picture ready with which it comes)
+    came = light;
     pixels(dt);
     // (put down, it lies there: nothing is drawn again until something changes)
     const to = state.reached ? 2.4 : 1; glow.now += (to - glow.now) * (1 - Math.exp(-dt * (state.reached ? 7 : 2.2))); if (Math.abs(glow.now - to) < 0.004) glow.now = to;
@@ -232,6 +225,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     gone = exit; shone = glow.now;
     placeCamera(c); placeLights(c, T - paused, exit > 0 ? 0 : dt);
     if (xr) {
+      xr.light(light);
       const near = ramp(c, DIVE[0] + 0.05, DIVE[1] - 0.04);
       // (inside the headset it is lit a little brighter than in the end, when it is all there is)
       xr.update(seg(c, GLASS[0], GLASS[1]), 1 - ramp(c, DIVE[0] + 0.02, DIVE[0] + 0.26), 0.028 * (1 - ramp(c, DIVE[0] + 0.08, DIVE[1] - 0.12)), lerp(lerp(0.12, 2.1, ramp(c, LIT[0], LIT[1])), 1, near), lerp(0.45, 1, near));
@@ -247,7 +241,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     const over = ramp(c, PRINTED[0], PRINTED[1] + 0.02);
     U.uSweep.value = lerp(lerp(lerp(-1.9, -1.2, ramp(c, DIVE[0], DIVE[1])), -0.7, seg(front, 0.2, 1.0)), 0.10, over) + 0.10 * Math.sin((T - paused) * 0.45) * over;
     // (no light behind it while it is printed, or its dark frame would stand there as a black square)
-    studio.wall.uWall.value = 1 - 0.8 * only; pu.uVig.value = 1; pu.uGrain.value = 1;
+    studio.wall.uWall.value = (1 - 0.8 * only) * smooth(light); pu.uVig.value = 1; pu.uGrain.value = 1;
     drawn = 1;
     if (exit > 0) leave(exit, () => placeLights(c, T - paused, 0), c > LAST - 0.002); else { kept = false; post.render(scene, camera); }
     worked = true;
@@ -333,8 +327,16 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   let settling = 0, live = false;
   const ro = new ResizeObserver(() => {
     clearTimeout(settling);
-    settling = setTimeout(() => { resize(); if (live && !parked) render(); }, 120);
+    settling = setTimeout(() => { resize(); land(); if (live && !parked) render(); }, 120);
   });
+  // where the star dust lands that comes from chapter 05 (js/dust)
+  let landed = '';
+  function land() {
+    if (!xr) return;
+    const view = `${VW}x${VH} ${path.far[0].toFixed(4)}`; if (view === landed) return;
+    landed = view; placeCamera(0);
+    const on = xr.points(camera, VW, VH), dust = window.DustState || {}; dust.head = on && on.at; dust.headWhen = on && on.when;
+  }
   await cardDone(renderer);   // (a new size waits for the card too)
   resize();
   const gov = { best: 1000, n: 0, buf: new Array(40).fill(0) };
@@ -454,6 +456,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   // draw it once off screen at the quality it starts with, so nothing is first made as it is seen
   post.setSamples(lv().samples); showAll(); post.render(scene, camera); await cardDone(renderer); await pause();
   if (rest) { leave(0.1, () => {}); await cardDone(renderer); await pause(); leave(0.6); await cardDone(renderer); kept = false; await pause(); }
+  land(); await pause();
   fit(); ro.observe(stage);
   live = true; drawn = -1;
   render(); mark('ready');

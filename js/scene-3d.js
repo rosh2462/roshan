@@ -6,7 +6,6 @@ export { loadPortraitAsset, portraitPresentation } from './face/asset.js';
 export { sampleTextTargets } from './face/text.js';
 export { startBMWDrive } from './bmw/drive.js';
 export { startDegree } from './degree/degree.js';
-export { passage } from './degree/passage.js';
 export { startNow } from './now/now.js';
 export { startWear } from './bmw/wear.js';
 export { startOpening } from './opening/opening.js';
