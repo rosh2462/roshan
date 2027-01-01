@@ -359,7 +359,7 @@
       image.height = 941;
       image.decoding = 'async';
       image.draggable = false;
-      image.src = section.querySelector('.reveal-photo--after').src;
+      window.Line.picture(section.querySelector('.reveal-photo--after').dataset.picture, { at: 3, size: 57e3 }).then((whole) => { image.src = whole.src; }, () => {});
       crop.appendChild(image);
       photo.appendChild(crop);
       layer.append(black, canvas, photo, hint);
@@ -379,6 +379,7 @@
       experience = bundle.startPortrait({ canvas, container: layer, state, portraitData, onError: fallback,
         settle: () => pause() });
       window.PortraitExperience = experience;
+      await window.Line.picture(section.querySelector('.reveal-photo--after').dataset.picture, { at: 3 });
       await Promise.all([experience.ready, image.decode()]);
       if (failed) return;
       // Someone already among the stars' first seconds sees them come up, not appear.

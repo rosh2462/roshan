@@ -3074,3 +3074,9 @@ html:not(.has-story) .story--now .moment > *, .has-story .story--now.is-plain .m
   .has-story .story--contact .finale-footer { bottom: calc(7px + var(--lip)); padding: 0 62px; font-size: 0.74rem; line-height: 1.38; text-wrap: balance; }
 }
 @media (max-width: 340px) { .finale { padding: 0 16px; } .reach-mail .reach-address { font-size: 0.94rem; padding-inline: 14px 10px; } .reach-mail .reach-copy { padding: 0 6px 0 10px; letter-spacing: 0.14em; } .reach-copy span { min-width: 5em; } .reach-more { font-size: 0.82rem; } .has-story .story--contact .reach-more { font-size: 0.8rem; } .reach-more li + li::before { margin: 0 6px; } .has-story .story--contact .finale-footer { padding: 0 76px 0 44px; } }
+
+/* ---------- The stills of the chapters' steps (js/stills.js) ---------- */
+.stills { position: absolute; inset: 0; z-index: 4; overflow: hidden; pointer-events: none; }
+.still { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 0 0; visibility: hidden; will-change: transform; }
+/* (the player's two pictures are for the player) */
+html:not(.is-player-open) :is(.poster-capture, .eq-feed) { background-image: none !important; }

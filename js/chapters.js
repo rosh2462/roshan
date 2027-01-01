@@ -509,6 +509,7 @@
     // renders, and whenever the layout changes under them.
     const render = () => {
       if (scene.render) scene.render(ctx);
+      scene.pictures?.(ctx, tl.progress());
       // Smoke reads the very same eased pose as the car and its lamps.
       section._sceneProgress = tl.progress();
       // Where the whole photograph is on screen (relative to the sticky
@@ -657,6 +658,22 @@
           .to(words, { opacity: 0, y: -14, duration: 0.012, ease: 'power1.in' }, at + 0.07);
       });
       tl.to(dock, { opacity: 0, duration: 0.02, ease: 'power1.in' }, 0.85);
+    },
+
+    /* Until the 3D car is here (js/bmw/boot.js), or without it: each line stands over the still picture of its own
+       moment (js/stills.js), the front of the car being the first of them. */
+    pictures({ $, img, plane }, p) {
+      if (!window.Stills || !window.BMWSteps) return;
+      const holder = $('.goggles').parentElement;
+      this.stills ||= window.Stills.make(holder, window.BMWSteps, 1.1);
+      const ways = [[0.47, 0.51], [0.566, 0.592], [0.65, 0.676]];
+      const x = ways.reduce((sum, [a, b]) => sum + Math.min(1, Math.max(0, (p - a) / (b - a))), 0);
+      this.stills.draw(x - 1);
+      const gone = Math.min(1, x), up = gone * gone * (3 - 2 * gone) * 0.72 * holder.clientHeight;
+      img.style.translate = gone ? `0 ${(-up).toFixed(1)}px` : '';
+      img.style.visibility = gone >= 1 ? 'hidden' : '';
+      this.stills.box.style.transform = gone >= 1 ? `translate3d(0, ${gsap.getProperty(plane, 'y')}px, 0)` : '';
+      this.stills.box.style.opacity = gone >= 1 ? String(Math.min(1, Math.max(0, (1 - p) / 0.06))) : '1';
     },
 
     render({ screenPoint, veil }) {
@@ -885,9 +902,8 @@
         tl.fromTo(near, { opacity: 0 }, { opacity: 1, duration: 0.03, ease: 'none' }, 0.42);
         this.fetchNear = () => {
           this.fetchNear = null;
-          const img = new Image(), sharp = pushScale() * geo.scale * (window.devicePixelRatio || 1) > 4.6 ? '@2x' : '';
-          img.src = `assets/m4-cockpit-near${sharp}.webp?v=2`;
-          img.decode().then(() => { near.addEventListener('load', () => this.setNear?.(), { once: true }); near.src = img.src; }).catch(() => {});
+          const sharp = pushScale() * geo.scale * (window.devicePixelRatio || 1) > 4.6 ? '@2x' : '';
+          window.Line.picture(`assets/m4-cockpit-near${sharp}.webp?v=2`, { at: 2.2, size: 250e3 }).then((img) => { near.addEventListener('load', () => this.setNear?.(), { once: true }); near.src = img.src; }).catch(() => {});
         };
       }
 

@@ -92,7 +92,7 @@
 
   let car = null;   // the download, once
   function loadCar() {
-    return (car ||= fetch(carURL).then((r) => { if (!r.ok) throw new Error(`the car: ${r.status}`); return r.arrayBuffer(); })
+    return (car ||= window.Line.model(carURL, { at: 1.5, size: 1524e3, zip: 1197e3 })
       .catch((error) => { car = null; throw error; }));
   }
   // The picture on the display.
@@ -105,7 +105,7 @@
   let display = null;
   async function loadDisplay() {
     if (display) return display;
-    const img = await picture(displayURL), c = document.createElement('canvas');
+    const img = await window.Line.picture(displayURL, { at: 1.5, size: 25e3 }), c = document.createElement('canvas');
     c.width = img.naturalWidth; c.height = img.naturalHeight;
     c.getContext('2d').drawImage(img, 0, 0);
     return (display = c);
@@ -317,11 +317,6 @@
   // not run: running it takes long enough to be seen in the name's formation.)
   window.SceneIdle?.fetchAhead(() => {
     if (motion.matches) return null;
-    if (window.loadScene3D?.url && !window.HiWiLabBundle) {
-      const link = document.createElement('link');
-      link.rel = 'preload'; link.as = 'script'; link.href = window.loadScene3D.url;
-      document.head.append(link);
-    }
     return loadCar();
   });
   window.SceneIdle?.holds('bmw', () => { if (!state.visible) experience?.release(); });

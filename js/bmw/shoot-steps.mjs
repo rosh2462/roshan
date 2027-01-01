@@ -53,7 +53,8 @@ window.take = (u, W, H, up, across) => {
     const X = cx + (across - 0.5) * W, Y = up * H, k = camera.near / lens;
     camera.projectionMatrix.makePerspective(-X * k, (W - X) * k, Y * k, -(H - Y) * k, camera.near, camera.far);
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
-    Object.assign(cam, { lens, cx: X, cy: Y });
+    // (the step's own framing, in the scene's measure: js/stills.js)
+    Object.assign(cam, { lens, cx: X, cy: Y, k: lens / (H > W ? W * 1.02 : Math.min(H * 1.3, W * 0.8)), right: cx / W, down: cy / H });
   });
   const gl = canvas.getContext('webgl2'), px = new Uint8Array(W * H * 4);
   gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px);
@@ -80,12 +81,15 @@ for (const [name, u, seconds] of STEPS) {
     const W = S.w * BIG, H = S.h * BIG;
     const cam = await tab.evaluate((a) => take(...a), [u, W, H, S.up, S.across]);
     const raw = Buffer.concat(await (async () => { const all = []; for (let y = 0; y < H; y += 200) all.push(Buffer.from(await tab.evaluate((a) => rows(...a), [W, y, Math.min(H, y + 200)]), 'base64')); return all; })());
-    const png = await sharp(raw, { raw: { width: W, height: H, channels: 4 } }).removeAlpha().flip().linear([1, 1, 1], BG).resize(S.w, S.h, { kernel: 'lanczos3' }).png().toBuffer();
+    // (without its cover first: it is zero, and a picture brought down with it would be black)
+    const solid = await sharp(raw, { raw: { width: W, height: H, channels: 4 } }).removeAlpha().flip().raw().toBuffer();
+    const png = await sharp(solid, { raw: { width: W, height: H, channels: 3 } }).resize(S.w, S.h, { kernel: 'lanczos3' }).linear([1, 1, 1], BG).png().toBuffer();
     if (process.env.KEEP) fs.writeFileSync(path.join(process.env.KEEP, `01-${name}-${shape}.png`), png);
     const file = path.join(out, `01-${name}-${shape}.webp`);
     await sharp(png).webp({ quality: 82, effort: 6, smartSubsample: true }).toFile(file);
-    list[`${name}-${shape}`] = { w: S.w, h: S.h, f: +(cam.lens / BIG).toFixed(2), x: +(cam.cx / BIG).toFixed(2), y: +(cam.cy / BIG).toFixed(2), kb: Math.round(fs.statSync(file).size / 1024), seconds };
+    list[`${name}-${shape}`] = { w: S.w, h: S.h, f: +(cam.lens / BIG).toFixed(2), x: +(cam.cx / BIG).toFixed(2), y: +(cam.cy / BIG).toFixed(2), k: +cam.k.toFixed(5), cx: +cam.right.toFixed(5), cy: +cam.down.toFixed(5), kb: Math.round(fs.statSync(file).size / 1024), seconds };
     console.log(name, shape, JSON.stringify(list[`${name}-${shape}`]));
   }
 }
+fs.writeFileSync(path.join(out, '01.json'), JSON.stringify(list, null, 1));
 await browser.close(); server.close();
