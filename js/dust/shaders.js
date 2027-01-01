@@ -117,12 +117,12 @@ void main() {
   float loose = smoothstep(0.0, 0.14, s) * smoothstep(1.0, 0.86, s), gone = smoothstep(0.02, 0.34, s), back = smoothstep(0.66, 0.97, s);
   if (uKind.x > 0.5) { gone = 1.0; loose = smoothstep(1.0, 0.86, s); }
   if (uKind.y > 0.5) { back = 0.0; loose = uKind.x > 0.5 ? 1.0 : smoothstep(0.0, 0.14, s); }
-  float shine = (1.0 - 0.5 * k * exp(-across * across * 14.0)) * (0.045 + 1.05 * bright) * mix(0.70, 1.30, smoothstep(0.75, 1.25, near)) * mix(1.0, 0.50 + 0.50 * abs(cos(twist)), k);   // (where it is seen from the side it is dense enough)
+  float shine = (1.0 - 0.4 * k * exp(-across * across * 14.0)) * (0.045 + 1.05 * mix(bright, rare, 0.75 * k)) * mix(0.70, 1.30, smoothstep(0.75, 1.25, near)) * mix(1.0, 0.50 + 0.50 * abs(cos(twist)), k);   // (where it is seen from the side it is dense enough)
   float half_ = smoothstep(0.40, 0.60, s), drawn = abs(2.0 * smoothstep(0.1, 0.9, s) - 1.0);
   vec3 tint = mix(own[0] / max(max(own[0].r, own[0].g), max(own[0].b, 0.02)), own[1] / max(max(own[1].r, own[1].g), max(own[1].b, 0.02)), half_);
   vec3 way = mix(mix(star, tint, (0.25 + 0.5 * drawn) * (1.0 - 0.8 * rare)), GOLD * mix(0.9, 1.1, aDice.w), mix(uSky.y, uSky.z, uKind.y == 2.0 ? smoothstep(0.04, 0.42, s) : smoothstep(0.25, 0.75, s))) * shine;
   vec3 color = mix(mix(own[0], way, gone), own[1], back);
-  float light = mix(mix(lit.x, 1.0, smoothstep(0.0, uKind.x < 1.5 ? 0.16 : 0.35, s)) * (uKind.x == 1.0 ? mix(0.36, 1.0, smoothstep(0.12, 0.52, s)) : 1.0), lit.y, uKind.y == 2.0 && !mote ? smoothstep(0.42, 0.90, s) : smoothstep(0.55, 1.0, s));
+  float light = mix(mix(lit.x, 1.0, smoothstep(0.0, uKind.x < 1.5 ? 0.16 : 0.35, s)) * (uKind.x == 1.0 ? mix(0.62, 1.0, smoothstep(0.12, 0.52, s)) : 1.0), lit.y, uKind.y == 2.0 && !mote ? smoothstep(0.42, 0.90, s) : smoothstep(0.55, 1.0, s));
   if (uKind.y == 2.0 && !mote) light *= 1.0 - smoothstep(0.47, 0.67, t);      // (none is left hanging in the shade when the sun is there)
   if (uKind.x == 2.0 && !mote) light *= mix(0.10, 1.0, smoothstep(0.24, 0.43, t));   // (it is seen as the sun goes, not in front of the letters)
   if (uKind.y > 2.5) light *= mix(1.0, 0.62, smoothstep(0.5, 1.0, s)) * (1.0 - smoothstep(0.62 + 0.33 * aHead.z, 0.70 + 0.29 * aHead.z, t));   // (on the headset it goes out as the light comes there)
@@ -131,7 +131,7 @@ void main() {
     float y = p.y - uBeam.x * p.x; light *= mix(smoothstep(uBeam.y, uBeam.y + 22.0, y) * (1.0 - smoothstep(uBeam.z - 26.0, uBeam.z - 6.0, y)) * smoothstep(uBeam.w, uBeam.w + 16.0, p.x), 1.0, k);
   }
   if (light < 0.004) { nothing(); return; }
-  show(p.xy, mix(uGrain.x * 1.16, (0.95 + 0.80 * rare) * uGrain.z * mix(1.0, clamp(near, 0.35, 2.2), 0.6) * (uKind.y > 2.5 ? mix(1.0, 0.85, smoothstep(0.5, 1.0, s)) : 1.0), loose), vec4(color * light, 1.0 - loose));
+  show(p.xy, mix(uGrain.x * 1.16, (0.95 + 0.80 * rare) * mix(1.0, 0.84, k) * uGrain.z * mix(1.0, clamp(near, 0.35, 2.2), 0.6) * (uKind.y > 2.5 ? mix(1.0, 0.85, smoothstep(0.5, 1.0, s)) : 1.0), loose), vec4(color * light, 1.0 - loose));
 }`;
 
 // (bright on the dark, as light is; only where it is a part of a picture it covers what is behind it)
