@@ -24,3 +24,8 @@ html.has-steps.is-steered { scroll-snap-type: none; }        /* (moved by the wh
 .has-steps .hero-hold { position: sticky; top: 0; z-index: 3; height: var(--stage-h); display: flex; align-items: center; justify-content: center; padding: 140px 24px calc(100px + var(--lip)); }
 .has-steps.hero-vortex-active #hero .hero-inner, .has-steps.hero-vortex-active #hero.is-text-pinned .hero-inner { position: relative; top: auto; left: auto; width: min(100%, 480px); transform: none; }
 .has-steps.hero-vortex-active #hero.is-text-pinned { min-height: 0; }
+
+/* The stills, one for each step at its place, under everything (js/steps.js). A chapter that is off shows nothing of itself. */
+.step-stills { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.step-stills img { position: absolute; left: 0; top: calc(var(--at) * var(--stage-h)); width: 100%; height: var(--stage-h); object-fit: cover; }
+.has-steps main > section.is-off { opacity: 0 !important; }

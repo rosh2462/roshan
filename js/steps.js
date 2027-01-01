@@ -96,6 +96,12 @@
     box.append(stage); main.append(box);
     return stage;
   }
+  /* Under everything lies the page as it would be without any script: a column with the finished picture of each step at
+     its place. A live chapter lies over it only where it belongs. So when the page is thrown somewhere faster than
+     anything can be drawn there (or the script stands still, or the 3D isn't loaded yet), the right picture is there. */
+  const column = document.createElement('div'); column.className = 'step-stills'; column.setAttribute('aria-hidden', 'true');
+  const stills = list.map((step) => { const el = document.createElement('img'); el.alt = ''; el.decoding = 'async'; el.loading = step.k < 3 ? 'eager' : 'lazy'; el.src = `assets/stills/${String(step.k).padStart(2, '0')}.webp`; el.style.setProperty('--at', step.at.toFixed(4)); column.append(el); return el; });
+  main.prepend(column);
   const row = document.createElement('div');
   row.className = 'step-marks'; row.setAttribute('aria-hidden', 'true');
   const marks = list.map((step) => { const el = document.createElement('i'); el.style.setProperty('--at', step.at.toFixed(4)); row.append(el); return el; });
@@ -145,6 +151,10 @@
   function tell(now) {
     const r = rowAt(shown);
     for (const fn of followers) fn(shown, now);
+    // (what is live now: the chapters of the two steps the page is between. All others are off, and there the stills show)
+    const k = Math.min(LAST - 1, Math.floor(r)), on = r === k ? k : k + 1;
+    for (const c of chapters.values()) c.section.classList.toggle('is-off', c.first > on || c.first + c.n <= k - (c.id === 'chapter-now' ? 1 : 0));
+    stills.forEach((el, i) => { el.style.visibility = i === k || i === k + 1 ? 'hidden' : ''; });
     for (const c of chapters.values()) {
       const x = r - c.first, near = x > -3 && x < c.n + 1.5, seen = x > -1 && x < c.n, was = c.x;
       c.x = x;
