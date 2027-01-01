@@ -19,9 +19,9 @@ const PICTURES = 0, MOUTH = 1, BEAM = 2, HEAD = 3;
  * width: the way it leads, its length and width, how far it swings and is deep, its twist and how fast that travels. */
 export const WAYS = [
   { a: MOUTH, b: PICTURES, when: [-0.10, 0.26, 0.70, 0.988], order: 0, ribbon: [0.66, -0.75, 1.75, 0.60], bend: [0.30, 0.60, 2.5, 3.0] },
-  { a: PICTURES, b: PICTURES, when: [0.012, 0.31, 0.69, 0.988], order: 0, ribbon: [0.66, -0.75, 1.75, 0.60], bend: [0.30, 0.60, 2.5, 3.0] },
-  { a: PICTURES, b: PICTURES, when: [0.012, 0.31, 0.69, 0.988], order: 1, ribbon: [-0.66, -0.75, 1.75, 0.60], bend: [-0.30, 0.60, -2.5, -3.0] },
-  { a: PICTURES, b: BEAM, when: [0.012, 0.30, 0.62, 0.98], flow: 0.08, order: 0, ribbon: [0.66, -0.75, 1.75, 0.60], bend: [0.30, 0.60, 2.5, 3.0], gold: [0, 1] },
+  { a: PICTURES, b: PICTURES, when: [0.05, 0.34, 0.69, 0.985], order: 0, ribbon: [0.66, -0.75, 1.75, 0.60], bend: [0.30, 0.60, 2.5, 3.0] },
+  { a: PICTURES, b: PICTURES, when: [0.05, 0.34, 0.69, 0.985], order: 1, ribbon: [-0.66, -0.75, 1.75, 0.60], bend: [-0.30, 0.60, -2.5, -3.0] },
+  { a: PICTURES, b: BEAM, when: [0.05, 0.33, 0.56, 0.90], flow: 0.08, order: 0, ribbon: [0.66, -0.75, 1.75, 0.60], bend: [0.30, 0.60, 2.5, 3.0], gold: [0, 1] },
   { a: BEAM, b: HEAD, when: [0, 0.24, 0.60, 0.92], flow: 0.08, order: 1, ribbon: [-0.30, -0.95, 1.5, 0.45], bend: [-0.30, 0.50, -2.3, -2.6], gold: [1, 0] },
   // (and the last one on an upright screen, where the headset is below the sun, not beside it)
   { a: BEAM, b: HEAD, when: [0, 0.24, 0.60, 0.92], flow: 0.08, order: 0, ribbon: [0.66, -0.75, 1.6, 0.50], bend: [0.30, 0.50, 2.5, 3.0], gold: [1, 0] },
@@ -176,7 +176,7 @@ export function startDust({ canvas, state, pictures, pause = () => Promise.resol
       const r = way.ribbon, d = way.bend, nx = r[0], ny = r[1], wide = r[3], h = half;
       gl.uniform3f(u.at('uGrain'), half * 2 / side, Math.log2(800 / side), clamp((half / 165) ** 0.4, 0.9, 1.3)); gl.uniform2f(u.at('uCount'), STARS, STARS + MOTES); gl.uniform2f(u.at('uKind'), way.a, way.b);
       if (now.mouth && at < 1) gl.uniform3f(u.at('uMouth'), now.mouth.x - W / 2, now.mouth.y - H / 2, now.mouth.r); else gl.uniform3f(u.at('uMouth'), 0, 0, 0);
-      gl.uniform4f(u.at('uRibbon'), nx, ny, reach(way, h, r[2], nx, ny), wide * h); const free = way.b === HEAD ? 1e5 : 1; gl.uniform3f(u.at('uRoom'), W < H ? 1e5 : (h + 0.045 * W) * free, W < H ? (h + 22) * free : 1e5, way.flow ?? 0.36);
+      gl.uniform4f(u.at('uRibbon'), nx, ny, reach(way, h, r[2], nx, ny), wide * h); const free = way.b >= BEAM ? 1e5 : 1; gl.uniform3f(u.at('uRoom'), W < H ? 1e5 : (h + 0.045 * W) * free, W < H ? (h + 22) * free : 1e5, way.flow ?? 0.36);
       gl.uniform4f(u.at('uBend'), d[0] * h, d[1] * h, d[2], d[3]);
       // (no stars over the sunny wall, and none left at the headset)
       gl.uniform3f(u.at('uSky'), smooth(0, 0.08, at) * (at < 4 ? smooth(3.45, 3.2, at) : smooth(4.5, 4.65, at) * smooth(5, 4.85, at)), way.gold?.[0] || 0, way.gold?.[1] || 0);

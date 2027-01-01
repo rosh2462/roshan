@@ -314,10 +314,10 @@
     flat: { ring: 0.3, stands: [[0.7, 1.1], [1.55, 1.95], [2.4, 2.75]] },
     // and in seconds: to the ring (on the way there the dust begins to come out of it); on to the first picture;
     // from one to the next; and on into the sun
-    RING: 1.5, POURS: 0.8, MOUTH: 0.42, FIRST: 1.1, NEXT: 1.35, SUN: 1.7,
+    RING: 1.5, POURS: 0.8, MOUTH: 0.42, FIRST: 1.2, NEXT: 1.6, SUN: 2.1,
     BRAKE: 1.6, SPRING: 15,                // seconds of it a second squared; as the car's camera (js/bmw/drive.js)
     AHEAD: 2.4,                            // the page this far ahead: it hurries after it,
-    HURRY: 1.23,                           // but never faster than this: a passage takes 1.1 seconds at the least
+    HURRY: 1.45,                           // but never faster than this: a passage takes 1.1 seconds at the least
   };
   const through = (list, x) => {           // straight from point to point of a list of [x, y]
     let i = 1;
@@ -392,10 +392,10 @@
       pose.fly = clamp01(c / RING);
       pose.step++;
       // the words come as the picture is nearly whole, one line after the other, and are gone before the next ones come
-      const come = (from, i) => smooth(seg(at, from + i * 0.05, from + 0.17 + i * 0.05)), go = (from, i) => smooth(seg(at, from + i * 0.02, from + 0.16 + i * 0.02));
-      heading.forEach((el, i) => line(el, come(0.56, i), go(1.03, i)));
-      line(dock, come(1.3, 0), go(3.03, 0));
-      games.forEach(({ lines }, i) => lines.forEach((el, k) => line(el, come(i + 0.68, k), go(i + 1.03, k))));
+      const come = (from, i) => smooth(seg(at, from + i * 0.05, from + 0.17 + i * 0.05)), go = (from, i) => smooth(seg(at, from + i * 0.015, from + 0.10 + i * 0.015));
+      heading.forEach((el, i) => line(el, come(0.56, i), go(1, i)));
+      line(dock, come(1.3, 0), go(3, 0));
+      games.forEach(({ lines }, i) => lines.forEach((el, k) => line(el, come(i + 0.68, k), go(i + 1, k))));
       const near = Math.round(at), reach = near >= 1 && near <= 3 && Math.abs(at - near) < 0.12 ? near - 1 : -1;
       if (reach !== on) { on = reach; games.forEach(({ el }, i) => el.classList.toggle('is-here', i === on)); }
       // (without the dust: one picture goes and the next one comes)
@@ -666,7 +666,7 @@
       }
       window.NowCover?.();
       // (at first this stage is only as black as what it lies over; the sun comes after that)
-      stage.style.opacity = shown ? smooth(seg(q, 0.18, 0.32)).toFixed(3) : '0';
+      stage.style.opacity = shown ? smooth(seg(q, 0.12, 0.34)).toFixed(3) : '0';
       stage.style.pointerEvents = shown && q > 0.32 ? '' : 'none';
       // without the wall: the same light on a plain page (css/style.css)
       if (plain || waits) stage.style.setProperty('--day', (smooth(seg(q, 0.35, 0.9)) * (1 - smooth(now.close))).toFixed(3));

@@ -110,7 +110,7 @@ void main() {
 
   /* ---- in depth, and its light: its own colour near a picture, a star's on the way ---- */
   vec2 mid = mix(mids[0], mids[1], ease(s)); float near = uStage.w / (uStage.w - p.z); p.xy = mid + (p.xy - mid) * near;
-  vec2 over = max(abs(p.xy - mid) - uRoom.xy * 0.75, 0.0), soft_ = uRoom.xy * 0.25;
+  vec2 over = max(abs(p.xy - mid) - uRoom.xy * 0.5, 0.0), soft_ = uRoom.xy * 0.5;
   p.xy -= sign(p.xy - mid) * (over - soft_ * (1.0 - exp(-over / soft_))) * smoothstep(0.0, 0.25, s) * smoothstep(1.0, 0.75, s);
   float loose = smoothstep(0.0, 0.14, s) * smoothstep(1.0, 0.86, s), gone = smoothstep(0.02, 0.34, s), back = smoothstep(0.66, 0.97, s);
   if (uKind.x > 0.5) { gone = 1.0; loose = smoothstep(1.0, 0.86, s); }
@@ -118,9 +118,9 @@ void main() {
   float shine = (0.045 + 1.05 * bright) * mix(0.70, 1.30, smoothstep(0.75, 1.25, near)) * mix(1.0, 0.50 + 0.50 * abs(cos(twist)), k);   // (where it is seen from the side it is dense enough)
   float half_ = smoothstep(0.40, 0.60, s), drawn = abs(2.0 * smoothstep(0.1, 0.9, s) - 1.0);
   vec3 tint = mix(own[0] / max(max(own[0].r, own[0].g), max(own[0].b, 0.02)), own[1] / max(max(own[1].r, own[1].g), max(own[1].b, 0.02)), half_);
-  vec3 way = mix(mix(star, tint, (0.25 + 0.5 * drawn) * (1.0 - 0.8 * rare)), GOLD * mix(0.9, 1.1, aDice.w), mix(uSky.y, uSky.z, smoothstep(0.25, 0.75, s))) * shine;
+  vec3 way = mix(mix(star, tint, (0.25 + 0.5 * drawn) * (1.0 - 0.8 * rare)), GOLD * mix(0.9, 1.1, aDice.w), mix(uSky.y, uSky.z, uKind.y == 2.0 ? smoothstep(0.04, 0.42, s) : smoothstep(0.25, 0.75, s))) * shine;
   vec3 color = mix(mix(own[0], way, gone), own[1], back);
-  float light = mix(mix(lit.x, 1.0, smoothstep(0.0, uKind.x < 1.5 ? 0.16 : 0.35, s)) * (uKind.x == 1.0 ? mix(0.36, 1.0, smoothstep(0.12, 0.52, s)) : 1.0), lit.y, smoothstep(0.55, 1.0, s));
+  float light = mix(mix(lit.x, 1.0, smoothstep(0.0, uKind.x < 1.5 ? 0.16 : 0.35, s)) * (uKind.x == 1.0 ? mix(0.36, 1.0, smoothstep(0.12, 0.52, s)) : 1.0), lit.y, uKind.y == 2.0 && !mote ? smoothstep(0.42, 0.90, s) : smoothstep(0.55, 1.0, s));
   if (uKind.y > 2.5) light *= mix(1.0, 0.62, smoothstep(0.5, 1.0, s)) * (1.0 - smoothstep(0.62 + 0.33 * aHead.z, 0.70 + 0.29 * aHead.z, t));   // (on the headset it goes out as the light comes there)
   if (p.z < -0.12 * uB.z && uKind.y < 2.5) light *= 1.0 - max(stands(p.xy, uA, uThere.xy, false), stands(p.xy, uB, uThere.zw, true));
   if (light < 0.004) { nothing(); return; }

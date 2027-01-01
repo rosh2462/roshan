@@ -1,9 +1,9 @@
 /* Chapter 05 · Education: my degree in metal letters on a wall, and the sun that finds them.
  *
  * All is dark at first. Then the sun comes in through a window, as when a shutter is drawn off it: its edge runs
- * over the letters in the order they are read (down the lines on an upright screen, along them on a wide one), and
- * with it what the lit wall and floor send back brings up the rest of the room. It leaves the same way, on over the
- * letters, until all is dark again: chapter 06 begins there. The camera stands before the wall all the time; it only
+ * down over the letters, line by line (never sideways: so large a thing that goes across the screen makes one dizzy),
+ * and with it what the lit wall and floor send back brings up the rest of the room. It leaves the same way, on down
+ * over the letters, until all is dark again: chapter 06 begins there. The camera stands before the wall all the time; it only
  * comes a little nearer, straight on.
  *
  * One rectangle and one shader (no models, no depth): for each pixel, the ray from the camera is
@@ -263,11 +263,13 @@ export function startDegree({ canvas, state, pause = () => Promise.resolve(), on
     const slope = plan.low ? -0.05 : -0.085, left = box.x0 - wide * 0.035 - Math.max(1.25, 0.0016 * H), up = box.y1 + size * 0.60 - slope * box.x1, low = box.y0 - size * 0.5 - slope * box.x0;
     set(view.gap, left, W * 0.75, 2.8, 7); set(view.pane, up, low, slope, 3.6);
     // (the edge that comes, and the one that follows it as the sun goes)
-    const a = smooth(0, 1, (come - COMES) / (1 - COMES)), b = smooth(0, 1, close), { gap, pane } = view;
-    if (tall) { pane[1] = mix(up, low, a); pane[0] = mix(up, low, b); } else { if (a < 1) gap[1] = mix(left, W * 0.66, a); gap[0] = mix(left, W * 0.51, b); }
-    const open = tall ? pane[0] - pane[1] : gap[1] - gap[0], part = a * (1 - b);
+    const a = smooth(0, 1, (come - COMES) / (1 - COMES)), b = smooth(0, 1, close), { pane } = view;
+    pane[1] = mix(up, low, a); pane[0] = mix(up, low, b);
+    // (a window that is hardly open yet: little light, without an edge; a bright thin line would be all one sees)
+    const open = smooth(0, 0.12 * H, pane[0] - pane[1]), part = a * (1 - b);
+    pane[3] = mix(15, 3.6, open);
     view.dark = part < 1e-4;
-    set(view.bar, box.x1 + wide * (tall ? 0.3 : 0.058), size * 0.085, 4, Math.min(1, open / (tall ? 7.2 : 9.8)));
+    set(view.bar, box.x1 + wide * (tall ? 0.3 : 0.058), size * 0.085, 4, open);
     set(view.air, 0.038 * part, come * 0.05 + rest * 0.16 + close * 0.05, part, 0.14 * (up - low));
   }
 
