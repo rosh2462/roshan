@@ -162,6 +162,7 @@ html:not(.has-story) .game__picture { aspect-ratio: 1; max-width: 560px; }
 
 /* ---- the player ---- */
 .player__backdrop, .player__ui { display: none; }
+html:not(.has-works) .player { margin-top: clamp(64px, 12vh, 120px); }   /* (no scripts: the games' details stand below, to be read) */
 .has-works .player {
   --accent: var(--accent-b);
   --accent-rgb: 244, 207, 142;
