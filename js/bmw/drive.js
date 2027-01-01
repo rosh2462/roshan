@@ -908,6 +908,8 @@ export function startBMWDrive({ canvas, state, model, display, low = false, onFr
     get place() { if (!way) survey(); return moment(q); },
     when(u) { if (!way) survey(); let a = 0, b = 1; for (let i = 0; i < 18; i++) { const m = (a + b) / 2; if (moment(m) < u) a = m; else b = m; } return (a + b) / 2; },
     moments: MOMENTS, wind,
+    // how long what moves by itself has been moving: the still pictures (js/bmw/shoot-steps.mjs) are of one such moment
+    get seconds() { return clock; }, set seconds(s) { blown += (s - clock) * wind(moment(q)) / 34; clock = s; dirty = true; },
     // how far each of the shader's layers has come, from the first (the triangles) to the last (the water)
     laid: (u) => [0, 1, 2, 3, 4].map((k) => smooth(LAID[0] + 0.009 * k + 0.012, LAID[1] + 0.0085 * k, u)),
     snap(t) { q = t; pace = 0; dirty = true; wake(); },
