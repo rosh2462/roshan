@@ -49,17 +49,16 @@ tap. Native page scrolling is preserved.
 the monitor's glass there is NeuroMaze's red room with its ring, and behind the
 ring the hall of chapter 04 with the three games on a wall. As the visitor scrolls
 on, the camera flies through the glass and the ring and stops before the games, so
-nothing is ever cut or faded; at the end it goes round the games until only
-one line of light is left (`.light-line` in `css/works.css` is the same line, drawn
-by the page: change one and change `LAST` in `hall.js` too).
+nothing is ever cut or faded; from there it goes on along the hall's wall, past its
+end, where chapter 05's wall of concrete stands (`js/degree/passage.js` has the
+camera of both chapters on that way).
 
 - `js/story.js` (`setupWalk`) owns the clock and says where the flight is
   (`HiWiLabState.walk`); `hall.view()` turns that into a place for the camera, and
   `hall.onPage()` into places for the page's own links and names over the panels.
 - The panels stand where the cards of chapter 04 are laid out (`css/works.css`).
 - The hall is lit by the panels, by a lamp at the foot of each rib of the wall (they
-  come on from the middle outward, `uFoot`) and, near the end, by the row's own line of
-  light. The ribs are lacquered: each shows every lamp as a thin bright line. One tall
+  come on from the middle outward, `uFoot`). The ribs are lacquered: each shows every lamp as a thin bright line. One tall
   lamp goes along before the games (`uLamp`) and is seen only as it passes over their
   glass. The floor mirrors all of it by calculation, without a second drawing.
 - On the way in the game on the monitor is the lab's only light. `components/desk-glow.js`
