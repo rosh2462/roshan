@@ -21,7 +21,7 @@ export const WAYS = [
   { a: MOUTH, b: PICTURES, when: [-0.10, 0.26, 0.70, 0.988], order: 0, ribbon: [0.66, -0.75, 1.75, 0.60], bend: [0.30, 0.60, 2.5, 3.0] },
   { a: PICTURES, b: PICTURES, when: [0.05, 0.34, 0.69, 0.985], order: 0, ribbon: [0.66, -0.75, 1.75, 0.60], bend: [0.30, 0.60, 2.5, 3.0] },
   { a: PICTURES, b: PICTURES, when: [0.05, 0.34, 0.69, 0.985], order: 1, ribbon: [-0.66, -0.75, 1.75, 0.60], bend: [-0.30, 0.60, -2.5, -3.0] },
-  { a: PICTURES, b: BEAM, when: [0.05, 0.33, 0.56, 0.90], flow: 0.08, order: 0, ribbon: [0.66, -0.75, 1.75, 0.60], bend: [0.30, 0.60, 2.5, 3.0], gold: [0, 1] },
+  { a: PICTURES, b: BEAM, when: [0.05, 0.31, 0.53, 0.86], flow: 0.08, order: 0, ribbon: [0.66, -0.75, 1.75, 0.60], bend: [0.30, 0.60, 2.5, 3.0], gold: [0, 1] },
   { a: BEAM, b: HEAD, when: [0, 0.24, 0.60, 0.92], flow: 0.08, order: 1, ribbon: [-0.30, -0.95, 1.5, 0.45], bend: [-0.30, 0.50, -2.3, -2.6], gold: [1, 0] },
   // (and the last one on an upright screen, where the headset is below the sun, not beside it)
   { a: BEAM, b: HEAD, when: [0, 0.24, 0.60, 0.92], flow: 0.08, order: 0, ribbon: [0.66, -0.75, 1.6, 0.50], bend: [0.30, 0.50, 2.5, 3.0], gold: [1, 0] },
@@ -149,7 +149,7 @@ export function startDust({ canvas, state, pictures, pause = () => Promise.resol
   const level = (i, dpr) => Math.max(0, Math.log2(made.pics[i].w / (now.boxes[i].w * dpr)) - 0.35), hover = (i) => 1 + 0.10 * (now.hover?.[i] || 0);
   // how long the ribbon is: about as long as its picture's place is from corner to corner, and never over the words, which stand
   // above and below it (upright), or beside it
-  const reach = (way, h, long, nx, ny) => way.b === HEAD ? Math.min(long * h, 0.43 * H / Math.abs(ny)) : W < H ? Math.min(long * h, (h + 14) / Math.abs(ny)) : Math.min(long * h, (h + 0.02 * W) / Math.abs(nx), 0.40 * H / Math.abs(ny));
+  const reach = (way, h, long, nx, ny) => way.b === HEAD ? Math.min(long * h, 0.43 * H / Math.abs(ny)) : W < H ? Math.min(long * h, (h + 14) / Math.abs(ny)) : Math.min(long * h, 0.94 * h / Math.abs(nx), 0.40 * H / Math.abs(ny));
   function paint(dpr) {
     const at = clamp(now.at, 0, 5), k = Math.min(4, Math.floor(at)), t = at - k, way = WAYS[k === 4 && W < H ? 5 : k], { when } = way, { both, quads, pics } = made, rest = t === 0 || at === 5;
     if (now.mouth) { mouthAt.x = now.mouth.x; mouthAt.y = now.mouth.y; mouthAt.known = true; }

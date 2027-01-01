@@ -80,7 +80,7 @@ void main() {
   s = clamp(s, 0.0, 1.0);
   vec2 q = aCell.xy * 2.0 - 1.0; float far = aCell.w * 2.0 - 1.0, wing = far * (0.3 + 0.7 * far * far); vec3 own[2], home[2]; vec2 lit = vec2(1.0);
   // (most of the dust is not seen where the sun is: it may come out, and go, that much nearer to where it goes to, or is from)
-  vec2 mids[2]; mids[0] = uA.xy; mids[1] = uB.xy; if (!mote && uKind.x == 2.0) mids[0] = mix(uA.xy, uB.xy, 0.34); if (!mote && uKind.y == 2.0) mids[1] = mix(uB.xy, uA.xy, 0.34);
+  vec2 mids[2]; mids[0] = uA.xy; mids[1] = uB.xy; if (!mote && uKind.x == 2.0) mids[0] = mix(uA.xy, uB.xy, 0.34); if (!mote && uKind.y == 2.0) mids[1] = mix(uB.xy, uA.xy, vec2(0.34, -0.06));
   for (int i = 0; i < 2; i++) {
     float kind = i == 0 ? uKind.x : uKind.y; vec4 b = i == 0 ? uA : uB;
     home[i] = vec3(b.xy + q * b.zw, 0.0); own[i] = star;
@@ -121,6 +121,7 @@ void main() {
   vec3 way = mix(mix(star, tint, (0.25 + 0.5 * drawn) * (1.0 - 0.8 * rare)), GOLD * mix(0.9, 1.1, aDice.w), mix(uSky.y, uSky.z, uKind.y == 2.0 ? smoothstep(0.04, 0.42, s) : smoothstep(0.25, 0.75, s))) * shine;
   vec3 color = mix(mix(own[0], way, gone), own[1], back);
   float light = mix(mix(lit.x, 1.0, smoothstep(0.0, uKind.x < 1.5 ? 0.16 : 0.35, s)) * (uKind.x == 1.0 ? mix(0.36, 1.0, smoothstep(0.12, 0.52, s)) : 1.0), lit.y, uKind.y == 2.0 && !mote ? smoothstep(0.42, 0.90, s) : smoothstep(0.55, 1.0, s));
+  if (uKind.y == 2.0 && !mote) light *= 1.0 - smoothstep(0.47, 0.67, t);      // (none is left hanging in the shade when the sun is there)
   if (uKind.y > 2.5) light *= mix(1.0, 0.62, smoothstep(0.5, 1.0, s)) * (1.0 - smoothstep(0.62 + 0.33 * aHead.z, 0.70 + 0.29 * aHead.z, t));   // (on the headset it goes out as the light comes there)
   if (p.z < -0.12 * uB.z && uKind.y < 2.5) light *= 1.0 - max(stands(p.xy, uA, uThere.xy, false), stands(p.xy, uB, uThere.zw, true));
   if (light < 0.004) { nothing(); return; }

@@ -691,7 +691,7 @@
       // (a page that is past all of this already: no sun for a blink of an eye)
       if (to === 1 && q < 0.5) { where(); if (goal >= shut[1]) { s = goal; v = 0; } }
       if (to === 1) dusty = true;   // (the dust is this clock's now, and may have to go)
-      if (!q) window.SceneIdle?.claim('degree');
+      if (!q) { window.SceneIdle?.claim('degree'); if (plain && wall.scene && !wall.failed) setPlain(false); }   // (made since it was last here)
       q = to;
       if (wall.failed) setPlain(true);
       came = true; look();
