@@ -5501,7 +5501,7 @@ void main() {
     float kind = i == 0 ? uKind.x : uKind.y; vec4 b = i == 0 ? uA : uB;
     home[i] = vec3(b.xy + q * b.zw, 0.0); own[i] = star;
     if (kind < 0.5) own[i] = i == 0 ? textureLod(uPicA, uCropA.xy + aCell.xy * uCropA.zw, uGrain.y).rgb : textureLod(uPicB, uCropB.xy + aCell.xy * uCropB.zw, uGrain.y).rgb;
-    else if (kind < 1.5) { home[i] = vec3(b.xy + (q + 0.5 * vec2(wing, aCell.z - 0.5)) * 0.30 * b.zw, -2.2 * uStage.w); lit[i] = 0.0; }
+    else if (kind < 1.5) { home[i] = vec3(b.xy + (q + 0.6 * vec2(wing, aCell.z - 0.5)) * 0.46 * b.zw, -2.2 * uStage.w); lit[i] = 0.0; }
     else if (kind < 2.5) {                                // (in the sunbeam it hangs at all depths; only some of it is seen)
       vec2 w = q + 0.16 * wander(q * 1.3, 0.0) + (aCell.zw - 0.5) * 0.2; float deep = aDice.w * 2.0 - 1.0;
       w += (wander(q * 2.0 + aCell.zw * 5.0, uTell.z * 0.22) * 0.013 + vec2(0.0, 0.010) * sin(uTell.z * 0.17 + aCell.w * 6.3)) * (1.0 + 0.5 * deep);
@@ -5536,7 +5536,7 @@ void main() {
   vec3 tint = mix(own[0] / max(max(own[0].r, own[0].g), max(own[0].b, 0.02)), own[1] / max(max(own[1].r, own[1].g), max(own[1].b, 0.02)), half_);
   vec3 way = mix(mix(star, tint, (0.25 + 0.5 * drawn) * (1.0 - 0.8 * rare)), GOLD * mix(0.9, 1.1, aDice.w), mix(uSky.y, uSky.z, smoothstep(0.25, 0.75, s))) * shine;
   vec3 color = mix(mix(own[0], way, gone), own[1], back);
-  float light = mix(mix(lit.x, 1.0, smoothstep(0.0, uKind.x < 1.5 ? 0.16 : 0.35, s)) * (uKind.x == 1.0 ? mix(0.65, 1.0, smoothstep(0.08, 0.36, s)) : 1.0), lit.y, smoothstep(0.55, 1.0, s));
+  float light = mix(mix(lit.x, 1.0, smoothstep(0.0, uKind.x < 1.5 ? 0.16 : 0.35, s)) * (uKind.x == 1.0 ? mix(0.36, 1.0, smoothstep(0.12, 0.52, s)) : 1.0), lit.y, smoothstep(0.55, 1.0, s));
   if (uKind.y > 2.5) light *= mix(1.0, 0.62, smoothstep(0.5, 1.0, s)) * (1.0 - smoothstep(0.62 + 0.33 * aHead.z, 0.70 + 0.29 * aHead.z, t));   // (on the headset it goes out as the light comes there)
   if (p.z < -0.12 * uB.z && uKind.y < 2.5) light *= 1.0 - max(stands(p.xy, uA, uThere.xy, false), stands(p.xy, uB, uThere.zw, true));
   if (light < 0.004) { nothing(); return; }
