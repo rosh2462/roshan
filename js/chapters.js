@@ -665,7 +665,7 @@
     pictures({ $, img, plane }, p) {
       if (!window.Stills || !window.BMWSteps) return;
       const holder = $('.goggles').parentElement;
-      this.stills ||= window.Stills.make(holder, window.BMWSteps, 1.1);
+      this.stills ||= window.Stills.make(holder, window.BMWSteps, 1);
       const ways = [[0.47, 0.51], [0.566, 0.592], [0.65, 0.676]];
       const x = ways.reduce((sum, [a, b]) => sum + Math.min(1, Math.max(0, (p - a) / (b - a))), 0);
       this.stills.draw(x - 1);
@@ -903,7 +903,7 @@
         this.fetchNear = () => {
           this.fetchNear = null;
           const sharp = pushScale() * geo.scale * (window.devicePixelRatio || 1) > 4.6 ? '@2x' : '';
-          window.Line.picture(`assets/m4-cockpit-near${sharp}.webp?v=2`, { at: 2.2, size: 250e3 }).then((img) => { near.addEventListener('load', () => this.setNear?.(), { once: true }); near.src = img.src; }).catch(() => {});
+          window.Line.picture(`assets/m4-cockpit-near${sharp}.webp?v=2`, { at: 2, ahead: 0.8, size: 250e3 }).then((img) => { near.addEventListener('load', () => this.setNear?.(), { once: true }); near.src = img.src; }).catch(() => {});
         };
       }
 

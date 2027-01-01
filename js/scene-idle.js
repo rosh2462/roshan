@@ -33,7 +33,7 @@
   window.loadScene3D = () => {
     if (window.HiWiLabBundle?.startPortrait) return Promise.resolve(window.HiWiLabBundle);
     // (a failed download is forgotten, so the next scene to ask tries again)
-    return (bundle ||= window.Line.script(bundleUrl, { at: 1.4, size: 310e3 }).then(() => window.HiWiLabBundle, (error) => { bundle = null; throw error; }));
+    return (bundle ||= window.Line.script(bundleUrl, { at: 7, ahead: 6.2, size: 310e3 }).then(() => window.HiWiLabBundle, (error) => { bundle = null; throw error; }));
   };
   window.loadScene3D.url = bundleUrl; // (js/bmw/boot.js fetches it ahead)
 
@@ -44,7 +44,7 @@
   const questUrl = (type) => new URL(`../assets/now/quest3-packed.${type}?v=1`, base).href;
   const quest = window.QuestState = { loaded: 0, total: 1284268, began: 0, done: false };
   let questModel;
-  const download = () => window.Line.model(questUrl('glb'), { at: 5.5, size: 1284e3, zip: 628e3, heard: (n) => { quest.began ||= performance.now(); quest.loaded = n; } });
+  const download = () => window.Line.model(questUrl('glb'), { at: 6, ahead: 1, size: 1284e3, zip: 628e3, heard: (n) => { quest.began ||= performance.now(); quest.loaded = n; } });
   async function fromScript() {
     if (!window.NowAssets?.['quest3-packed']) await inject(questUrl('js'));
     const text = atob(window.NowAssets['quest3-packed']), out = new Uint8Array(text.length);

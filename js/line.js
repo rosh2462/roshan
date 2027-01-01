@@ -1,7 +1,8 @@
 /* The page's one queue for everything it downloads after its own scripts (loaded first, before all others).
  *
- * Each file says at which step of the page it is needed (`at`, in the page's own order); the queue takes what the visitor
- * will meet next, one large file at a time, so that the line is never shared by something that can wait. When they run
+ * Each file says which chapter it is for (`at`: 1 = chapter 01 ..) and how many chapters earlier it is wanted (`ahead`: a still
+ * picture more than one, a live scene hardly any); the queue takes what comes next for the visitor, one large file at a time, so that the line is never
+ * shared by something that can wait. When they run
  * ahead, a large file that is now less urgent stands aside and goes on later from where it was.
  *
  * A line that breaks is no failure. What has come is kept, and the rest is asked for again (`Range`), after 1, 2, 4, 8 and
@@ -14,7 +15,7 @@
   let place = 0, timer = 0;
   const line = (window.Line = { jobs, log: [] });
   // how soon it is needed: what lies ahead, nearest first; what the visitor has passed, last
-  const wait = (job) => (job.at >= place - 0.5 ? job.at - place : 50 + place - job.at);
+  const wait = (job) => (job.at > place - 0.5 ? job.at - job.ahead - place : 50 + place - job.at);
   const going = () => jobs.filter((j) => j.under);
 
   function pump() {
@@ -25,7 +26,7 @@
     for (const job of open) {
       if (job.until > now) { next = Math.min(next, job.until); continue; }
       const busy = going(), large = busy.find((j) => j.size >= LARGE);
-      if (large && job.size < LARGE && wait(job) + 0.9 < wait(large) && large.ranges) { large.under.abort('aside'); }
+      if (large && wait(job) + 0.9 < wait(large) && large.ranges) { large.under.abort('aside'); }
       else if (large ? job.size >= LARGE || wait(job) > wait(large) : job.size >= LARGE && busy.length) break;
       if (going().length >= TOGETHER) break;
       run(job);
@@ -65,10 +66,10 @@
   }
 
   /* A file as a blob. size: about how large it is; ranges: it is sent as it is (pictures, models), so it can be gone on with. */
-  line.get = (url, { at = place, size = 50e3, type = '', ranges = true, heard = null } = {}) => {
+  line.get = (url, { at = place, size = 50e3, type = '', ranges = true, ahead = 0, heard = null } = {}) => {
     const href = new URL(url, document.baseURI).href, same = jobs.find((j) => j.url === href && !j.done);
-    if (same) { same.at = Math.min(same.at, at); pump(); return same.promise; }
-    const job = { url: href, at, size, type, ranges, heard, parts: [], got: 0, tries: 0, until: 0, under: null, done: false };
+    if (same) { same.at = Math.max(same.at, at); pump(); return same.promise; }
+    const job = { url: href, at, ahead, size, type, ranges, heard, parts: [], got: 0, tries: 0, until: 0, under: null, done: false };
     job.promise = new Promise((yes, no) => { job.yes = yes; job.no = no; });
     jobs.push(job); queueMicrotask(pump);
     return job.promise;
@@ -101,11 +102,15 @@
   line.fill = (root = document) => {
     for (const el of root.querySelectorAll('[data-picture]')) {
       const url = el.dataset.picture;
-      line.picture(url, { at: +el.dataset.at || 0, size: (+el.dataset.size || 60) * 1e3, type: /jpg/.test(url) ? 'image/jpeg' : 'image/webp' })
+      line.picture(url, { at: +el.dataset.at || 0, ahead: +el.dataset.ahead || 0, size: (+el.dataset.size || 60) * 1e3, type: /jpg/.test(url) ? 'image/jpeg' : 'image/webp' })
         .then((image) => { for (const one of document.querySelectorAll(`[data-picture="${url}"]`)) put(one, image); }, () => {});
     }
   };
   line.fill();
+  // (which chapter they are in, until the page's steps say so themselves)
+  const chapters = ['hero', 'bmw-chapter', 'chapter-bosch', 'chapter-beyond', 'chapter-work', 'chapter-education', 'chapter-now', 'chapter-contact'].map((id) => document.getElementById(id));
+  let late = 0;
+  addEventListener('scroll', () => { late ||= setTimeout(() => { late = 0; let n = 0; chapters.forEach((el, i) => { if (el && el.getBoundingClientRect().top < innerHeight / 2) n = i; }); line.here(n); }, 150); }, { passive: true });
   const again = () => { for (const job of jobs) { job.until = 0; job.tries = 0; } pump(); };
   addEventListener('online', again);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) again(); });

@@ -31,7 +31,7 @@ const SHAPES = {
   tablet: { lens: 1480 * 1.02, from: 0.68, to: 0.999, tall: true },
   wide: { lens: 1600, from: 1.001, to: 2.4 },
 };
-const BIG = 2, FOOT = 0.21;   // (drawn a fifth higher: the floor ends softly above the foot of whatever screen it is on, .stills::after in css/style.css, and not in the picture)
+const BIG = +(process.env.BIG || 2), FOOT = 0.21;   // (drawn a fifth higher: the floor ends softly above the foot of whatever screen it is on, .stills::after in css/style.css, and not in the picture)
 // how far the picture reaches from the middle of the view, in lenses: to the left, right, up and down
 function reach(S, { k, right, down }) {
   const at = (r) => { const lens = (S.tall ? 1.02 * r : Math.min(1.3, 0.8 * r)) * k; return [r * right / lens, r * (1 - right) / lens, down / lens, (1 - down) / lens]; };   // (the screen's height is 1)
@@ -94,7 +94,7 @@ for (const [name, u, seconds] of STEPS) {
   for (const [shape, S] of Object.entries(SHAPES)) {
     if (only && !`${name}-${shape}`.includes(only)) continue;
     const cam = await tab.evaluate((a) => framing(...a), [u, Boolean(S.tall)]), f = S.lens * cam.k, [left, right, up, down] = reach(S, cam).map((v) => Math.ceil(v * f + 2));
-    const w = left + right, h = up + down, W = w * BIG, H = h * BIG;
+    const w = left + right, h = up + down, W = Math.round(w * BIG), H = Math.round(h * BIG);
     if (await tab.evaluate((a) => take(...a), [u, W, H, f * BIG, left * BIG, up * BIG, Math.round(H * FOOT)])) throw new Error(`too large for this graphics card: ${W} x ${H}`);
     const raw = Buffer.concat(await (async () => { const all = []; for (let y = 0; y < H; y += 200) all.push(Buffer.from(await tab.evaluate((a) => rows(...a), [W, y, Math.min(H, y + 200)]), 'base64')); return all; })());
     // (without its cover first: it is zero, and a picture brought down with it would be black)

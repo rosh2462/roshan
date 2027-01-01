@@ -20,7 +20,7 @@
     const size = lens / s.f;
     return { size, x: W * s.cx - s.x * size, y: H * (s.cy + low) - s.y * size };
   }
-  function make(holder, steps, at = 1) {
+  function make(holder, steps, at = 1) {   // (at: the chapter)
     const box = document.createElement('div'); box.className = 'stills'; box.setAttribute('aria-hidden', 'true'); holder.append(box);
     const shown = steps.map(() => null);
     let W = 1, H = 1, x = -1, off = new Set();
@@ -30,7 +30,7 @@
         const s = !tall() ? step.wide : W > 600 && step.tablet ? step.tablet : step.tall, key = s.src;
         if (shown[i]?.key === key) return;
         const mine = (shown[i] = { key, s, img: null });
-        window.Line.picture(s.src, { at: at + i / 10, size: s.size || 60e3 }).then((img) => {
+        window.Line.picture(s.src, { at, ahead: 0.9 - i / 10, size: s.size || 60e3 }).then((img) => {
           if (shown[i] !== mine) return;
           mine.img = img; img.alt = ''; img.className = 'still'; img.style.width = `${s.w}px`; img.style.height = `${s.h}px`;
           box.append(img); draw(x);

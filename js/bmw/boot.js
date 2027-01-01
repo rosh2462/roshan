@@ -92,7 +92,7 @@
 
   let car = null;   // the download, once
   function loadCar() {
-    return (car ||= window.Line.model(carURL, { at: 1.5, size: 1524e3, zip: 1197e3 })
+    return (car ||= window.Line.model(carURL, { at: 1, ahead: 0.1, size: 1524e3, zip: 1197e3 })
       .catch((error) => { car = null; throw error; }));
   }
   // The picture on the display.
@@ -105,7 +105,7 @@
   let display = null;
   async function loadDisplay() {
     if (display) return display;
-    const img = await window.Line.picture(displayURL, { at: 1.5, size: 25e3 }), c = document.createElement('canvas');
+    const img = await window.Line.picture(displayURL, { at: 1, ahead: 0.15, size: 25e3 }), c = document.createElement('canvas');
     c.width = img.naturalWidth; c.height = img.naturalHeight;
     c.getContext('2d').drawImage(img, 0, 0);
     return (display = c);
