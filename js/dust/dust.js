@@ -103,7 +103,7 @@ export function startDust({ canvas, state, pictures, pause = () => Promise.resol
     gl.bindBuffer(gl.ARRAY_BUFFER, heads); gl.bufferData(gl.ARRAY_BUFFER, plan.heads.byteLength, gl.DYNAMIC_DRAW);
     gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 3, gl.FLOAT, false, 0, 0);
     for (const u of [points, quads]) { gl.useProgram(u.program); gl.uniform1i(u.at('uPicA'), 0); gl.uniform1i(u.at('uPicB'), 1); gl.uniform1i(u.at('uCells'), 2); gl.uniform1f(u.at('uSide'), side); }
-    made = { points, quads, cells, pics, vertices, heads, none: gl.createVertexArray() };
+    made = { points, quads, both: [quads, points], cells, pics, vertices, heads, none: gl.createVertexArray() };
     headsOf = null; told.fill(NaN);
     await pause(); warm();
   }
@@ -151,7 +151,7 @@ export function startDust({ canvas, state, pictures, pause = () => Promise.resol
   // above and below it (upright), or beside it
   const reach = (way, h, long, nx, ny) => way.b === HEAD ? Math.min(long * h, 0.43 * H / Math.abs(ny)) : W < H ? Math.min(long * h, (h + 14) / Math.abs(ny)) : Math.min(long * h, (h + 0.02 * W) / Math.abs(nx), 0.40 * H / Math.abs(ny));
   function paint(dpr) {
-    const at = clamp(now.at, 0, 5), k = Math.min(4, Math.floor(at)), t = at - k, way = WAYS[k === 4 && W < H ? 5 : k], { when } = way, { points, quads, pics } = made, rest = t === 0 || at === 5;
+    const at = clamp(now.at, 0, 5), k = Math.min(4, Math.floor(at)), t = at - k, way = WAYS[k === 4 && W < H ? 5 : k], { when } = way, { both, quads, pics } = made, rest = t === 0 || at === 5;
     if (now.mouth) { mouthAt.x = now.mouth.x; mouthAt.y = now.mouth.y; mouthAt.known = true; }
     const ia = k - 1, ib = k, half = (now.boxes[clamp(k === 0 ? 0 : ia, 0, 2)].w) / 2;
     // (a picture which lets go comes a little nearer, and the next comes from a little farther off)
@@ -166,18 +166,18 @@ export function startDust({ canvas, state, pictures, pause = () => Promise.resol
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, made.cells);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, pics[clamp(ib, 0, 2)].t);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, pics[clamp(ia, 0, 2)].t);
-    for (const u of [quads, points]) {
+    for (const u of both) {
       if (u === quads && !isA && !isB) continue;
       gl.useProgram(u.program);
       gl.uniform4f(u.at('uStage'), W, H, dpr, 1.15 * Math.max(W, H)); gl.uniform4fv(u.at('uA'), A); gl.uniform4fv(u.at('uB'), B);
       gl.uniform4fv(u.at('uCropA'), cropA); gl.uniform4fv(u.at('uCropB'), cropB); gl.uniform4fv(u.at('uThere'), there); gl.uniform4fv(u.at('uWhen'), when);
-      gl.uniform3f(u.at('uTell'), t, at * 0.05 + drift * 0.0012, drift); gl.uniform2f(u.at('uOrder'), 1 - way.order, way.order);
+      gl.uniform3f(u.at('uTell'), t, at * 0.034 + drift * 0.0012, drift); gl.uniform2f(u.at('uOrder'), 1 - way.order, way.order);
       if (u === quads) { gl.uniform4fv(u.at('uLook'), look); gl.bindVertexArray(made.none); gl.drawArrays(gl.TRIANGLES, 0, 12); continue; }
-      const [nx, ny, long, wide] = way.ribbon, [swing, deep, twist, travel] = way.bend, h = half;
+      const r = way.ribbon, d = way.bend, nx = r[0], ny = r[1], wide = r[3], h = half;
       gl.uniform3f(u.at('uGrain'), half * 2 / side, Math.log2(800 / side), clamp((half / 165) ** 0.4, 0.9, 1.3)); gl.uniform2f(u.at('uCount'), STARS, STARS + MOTES); gl.uniform2f(u.at('uKind'), way.a, way.b);
       if (now.mouth && at < 1) gl.uniform3f(u.at('uMouth'), now.mouth.x - W / 2, now.mouth.y - H / 2, now.mouth.r); else gl.uniform3f(u.at('uMouth'), 0, 0, 0);
-      gl.uniform4f(u.at('uRibbon'), nx, ny, reach(way, h, long, nx, ny), wide * h); const free = way.b === HEAD ? 1e5 : 1; gl.uniform3f(u.at('uRoom'), W < H ? 1e5 : (h + 0.045 * W) * free, W < H ? (h + 22) * free : 1e5, way.flow ?? 0.36);
-      gl.uniform4f(u.at('uBend'), swing * h, deep * h, twist, travel);
+      gl.uniform4f(u.at('uRibbon'), nx, ny, reach(way, h, r[2], nx, ny), wide * h); const free = way.b === HEAD ? 1e5 : 1; gl.uniform3f(u.at('uRoom'), W < H ? 1e5 : (h + 0.045 * W) * free, W < H ? (h + 22) * free : 1e5, way.flow ?? 0.36);
+      gl.uniform4f(u.at('uBend'), d[0] * h, d[1] * h, d[2], d[3]);
       // (no stars over the sunny wall, and none left at the headset)
       gl.uniform3f(u.at('uSky'), smooth(0, 0.08, at) * (at < 4 ? smooth(3.45, 3.2, at) : smooth(4.5, 4.65, at) * smooth(5, 4.85, at)), way.gold?.[0] || 0, way.gold?.[1] || 0);
       gl.bindVertexArray(made.vertices);
