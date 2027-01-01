@@ -671,7 +671,7 @@
       // without the wall: the same light on a plain page (css/style.css)
       if (plain || waits) stage.style.setProperty('--day', (smooth(seg(q, 0.35, 0.9)) * (1 - smooth(now.close))).toFixed(3));
       rows.forEach((row, i) => {
-        const up = smooth(seg(q, 0.81 + i * 0.018, 0.87 + i * 0.018)), v = up * (1 - smooth(seg(way, 0, 0.20)));
+        const up = smooth(seg(q, 0.81 + i * 0.018, 0.87 + i * 0.018)), v = up * (1 - smooth(seg(way, 0, 0.15)));
         row.style.opacity = v.toFixed(3);
         row.style.transform = up < 1 ? `translate3d(0, ${((1 - up) * 14).toFixed(1)}px, 0)` : 'none';
       });
