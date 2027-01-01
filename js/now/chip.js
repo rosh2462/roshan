@@ -152,7 +152,7 @@ vec3 silicon(vec3 v, vec3 n, vec3 matt, vec2 g) {
   float x = 1.0 - dot(vP + r * t - lC[1], lU[1]) / dot(lU[1], lU[1]) - 0.75 * (g.y - 0.62) + 0.35 * (g.y - 0.5) * (g.y - 0.5);
   // (small, in the headset, that light has to be told at a glance: brighter, and its edge across the middle)
   x = mix(x, 1.5 * x - 1.02 + 0.55 * (g.x - 0.5), uPack);
-  return lE[1] * (smoothstep(-0.09, 0.08, x) * (0.015 + mix(0.125, 0.22, uPack) * exp(-mix(2.6, 0.9, uPack) * max(0.0, x)))) * vec3(0.93, 0.97, 1.05) + mirrored(vP, r, vec2(0.25)) * vec3(0.0085, 0.009, 0.011) * (1.0 + 2.0 * uPack) + matt * vec3(0.008, 0.009, 0.011);
+  return lE[1] * (smoothstep(-0.09, 0.08, x) * (0.015 + mix(0.075, 0.105, uPack) * exp(-mix(3.0, 1.6, uPack) * max(0.0, x)))) * vec3(0.93, 0.97, 1.05) + mirrored(vP, r, vec2(0.25)) * vec3(0.0085, 0.009, 0.011) * (1.0 + 2.0 * uPack) + matt * vec3(0.008, 0.009, 0.011);
 }
 void main() {
   // (how fast things change from one point of the picture to the next: asked before the first branch, inside one it is undefined)

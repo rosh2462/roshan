@@ -73,7 +73,7 @@
       window.OpeningActive = true; window.HeroHold = true; window.HeroFromOpening = true;
       // what it needs, fetched from the start; the headset is handed to js/scene-idle.js
       // (as a preload link Safari downloaded it twice, and it then came too late to play)
-      const pre = document.createElement('link'); pre.rel = 'preload'; pre.as = 'script'; pre.href = 'js/lab/lab.bundle.js?v=161';
+      const pre = document.createElement('link'); pre.rel = 'preload'; pre.as = 'script'; pre.href = 'js/lab/lab.bundle.js?v=162';
       document.head.appendChild(pre);
       if (location.protocol !== 'file:') window.QuestFetch = fetch('assets/now/quest3-packed.glb?v=1').catch(() => null);
       // If its script never comes, the page must not stay dark behind it.
@@ -131,7 +131,7 @@
   }
 </script>
 <link id="portfolioFonts" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="css/style.css?v=221" />
+<link rel="stylesheet" href="css/style.css?v=222" />
 <link rel="stylesheet" href="css/portrait-mask.css?v=8" />
 <link rel="stylesheet" href="css/bmw-drive.css?v=5" />
 <link rel="stylesheet" href="css/hero-particles.css?v=19" />
@@ -811,7 +811,7 @@
           <p class="moment"><span class="moment-text"><span>It teaches people</span> <span>how computer&nbsp;chips are&nbsp;made.</span></span></p>
           <div class="now-print"><p class="now-light"><span>Chips are printed</span> <span>with light.</span></p><p class="now-self"><span>In my simulator,</span> <span>you do it yourself.</span></p></div>
           <p class="now-why">You can’t just walk into a chip factory.</p>
-          <p class="now-last"><span>So you learn in VR,</span> <span>using only your hands.</span></p>
+          <p class="now-last"><span>So you learn it in VR,</span> <span>with your own hands.</span></p>
         </div>
       </div>
     </section>
@@ -970,7 +970,7 @@
   </section>
 
   <!-- First, so the opening never waits for the rest: deferred scripts run in order. -->
-  <script src="js/scene-idle.js?v=41" defer fetchpriority="high"></script>
+  <script src="js/scene-idle.js?v=42" defer fetchpriority="high"></script>
   <script src="js/opening.js?v=52" defer fetchpriority="high"></script>
   <!-- Local particles initialize independently of the chapter animation library. -->
   <script src="assets/hero-bmw-points.js?v=1" defer></script>
@@ -980,12 +980,12 @@
   <script src="js/vendor/gsap-3.12.5.min.js" defer></script>
   <script src="js/vendor/ScrollTrigger-3.12.5.min.js" defer></script>
   <script src="js/chapters.js?v=104" defer></script>
-  <script src="js/story.js?v=105" defer></script>
+  <script src="js/story.js?v=106" defer></script>
   <script src="js/works.js?v=14" defer></script>
   <script src="js/dial-feel.js?v=6" defer></script>
   <script src="js/court.js?v=1" defer></script>
   <script src="js/quick.js?v=2" defer></script>
-  <script src="js/dial.js?v=26" defer></script>
+  <script src="js/dial.js?v=27" defer></script>
   <script src="js/stops.js?v=10" defer></script>
   <script src="js/face/boot.js?v=103" defer></script>
   <script src="js/bmw/boot.js?v=28" defer></script>
@@ -998,6 +998,6 @@
        only once the visitor nears that chapter. -->
   <script src="js/lab/boot.js?v=102" defer></script>
   <script src="js/degree/boot.js?v=1" defer></script>
-  <script src="js/now/boot.js?v=81" defer></script>
+  <script src="js/now/boot.js?v=82" defer></script>
 </body>
 </html>

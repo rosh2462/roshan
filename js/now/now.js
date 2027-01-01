@@ -240,7 +240,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     // and is in it again when that light has run on over it and all of it is in the picture
     const front = state.front ?? 2, U = chip.U;
     U.uFront.value = front; U.uFresh.value = state.fresh || 0; U.uTouch.value = hand.sx;
-    U.uPack.value = lerp(1 - 0.97 * ramp(c, DIVE[0] + 0.10, DIVE[1] - 0.06), 1, ramp(c, PRINTED[0] + 0.02, PRINTED[1] - 0.005));
+    U.uPack.value = lerp(1 - 0.97 * ramp(c, DIVE[0] + 0.10, DIVE[1] - 0.06), 1, ramp(c, PRINTED[0] + 0.055, PRINTED[1] + 0.01));
     // (it leans a little to where the finger is, as long as there is only its silicon in the picture)
     const only = ramp(c, DIVE[1] - 0.2, DIVE[1]) * (1 - ramp(c, PRINTED[0], PRINTED[1])); chip.lean(hand.sx * only, hand.sy * only);
     // (a long soft light follows it up the chip; finished, it goes over all of it, and comes to rest there; it never stands quite still)
