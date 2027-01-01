@@ -322,7 +322,7 @@
       el.style.opacity = v.toFixed(3);
       el.style.transform = y ? `translate3d(0, ${y.toFixed(1)}px, 0)` : 'none';
     }
-    let drawn = NaN, words = NaN, shaded = '', blank = null, past = null, plain = null, on = null, asked = -1;   // (asked: the game a hand has just asked for)
+    let drawn = NaN, words = NaN, shaded = '', ground = null, blank = null, past = null, plain = null, on = null, asked = -1;   // (asked: the game a hand has just asked for)
     function show(c, now) {
       const at = through(ways, c), q = clamp01(at - 3), dusty = Boolean(window.Dust && made && !window.Dust.fail);
       pose.fly = clamp01(c / RING);
@@ -353,6 +353,8 @@
       // size again: until it is drawn nothing of it is shown)
       if (c >= RING && !blank) lab.sharp = false;
       const want = c >= RING || Boolean(live && lab.ring && !lab.sharp && blank !== false);
+      // (and its own ground from there on: chapter 03's stage goes, out of sight, as soon as the first game stands)
+      if (ground !== c >= RING) { ground = c >= RING; stage.style.background = ground ? '#000' : ''; }
       if (want !== blank) { blank = want; consoleRoot.style.visibility = want ? 'hidden' : ''; }
 
       wall.come?.(q);
@@ -466,6 +468,7 @@
       consoleRoot.style.removeProperty('visibility');
       games.forEach(({ el, picture }) => { el.classList.remove('is-here'); picture.style.removeProperty('opacity'); });
       for (const el of set.keys()) ['opacity', 'transform'].forEach((k) => el.style.removeProperty(k));
+      stage.style.background = '';
     };
   }
 
