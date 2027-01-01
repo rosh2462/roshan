@@ -688,6 +688,9 @@
     // a step of the sun on its way in (drawn at once, in the same picture as the dust)
     wall.come = (to) => {
       if (to === q) return;
+      // (a page that is past all of this already: no sun for a blink of an eye)
+      if (to === 1 && q < 0.5) { where(); if (goal >= shut[1]) { s = goal; v = 0; } }
+      if (to === 1) dusty = true;   // (the dust is this clock's now, and may have to go)
       if (!q) window.SceneIdle?.claim('degree');
       q = to;
       if (wall.failed) setPlain(true);
