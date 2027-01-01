@@ -35,6 +35,7 @@ html.is-player-open body { overflow: hidden; }
 .game__words > :is(.game__name, .game__line) { flex: 0 0 100%; }
 .game__name { font-size: clamp(1.65rem, 3.5vw, 4rem); font-weight: 600; line-height: 1.1; letter-spacing: -0.02em; color: var(--text); }
 .game__words .game__line { margin-top: 0.55em; font-size: clamp(1rem, 1.5vw, 1.7rem); line-height: 1.45; color: #c9c6c0; text-wrap: balance; }
+.game__line span { white-space: nowrap; }   /* (a word with hyphens stays whole) */
 .game__words > :is(.game__more, .game__play) { margin-top: clamp(16px, 2.6vh, 30px); }
 .story--works .degree-link { box-shadow: none; }
 /* the way into the hoop game (js/court.js), quieter than the button beside it */
