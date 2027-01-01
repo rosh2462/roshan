@@ -65,6 +65,26 @@ middle comes the star dust that gathers into the games of chapter 04 (`js/dust/`
   files when the site is opened from disk, so there `neuromaze-room.js` (the same picture
   as text) is used instead: run `python3 js/lab/build-room-picture.py` after changing it.
 
+## The star dust: from the ring to the headset (chapters 04 to 06)
+
+One ribbon of dust carries the visitor on; no camera turns or goes sideways there. It is
+always the same dust: a picture comes apart into its grains, they glide along a ribbon and
+gather into the next thing. `js/dust/` draws it (WebGL 2, its own small renderer, one
+transparent canvas over the stages of these chapters, two draw calls).
+
+- `DustState.at` is its one clock: 0 the ring's mouth, 1 2 3 the games' pictures, 4 the
+  sunbeam on my degree, 5 the headset. Whole numbers are rests. `js/story.js` writes it:
+  `setupWalk` up to 4 (`WALK`: how long each way takes, and the fastest it may go),
+  `setupWall` from there to 5 (`WALL`).
+- The pictures stand exactly where the page's own are laid out (`css/works.css`), the words and
+  links are ordinary HTML over them. Without the dust the page shows its own pictures.
+- `WAYS` in `js/dust/dust.js` has the five ways: when the first and last grain leave and
+  arrive, and how the ribbon lies. Where a grain is at a moment is worked out in
+  `js/dust/shaders.js`, from the clock alone, so scrolling back runs it in reverse.
+- The sun (`js/degree/degree.js`) and the headset's light (`js/now/xray.js`) come and go on the
+  same clock, each where the dust hangs or lands: `DustState.beam`, `DustState.head`.
+- With reduced motion or without scripts none of it runs: the games and the degree are a page.
+
 `ResizeObserver` and `IntersectionObserver` have fallbacks. A lost WebGL context
 sleeps the renderer and restores its pose/shaders/shadows when available again.
 Without WebGL 2 the original caption-based fallback still works; without the

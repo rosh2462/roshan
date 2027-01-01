@@ -142,11 +142,11 @@ html:not(.has-story) .game__picture { aspect-ratio: 1; max-width: 560px; }
   }
   .has-story .story--works .slate { bottom: calc(100% - var(--pic-top) + 18px); }
   .has-story .story--works .slate-org { margin-top: 6px; font-size: clamp(2rem, 9.6vw, 2.6rem); }
-  .has-story .story--works .slate-role { margin-top: 6px; font-size: clamp(0.94rem, 4.2vw, 1.15rem); }
+  .has-story .story--works .slate-role { margin-top: 6px; font-size: clamp(0.94rem, 4.1vw, 1.15rem); }
   .has-story .story--works .slate-dock { top: calc(var(--pic-top) - 34px); }
   .has-story .game__words { top: calc(var(--pic-top) + var(--pic) + 18px); width: calc(100vw - var(--left) - 16px); }
   .has-story .game__name { font-size: clamp(1.6rem, 6.8vw, 1.9rem); }
-  .has-story .game__words .game__line { margin-top: 4px; font-size: clamp(0.94rem, 4.2vw, 1.15rem); line-height: 1.4; }
+  .has-story .game__words .game__line { margin-top: 4px; font-size: clamp(0.94rem, 4.1vw, 1.15rem); line-height: 1.4; }
   .has-story .game__words > .game__more { margin-top: 14px; }
   .has-story .game__words > .game__play { flex: 0 0 100%; margin-top: 2px; }   /* (under the button: beside it is the dial) */
 }
