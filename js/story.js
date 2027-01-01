@@ -370,12 +370,13 @@
       section._stops = plan.stands.map(([a, b]) => [range._remap(p(a)), range._remap(p(b))]);
       // (from the layout alone, so no movement of its own counts)
       dust.boxes = games.map(({ picture }) => { let x = 0, y = 0; for (let n = picture; n && n !== stage; n = n.offsetParent) { x += n.offsetLeft; y += n.offsetTop; } return { x, y, w: picture.offsetWidth, h: picture.offsetHeight }; });
+      Object.assign(open, { x: stage.clientWidth / 2, y: S / 2, r: Math.hypot(stage.clientWidth, S) });
       lab.ring?.layout();
       jump();
     }
 
     // ---- what a moment of it looks like
-    const pose = { fly: 0, step: 0 };
+    const pose = { fly: 0, step: 0 }, open = { x: 0, y: 0, r: 0 };   // (open: behind the ring nothing hides any of the dust)
     const set = new Map();
     // (rise: from so far below it comes; gone: it leaves upwards)
     function line(el, up, gone = 0) {
@@ -421,6 +422,7 @@
       // (chapter 05's own clock has the dust from its letters on)
       if (c < END || dust.at < 4) {
         dust.at = at; dust.shown = at > 0;
+        if (c >= RING) dust.mouth = open;   // (the lab, which tells it before, may never have drawn: a jump)
         dust.lifted = games.findIndex(({ picture }) => picture.classList.contains('is-lifted'));
         if (dusty) window.Dust.draw(now);
       }

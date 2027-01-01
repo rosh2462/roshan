@@ -384,9 +384,10 @@ export function createRing({ renderer, glass, coarse = false, picture, onPicture
     if (window.DustState) tell(window.DustState);
     return held;
   }
-  // where the ring's middle is on the screen, and how large (once we are in it: all of the screen)
+  // where the ring's middle is on the screen, and how large (once we are in it: wider than the screen, so its
+  // edge, which is soft, takes nothing away from the corners)
   function tell(dust) {
-    const { W, H } = place, all = Math.hypot(W, H) / 2;
+    const { W, H } = place, all = Math.hypot(W, H);
     Object.assign(mouth, { x: W / 2, y: H / 2, r: all });
     if (cam.z > RING.z + 0.05) {
       point.set(0, 0, RING.z).project(camera);
