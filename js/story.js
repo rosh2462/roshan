@@ -442,7 +442,7 @@
     }
 
     // ---- the clock
-    let c = 0, v = 0, goal = 0, where = 0, ahead = 0, last = 0, raf = 0, held = false, hurried = false, more = false, waits = 0, odd = false;
+    let c = 0, v = 0, goal = 0, where = 0, ahead = 0, last = 0, raf = 0, held = false, hurried = false, more = false, waits = 0, stirred = 0, odd = false;
     // (ahead: how many screens the page is past the place where the letters of chapter 05 stand)
     const seek = () => { where = (window.scrollY - y0) / S; goal = through(places, where); ahead = Math.max(0, where - places.at(-1)[0]); hurried = where > end + under; };
     /* The lab's own number. It is chapter 03's, but the lab stands finished for as long as the camera
@@ -484,17 +484,18 @@
       if (Math.abs(to - c) < 2e-4 && Math.abs(v) < 2e-3) { c = to; v = 0; }
       c = Math.min(END, Math.max(0, c));
       build(dt);
-      let busy = c !== to || to !== goal || (held && c <= 0.0005) || (to === 0 && goal > 0);
+      let busy = c !== to || to !== goal || (held && c <= 0.0005) || (to === 0 && goal > 0) || (blank && c < RING);
       games.forEach(({ picture }, i) => {
         const want = i === on && picture.classList.contains('is-hover') ? 1 : 0, was = dust.hover[i];
         if (was === want) return;
         dust.hover[i] = Math.abs(want - was) < 0.01 ? want : was + (want - was) * (1 - Math.exp(-dt * 9));
         busy = true;
       });
-      // (standing still, a few loose stars drift on: every second picture is enough for them)
-      const drifts = c > WALK.POURS && c < END && !plain && !document.documentElement.matches('.is-player-covered, .is-court-covered');
-      odd = !odd;
-      if (c !== drawn || busy || touched || blank !== false || (drifts && odd)) { drawn = c; touched = false; show(c, now); }
+      if (c !== drawn || busy || touched || blank === null) { drawn = c; stirred = now; touched = odd = false; show(c, now); }
+      // (standing still, a few loose stars drift on for some seconds, and come to a stop: js/dust/dust.js. Every
+      // second picture is enough for them)
+      else if (c && (odd = !odd)) show(c, now);
+      const drifts = c > WALK.POURS && c < END && !plain && now - stirred < 15000 && !document.documentElement.matches('.is-player-covered, .is-court-covered');
       return (more = Boolean(busy || drifts));
     }
     let touched = false;
@@ -515,6 +516,7 @@
     let made = false;
     const dustMade = () => { window.Dust?.ready?.then(() => { made = true; touch(); }, () => {}); };
     dustMade();
+    dust.changed = touch;   // (the dust is there, or has lost its graphics, or has them again)
 
     // the games by hand: a swipe across goes to the next one, a link reached by keyboard comes to the front
     section._show = (i, how = 'smooth') => {
@@ -558,7 +560,7 @@
       trackTransitions(scenery, { isActive: false, progress: 0 });
       section._sceneRange = section._stops = section._show = null;
       lab.walk = lab.tick = null;
-      lab.over = lab.away = dust.shown = false;
+      lab.over = lab.away = dust.shown = false; dust.changed = null;
       section.classList.remove('is-dusty');
       scene.classList.remove('is-leaving', 'is-past');
       consoleRoot.style.removeProperty('visibility');
