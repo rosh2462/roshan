@@ -427,10 +427,11 @@
     }
     // whether the lab's canvas is looked at at all
     function look() {
-      // (over: the letters of chapter 05 stand there, and the page is not on its way back. away: nor is it
-      // near the lab any more: from the second game on it lets its large buffers go, for those to come)
-      const over = c >= END - 1e-4 && goal >= END - 0.02, seen = Boolean(lab.near) && (c < RING || goal < RING || (goal < FIRST && goal < c - 0.02));
-      const gone = Math.min(c, goal) > FIRST + WALK.NEXT * (lab.away ? 0.3 : 0.6);
+      // (over: the letters of chapter 05 stand there, and the page is not on its way back. away: the lab is left
+      // for good: from the second game on it lets its large buffers go, for those to come. On the way back it
+      // gets them again, and draws, a second and a half before it is seen)
+      const over = c >= END - 1e-4 && goal >= END - 0.02, back = goal < FIRST && goal < c - 0.02;
+      const seen = Boolean(lab.near) && (c < RING || (back && c < FIRST + 0.4)), gone = c > FIRST + WALK.NEXT * (lab.away ? 0.3 : 0.6);
       if (gone !== Boolean(lab.away)) { lab.away = gone; if (gone) window.SceneIdle?.claim('dust'); lab.ring?.fit(); }
       const turned = over !== Boolean(lab.over);
       lab.over = over;
