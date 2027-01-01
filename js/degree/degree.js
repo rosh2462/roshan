@@ -411,7 +411,7 @@ export function startDegree({ canvas, state, pause = () => Promise.resolve(), on
     ready: fit(), draw, fit, release, way,
     // where the words and the light stand on the stage, for the page's own text: the words' left edge, the light's lower one there
     get place() {
-      if (!plan) return null;
+      if (!plan || !wall) return null;
       pose({ close: 0, rest: 0.35 });
       const { eye, look, pane } = view, { x0, x1 } = plan.box;
       const seen = (x, y) => { const at = look[2] / (look[1] * (x - eye[0]) + look[0] * eye[2]); return [W / 2 + at * (look[0] * (x - eye[0]) - look[1] * eye[2]), H / 2 - at * (y - eye[1])]; };

@@ -480,13 +480,13 @@
     function look() {
       // (over: the camera has come to rest in chapter 05, and the page is not on its way back)
       const over = s >= go[1] - 1e-4 && goal >= go[1] - 0.02, seen = Boolean(lab.near) && !(s >= shut && goal >= shut);
-      const ends = over && !lab.over;
+      const turned = over !== Boolean(lab.over);
       lab.over = over;
       if (seen !== lab.visible) {
         lab.visible = seen;
         beyond.dispatchEvent(new Event('sceneprogress'));
       }
-      if (ends) { window.SceneIdle?.claim('degree'); window.NowSoon?.(); }   // (the hall lets its canvas go, and chapter 06 may take its own)
+      if (turned) { if (over) window.SceneIdle?.claim('degree'); window.NowSoon?.(); }   // (the hall lets its canvas go, and chapter 06 may take its own)
     }
 
     // ---- the clock

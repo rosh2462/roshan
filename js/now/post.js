@@ -67,7 +67,7 @@ const BLUR = /* glsl */ `
 const COMPOSITE = /* glsl */ `
   #include <tonemapping_pars_fragment>
   uniform sampler2D tDiffuse, tNear, tFar;
-  uniform float uNear, uFar, uVig, uGrain;
+  uniform float uNear, uFar, uVig, uGrain, uLast;
   uniform vec2 uPart, uTexel; uniform vec3 uBlack;
   varying vec2 vUv;
   vec3 at(vec2 uv) { return clamp(texture2D(tDiffuse, min(uv * uPart, uPart - uTexel * 0.5)).rgb, vec3(0.0), vec3(24.0)); }
@@ -82,7 +82,7 @@ const COMPOSITE = /* glsl */ `
       o = sRGBTransferOETF(o);
     #endif
     #ifdef FINE
-      o.a = clamp(texture2D(tDiffuse, vUv * uPart).a, 0.0, 1.0);
+      o.a = max(uLast, clamp(texture2D(tDiffuse, vUv * uPart).a, 0.0, 1.0));   // (for FXAA to read; on the page's own canvas nothing is clear)
     #endif
     // (never darker than the black of the stage it stands on)
     o.rgb = uBlack + o.rgb * (1.0 - uBlack);
@@ -167,7 +167,7 @@ export function createNowPost(renderer, { smooth = 1, fine = false } = {}) {
   const blur = mat(BLUR, { tDiffuse: { value: null }, uDir: { value: new THREE.Vector2() } });
   const composite = mat(COMPOSITE, {
     tDiffuse: { value: sceneRT.texture }, tNear: { value: near[0].texture }, tFar: { value: far[0].texture },
-    uNear: { value: 0 }, uFar: { value: 0 }, uVig: { value: 0 }, uGrain: { value: 0 },
+    uNear: { value: 0 }, uFar: { value: 0 }, uVig: { value: 0 }, uGrain: { value: 0 }, uLast: { value: 0 },
     uPart, uTexel, uBlack: { value: new THREE.Vector3() },
   });
   composite.defines = { ACES_FILMIC_TONE_MAPPING: '' };
@@ -215,7 +215,7 @@ export function createNowPost(renderer, { smooth = 1, fine = false } = {}) {
         down.uniforms.tDiffuse.value = near[0].texture; down.uniforms.uTexel.value.set(1 / near[0].width, 1 / near[0].height); run(down, far[0]);
         blurPair(far); blurPair(far);
       } else { u.uNear.value = u.uFar.value = 0; }
-      run(composite, useFxaa ? ldr : null);
+      u.uLast.value = useFxaa ? 0 : 1; run(composite, useFxaa ? ldr : null);
       if (useFxaa) run(fxaa, null);
     },
     // the scene kept as a picture, for as long as it is needed
