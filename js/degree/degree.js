@@ -298,7 +298,7 @@ export function startDegree({ canvas, state, pause = () => Promise.resolve(), on
       picture ||= await build(VERTEX, FRAGMENT);
       if (disposed || lost || gl.isContextLost()) return;
       wall?.gone(); wall = made; ({ w: W, h: H, plan } = made);
-      if (!warm) { warm = true; canvas.width = canvas.height = 1; paint({}, 1 / Math.max(W, H)); }   // (a graphics card gets ready at the first drawing: not while someone looks)
+      if (!warm) { warm = true; canvas.width = canvas.height = 1; paint({}, 1 / Math.max(W, H)); paint({ close: 1 }, 1); }   // (a graphics card gets ready at the first drawing: not while someone looks; and what is left there is dark)
     })().finally(() => { making = null; });
     return making.then(() => (right() || gl.isContextLost() ? undefined : fit()));
   }

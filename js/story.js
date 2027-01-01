@@ -349,9 +349,9 @@
     section._sceneRange = range;
 
     // ---- where on the clock a place of the page is, and what the dust does at that moment
-    const { RING } = WALK, FIRST = RING + WALK.FIRST, LAST = FIRST + 2 * WALK.NEXT, END = LAST + WALK.SUN;   // (the first picture, the last, the letters)
+    const { RING } = WALK, FIRST = RING + WALK.FIRST, LAST = FIRST + 2 * WALK.NEXT, END = LAST + WALK.SUN, DUSK = LAST + 0.36 * WALK.SUN;   // (the first picture, the last, the letters; and where there is only gold dust yet)
     const ways = [[0, 0], [WALK.POURS, 0], [RING, WALK.MOUTH], [FIRST, 1], [LAST, 3], [END, 4]];
-    let S = 1, y0 = 0, end = 5, under = 0, above = 0, plan = WALK.wide, flat = false, places = [[0, 0], [1, END]];
+    let S = 1, y0 = 0, first = 0, end = 5, under = 0, above = 0, plan = WALK.wide, flat = false, places = [[0, 0], [1, END]];
     function measure() {
       flat = document.documentElement.classList.contains('has-no-lab');
       const from = beyond._sceneRange;
@@ -364,7 +364,8 @@
       plan = flat ? WALK.flat : compact && stage.clientWidth < S * 0.9 ? WALK.phone : WALK.wide;
       places = [[0, 0], [plan.ring, RING], ...plan.stands.flatMap(([a, b], i) => [[a, FIRST + i * WALK.NEXT], [b, FIRST + i * WALK.NEXT]]), [end + (compact ? WALL.phone : WALL.wide).comes, END]];
       // the chapter's own measure, for the dial and the stops: 0.5 is before the first game
-      const first = (range.start - y0) / S, p = (x) => (x - first) / (end - first), rest = p(plan.stands[0][0] + 0.1);
+      first = (range.start - y0) / S;
+      const p = (x) => (x - first) / (end - first), rest = p(plan.stands[0][0] + 0.1);
       range._unmap = (t) => (t < 0.5 ? rest * t * 2 : rest + (1 - rest) * (t * 2 - 1));
       range._remap = (q) => (q < rest ? q / rest / 2 : 0.5 + (q - rest) / (1 - rest) / 2);
       section._stops = plan.stands.map(([a, b]) => [range._remap(p(a)), range._remap(p(b))]);
@@ -377,10 +378,9 @@
 
     // ---- what a moment of it looks like
     const pose = { fly: 0, step: 0 }, open = { x: 0, y: 0, r: 0 };   // (open: behind the ring nothing hides any of the dust)
-    const set = new Map();
-    // (rise: from so far below it comes; gone: it leaves upwards)
+    const set = new Map(); let home = 1;   // (home: is the stage at its place? A hard flick back may take it away before the last picture is gone: then there are no words)
     function line(el, up, gone = 0) {
-      const v = up * (1 - gone), y = (1 - up) * 14 - gone * 8, said = `${v.toFixed(3)} ${y.toFixed(1)}`;
+      const v = up * (1 - gone) * home, y = (1 - up) * 14 - gone * 8, said = `${v.toFixed(3)} ${y.toFixed(1)}`;
       if (set.get(el) === said) return;
       set.set(el, said);
       el.style.opacity = v.toFixed(3);
@@ -391,12 +391,13 @@
       const at = through(ways, c), q = clamp01(at - 3), dusty = Boolean(window.Dust && made && !window.Dust.fail);
       pose.fly = clamp01(c / RING);
       pose.step++;
+      home = 1 - smooth(seg(first - where, 0.01, 0.1));
       // the words come as the picture is nearly whole, one line after the other, and are gone before the next ones come
       const come = (from, i) => smooth(seg(at, from + i * 0.05, from + 0.17 + i * 0.05)), go = (from, i) => smooth(seg(at, from + i * 0.015, from + 0.10 + i * 0.015));
       heading.forEach((el, i) => line(el, come(0.56, i), go(1, i)));
       line(dock, come(1.3, 0), go(3, 0));
       games.forEach(({ lines }, i) => lines.forEach((el, k) => line(el, come(i + 0.68, k), go(i + 1, k))));
-      const near = Math.round(at), reach = near >= 1 && near <= 3 && Math.abs(at - near) < 0.12 ? near - 1 : -1;
+      const near = Math.round(at), reach = near >= 1 && near <= 3 && home > 0.5 && Math.abs(at - near) < 0.12 ? near - 1 : -1;
       if (reach !== on) { on = reach; games.forEach(({ el }, i) => el.classList.toggle('is-here', i === on)); }
       // (without the dust: one picture goes and the next one comes)
       if (plain !== !dusty) { plain = !dusty; section.classList.toggle('is-dusty', dusty); }
@@ -475,7 +476,7 @@
       if (to < RING && c >= RING && live && lab.ring && !lab.sharp) { waits ||= now; if (now - waits < 1500) to = RING; } else waits = 0;
       // (faster than any of this: the page is where chapter 04's stage, or chapter 05's, is gone already)
       if (goal >= END && ((hurried && c < END) || ahead > (wall.until ?? 0))) { c = END; v = 0; }
-      if (c > LAST && where < end - above) { c = LAST; to = goal; }
+      if (c > DUSK && where < end - above) { c = DUSK; to = goal; }
       for (let left = dt; left > 0; left -= 0.008) {
         const h = Math.min(left, 0.008), gap = to - c, far = Math.abs(gap), dusty = c > RING;
         const late = Math.max(0, far + 1.5 * ahead - WALK.AHEAD), most = Math.min(1 + 2.5 * late ** 2, dusty ? WALK.HURRY : 2.4);
@@ -735,6 +736,8 @@
       if (held) to = shut[1];                                    // (chapter 06 has not come back to its first picture yet)
       if (plain && wall.scene && !wall.failed && (!shown || wall.dark)) setPlain(false);
       if (shown && !plain && !wall.scene) wall.ready(time); else if (wall.scene) waiting = 0;
+      // (a page so fast that chapter 06's stage is gone before its headset is: then there is only the dust of it)
+      if (next.home === false && goal < shut[0]) s = Math.min(s, shut[0] + WALL.LIT * part.shut);
       const out = y > (end + over - 0.15) * S;                   // (its stage is about to go: then nothing holds it up)
       const past = Math.max(0, y / S - shut[1], shut[0] - y / S), quick = (far) => 1 + 6 * Math.max(0, far - WALL.AHEAD);
       for (let left = dt; left > 0; left -= 0.008) {
@@ -849,7 +852,8 @@
         raf = 0;
         const y = scrollY - range.start, open = on === true && Boolean(state.begun);
         const late = y >= 0 && !open && ahead(y);
-        const want = y >= 0 ? !late : y > -early && (open || Boolean(window.DegreeState?.dark));
+        state.home = y > -early;                              // (is the stage at its place?)
+        const want = y >= 0 ? !late : state.home && (open || Boolean(window.DegreeState?.dark));
         if (y >= 0) note(range);
         if (want !== on) { on = want; show(); }
         state.covers = on && open;
@@ -870,7 +874,7 @@
         gone = true;
         stage.style.visibility = stage.style.opacity = stage.style.pointerEvents = '';
         window.NowCover = window.NowSoon = null;
-        state.covers = state.unseen = false;
+        state.covers = state.unseen = false; state.home = true;
       };
     },
   };
