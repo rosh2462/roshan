@@ -629,7 +629,7 @@
     LIT: 0.6,                              // and from here on the headset's light comes, as the dust lands
     SHUTS: 2.1, LEAST: 1.15,               // seconds for that way: in a calm swipe, and however hard it was
     SPRING: 15,
-    AHEAD: 0.9,                            // the page this far ahead: it hurries after it
+    AHEAD: 0.9,                            // the page this many screens ahead: it hurries after it
     PATIENCE: 2500,                        // ms to wait for a wall that is not made yet
   };
   function setupWall(compact) {
@@ -772,10 +772,11 @@
       if (plain && wall.scene && !wall.failed && (!shown || wall.dark)) setPlain(false);
       if (shown && !plain && !wall.scene) wall.ready(time); else if (wall.scene) waiting = 0;
       const out = y > (end + over - 0.15) * S;                   // (its stage is about to go: then nothing holds it up)
+      const past = Math.max(0, y / S - shut[1], shut[0] - y / S), quick = (far) => 1 + 6 * Math.max(0, far - WALL.AHEAD);
       for (let left = dt; left > 0; left -= 0.008) {
-        const h = Math.min(left, 0.008), gap = to - s, far = Math.abs(gap), hurry = 1 + 6 * Math.max(0, far - WALL.AHEAD);
+        const h = Math.min(left, 0.008), gap = to - s;
         v += (WALL.SPRING ** 2 * gap - 2 * WALL.SPRING * v) * h;
-        const limit = out ? Infinity : s > shut[0] || (s === shut[0] && gap > 0) ? Math.min(part.shut / WALL.LEAST, part.shut / WALL.SHUTS * hurry) : 3 * hurry;
+        const limit = out ? Infinity : s > shut[0] || (s === shut[0] && gap > 0) ? Math.min(part.shut / WALL.LEAST, part.shut / WALL.SHUTS * quick(past)) : 3 * quick(Math.abs(gap));
         v = Math.min(limit, Math.max(-limit, v));
         s += v * h;
       }
