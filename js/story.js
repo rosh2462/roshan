@@ -843,7 +843,7 @@
       const start = (at) => () => `top+=${screens('--early')} ${at()}`;
       // where the scroll is; js/now/boot.js follows it at the pace of a camera
       let over = 0;
-      const note = (self) => { state.progress = ahead(scrollY - self.start) ? 0 : self.progress; };
+      const note = (self) => { state.late = ahead(scrollY - self.start); state.progress = state.late ? 0 : self.progress; };
       // (a page much faster than the camera is here before it: this chapter has not begun, and its stage stays away,
       // until the edge of chapter 05's wall is seen, or that chapter's stage is gone)
       const ahead = (y) => {
@@ -851,12 +851,15 @@
         return y < over && !wall.plain && (window.HiWiLabState?.over === false || Boolean(wall.shown && (wall.door ?? 1) >= 1));
       };
       const range = ScrollTrigger.create({ trigger: section, start: start(() => 'top'), end: () => `bottom ${stage.clientHeight + screens('--exit')}px`, invalidateOnRefresh: true, onUpdate: note, onRefresh: note });
+      let on = null, early = 0, raf = 0, made = false, gone = false, inside = false;
+      // (on screen; or, the page being far above it already, still seen on the way back)
+      const seen = () => { const v = inside || Boolean(on); if (v !== state.visible) { state.visible = v; state.changed?.(); } };
       // Draw only while the chapter is on screen. (`changed` tells js/now/boot.js.) If the next chapter
       // keeps this stage for its own first move (--exit), that is to the page's end and a little beyond it:
       // at its last pixel a trigger that ends there is already over.
       ScrollTrigger.create({
         trigger: section, start: start(() => 'bottom'), end: () => (screens('--exit') ? ScrollTrigger.maxScroll(window) + 99 : 'bottom top'), invalidateOnRefresh: true,
-        onToggle: (self) => { state.visible = self.isActive; state.changed?.(); },
+        onToggle: (self) => { inside = self.isActive; seen(); },
       });
       // Once the camera stands before chapter 05's letters, and the games' hall has let its own canvas go
       // (setupWalk): finish preparing it without waiting for pauses, and hold its full-size buffers (still, a
@@ -874,7 +877,6 @@
       /* This stage lies over chapter 05's, which cuts it off at the edge of its wall (setupWall) and says from
        * when on that edge can be seen. On the way back this one stays until its first picture is there again,
        * however fast the page went, and chapter 05 waits for that. */
-      let on = null, early = 0, raf = 0, made = false, gone = false;
       const show = () => {
         state.unseen = !on;      // (then its picture isn't drawn either)
         stage.style.visibility = on || made ? 'visible' : 'hidden';
@@ -891,6 +893,8 @@
         if (y >= 0) note(range);
         if (want !== on) { on = want; show(); }
         state.covers = on && open;
+        state.above = Math.max(0, -y / stage.clientHeight);   // (how far the page is above this chapter already)
+        seen();
         if ((on && y < 0) || late) wake();
       }
       window.NowCover = cover;

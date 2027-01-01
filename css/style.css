@@ -1411,7 +1411,7 @@ html.has-soft-stop { scroll-snap-type: y mandatory; }
 .has-story .story--beyond { --portrait-stretch: 1.6; --tail: var(--walk); height: calc((6 + var(--portrait-stretch) + var(--reads, 0) + var(--tail) + var(--late)) * var(--stage-h)); }
 .has-story .story--beyond .story-stage { background: #000; }
 /* (--over: chapter 05's stage stands so much longer than its own story runs, under chapter 06's: js/story.js) */
-.has-story { --over: 1.6; }
+.has-story { --over: 3; }
 /* (--early: and is there so many screens before it, unseen over the end of chapter 04 until its wall comes into the picture) */
 .has-story .story--education { --early: 4; height: calc((3.48 + var(--early) + var(--over)) * var(--stage-h)); margin-top: calc(-1 * (1 + var(--early) + var(--late)) * var(--stage-h)); }
 /* (--exit: how many screens chapter 06's stage stays for the way out of the headset, js/now/rest.js.
@@ -2366,6 +2366,8 @@ a:focus-visible, button:focus-visible {
 .story--education.is-here .degree-notes { pointer-events: auto; }
 
 /* the plain page of it, and the scene without its wall: the same brass on the same wall, in the shade */
+/* (it comes in from the side as a sheet: no phone may make the page wider for it) */
+.has-story .story--education.is-plain { overflow-x: clip; }
 .has-story .story--education:is(.is-plain, .is-late) .story-stage { background: radial-gradient(ellipse 100% 90% at 45% 35%, #4b4742, #2b2a2c 70%, #232226 100%) #2b2a2c; }
 .is-plain .degree-wall { visibility: hidden; }
 .has-story .degree-wall { transition: opacity 0.7s; }
@@ -2849,7 +2851,7 @@ html:not(.has-story) .story--education .degree-notes { margin-top: 56px; }
 /* (--len: how many screens the chapter takes, js/now/boot.js. --early: its stage
    is there so many screens before the chapter begins, unseen over the end of chapter 05: js/story.js, NOW.
    --exit: how many screens longer the next chapter keeps it for its own first move) */
-.has-story .story--now { --len: 2.48; --early: 1; --tail: var(--exit, 0); margin-top: calc(-1 * (1 + var(--early) + var(--over)) * var(--stage-h)); height: calc((var(--len) + 1 + var(--early) + var(--exit, 0)) * var(--stage-h)); }
+.has-story .story--now { --len: 2.48; --early: 4; --tail: var(--exit, 0); margin-top: calc(-1 * (1 + var(--early) + var(--over)) * var(--stage-h)); height: calc((var(--len) + 1 + var(--early) + var(--exit, 0)) * var(--stage-h)); }
 .has-story .story--now .scene-anchor { margin-top: calc(var(--early) * var(--stage-h)); }
 .has-story .story--now .story-stage { background: #050507; }
 .has-story .now-scene { display: block; position: absolute; inset: 0; }
@@ -2919,7 +2921,7 @@ html:not(.has-story) .story--now .moment > *, .has-story .story--now.is-plain .m
 .has-story .story--now.is-plain :is(.now-print, .now-why, .now-last) { position: static; }
 .has-story .story--now.is-plain :is(.slate > *, .moment > *, .now-light, .now-self, .now-why, .now-last) { opacity: 1 !important; transform: none !important; will-change: auto; }
 /* (and Contact follows it, an ordinary page as well) */
-.has-story.now-is-plain { --exit: 0; }
+.has-story.now-is-plain { --exit: 0; --over: 0; }
 .now-is-plain .story--contact { height: auto; margin-top: 0; }
 .now-is-plain .story--contact .story-stage { position: relative; height: auto; pointer-events: auto; }
 .has-story.now-is-plain .story--contact :is(.finale, .finale-footer) { position: static; width: auto; max-width: 640px; margin: 0 auto; padding: 24px 24px 0; text-align: center; transform: none; }

@@ -68,16 +68,16 @@
        answers whoever scrolls), and then it sets off gently. */
     const REST = 0.35, HOLD = [0.33, 0.52], DRIFT = 0.08;
     const way = (x) => (x < HOLD[0] ? REST * x / HOLD[0] : REST + DRIFT * (x - HOLD[0]) + (1 - REST - DRIFT * (1 - HOLD[0])) * clamp((x - HOLD[1]) / (1 - HOLD[1])) ** 1.4);
-    let u = 0, run = 0, was = 0, hold = 0, jumped = false;
+    let waited = false, u = 0, run = 0, was = 0, hold = 0, jumped = false;
     addEventListener('scenesettle', () => { jumped = true; });   // (js/chapters.js: the dial, a link)
     function clock(dt) {
       // (while the camera still goes along chapter 05's wall, this chapter has not begun)
       const told = state.pass ? 0 : clamp(state.progress || 0) * END, out = way(clamp(state.leave || 0)), at = told + out * 1.8;
-      const jump = jumped || c === null || dt >= 1 || Math.abs(at - was) > 1.5;
-      was = at; jumped = false;
+      const jump = jumped || c === null || dt >= 1 || (Math.abs(at - was) > 1.5 && !waited);
+      was = at; jumped = false; waited = Boolean(state.pass || state.late);   // (let go from behind chapter 05's wall: no jump, the camera goes after the page)
       if (jump) hold = 0; else if (u > 0.03) hold = END; else if (hold) hold -= (1.3 + 3 * clamp(hold - told - 0.5)) * dt;
       if (u <= 0.03 && hold <= told) hold = 0;
-      const far = Math.max(0, Math.abs(at - c) - 1.5);   // (left far behind, it hurries: but over the print only on the way back)
+      const far = Math.max(0, Math.abs(at - c) - 1.5 + 2 * (state.above || 0));   // (left far behind, it hurries: but over the print only on the way back)
       if (jump) { c = p = hold || told; pace = fresh = 0; } else {
         follow(hold || told, dt, at < c ? 1 + 2 * far : 1);
         const goal = p;
@@ -281,6 +281,6 @@
     io.disconnect();
     near = true;
     load();
-  }, { rootMargin: '600% 0px 600% 0px' });
+  }, { rootMargin: '600% 0px 300% 0px' });
   io.observe(section);
 })();
