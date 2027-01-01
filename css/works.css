@@ -30,7 +30,9 @@ html.is-player-open body { overflow: hidden; }
 .game__picture.is-hover img { transform: scale(1.02); }
 .game__picture.is-lifted { visibility: hidden; }
 .games { margin: 0; padding: 0; list-style: none; }
+.game__words { display: flex; flex-wrap: wrap; align-items: center; gap: 0 clamp(20px, 2vw, 34px); }
 .game__words > * { margin: 0; }
+.game__words > :is(.game__name, .game__line) { flex: 0 0 100%; }
 .game__name { font-size: clamp(1.65rem, 3.5vw, 4rem); font-weight: 600; line-height: 1.1; letter-spacing: -0.02em; color: var(--text); }
 .game__words .game__line { margin-top: 0.55em; font-size: clamp(1rem, 1.5vw, 1.7rem); line-height: 1.45; color: #c9c6c0; text-wrap: balance; }
 .game__words > :is(.game__more, .game__play) { margin-top: clamp(16px, 2.6vh, 30px); }
@@ -60,7 +62,7 @@ html.is-player-open body { overflow: hidden; }
 
 /* without the story: all three, as a page */
 html:not(.has-story) .story--works { padding: 110px var(--left) 120px; }
-html:not(.has-story) .story--works .slate { position: static; width: auto; margin: 0; text-align: left; text-shadow: none; }
+html:not(.has-story) .story--works .slate { position: static; width: auto; margin: 0; padding: 0; text-align: left; text-shadow: none; }
 html:not(.has-story) .story--works .slate-org { margin-left: -0.04em; font-size: clamp(2.3rem, 5.4vw, 4.8rem); }
 html:not(.has-story) .story--works .slate-role { color: var(--text); }
 html:not(.has-story) .story--works .slate-dock { display: none; }
@@ -96,13 +98,8 @@ html:not(.has-story) .game__picture { aspect-ratio: 1; max-width: 560px; }
   left: var(--left);
   width: calc(100% - 2 * var(--left) - var(--pic) - 4vw);
   height: var(--pic);
-  display: flex;
-  flex-wrap: wrap;
   align-content: end;
-  align-items: center;
-  gap: 0 clamp(20px, 2vw, 34px);
 }
-.has-story .game__words > :is(.game__name, .game__line) { flex: 0 0 100%; }
 .has-story .story--works .slate { left: var(--left); right: auto; top: var(--pic-top); width: auto; margin: 0; text-align: left; text-shadow: none; }
 .has-story .story--works .slate-org { margin: 0.16em 0 0 -0.04em; font-size: clamp(2.3rem, 4.7vw, 5.6rem); }
 .has-story .story--works .slate-role { margin-top: 0.55em; font-size: clamp(1rem, 1.5vw, 1.7rem); font-weight: 500; color: #c9c6c0; }

@@ -393,13 +393,13 @@
       // the words come as the picture is nearly whole, one line after the other, and are gone before the next ones come
       const come = (from, i) => smooth(seg(at, from + i * 0.05, from + 0.17 + i * 0.05)), go = (from, i) => smooth(seg(at, from + i * 0.02, from + 0.16 + i * 0.02));
       heading.forEach((el, i) => line(el, come(0.56, i), go(1.03, i)));
-      line(dock, come(1.62, 0), go(3.03, 0));
+      line(dock, come(1.3, 0), go(3.03, 0));
       games.forEach(({ lines }, i) => lines.forEach((el, k) => line(el, come(i + 0.68, k), go(i + 1.03, k))));
       const near = Math.round(at), reach = near >= 1 && near <= 3 && Math.abs(at - near) < 0.12 ? near - 1 : -1;
       if (reach !== on) { on = reach; games.forEach(({ el }, i) => el.classList.toggle('is-here', i === on)); }
-      // (without the dust: each picture in turn, and a moment of dark between them)
+      // (without the dust: one picture goes and the next one comes)
       if (plain !== !dusty) { plain = !dusty; section.classList.toggle('is-dusty', dusty); }
-      if (plain) games.forEach(({ picture }, i) => { picture.style.opacity = (1 - smooth(seg(Math.abs(at - 1 - i), 0.1, 0.42))).toFixed(3); });
+      if (plain) games.forEach(({ picture }, i) => { picture.style.opacity = (1 - smooth(seg(Math.abs(at - 1 - i), 0.12, 0.54))).toFixed(3); });
 
       // chapter 03's own words, and the shade under them, go as the camera leaves
       const away = Math.min(c / RING * plan.ring, 1), left = smooth(seg(away, 0, 0.2)), shade = (1 - smooth(seg(away, 0, 0.5))).toFixed(3);
