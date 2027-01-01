@@ -1419,8 +1419,8 @@
     }, 200);
   }
   section.addEventListener('sceneprogress', () => { geometryDirty = true; if (!ready && progress > 0) begin(); wake(); });
-  new IntersectionObserver(([entry]) => {
-    visible = entry.isIntersecting;
+  new IntersectionObserver((entries) => {
+    visible = entries[entries.length - 1].isIntersecting;   // (several at once after a fast jump: the last one counts)
     if (!ready && visible && window.scrollY > 0) begin();
     wake();
   }, { rootMargin: '20% 0px' }).observe(section);

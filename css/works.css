@@ -428,7 +428,7 @@ html.is-player-covered body > :not(.player, .court) { visibility: hidden; }
   bottom: clamp(64px, 10vh, 104px);
   max-width: 760px;
   margin: 0;
-  padding: 0 clamp(24px, 6vw, 96px);
+  padding: 0 clamp(24px, 6vw, 96px) 0 96px;   /* (the arrow back stands left of it) */
 }
 .has-works .player .poster-content > * {
   opacity: 0;

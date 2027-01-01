@@ -30,17 +30,44 @@
        tenth less, css/style.css). It follows the scroll as js/bmw/drive.js does, like a camera on a
        spring: a jerky or hard scroll still reads as one smooth move, and a still page is still. After a
        jump (the dial, a link) it is simply there. */
-    const END = 2.06, W = 15;
+    const END = 2.48, W = 15;
     let c = null, pace = 0;
+    /* The light that prints the chip has a follower of its own, p, a place on the same clock: quicker than the
+       camera, so that it sticks to the finger, and without weight, so that it never goes too far and comes back.
+       PRINT: where on the clock it sets off up the silicon, where it has printed the last row, and where it has
+       run on over the frame and is gone. However hard the flick, that takes its time (LASTS, in seconds). The camera
+       follows the light, so it never leaves a chip that isn't finished; and the light waits for the camera (NEAR). */
+    const PRINT = [1.862, 2.205, 2.36], LASTS = [0.85, 0.50], NEAR = 0.16;
+    let p = 0, fresh = 0;
+    // how far up the chip is printed, in its own heights (uFront, js/now/chip.js): a fifth of it when one arrives
+    function front(at) {
+      const [a, b, e] = PRINT, x = clamp((at - b) / (e - b)), v = 0.82 * (e - b) / (b - a);
+      return 0.2 + 0.82 * clamp((at - a) / (b - a)) + v * x + (0.78 - v) * x * x;   // (it gathers speed over the frame)
+    }
+    function follow(goal, dt, haste) {
+      const [a, b, e] = PRINT, was = front(p), n = Math.ceil(dt * 120) || 1, h = dt / n;
+      for (let i = 0; i < n; i++) {
+        // (before and after there is nothing of it to see: there it is where the scroll is)
+        if ((p <= a && goal <= a) || (p >= e && goal >= e)) { p = goal; break; }
+        p = clamp(p, a, e);
+        const to = goal > p ? Math.min(goal, Math.max(p, c + NEAR)) : Math.max(goal, Math.min(p, c - NEAR)), left = Math.abs(to - p);
+        const top = haste * (p < b || (p === b && to < p) ? (b - a) / LASTS[0] : (e - b) / LASTS[1]);
+        p = left < 2e-4 ? to : p + Math.sign(to - p) * Math.min(left * (1 - Math.exp(-30 * h)), Math.min(top, Math.sqrt(9 * left)) * h);
+      }
+      const quick = dt ? clamp(Math.abs(front(p) - was) / dt) : 0;
+      fresh += (quick - fresh) * (1 - Math.exp(-(quick > fresh ? 14 : 5) * dt));
+      if (fresh < 0.004) fresh = 0;
+    }
     /* Then chapter 07's way out of the headset (js/now/rest.js): u, how far through it, 0..1. It begins
        as this chapter comes to its last picture, and on the way back this chapter waits for it and then
        goes on no faster than a slow turn (`hold`), so the two are one move, without a stop between them.
        However hard the flick it takes about two seconds, unless the visitor is already far back. */
     const PACE = 0.42, PUSH = 1.6;
     /* Where both lenses stand before the camera it rests (REST, js/now/rest.js), for as long as the visitor
-       does not scroll on: a stretch of the page (HOLD) in which nothing moves. */
-    const REST = 0.35, HOLD = [0.33, 0.57];
-    const way = (x) => (x < HOLD[0] ? REST * x / HOLD[0] : x > HOLD[1] ? REST + (1 - REST) * ((x - HOLD[1]) / (1 - HOLD[1])) ** 1.4 : REST);   // (it sets off gently)
+       does not scroll on: a stretch of the page (HOLD) in which it hardly turns (DRIFT: just enough that the picture
+       answers whoever scrolls), and then it sets off gently. */
+    const REST = 0.35, HOLD = [0.33, 0.52], DRIFT = 0.08;
+    const way = (x) => (x < HOLD[0] ? REST * x / HOLD[0] : REST + DRIFT * (x - HOLD[0]) + (1 - REST - DRIFT * (1 - HOLD[0])) * clamp((x - HOLD[1]) / (1 - HOLD[1])) ** 1.4);
     let u = 0, run = 0, was = 0, hold = 0, jumped = false;
     addEventListener('scenesettle', () => { jumped = true; });   // (js/chapters.js: the dial, a link)
     function clock(dt) {
@@ -50,14 +77,17 @@
       was = at; jumped = false;
       if (jump) hold = 0; else if (u > 0.03) hold = END; else if (hold) hold -= (1.3 + 3 * clamp(hold - told - 0.5)) * dt;
       if (u <= 0.03 && hold <= told) hold = 0;
-      const goal = hold || told;
-      if (jump) { c = goal; pace = 0; } else {
+      const far = Math.max(0, Math.abs(at - c) - 1.5);   // (left far behind, it hurries: but over the print only on the way back)
+      if (jump) { c = p = hold || told; pace = fresh = 0; } else {
+        follow(hold || told, dt, at < c ? 1 + 2 * far : 1);
+        const goal = p;
         const x = c - goal, e = Math.exp(-W * dt), k = (pace + W * x) * dt, to = goal + (x + k) * e, v = (pace - W * k) * e;
-        // (and it has a top speed, so one swipe doesn't rush through a picture nobody has seen yet)
-        const most = 1.15 * (1 + 2 * Math.max(0, Math.abs(at - c) - 1.5)) * dt;
+        // (and it has a top speed, so one swipe doesn't rush through a picture nobody has seen yet; a lower one on the way to the chip and back)
+        const most = 1.15 * (1 - 0.38 * smooth(clamp((c - 1.30) / 0.14)) * (1 - smooth(clamp((c - 1.76) / 0.10)))) * (1 + 2 * far) * dt;
         pace = Math.abs(to - c) > most ? Math.sign(to - c) * most / (dt || 1) : v; c += clamp(to - c, -most, most);
         if (Math.abs(c - goal) < 1e-4 && Math.abs(pace) < 1e-3) { c = goal; pace = 0; }
       }
+      state.front = front(p); state.fresh = fresh;
       state.begun = c > 0.02;                     // (chapter 05 waits with its wall until this is over: js/story.js)
       const to = c > END - 0.10 ? out : 0;
       if (jump) { u = to; run = 0; } else {
@@ -65,11 +95,12 @@
         const slow = u < REST ? 0.62 : 1;
         const back = 3 * clamp(END - told - 0.3), most = PACE * slow + back, push = PUSH * (1 + back / PACE), n = Math.ceil(dt / 0.034) || 1, h = dt / n;
         for (let i = 0; i < n; i++) {
-          const left = to - u, want = Math.sign(left) * Math.min(most, Math.sqrt(1.3 * push * Math.abs(left)), 9 * Math.abs(left));
+          // (it slows down more and more softly and is there: a last little step at the end would be seen)
+          const left = to - u, want = Math.sign(left) * Math.min(most, 2.1 * (1 + back) * Math.abs(left) ** 0.75);
           run += clamp(want - run, -push * h, push * h);
           u = clamp(u + run * h);
         }
-        if (Math.abs(to - u) < 3e-4 && Math.abs(run) < 0.01) { u = to; run = 0; }
+        if (Math.abs(to - u) < 1e-5 && Math.abs(run) < 0.002) { u = to; run = 0; }
       }
       state.exit = u;
       return c;
@@ -77,12 +108,11 @@
 
     // when each comes up, is there, starts to go and is gone
     const $ = (q) => section.querySelector(q), $$ = (q) => [...section.querySelectorAll(q)];
-    const MADE = [0.80, 1.18, 1.46, 1.54];       // It teaches people how computer chips are made. (The small line comes as the chip lights up)
     const lines = [
       { parts: $$('.slate > *'), at: [0.02, 0.20, 0.58, 0.66] },
-      { parts: [...$('.moment').children], at: MADE },
+      { parts: [...$('.moment').children], at: [0.76, 1.02, 1.36, 1.44] },   // It teaches people how computer chips are made.
       // (the small one in the corner comes once the large one has gone: on a phone it stands in the same place)
-      { parts: $$('.slate-dock'), at: [0.70, 0.78, 1.46, 1.54], dock: true },
+      { parts: $$('.slate-dock'), at: [0.70, 0.78, 1.36, 1.44], dock: true },
     ];
 
     // Chapter 07's words: up as the headset comes to rest on the table, one after another. (On the way
@@ -104,12 +134,18 @@
       contact?.classList.toggle('is-there', now > 0.7);
     }
 
-    // Two lines belong together: one comes while the camera is still on its way to the chip, the other when both
-    // lenses can be seen. They stand over the headset and under it, and go together.
-    const PAIR = [{ el: $('.now-why'), at: [1.66, 1.84], near: true }, { el: $('.now-last'), at: [0.29, 0.34] }], GONE = [0.362, 0.42];
-    function say(now) {
-      for (const ln of PAIR) {
-        const up = smooth(clamp(((ln.near ? now : u) - ln.at[0]) / (ln.at[1] - ln.at[0]))), k = up * (1 - smooth(clamp((u - GONE[0]) / (GONE[1] - GONE[0])))), key = k.toFixed(3);
+    /* The other lines each go by what they speak of: the first comes with the camera, on the clock; the small one under
+       it once the last row is printed, and it is gone before the light takes the pattern away again (`front`); the next
+       two on the way out (u): over the headset, and under it when both lenses can be seen. */
+    const said = [
+      { el: $('.now-light'), by: () => c, at: [1.60, 1.76], gone: [0.02, 0.07] },
+      { el: $('.now-self'), by: () => state.front, at: [1.40, 1.78], gone: [0.02, 0.07] },
+      { el: $('.now-why'), by: () => u, at: [0.07, 0.13], gone: [0.368, 0.425] },
+      { el: $('.now-last'), by: () => u, at: [0.29, 0.34], gone: [0.368, 0.425] },
+    ];
+    function say() {
+      for (const ln of said) {
+        const up = smooth(clamp((ln.by() - ln.at[0]) / (ln.at[1] - ln.at[0]))), k = up * (1 - smooth(clamp((u - ln.gone[0]) / (ln.gone[1] - ln.gone[0])))), key = k.toFixed(3);
         if (key === ln.last) continue;
         ln.last = key; ln.el.style.opacity = key; ln.el.style.transform = `translate3d(0, ${((1 - up) * 14).toFixed(1)}px, 0)`;
       }
@@ -117,7 +153,7 @@
 
     // One part after another, by opacity and place alone.
     function draw(now) {
-      reach(); say(now);
+      reach(); say();
       for (const ln of lines) {
         const [a, b, d, e] = ln.at, up = clamp((now - a) / (b - a));
         const off = smooth(clamp((now - d) / (e - d)));
@@ -132,21 +168,17 @@
         });
       }
     }
-    // without the headset nothing is said about what is inside it or about its lenses
-    function noHeadset() {
-      for (const ln of PAIR) ln.el.hidden = true;
-      lines[1].parts[0].parentNode.hidden = true;
-      lines.splice(1, 1);
-    }
 
-    // Where each text is fully up, on the chapter's own 0..1 (js/stops.js).
-    window.NowStops = () => lines.filter((ln) => !ln.dock).map((ln) => [ln.at[1] / END, ln.at[2] / END]);
+    // Where each text is fully up, on the chapter's own 0..1 (js/stops.js); and of the chip that is printed: as one
+    // arrives, and finished. (The light sets off right where the page comes to rest: the next touch already moves it.)
+    const RESTS = [[1.838, 1.90], [2.368, 2.43]];
+    window.NowStops = () => [...lines.filter((ln) => !ln.dock).map((ln) => [ln.at[1], ln.at[2]]), ...RESTS].map(([a, b]) => [a / END, b / END]);
     // (and that of the two lines over and under the lenses, on chapter 07's)
-    window.NowLastStop = () => (section.classList.contains('is-plain') || PAIR[1].el.hidden ? null : HOLD);
+    window.NowLastStop = () => (section.classList.contains('is-plain') ? null : HOLD);
     // how far down the picture the chapter's one text beside the headset reaches (0..1): on a tall screen it keeps clear of it
     function low() {
       const m = $('.moment'), s = canvas.getBoundingClientRect();
-      return m.hidden ? 0.3 : (m.getBoundingClientRect().bottom - s.top) / Math.max(1, s.height);
+      return (m.getBoundingClientRect().bottom - s.top) / Math.max(1, s.height);
     }
     // and the place chapter 07's words leave for the headset, in shares of the picture: [left, right, top, bottom]
     function room() {
@@ -157,7 +189,7 @@
       const low = b.top - s.top + 16 - new DOMMatrixReadOnly(getComputedStyle(contact.querySelector('.finale-footer')).transform).m42;
       return tall ? [0.05, 0.95, (box('.reach').bottom - s.top + 14) / h, (low - (w > 480 ? 10 : 36)) / h] : [end, 1, 0, 1];
     }
-    return { clock, draw, noHeadset, low, room, still: () => pace === 0 && run === 0 };
+    return { clock, draw, low, room, still: () => pace === 0 && run === 0 && fresh === 0 };
   })();
 
   // Until the picture is there they run on their own, on the same clock.

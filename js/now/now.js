@@ -2,8 +2,10 @@
  *
  *   it stands behind the end of chapter 05's wall, and the camera that went along the wall comes to it
  *   its shell clears to glass, with one thing lit in it: the main chip                 (js/now/xray.js, chip.js)
- *   the camera goes to that chip, until there is nothing else, turns back, and goes on backwards: out through
- *   the headset's lens, on whose far side the chip was all the time                    (js/now/rest.js)
+ *   the camera goes to that chip, until there is only its silicon, nearly bare, and as the visitor scrolls on, a
+ *   light goes up over it and leaves its pattern there                                 (js/now/chip.js)
+ *   then the camera goes backwards: out through the headset's lens, on whose far side the chip was all the time
+ *                                                                                      (js/now/rest.js)
  *
  * All of it is worked out from one number, c: how many screens (an iPad's) the visitor is into the
  * chapter. So scrolling back runs it backwards, through the very same pictures. The words, and that
@@ -17,7 +19,7 @@ import { compileInTurn, cardDone } from '../lab/compile.js';
 import { buildXray } from './xray.js';
 import { through } from './through.js';
 import { WALL, makeStudio } from './studio.js';
-import { PACK, buildChip } from './chip.js';
+import { PACK, PRINT_LAMPS, buildChip } from './chip.js';
 import { buildRest } from './rest.js';
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -29,10 +31,11 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 /* ---------------- when things happen, in screens ---------------- */
-const GLASS = [0.62, 1.00];              // the shell clears
-const LIT = [0.92, 1.20];                // the chip in it lights up
-const DIVE = [1.46, 1.98];               // to the chip
-const LAST = 2.06;                       // the last picture (END, js/now/boot.js)
+const GLASS = [0.56, 0.92];              // the shell clears
+const LIT = [0.84, 1.10];                // the chip in it lights up
+const DIVE = [1.36, 1.80];               // to the chip
+const PRINTED = [2.205, 2.36];           // its last row is printed, and the light has gone on over the frame (PRINT, js/now/boot.js)
+const LAST = 2.48;                       // the last picture (END, js/now/boot.js)
 
 export async function startNow({ canvas, stage, state, words, quest, pause = nextFrame }) {
   // Loading is done in small steps, one per frame (or per pause in the
@@ -60,7 +63,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   mark('chip'); await pause(true);
   let xr = null;
   if (quest) { try { xr = await buildXray({ quest, renderer, pause, coarse, studio, chip }); scene.add(xr.group); } catch (err) { console.warn('Now chapter: no headset —', err); xr = null; } }
-  if (!xr) { words.noHeadset(); scene.add(chip.mesh); }
+  if (!xr) scene.add(chip.mesh);
   mark('xray'); await pause(true);
   const wall = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: studio.wall, depthTest: false, depthWrite: false,
     vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: `${WALL} void main() { gl_FragColor = vec4(wall(), 1.0); }` }));
@@ -85,29 +88,38 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
      [c, what it looks at, how far round it stands and how high, how much must fit beside the words
       (half its width and height), how far that sticks out towards it, how far aside it is put (0: the
       middle of the picture, 1: beside or under the words), a lean, and how far aside on a tall screen,
-      where few words leave it more room] */
+      where few words leave it more room]
+     For the chip alone: how much of the picture's width it takes on a tall screen, and of its height on a wide
+     one (the third number: of an upright tablet's width, where the lens it is then seen in is smaller); and last, how
+     far under the middle it is put. */
   const FACE = 0.47;   // (which way it looks as it comes along chapter 05's wall: js/degree/degree.js, FACE)
   const KEYS = [
     [0, [0, -0.004, 0], -FACE, 0.07, [0.112, 0.092], 0.10, 1, 0],
     [0.60, [0, -0.004, 0], -FACE + 0.02, 0.075, [0.111, 0.091], 0.10, 1, 0],
-    [1.05, [0, -0.010, 0.02], -0.40, 0.09, [0.107, 0.080], 0.10, 1, 0, 0.8],
+    [0.96, [0, -0.010, 0.02], -0.40, 0.09, [0.107, 0.080], 0.10, 1, 0, 0.8],
     [DIVE[0], [0, -0.014, 0.03], -0.34, 0.10, [0.104, 0.074], 0.09, 1, 0, 0.7],
-    [DIVE[1], [S.x, S.y, S.z], -0.36, 0.30, null, 0.66, 0, 0],
-    [LAST, [S.x, S.y, S.z], -0.30, 0.25, null, 0.60, 0, 0],
+    [DIVE[1], [S.x, S.y, S.z], -0.36, 0.30, null, [1.32, 1.10], 0, 0, 0, 0.11],
+    [PRINTED[0] - 0.055, [S.x, S.y, S.z], -0.36, 0.30, null, [1.32, 1.10], 0, 0, 0, 0.11],   // (it sets off as the last rows are printed)
+    [PRINTED[1], [S.x, S.y, S.z], -0.315, 0.262, null, [0.80, 0.66, 0.66], 0, 0, 0, 0.02],
+    [LAST, [S.x, S.y, S.z], -0.30, 0.25, null, [0.73, 0.61, 0.60], 0, 0],
   ];
+  // (without the headset the chip stands there alone from the beginning)
+  if (!xr) for (const k of KEYS.slice(0, 4)) { k[1] = [0, 0, 0]; k[4] = [0.030, 0.030]; }
   let VW = 1, VH = 1, halfV = 0.3, halfH = 0.4, fov = 34, path = null;
   function layCamera() {
     const narrow = VW / VH < 1;
     fov = narrow ? 50 : 34; halfV = Math.tan(THREE.MathUtils.degToRad(fov) / 2); halfH = halfV * VW / VH;
     // the part of the picture the words leave free, and its middle: on a tall screen under them, wherever they end there
-    const w = narrow ? 0.96 : 0.60, high = narrow ? clamp((1.93 - 2 * (words.low() + (VW < 600 ? 52.5 : 29) / VH + 0.042)) / 2.21, 0.36, 0.56) : 0.88;
-    const keys = narrow ? KEYS.map((k) => [...k.slice(0, 6), k[8] ?? k[6], k[7]]) : KEYS;
+    const w = narrow ? 0.96 : 0.60, high = narrow ? clamp((1.93 - 2 * (words.low() + (VW < 600 ? 86 : 67.5) / VH + 0.042)) / 2.21, 0.36, 0.56) : 0.88;
+    // (on a phone held sideways the words stand to the left of the chip alone, and it goes aside a little)
+    const low = VW / VH > 1.9 && VH < 500, aside = (k) => (low && !k[4] && k[0] < LAST ? 0.2 : k[6]);
+    const keys = KEYS.map((k) => [...k.slice(0, 6), narrow ? k[8] ?? k[6] : aside(k), k[7]]);
     const far = keys.map(([, , , , fit, deep]) => (fit ? Math.max(fit[0] / (halfH * w), fit[1] / (halfV * high)) + deep
       // (the chip alone: so much of the picture's width or, on a wide screen, of its height)
-      : PACK / 2 / (narrow ? halfH * deep : halfV * deep * (VW / VH > 1.9 ? 0.74 : 0.86))));
+      : PACK / 2 / (narrow ? halfH * (VW > 600 && deep[2] || deep[0]) : halfV * deep[1] * (VW / VH > 1.9 ? 0.74 : 0.86))));
     rest?.shows(PACK / 2 / far[far.length - 1]);
     const cs = keys.map((k) => k[0]), one = (f) => through(cs, keys.map(f));
-    path = { x: one((k) => k[1][0]), y: one((k) => k[1][1]), z: one((k) => k[1][2]), az: one((k) => k[2]), el: one((k) => k[3]), d: one((k, i) => Math.log(far[i])), putX: one((k) => (narrow ? 0 : 0.37 * k[6])), putY: one((k) => (narrow ? high - 0.96 : -0.01) * k[6]), lean: one((k) => k[7]), far };
+    path = { x: one((k) => k[1][0]), y: one((k) => k[1][1]), z: one((k) => k[1][2]), az: one((k) => k[2]), el: one((k) => k[3]), d: one((k, i) => Math.log(far[i])), putX: one((k) => (narrow ? 0 : 0.37 * k[6])), putY: one((k, i) => (narrow ? high - 0.96 : -0.01) * k[6] - (KEYS[i][9] || 0)), lean: one((k) => k[7]), far };
   }
   const look = V(0, 0, 0), mid3 = V(0, 0, 0), UP = V(0, 1, 0);
   function placeCamera(c) {
@@ -146,7 +158,8 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   const CHIP = [[from(S, -0.80, 0.85, 0.75), s, 1.0, 1.0, 4.6], [from(S, 0.60, -0.10, 0.90), s, 0.60, 0.75, 2.2], [from(S, 0.15, 1.15, 0.30), s, 1.6, 0.35, 3.0]];
   // (inside the glass the second one stands where the chip's face mirrors it)
   const GLASSY = [SLATE[0], [from(S, 0.50, 0.02, 0.95), s, 0.62, 0.8, 1.9], SLATE[2]];
-  const LIGHTS = [[0.80, SLATE], [1.18, GLASSY], [DIVE[0], GLASSY], [1.96, CHIP], [LAST + 1, CHIP]];
+  const PRINT = PRINT_LAMPS.map(([at, w, h, power]) => [from(S, ...at), s, w, h, power]);
+  const LIGHTS = [[0.74, SLATE], [1.10, GLASSY], [DIVE[0], GLASSY], [DIVE[1] - 0.06, PRINT], [PRINTED[0], PRINT], [PRINTED[1], CHIP], [LAST + 1, CHIP]];
   const TINTS = [[1, 0.95, 0.88], [1, 0.97, 0.93], [0.92, 0.96, 1]], SUN = [1.05, 0.80, 0.54], sunny = [1, 1, 1], la = V(0, 0, 0), lt = V(0, 0, 0);
   function placeLights(c, T, dt) {
     const k = 1 - Math.exp(-dt * 3.5);
@@ -166,8 +179,8 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   }
 
   /* post: a light glow, the grade, tone mapping, FXAA (js/now/post.js) */
-  // (a phone's screen has more pixels than the picture, which is enlarged: there FXAA goes over two samples as well)
-  const post = createNowPost(renderer, { smooth: devicePixelRatio > baseDpr ? 4 : 1 }), pu = post.uniforms;
+  // (phones and tablets: FXAA goes over the samples as well; `fine` leaves out the printed face, whose grid lines it would break)
+  const post = createNowPost(renderer, { smooth: coarse ? 4 : 1, fine: true }), pu = post.uniforms;
   post.setGlow(0.30, 0.45, 0.9);
   pu.uBlack.value.set(5.2 / 255, 5.2 / 255, 7.2 / 255);   // (#050507, the stage's own: css/style.css)
 
@@ -208,7 +221,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     const c = words.clock(dt), exit = rest ? state.exit || 0 : 0;
     words.draw(c);
     // (without the headset there is no way out of it: the last picture goes down behind chapter 07's words)
-    if (!rest) { const d = (1 - 0.9 * ramp(state.exit || 0, 0.2, 0.6)).toFixed(3); if (d !== dim) canvas.style.opacity = dim = d; }
+    if (!rest) { const d = (1 - 0.9 * ramp(state.exit || 0, 0.40, 0.62)).toFixed(3); if (d !== dim) canvas.style.opacity = dim = d; }
     const way = state.pass; turning = Boolean(way) && way.x !== came; came = way ? way.x : 0;
     if (!paint && !turning) return;
     if ((state.unseen || (way && way.edge >= 1)) && drawn > 0) return;   // (chapter 05's wall is still in front of all of it)
@@ -219,13 +232,22 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     gone = exit; shone = glow.now;
     placeCamera(c); placeLights(c, T - paused, exit > 0 ? 0 : dt);
     if (xr) {
-      const near = ramp(c, DIVE[0] + 0.05, DIVE[1] - 0.05);
+      const near = ramp(c, DIVE[0] + 0.05, DIVE[1] - 0.04);
       // (inside the headset it is lit a little brighter than in the end, when it is all there is)
-      xr.update(seg(c, GLASS[0], GLASS[1]), 1 - ramp(c, DIVE[0] + 0.02, DIVE[0] + 0.30), 0.028 * (1 - ramp(c, DIVE[0] + 0.10, DIVE[1] - 0.14)), lerp(lerp(0.12, 2.1, ramp(c, LIT[0], LIT[1])), 1, near), lerp(0.45, 1, near));
+      xr.update(seg(c, GLASS[0], GLASS[1]), 1 - ramp(c, DIVE[0] + 0.02, DIVE[0] + 0.26), 0.028 * (1 - ramp(c, DIVE[0] + 0.08, DIVE[1] - 0.12)), lerp(lerp(0.12, 2.1, ramp(c, LIT[0], LIT[1])), 1, near), lerp(0.45, 1, near));
     }
-    // (as the camera comes to it, a light goes over the chip, and comes to rest on it; it never stands quite still)
-    chip.U.uSweep.value = lerp(-1.9, 0.10, seg(c, DIVE[0] + 0.06, LAST) ** 0.8) + 0.10 * Math.sin((T - paused) * 0.45) * ramp(c, 1.8, LAST);
-    studio.wall.uWall.value = 1; pu.uVig.value = 1; pu.uGrain.value = 1;
+    // the light that prints it (js/now/boot.js says how far it is). Its frame goes out of the light as the camera comes,
+    // and is in it again when that light has run on over it and all of it is in the picture
+    const front = state.front ?? 2, U = chip.U;
+    U.uFront.value = front; U.uFresh.value = state.fresh || 0; U.uTouch.value = hand.sx;
+    U.uPack.value = lerp(1 - 0.97 * ramp(c, DIVE[0] + 0.10, DIVE[1] - 0.06), 1, ramp(c, PRINTED[0] + 0.02, PRINTED[1] - 0.005));
+    // (it leans a little to where the finger is, as long as there is only its silicon in the picture)
+    const only = ramp(c, DIVE[1] - 0.2, DIVE[1]) * (1 - ramp(c, PRINTED[0], PRINTED[1])); chip.lean(hand.sx * only, hand.sy * only);
+    // (a long soft light follows it up the chip; finished, it goes over all of it, and comes to rest there; it never stands quite still)
+    const over = ramp(c, PRINTED[0], PRINTED[1] + 0.02);
+    U.uSweep.value = lerp(lerp(lerp(-1.9, -1.2, ramp(c, DIVE[0], DIVE[1])), -0.7, seg(front, 0.2, 1.0)), 0.10, over) + 0.10 * Math.sin((T - paused) * 0.45) * over;
+    // (no light behind it while it is printed, or its dark frame would stand there as a black square)
+    studio.wall.uWall.value = 1 - 0.8 * only; pu.uVig.value = 1; pu.uGrain.value = 1;
     drawn = 1;
     if (exit > 0) leave(exit, () => placeLights(c, T - paused, 0), c > LAST - 0.002); else { kept = false; post.render(scene, camera); }
     worked = true;

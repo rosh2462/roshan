@@ -107,6 +107,8 @@
     state.frame = portrait
       ? { x: 0, y: 84, width, height: Math.max(130, Math.min(height * 0.5, (introTop || height * 0.52) - 104)) }
       : { x: width * 0.025, y: 80, width: width * 0.48, height: Math.max(150, height - 108) };
+    // (the cut-out has more empty room on its right: moved by that much, I stand in the middle over the words there)
+    if (portrait) state.frame.x = 0.074 * CROP.width * plainScale(state.frame);
 
     if (photo && presentation && bounds) {
       // This is the same frontal fit used by the point shader. Use the native
@@ -148,11 +150,12 @@
   const plain = section.querySelector('.reveal-photo--after');
   const CROP = { left: 150, top: 37, width: 662.9574468085107, height: 663 };
   const BOX = { x: 1.9998716115951538, y: 2 };
+  const plainScale = (frame) => frame.height / (1.1 * Math.max(BOX.y, BOX.x / (frame.width / frame.height))) * BOX.y / CROP.height;
   function placePlain() {
     const holder = plain?.parentElement;
     if (!holder || !state.frame) return;
     const frame = state.frame;
-    const scale = frame.height / (1.1 * Math.max(BOX.y, BOX.x / (frame.width / frame.height))) * BOX.y / CROP.height;
+    const scale = plainScale(frame);
     let x = 0, y = 0;   // (where the holder stands on the stage, whatever the scroll is doing to it)
     for (let node = holder; node && !node.classList.contains('story-stage'); node = node.offsetParent) { x += node.offsetLeft; y += node.offsetTop; }
     const left = frame.x + (frame.width - CROP.width * scale) / 2 - x;

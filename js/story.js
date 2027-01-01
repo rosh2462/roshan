@@ -267,7 +267,9 @@
       tl.fromTo(lab, { goal: 0 }, { goal: 1, duration: LAB_TO - LAB_FROM, ease: 'none', immediateRender: false, onUpdate: () => walk?.build() }, LAB_FROM);
 
       tl.to([kicker, role], { opacity: 1, y: 0, duration: 0.04, stagger: 0.015, ease: 'power2.out' }, at(0.02))
-        .to(stepRail, { opacity: 1, duration: 0.03, ease: 'power1.out' }, at(0.04));
+        .to(stepRail, { opacity: 1, duration: 0.03, ease: 'power1.out' }, at(0.04))
+        // (the camera walks in now, and the room comes up to where they stand: they go with the second caption)
+        .to([kicker, role], { opacity: 0, y: -10, duration: 0.02, ease: 'power1.in' }, at(0.7) - 0.005);
 
       // One caption per stage: it arrives as the stage begins and leaves as
       // the next one does, while its segment of the rail fills.

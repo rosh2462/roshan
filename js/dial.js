@@ -57,7 +57,7 @@
   /* ---- the chapters ---- */
   const HASHES = ['top', 'journey', 'bosch', 'beyond', 'work', 'education', 'now', 'contact'];
   const NAMES = ['Intro', 'BMW', 'Bosch', 'Beyond', 'Creative works', 'Education', 'Now', 'Contact'];
-  const ROLES = ['Roshan M', 'VR Developer', 'UI/UX Developer', 'The person & the lab', 'Three games I helped make', 'Computer Science for Digital Media', 'XR Researcher', "Let's build together"];
+  const ROLES = ['Roshan M', 'VR Developer', 'UI/UX Developer', 'The person & the lab', 'Three games I helped make', 'Computer Science for Digital Media', 'XR Researcher', 'Let’s build together'];
   const SECTIONS = [null, 'bmw-chapter', 'chapter-bosch', 'chapter-beyond', 'chapter-work', 'chapter-education', 'chapter-now', 'chapter-contact'];
   const HEADINGS = ['#hero .hero-title', '#bmw-chapter .slate-org', '#chapter-bosch .slate-org', '#chapter-beyond .slate-org',
     '#chapter-work .slate-org', '#chapter-education .slate-org', '#chapter-now .slate-org', '#chapter-contact .finale-title'];
@@ -1395,7 +1395,7 @@
   }
   let coachTimer = 0;
   function showCoach(text, delay) {
-    if (!coach) return;
+    if (!coach || landscapePhone.matches) return;   // (no room for it beside the words there)
     clearTimeout(coachTimer);
     const wait = () => {
       if (open || !usable() || gesture) return;
