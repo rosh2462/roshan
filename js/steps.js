@@ -89,12 +89,13 @@
   main.append(row);
 
   let S = 1;                   // a stage's height in px: the same with the browser's bar shown or folded
-  const measure = () => { S = row.offsetHeight || innerHeight; };
+  let top = 0;                 // (and where the row begins on the page: at its top)
+  const measure = () => { S = row.offsetHeight || innerHeight; top = Math.round(row.getBoundingClientRect().top + scrollY); };
   measure();
-  const spotOf = (k) => list[k].at * S;
+  const spotOf = (k) => top + list[k].at * S;
   // a place of the page, px, as a place in the row (3.5: half-way from step 3 to step 4), and back
   function rowAt(y) {
-    const s = y / S;
+    const s = (y - top) / S;
     if (s <= 0) return 0;
     let k = 0;
     while (k < LAST && s >= list[k + 1].at) k++;
@@ -102,7 +103,7 @@
   }
   function placeAt(r) {
     const k = Math.max(0, Math.min(LAST - 1, Math.floor(r)));
-    return (list[k].at + (list[k + 1].at - list[k].at) * (Math.max(0, Math.min(LAST, r)) - k)) * S;
+    return top + (list[k].at + (list[k + 1].at - list[k].at) * (Math.max(0, Math.min(LAST, r)) - k)) * S;
   }
   const nearest = (y) => Math.round(rowAt(y));
 
@@ -226,7 +227,7 @@
   addEventListener('touchcancel', (event) => { if (!event.touches.length) lift(); }, { passive: true });
 
   /* ---- standing? then on a step, and all marks are back ---- */
-  let timer = 0;
+  let timer = 0, tried = 0;
   function watch() { clearTimeout(timer); timer = setTimeout(rested, REST_MS); }
   function rested() {
     if (finger || way) return;
@@ -235,7 +236,8 @@
     steer(false);
     const now = scrollY, k = goal ?? nearest(now);
     allow(0);
-    if (Math.abs(now - spotOf(k)) < 3 || (k === LAST && now > spotOf(k))) { goal = null; return; }
+    if (Math.abs(now - spotOf(k)) < 3 || (k === LAST && now > spotOf(k)) || tried > 1) { goal = null; tried = 0; return; }   // (never twice in vain)
+    tried++;
     // (a browser that doesn't snap, or a jump from elsewhere)
     go(found() ?? k);
   }
