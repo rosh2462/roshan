@@ -50,7 +50,8 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   const renderer = new THREE.WebGLRenderer({ canvas: steady(canvas), antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
   renderer.debug.checkShaderErrors = false; // (reading each program's log holds the page)
   const coarse = matchMedia('(pointer: coarse)').matches;
-  const baseDpr = Math.min(devicePixelRatio || 1, 2);
+  // (a tablet's pixels all at once were 230 MB here alone, and half as many again on a large one: it draws a few fewer)
+  const baseDpr = Math.min(devicePixelRatio || 1, 2, coarse ? Math.max(1.7, Math.sqrt(3.2e6 / (innerWidth * innerHeight))) : 2);
   renderer.setPixelRatio(baseDpr);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   mark('renderer'); await pause();
@@ -217,6 +218,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     if (!rest) { const d = (1 - 0.9 * ramp(state.exit || 0, 0.40, 0.62)).toFixed(3); if (d !== dim) canvas.style.opacity = dim = d; }
     const light = state.light ?? 1; turning = light !== came;
     if (!paint && !turning) return;
+    if (late()) return;
     if (state.unseen && drawn > 0 && !turning) return;   // (not on the screen: then it only keeps the picture ready with which it comes)
     came = light;
     pixels(dt);
@@ -309,27 +311,31 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
       // (what the card draws for it beforehand: the shadows, the mirror image, the lenses' picture)
       ready: () => { rest.update(0.3, fov, VW / VH, 1); rest.before(); renderer.initRenderTarget(rest.picture); renderer.setRenderTarget(null); }, after: () => { rest.letGo(); kept = false; } };
   }
+  // (somebody has come here faster than it: its still is seen until it is whole, js/keeper.js)
+  const late = () => Boolean(offered && window.Stills?.scene) && ((parked && !window.SceneIdle.justInTime?.('now')) || Object.values(holds).some((part) => !part.full && onShow(part)));
+  let offered = false;
   const onShow = (part) => state.visible && !state.unseen && part.seen();
   function give(part) { part.full = false; for (const t of part.pictures) t.dispose(); for (const g of part.shapes) g.dispose(); part.after?.(); }
   function offer() {
     for (const [name, part] of Object.entries(holds)) window.SceneIdle?.holds(name, {
       full: () => part.full,
       give: () => { if (!onShow(part)) give(part); },
-      async bring(gap) { part.before?.(); await gap(); if (!await bringBack(renderer, part.pictures, gap)) return; if (!onShow(part)) part.ready?.(); part.full = true; },
+      async bring(gap) { part.before?.(); await gap(); if (!await bringBack(renderer, part.pictures, gap)) return; if (!onShow(part) || late()) part.ready?.(); part.full = true; drawn = gone = -1; },
     });
+    offered = Boolean(window.SceneIdle);
     window.SceneIdle?.holds('now', {
       full: () => !parked,
-      give() { if (!state.visible && !parked) { parked = true; resize(); } },
+      give() { if (!parked) { parked = true; resize(); } },
       // (its buffers one after another, and then the first picture itself: when it is seen there is nothing left to set up)
       async bring(gap) {
         parked = false; resize();
-        for (const make of post.pieces()) { if (state.visible || parked) break; make(); await gap(); }
-        if (!parked && !state.visible) render();
+        for (const make of post.pieces()) { if ((state.visible && !window.Stills?.scene) || parked) break; make(); await gap(); }
+        if (!parked && !state.visible) render(); else drawn = gone = -1;
       },
     });
   }
   // (somebody who jumps here finds it without its buffers: then it makes them with its first picture)
-  function fit() { if (state.visible && parked && live) { parked = false; resize(); } }
+  function fit() { if (state.visible && parked && live && !late()) { parked = false; resize(); } }
   /* A new size clears the canvas, and this is told of one after the frame has been drawn: following
      every step of a dragged window edge (or of an iPad's split view) painted the chapter black for the
      whole drag, and made every buffer again each time. So the page stretches the old picture until

@@ -302,6 +302,7 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
       primed = true;
       unpark();
       if (!drawn) drawFrame();
+      wake();
     },
   });
   const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
@@ -598,6 +599,7 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
       });
       return;
     }
+    if (parked && window.SceneIdle?.waits?.('lab')) { window.SceneIdle.changed(); return; }   // (its still is seen: js/keeper.js)
     unpark();
     running = true;
     last = performance.now();

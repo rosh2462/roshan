@@ -904,7 +904,10 @@ export function startBMWDrive({ canvas, state, model, display, low = false, onFr
     // how far each of the shader's layers has come, from the first (the triangles) to the last (the water)
     laid: (u) => [0, 1, 2, 3, 4].map((k) => smooth(LAID[0] + 0.009 * k + 0.012, LAID[1] + 0.0085 * k, u)),
     snap(t) { q = t; dirty = true; wake(); },
-    setActive(on) { if (on === active) { if (on) wake(); return; } active = on; if (on) { if (released) { shine(); resize(); } dirty = true; last = 0; wake(); } else if (raf) { cancelAnimationFrame(raf); raf = 0; } },
+    setActive(on) {
+      if (on && released && window.SceneIdle?.waits?.('bmw')) { window.SceneIdle.changed(); return; }   // (its still is seen: js/keeper.js)
+      if (on === active) { if (on) wake(); return; } active = on; if (on) { if (released) { shine(); resize(); } dirty = true; last = 0; wake(); } else if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    },
     get released() { return released; },
     async warm(t, gap) { if (!released || active || !built || disposed) return; shine(); await gap(); if (!await bringBack(renderer, picturesOf(scene), gap, () => released && !active && built && !disposed)) return; q = t; resize(); approach(q); draw(q); drawn = q; dirty = false; },
     // its screen-size buffers given back while another scene needs the room (js/scene-idle.js)

@@ -358,11 +358,11 @@ export function startDegree({ canvas, state, pause = () => Promise.resolve(), on
   }
   function texture(i, t, name) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(picture.at(name), i); }
   const sharp = () => Math.min(devicePixelRatio || 1, 2, Math.sqrt(MOST / (W * H)));
-  function release() { if (state.drawing) return; drop(); if (canvas.width > 1) canvas.width = canvas.height = 1; less = 1; slow = 0; }
+  function release() { drop(); if (canvas.width > 1) canvas.width = canvas.height = 1; less = 1; slow = 0; }
   // (its canvas before it is seen: a first picture, still dark)
   function bring() { if (!state.drawing && wall && picture && canvas.width <= 1) { draw({}, true); } }
   const whole = () => Boolean(wall?.broad);
-  function give() { if (wall?.broad && !state.drawing) { gl.deleteTexture(wall.broad); gl.deleteTexture(wall.fine); wall.broad = wall.fine = null; } }
+  function give() { if (wall?.broad) { gl.deleteTexture(wall.broad); gl.deleteTexture(wall.fine); wall.broad = wall.fine = null; } }
 
   canvas.addEventListener('webglcontextlost', (event) => { event.preventDefault(); picture = wall = small = null; known = new Map(); warm = false; if (!disposed) onLost?.(); });
   canvas.addEventListener('webglcontextrestored', () => { if (disposed) return; none = gl.createVertexArray(); fit().then(() => right() && onFound?.()); });

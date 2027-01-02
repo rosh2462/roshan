@@ -10,7 +10,9 @@
  *     bring(gap)    have them again, in small pieces with `await gap()` between two of them, and the first picture drawn
  *
  * It works while the page stands, so that a swipe meets nothing of it: first what is left behind goes, then what is next
- * comes. Somebody who swipes on and on is met on the way: then the scene they are coming to comes at once, a piece a picture.
+ * comes. Somebody who swipes on and on may come to a scene that isn't whole. Then that way is a way over the stills, which
+ * look the same (js/stills.js asks `SceneIdle.whole(from, to)` as the page sets off), the scene draws nothing
+ * (`SceneIdle.waits()`), and it comes as soon as the page stands. Without the stills it comes at once, a piece a picture.
  */
 (() => {
   const { Steps, SceneIdle } = window;
@@ -26,6 +28,7 @@
   const tight = matchMedia('(pointer: coarse)').matches && innerWidth * innerHeight * Math.min(devicePixelRatio || 1, 2) ** 2 > 2.6e6;
   const row = (at, before = 1, after = before) => ({ at, before, after });
   const SEEN = {
+    smoke: row([[car - 0.85, car + 1.3]]),
     hero: row([[0, car - 0.3]]),
     bmw: row([[car + 0.1, bosch - 0.25]], 1.2, 2),
     portrait: row([[beyond - 0.65, lab - 0.5]]),
@@ -34,8 +37,8 @@
     dust: row([[work - 0.75, now - 0.01]]),
     veil: tight ? row([[work - 0.75, now - 0.01]], 0.2, 0) : row([[work - 0.75, now - 0.01]]),
     // (chapter 05: its concrete; and its canvas)
-    wall: row([[sun - 0.9, sun + 0.5]]),
-    degree: tight ? row([[sun - 0.9, sun + 0.5]], 0) : row([[sun - 0.9, sun + 0.5]], 1, 0.4),
+    wall: row([[sun - 0.9, sun + 0.49]]),
+    degree: tight ? row([[sun - 0.9, sun + 0.49]], 0) : row([[sun - 0.9, sun + 0.49]], 1, 0.4),
     // (chapter 06: the headset, which comes back at the end; the board in it; the chip; the table; and the buffers as large as the screen)
     headset: row([[sun + 0.45, now + 0.7], [now + 3.05, Infinity]]),
     board: row([[now + 0.15, now + 1.75]]),
@@ -54,10 +57,17 @@
   };
   const soon = (name) => off(name, goal()) < 0.5 || off(name, here()) < 0.5;
   const any = (h) => (h.any || h.full)();
+  // are the scenes that are seen anywhere between these two places whole? (those of a tablet that are made as they are needed are left out)
+  const stills = () => Boolean(window.Stills?.scene);
+  const seen = (name, from, to) => SEEN[name].at.some(([a, b]) => to >= a && from <= b);
+  SceneIdle.whole = (from, to = from) => [...holders].every(([name, h]) => !SEEN[name] || !SEEN[name].before || SEEN[name].before < 0.5 || !seen(name, from, to) || (h.has ? h.has(from, to) : h.full()));
+  SceneIdle.justInTime = (name) => SEEN[name]?.before < 0.5;
+  // has this one to wait until it is whole, with its still to be seen meanwhile?
+  SceneIdle.waits = (name) => stills() && holders.has(name) && !holders.get(name).full();
 
   let busy = false, again = false, was = '', hurry = null;
   // (a pause in the scrolling; or something has changed, and may not wait for one)
-  const calm = () => Promise.race([SceneIdle.quiet(QUIET, 4000), new Promise((done) => { hurry = done; })]);
+  const calm = () => Promise.race([SceneIdle.quiet(QUIET, stills() ? 12000 : 4000), new Promise((done) => { hurry = done; })]);
   async function see() {
     if (busy) { again = true; hurry?.(); return; }
     busy = true;
@@ -66,13 +76,14 @@
         again = false;
         const ours = [...holders].filter(([name]) => SEEN[name]);
         const next = ours.filter(([name, h]) => h.bring && wanted(name) && !h.full()).sort(([a], [b]) => off(a, goal()) - off(b, goal()));
-        if (!next.some(([name]) => soon(name)) && (next.length || ours.some(([name, h]) => !wanted(name) && any(h)))) { if (!tight) await calm(); }
+        const rush = (name) => !stills() && soon(name);
+        if (!next.some(([name]) => rush(name)) && (next.length || ours.some(([name, h]) => !wanted(name) && any(h)))) { if (!tight) await calm(); }
         for (const [name, h] of ours) if (!wanted(name) && any(h)) { h.give(); if (!tight) await gap(); }
         for (const [name, h] of next) {
           if (again) break;       // (they have gone on meanwhile: what is next may be something else)
           if (!wanted(name) || h.full()) continue;
           // (a piece a picture; and while the page moves only what is about to be seen)
-          const turn = async () => { await gap(); if (!soon(name) && !again) await calm(); };
+          const turn = async () => { await gap(); if (!rush(name) && !again) await calm(); };
           await turn();
           await h.bring(turn).catch((error) => console.warn(`${name}: not ready,`, error));
         }

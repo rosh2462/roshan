@@ -318,8 +318,8 @@
   });
   window.SceneIdle?.holds('bmw', {
     full: () => !experience || !state.ready || !experience.released,   // (not made yet: nothing to bring)
-    give: () => { if (!state.visible && state.ready) experience.release(); },
-    bring: async (gap) => { if (state.ready && !state.visible) await experience.warm(state.progress, gap); },
+    give: () => { if (state.ready) { experience.setActive(false); experience.release(); } },
+    bring: async (gap) => { if (state.ready) { await experience.warm(state.progress, gap); sync(); } },
   });
   // First in story order: prepared during the first pause after the opening.
   window.SceneIdle?.prepare(1, () => { if (!motion.matches) return load(); });

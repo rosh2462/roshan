@@ -245,7 +245,9 @@ export function startDust({ canvas, state, pictures, pause = () => Promise.resol
     }
     if (!W || !H) resize();
     if (!W || !H || state.boxes.length < 3) return false;
-    for (const i of [-1, 0]) made.pics[clamp(Math.min(4, Math.floor(state.at)) + i, 0, 2)].up();   // (they are there: only somebody who jumps here meets this)
+    const two = [-1, 0].map((i) => made.pics[clamp(Math.min(4, Math.floor(state.at)) + i, 0, 2)]);
+    if (window.Stills?.scene && state.at > 0.02 && state.at < 3.98 && two.some((pic) => !pic.t)) return false;   // (they are on their way, and the still is seen)
+    for (const pic of two) pic.up();   // (they are there: only somebody who jumps here meets this)
     if (!shown || Math.round(state.at) === state.at) weak = Boolean(window.SceneWeak);   // (a slow device: fewer pixels, but never from one picture to the next on the way)
     const dpr = sharp(), [w, h] = size(), fresh = canvas.width !== w || canvas.height !== h;
     const passed = Math.min(50, Math.max(0, time - last));
@@ -275,7 +277,9 @@ export function startDust({ canvas, state, pictures, pause = () => Promise.resol
   const cards = {
     full: () => !made || made.pics.every((pic, i) => Boolean(pic.t) === needs(pic, i)),
     any: () => Boolean(made?.pics.some((pic) => pic.t)),
-    give() { if (made && !state.shown && !gl.isContextLost()) made.pics.forEach((pic) => pic.down()); },
+    // (the pictures of this place, or of the way between two: stills.js)
+    has: (from, to) => !made || made.pics.every((pic, i) => pic.t || i + 1 < from - first || i + 1 > to - first),
+    give() { if (made && !gl.isContextLost()) made.pics.forEach((pic) => pic.down()); },
     async bring(gap) {
       for (const i of [0, 1, 2]) {
         const pic = made?.pics[i]; if (!pic || Boolean(pic.t) === needs(pic, i)) continue;
@@ -284,11 +288,12 @@ export function startDust({ canvas, state, pictures, pause = () => Promise.resol
         if (!made || gl.isContextLost()) return;
         pic.up(); await gap();
       }
+      state.changed?.();
     },
   };
   const veil = {
     full: () => !made || canvas.width > 1,
-    give() { if (!state.shown && canvas.width > 1) { canvas.width = canvas.height = 1; shown = false; } },
+    give() { if (canvas.width > 1) { canvas.width = canvas.height = 1; shown = false; } },
     async bring() {
       resize(); if (!made || state.shown || !W || !H) return;
       [canvas.width, canvas.height] = size(); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);

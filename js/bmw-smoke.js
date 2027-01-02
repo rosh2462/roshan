@@ -64,16 +64,23 @@
     if (!context) return false;
     window.canScene3D?.yes?.();
     if (!context.getExtension('EXT_color_buffer_float') && !context.getExtension('EXT_color_buffer_half_float')) return false;
+    const first = !gl;
     gl = context;
     parallelCompile = gl.getExtension('KHR_parallel_shader_compile');
-    // A lost context hands the veil straight back to CSS; the smoke stops.
-    canvas.addEventListener('webglcontextlost', () => {
+    // A lost context hands the veil straight back to CSS; the smoke stops, and starts anew once the graphics are back.
+    if (first) canvas.addEventListener('webglcontextlost', (event) => {
+      event.preventDefault();
       ready = false;
       glVeil = false;
       section.classList.remove('has-gl-veil');
       canvas.style.visibility = 'hidden';   // (a dead canvas is a white box)
       stop();
-    }, { once: true });
+      sim = progs = building = null;
+    });
+    if (first) canvas.addEventListener('webglcontextrestored', () => {
+      cw = ch = 0; sizeDirty = true; canvas.style.visibility = '';
+      window.SceneIdle?.changed?.(); setTimeout(begin, 300);
+    });
     const posBuf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
     // One oversized triangle covering the whole clip-space square — cheaper
@@ -1236,8 +1243,10 @@
   // the CSS veil stays underneath as the fallback, hidden once this draws.
   let glVeil = false;
   let veilKey = '';
+  let away = false;   // (it holds nothing now: js/keeper.js)
   function present() {
-    if (!ready || !gl) return;
+    if (!ready || !gl || (away && !visible)) return;
+    away = false;
     if (sizeDirty || !sim) {
       resize();
       sizeDirty = false;
@@ -1396,10 +1405,20 @@
   }
   // Programs are built after the opening, or as soon as the car is near.
   const begin = () => buildPrograms().then((built) => {
-    if (!built || ready) return;
+    if (!built || ready || gl.isContextLost()) return;
     progs = built;
     ready = true;
     wake();
+  });
+  // (away from here it holds no grids and no canvas: js/keeper.js)
+  window.SceneIdle?.holds('smoke', {
+    full: () => !ready || Boolean(sim),
+    give() {
+      if (!ready || !sim) return;
+      coverage = 0; stop(); disposeSim(sim); sim = null; away = sizeDirty = true;
+      canvas.width = canvas.height = 1; cw = ch = 0; drawn = smokeState.drawn = false; veilKey = '';
+    },
+    async bring() { if (!ready || sim) return; away = false; resize(); sizeDirty = false; },
   });
   window.SceneIdle?.prepare(0, begin, 150, 1200);
   if (!window.SceneIdle) begin();
