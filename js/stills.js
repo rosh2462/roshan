@@ -39,7 +39,14 @@
   const list = Steps.list, LAST = list.length - 1, chapters = [...new Set(list.map((s) => s.chapter))];
   const needs = list.map((s) => (NEEDS[s.name] || '').split(' ').filter(Boolean));
   const scenes = new Map([['front', painted('#bmw-chapter .photo-plane')], ['cabin', painted('#chapter-bosch .photo-plane')], ['photo', painted('.reveal-photo--after')]]);
-  const can = (names) => names.every((name) => scenes.get(name)?.());
+  /* A phone may take a scene's graphics away at any moment, and would show a white or a black square: its still is there in
+     the very next picture, until the scene is whole again. */
+  const CANVAS = { car: '.bmw-drive__canvas', face: '.face-portrait canvas', lab: '.lab-canvas', dust: 'canvas.dust', wall: '.degree-wall', now: '.now-canvas' };
+  const lost = new WeakSet();
+  const has = (name) => { const canvas = CANVAS[name] && document.querySelector(CANVAS[name]); return !(canvas && lost.has(canvas)) && Boolean(scenes.get(name)?.()); };
+  const can = (names) => names.every(has);
+  addEventListener('webglcontextlost', (event) => { lost.add(event.target); look(); }, true);
+  addEventListener('webglcontextrestored', (event) => setTimeout(() => lost.delete(event.target), 600), true);   // (and has been drawn)
   const kind = () => (innerWidth > innerHeight ? 'wide' : innerWidth <= 720 ? 'phone' : 'tablet');
 
   const column = document.createElement('div');
@@ -86,18 +93,19 @@
       if (live && still(r)) late = setTimeout(() => { late = 0; lay(Steps.at); }, 300);
     }
     clearTimeout(watch);
-    if (!live) watch = setTimeout(() => { choose(Steps.at); lay(Steps.at); }, 120);
+    if (!live) watch = setTimeout(look, 120);
   }
   /* Where each still lies: those round the visitor are under the page (or off, where all about is live and covers them);
      the ones farther on, above it. */
   function lay(r) {
     const k = Math.min(LAST - 1, Math.floor(r)), sure = live && !late && [k - 1, k, k + 1].every((i) => i < 0 || i >= LAST || way(i));
     cells.forEach((cell, i) => {
-      const d = Math.abs(i - r), z = d > 3.5 || !cell.src ? 'off' : d > 1.3 ? 'over' : sure || !i ? 'off' : 'under';   // (the name is its own words)
+      const d = Math.abs(i - r), z = d > (set === 'phone' ? 3.5 : 2.5) || !cell.src ? 'off' : d > 1.3 ? 'over' : sure || !i ? 'off' : 'under';   // (the name is its own words)
       if (z === cell.z) return;
       cell.z = z; cell.el.hidden = z === 'off'; cell.el.classList.toggle('is-over', z === 'over');
     });
   }
+  const look = () => { choose(Steps.at); lay(Steps.at); };
   let here = -1;
   Steps.follow(() => {
     const r = Steps.at;
@@ -110,10 +118,8 @@
     scene(name, can) { scenes.set(name, can); },
     // where chapter 05's letters are while its wall is a picture
     letters() { const at = LETTERS[kind()], S = Steps.screen; return at.low === undefined ? null : { left: at.left * innerWidth, low: S / 2 + at.low * innerWidth, tall: at.tall }; },
-    has: (name) => Boolean(scenes.get(name)?.()),
-    way, needs, cells, kind,
-    // (something has just been lost, or is there again: js/keeper.js)
-    look() { choose(Steps.at); lay(Steps.at); },
+    // look: something has just been lost, or is there again (js/keeper.js)
+    has, way, needs, cells, kind, look,
   };
   choose(Steps.at);
   if (!/[?&]stills=none/.test(location.search)) load();   // (js/shoot-stills.mjs takes them)

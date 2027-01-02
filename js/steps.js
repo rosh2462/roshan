@@ -2,7 +2,7 @@
   /* ---------- One swipe, one step ----------
    * The page is a row of steps. Each is a finished picture with its words, and has one place on the
    * page; the browser's own scroll snapping brings every swipe to rest on the next one, soft or hard
-   * (css/style.css, "Steps"). Nothing here ever holds a finger up: the page is scrolled by the browser.
+   * (css/steps.css). Nothing here ever holds a finger up: the page is scrolled by the browser.
    *
    *   Touch     the browser scrolls and comes to rest by itself. This only takes the marks away that are
    *             behind a swipe (the one it began on, and the one a swipe before it was still on its way to),
@@ -26,7 +26,8 @@
    *   5  Between two chapters both stages stand on the screen, the later one on top. On x from -1 to 0 the later
    *      one decides what is seen of the earlier one; at 0 it covers the whole screen with a ground of its own
    *      (the stage below it leaves from there on).
-   *   6  Not ready? Then the words and a quiet ground, and the picture comes up when it is there; x never waits.
+   *   6  Not ready? It says so (Stills.scene(name, () => ready), js/stills.js), and the page moves over its stills there
+   *      meanwhile, under the words; x never waits.
    *   7  near(true) is some three steps before: make it, in pieces, in pauses. near(false): let go of what is large.
    */
   const root = document.documentElement;
@@ -226,9 +227,12 @@
 
   /* ---- touch ---- */
   let finger = null, off = 0;
-  // the marks a swipe in this direction may come to rest on: those ahead of the step it began on
-  // (only once the page moves under the finger: before that the browser would jump to the nearest mark that is left)
+  // the marks a swipe in this direction may come to rest on: those ahead of the step it began on.
+  // (Only once the page moves under the finger, and no longer stands on that step: taken from under a page that stands, the
+  // browser would jump to the nearest mark that is left. A scroll that is told of after the finger came down may still be the
+  // end of the way before.)
   let begun = 0;
+  const under = () => finger.dir !== undefined && Math.abs(scrollY - spotOf(begun)) > 3;
   // (a busy page is told late of a finger. So the step a swipe begins on is the one the page was on, or on its way
   // to, when the finger came down, not when this hears of it)
   const trail = [];
@@ -260,7 +264,7 @@
     if (!dir || (finger.far - p) * dir > 0 || Math.sign(finger.start - finger.far) !== dir) finger.far = p;
     const back = Math.abs(finger.far - p) > HAND;
     finger.dir = Math.abs(gone) > HAND && !back ? dir : 0;
-    if (finger.moves) allow(finger.dir);
+    if (finger.moves && under()) allow(finger.dir);
   }, { passive: true });
   function lift(event) {
     if (!finger) return;
@@ -305,7 +309,7 @@
     const k = performance.now() - pressed > 1000 && String(getSelection()).length < 120 && !busy() ? found() : null;
     if (k !== null && k !== (goal ?? nearest(scrollY))) go(k, Math.abs(k - nearest(scrollY)) < 2 ? 'glide' : 'jump');
   });
-  addEventListener('scroll', () => { movedAt = performance.now(); calm = 0; if (finger && !finger.moves) { finger.moves = true; allow(finger.dir || 0); } if (!way) { wake(); watch(); } }, { passive: true });
+  addEventListener('scroll', () => { movedAt = performance.now(); calm = 0; if (finger && under()) { finger.moves = true; allow(finger.dir); } if (!way) { wake(); watch(); } }, { passive: true });
 
   /* ---- the wheel ----
    * A trackpad sends a push and then its run-out, a second and more of ever smaller moves; a wheel sends a few

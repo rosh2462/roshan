@@ -259,8 +259,8 @@
    *
    * `DustState.at` says where the dust is: 0 nothing yet; 1, 2, 3 a game's picture, whole and still; 4 the
    * letters in the sun (from there on setupWall has it). Chapter 04's own stage lies over chapter 03's, which
-   * stands still under it (--walk, css/works.css), with the words and the links; where its pictures are laid
-   * out the dust's are drawn. Without the dust these show themselves.
+   * stands still under it, with the words and the links; where its pictures are laid
+   * out the dust's are drawn. Without the dust there are the stills (js/stills.js).
    *
    * All of it is one number, `c`, in seconds at its usual pace, and that is a function of the page's place (WAY).
    */
@@ -322,7 +322,7 @@
       el.style.opacity = v.toFixed(3);
       el.style.transform = y ? `translate3d(0, ${y.toFixed(1)}px, 0)` : 'none';
     }
-    let drawn = NaN, words = NaN, shaded = '', ground = null, blank = null, past = null, on = null, asked = -1;   // (asked: the game a hand has just asked for)
+    let drawn = NaN, words = NaN, shaded = '', ground = null, blank = null, on = null, asked = -1;   // (asked: the game a hand has just asked for)
     function show(c, now) {
       const at = through(ways, c), q = clamp01(at - 3);
       pose.fly = clamp01(c / RING);
@@ -344,7 +344,6 @@
         scene.style.setProperty('--words', (1 - left).toFixed(3));
       }
       if (shade !== shaded) { shaded = shade; scene.style.setProperty('--shade', shade); }
-      if (past !== pose.fly > 0.7) { past = pose.fly > 0.7; scene.classList.toggle('is-past', past); }   // (no sign of loading behind the games)
       // (behind the ring there is only the page's own black. On the way back the lab's canvas is given its
       // size again: until it is drawn nothing of it is shown)
       if (c >= RING && !blank) lab.sharp = false;
@@ -442,7 +441,7 @@
       section._sceneRange = section._show = null;
       lab.walk = lab.tick = null;
       lab.over = lab.away = dust.shown = false; dust.changed = null;
-      scene.classList.remove('is-leaving', 'is-past');
+      scene.classList.remove('is-leaving');
       consoleRoot.style.removeProperty('visibility');
       games.forEach(({ el }) => el.classList.remove('is-here'));
       for (const el of set.keys()) ['opacity', 'transform'].forEach((k) => el.style.removeProperty(k));

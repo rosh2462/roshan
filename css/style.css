@@ -1597,10 +1597,8 @@ p { margin: 0; }
   display: block;
   opacity: 0;
 }
-/* Shown from the first real frame — never an empty black canvas. Until then
-   (the 3D is downloading, or compiling its shaders) a small spinner says the
-   lab is on its way (.is-loading is set by js/lab/boot.js when it starts
-   fetching); if the 3D can't run at all (.is-failed) neither is shown. */
+/* Shown from the first real frame — never an empty black canvas. Until then its still is there (js/stills.js);
+   in the page without the scroll story a small spinner says the lab is on its way (.is-loading: js/lab/boot.js). */
 .labspace.is-live .lab-canvas { opacity: 1; }
 .labspace.is-failed .lab-canvas { display: none; }
 .labspace.is-loading:not(.is-live):not(.is-failed)::after {
@@ -1696,9 +1694,6 @@ p { margin: 0; }
 /* The camera leaves into the monitor (js/story.js, WALK): the words go, then the shade under them. */
 .has-story .is-leaving :is(.console-kicker, .console-role, .console-beats, .lab-steps) { filter: opacity(var(--words)); }
 .has-story .is-leaving .lab-vignette { opacity: var(--shade); }
-/* (the lab still on its way when the visitor has gone on, by the dial: neither its label nor the ring) */
-.has-story .is-leaving .labspace:not(.is-live) ~ .lab-tag { filter: opacity(var(--words)); }
-.has-story .is-past .labspace.is-loading:not(.is-live)::after { content: none; }
 /* The tools' own marks, beside the stage they belong to. */
 .beat-logo {
   width: 1.15em;
