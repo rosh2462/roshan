@@ -25,13 +25,14 @@ export const STEPS = [['shaders', 0.29, 0], ['parts', 0.51, 0], ['sound', 0.747,
 /* The pictures. `lens`: its focal length in their pixels, before the step's own factor: 1.02 of a tall screen's width (so 880
    pixels of picture are its width; `tablet` is the same for an iPad held upright), and for wide ones that of a 1920 x 1080
    window and a little more. `from`, `to`: the slimmest and the widest screen each has to fill (width / height); as large as
-   the lot of them needs, the picture is. Twice as large is drawn, and brought down. */
+   the lot of them needs, the picture is. A third larger is drawn, and brought down: about as
+   fine as a phone draws it, so that the flakes in the paint are as coarse as in the live car. */
 const SHAPES = {
   tall: { lens: 880 * 1.02, from: 1 / 2.25, to: 0.68, tall: true },
   tablet: { lens: 1480 * 1.02, from: 0.68, to: 0.999, tall: true },
   wide: { lens: 1600, from: 1.001, to: 2.4 },
 };
-const BIG = +(process.env.BIG || 2), FOOT = 0.21;   // (drawn a fifth higher: the floor ends softly above the foot of whatever screen it is on, .stills::after in css/style.css, and not in the picture)
+const BIG = +(process.env.BIG || 4 / 3), FOOT = 0.21;   // (drawn a fifth higher: the floor ends softly above the foot of whatever screen it is on, .stills::after in css/style.css, and not in the picture)
 // how far the picture reaches from the middle of the view, in lenses: to the left, right, up and down
 function reach(S, { k, right, down }) {
   const at = (r) => { const lens = (S.tall ? 1.02 * r : Math.min(1.3, 0.8 * r)) * k; return [r * right / lens, r * (1 - right) / lens, down / lens, (1 - down) / lens]; };   // (the screen's height is 1)
