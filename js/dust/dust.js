@@ -87,13 +87,18 @@ export function startDust({ canvas, state, pictures, pause = () => Promise.resol
     gl.activeTexture(gl.TEXTURE0);
     const cells = texture(1, side, side); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, side, side, gl.RGBA, gl.UNSIGNED_BYTE, plan.cells);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-    const pics = [];
-    for (const image of images) {
-      const w = image.naturalWidth, h = image.naturalHeight; await pause(); if (gl.isContextLost()) return;
-      pics.push({ w, h, t: texture(Math.floor(Math.log2(Math.max(w, h))) + 1, w, h) });
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, image); gl.generateMipmap(gl.TEXTURE_2D);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    }
+    // (the games' pictures: they go up when they are wanted, and again each time: js/keeper.js)
+    const pics = images.map((image) => ({
+      image, w: image.naturalWidth, h: image.naturalHeight, t: null,
+      up() {
+        if (this.t) return;
+        gl.activeTexture(gl.TEXTURE0);
+        this.t = texture(Math.floor(Math.log2(Math.max(this.w, this.h))) + 1, this.w, this.h);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, image); gl.generateMipmap(gl.TEXTURE_2D);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      },
+      down() { gl.deleteTexture(this.t); this.t = null; },
+    }));
     const vertices = gl.createVertexArray(), heads = gl.createBuffer(); gl.bindVertexArray(vertices);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, plan.points, gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.UNSIGNED_SHORT, true, 12, 0);
@@ -231,6 +236,7 @@ export function startDust({ canvas, state, pictures, pause = () => Promise.resol
     return other;
   }
   function resize() { W = canvas.clientWidth; H = canvas.clientHeight; }
+  const sharp = () => Math.min(devicePixelRatio || 1, weak ? 1.5 : 2, Math.sqrt(MOST / (W * H)));
   function draw(time = performance.now()) {
     if (!made || gl.isContextLost()) return false;
     if (!state.shown) {
@@ -239,8 +245,9 @@ export function startDust({ canvas, state, pictures, pause = () => Promise.resol
     }
     if (!W || !H) resize();
     if (!W || !H || state.boxes.length < 3) return false;
+    for (const i of [-1, 0]) made.pics[clamp(Math.min(4, Math.floor(state.at)) + i, 0, 2)].up();   // (they are there: only somebody who jumps here meets this)
     if (!shown || Math.round(state.at) === state.at) weak = Boolean(window.SceneWeak);   // (a slow device: fewer pixels, but never from one picture to the next on the way)
-    const dpr = Math.min(devicePixelRatio || 1, weak ? 1.5 : 2, Math.sqrt(MOST / (W * H))), w = Math.round(W * dpr), h = Math.round(H * dpr), fresh = canvas.width !== w || canvas.height !== h;
+    const dpr = sharp(), [w, h] = size(), fresh = canvas.width !== w || canvas.height !== h;
     const passed = Math.min(50, Math.max(0, time - last));
     if (changed(dpr) || fresh || !shown || moves) moved = time;
     else {
@@ -260,14 +267,33 @@ export function startDust({ canvas, state, pictures, pause = () => Promise.resol
     paint(dpr);
     return true;
   }
-  function release() { if (canvas.width > 1) canvas.width = canvas.height = 1; }
+  /* ---- what it holds on the graphics card, the games' pictures and a canvas as large as the screen ---- */
+  const size = () => { const dpr = sharp(); return [Math.round(W * dpr), Math.round(H * dpr)]; };
+  // (of the pictures those which the visitor sees here, or on the next swipe)
+  const first = window.Steps ? window.Steps.first('chapter-work') - 1 : 0;
+  const needs = (pic, i) => !window.Steps || Math.abs(i + 1 - Math.min(window.Steps.goal - first, 3.9)) < 1.01;
+  const full = () => !made || (made.pics.every((pic, i) => Boolean(pic.t) === needs(pic, i)) && canvas.width > 1);
+  function release() { if (state.shown) return; if (canvas.width > 1) canvas.width = canvas.height = 1; if (made && !gl.isContextLost()) made.pics.forEach((pic) => pic.down()); }
+  async function bring(gap) {
+    resize();
+    made?.pics.forEach((pic, i) => { if (!needs(pic, i)) pic.down(); });
+    for (const i of [0, 1, 2]) {
+      const pic = made?.pics[i]; if (!pic || pic.t || !needs(pic, i)) continue;
+      await pic.image.decode().catch(() => {}); await gap();
+      if (!made || gl.isContextLost()) return;
+      pic.up(); await gap();
+    }
+    if (!made || state.shown || !W || !H) return;
+    const [w, h] = size(); if (canvas.width === w && canvas.height === h) return;
+    canvas.width = w; canvas.height = h; gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+  }
 
   const sized = new ResizeObserver(() => { resize(); });
   sized.observe(canvas);
   canvas.addEventListener('webglcontextlost', (event) => { event.preventDefault(); made = null; if (!disposed) onLost?.(); });
   canvas.addEventListener('webglcontextrestored', () => { if (!disposed) make().then(() => { if (made) onFound?.(); }, () => {}); });
   return {
-    ready: make(), draw, resize, release,
+    ready: make(), draw, resize, release, bring, get full() { return full(); },
     dispose() { disposed = true; made = null; sized.disconnect(); release(); gl.getExtension('WEBGL_lose_context')?.loseContext(); },
   };
 }

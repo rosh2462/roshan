@@ -9,6 +9,7 @@
  *   target    what it is drawn into      gap      resolves when the next piece may go
  */
 import * as THREE from 'three';
+import { dropDepth } from './give-back.js';
 
 export async function compileInTurn(renderer, { objects, camera, lights = null, target = null, gap }) {
   const seen = new Set(), known = new Set(renderer.info.programs), list = [];
@@ -66,7 +67,8 @@ export async function bakeEnvironment(renderer, scene, sigma) {
       await cardDone(renderer, 1500);
     } catch (error) { /* then it is drawn as before */ }
   }
-  const { texture } = pmrem.fromScene(scene, sigma);
+  const baked = pmrem.fromScene(scene, sigma), { texture } = baked;
+  dropDepth(renderer, baked);
   pmrem.dispose();
   for (const thing of spare) thing.dispose();
   return texture;

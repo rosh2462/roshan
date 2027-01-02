@@ -401,6 +401,7 @@
     list, last: LAST, frame: pageFrame, first: (id) => chapters.get(id).first, time: frameTime, place, rowAt, placeAt, go, next, settle, measure,
     get y() { return shown; },
     get at() { return rowAt(shown); },
+    get goal() { return goal ?? nearest(y); },   // (the step the page is on its way to, or stands on)
     get screen() { return S; },
     chapter: (id) => chapters.get(id),
     /* A chapter's scene: { near(on), show(on), draw(x, now) }. near: it is worth making (or letting go); show: may

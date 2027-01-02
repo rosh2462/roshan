@@ -25,6 +25,7 @@ import { MOVED, makeParts } from './parts.js';
 import { PAINT_BASE, PAINT_HEAD, PAINT_LIT } from './paint.js';
 import { BARE, PASS_HEAD, passes } from './passes.js';
 import { threads } from './wind.js';
+import { bringBack, dropDepth, giveBack, picturesOf, steady } from '../lab/give-back.js';
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -286,14 +287,15 @@ function studio(renderer, lights, blur, dark = 0) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(power), side: THREE.DoubleSide }));
     m.position.set(x, y, z); m.lookAt(0, 0, 0); room.add(m);
   }
-  const pm = new THREE.PMREMGenerator(renderer), map = pm.fromScene(room, blur).texture;
+  const pm = new THREE.PMREMGenerator(renderer), baked = pm.fromScene(room, blur), map = baked.texture;
+  dropDepth(renderer, baked);
   pm.dispose();
   room.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
   return map;
 }
 
 export function startBMWDrive({ canvas, state, model, display, low = false, onFrame, onError, settle = () => Promise.resolve() }) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ canvas: steady(canvas), antialias: true, alpha: true, powerPreference: 'high-performance' });
   renderer.debug.checkShaderErrors = false;
   renderer.setClearColor(0x000000, 0);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -759,13 +761,16 @@ export function startBMWDrive({ canvas, state, model, display, low = false, onFr
   function sharpness() {
     const all = devicePixelRatio || 1;
     if (slow) return Math.min(all, low ? 1.75 : 2) * 0.7;
-    return close && fine ? Math.max(usual(), Math.min(all, 3, Math.sqrt(4e6 / (W * H)))) : usual();
+    return close && fine && !window.CARSOFT ? Math.max(usual(), Math.min(all, 3, Math.sqrt(4e6 / (W * H)))) : usual();
   }
   function resize() {
-    released = false; way = null;
-    W = Math.max(1, state.viewport.width); H = Math.max(1, state.viewport.height);
+    released = false;
+    // (the way goes by the size of the screen alone: worked out again only for another one)
+    const size = [Math.max(1, state.viewport.width), Math.max(1, state.viewport.height)];
+    if (size[0] !== W || size[1] !== H) way = null;
+    [W, H] = size;
     dpr = sharpness();
-    renderer.setPixelRatio(dpr); renderer.setSize(W, H, false);
+    renderer.setDrawingBufferSize(W, H, dpr);
     dirty = true; wake();
   }
   function approach(t) {
@@ -898,8 +903,10 @@ export function startBMWDrive({ canvas, state, model, display, low = false, onFr
     laid: (u) => [0, 1, 2, 3, 4].map((k) => smooth(LAID[0] + 0.009 * k + 0.012, LAID[1] + 0.0085 * k, u)),
     snap(t) { q = t; dirty = true; wake(); },
     setActive(on) { if (on === active) { if (on) wake(); return; } active = on; if (on) { if (released) resize(); dirty = true; last = 0; wake(); } else if (raf) { cancelAnimationFrame(raf); raf = 0; } },
+    get released() { return released; },
+    async warm(t, gap) { if (!await bringBack(renderer, picturesOf(scene), gap, () => released && !active && built && !disposed)) return; q = t; resize(); approach(q); draw(q); drawn = q; dirty = false; },
     // its screen-size buffers given back while another scene needs the room (js/scene-idle.js)
-    release() { if (active || released) return; released = true; renderer.setSize(1, 1, false); },
+    release() { if (active || released) return; released = true; renderer.setDrawingBufferSize(W, 1, dpr); pool.dispose(); giveBack(scene); },
     draw, stand(u) { if (!way) survey(); pose(u); light(u); }, scene, camera, screen, indoors, uniforms: shared, stats: () => ({ q, dpr, slow, triangles: renderer.info.render.triangles, calls: renderer.info.render.calls }),
     dispose() {
       if (disposed) return; disposed = true;

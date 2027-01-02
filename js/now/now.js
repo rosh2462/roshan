@@ -17,6 +17,7 @@
 import * as THREE from 'three';
 import { createNowPost } from './post.js';
 import { compileInTurn, cardDone } from '../lab/compile.js';
+import { bringBack, giveBack, picturesOf, steady } from '../lab/give-back.js';
 import { buildXray } from './xray.js';
 import { through } from './through.js';
 import { WALL, makeStudio } from './studio.js';
@@ -46,7 +47,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   const yieldNow = () => (window.scheduler?.yield ? window.scheduler.yield() : new Promise((r) => setTimeout(r, 0)));
   const tick = async () => { if (performance.now() - sliceAt > 8) { await yieldNow(); sliceAt = performance.now(); } };
   // No multisampling on the canvas itself: the post pass has its own (and FXAA).
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ canvas: steady(canvas), antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
   renderer.debug.checkShaderErrors = false; // (reading each program's log holds the page)
   const coarse = matchMedia('(pointer: coarse)').matches;
   const baseDpr = Math.min(devicePixelRatio || 1, 2);
@@ -277,49 +278,44 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     if (k === part) return;
     part = k; gone = -1; studio.wall.uPx.value.set(...post.setPart(part));
   }
-  // The buffers the size of the screen (about 170 MB on an iPad) are held only while the visitor is
-  // within a few screens of the chapter; further away they are parked at next to nothing.
-  let sized = '', parked = true, parking = 0;
+  // The buffers the size of the screen (about 170 MB on an iPad) are held only while the visitor is a
+  // step away or here; elsewhere they are parked at next to nothing.
+  let sized = '', parked = true;
   function resize() {
     VW = Math.max(1, stage.clientWidth); VH = Math.max(1, stage.clientHeight);
     layCamera();
     post.setSamples(lv().samples);
-    const [w, h, d] = parked ? [4, 4, 1] : [VW, VH, baseDpr];
+    const [w, h, d] = parked ? [VW, 1, baseDpr] : [VW, VH, baseDpr];
     const sizeKey = `${w}x${h}@${d}`;
     if (sizeKey === sized) return;
-    sized = sizeKey; drawn = gone = -1; kept = false; if (parked) rest?.letGo();
+    sized = sizeKey; drawn = gone = -1; kept = false;
     renderer.setDrawingBufferSize(w, h, d); post.setSize(w, h, d); studio.wall.uPx.value.set(...post.setPart(part));
   }
-  function letGo() {
-    if (state.visible || state.soon || parked) return;
-    clearTimeout(parking); parked = true; resize();
-  }
-  function fit() {   // (js/now/boot.js calls it as the visitor comes near, and as they go)
-    clearTimeout(parking);
-    if (state.visible || state.soon) {
-      window.SceneIdle?.claim('now');
-      if (!parked) return;
+  /* What it holds on the graphics card, in three parts, each there only as long as it is seen here or on the next swipe
+     (js/keeper.js): the chip with its pictures; the table with its own, and with what is drawn for it each time; and the
+     buffers as large as the screen. */
+  let parts = { chip: false, table: false };
+  const scenesOf = { chip: () => [scene, chip.mesh], table: () => (rest ? rest.scenes : []) };
+  const part_ = (name, prime) => window.SceneIdle?.holds(name, {
+    full: () => !live || parts[name],
+    give() { if (live && !shownNow(name)) { parts[name] = false; giveBack(...scenesOf[name]()); if (name === 'table') { rest?.letGo(); kept = false; } } },
+    async bring(gap) { if (await bringBack(renderer, picturesOf(...scenesOf[name]()), gap, () => live)) { prime?.(); parts[name] = true; } },
+  });
+  const shownNow = (name) => state.visible && !state.unseen && (name === 'chip' ? (state.exit || 0) < 0.2 : state.exit > 0);
+  part_('chip');
+  part_('table', () => { if (rest && !(state.visible && state.exit > 0)) { rest.update(0.3, fov, VW / VH, 1); rest.before(); renderer.initRenderTarget(rest.picture); renderer.setRenderTarget(null); } });
+  window.SceneIdle?.holds('now', {
+    full: () => !live || !parked,
+    give() { if (!state.visible && !parked) { parked = true; resize(); } },
+    // (its buffers one after another, and then the first picture itself: when it is seen there is nothing left to set up)
+    async bring(gap) {
       parked = false; resize();
-      if (live) fill();
-    } else if (window.SceneIdle?.leaving('now')) letGo();
-    else if (!parked) parking = setTimeout(() => {
-      // (letting go of that much memory can hold the page for a moment: not in the middle of a scroll)
-      (window.SceneIdle ? window.SceneIdle.quiet(250, 8000) : Promise.resolve()).then(() => {
-        if (state.visible || state.soon || parked) return;
-        parked = true; resize();
-      });
-    }, 3000);
-  }
-  // Its buffers one after another, a picture each, and then the first picture itself: when it is seen there is nothing left to set up.
-  async function fill() {
-    for (const make of post.pieces()) {
-      if (state.visible) break;
-      make(); await nextFrame();
-      if (parked) return;
-    }
-    render();
-  }
-  window.SceneIdle?.holds('now', letGo);
+      for (const make of post.pieces()) { if (state.visible || parked) break; make(); await gap(); }
+      if (!parked && !state.visible) render();
+    },
+  });
+  // (somebody who jumps here finds it without its buffers: then it makes them with its first picture)
+  function fit() { if (state.visible && parked && live) { parked = false; resize(); } }
   /* A new size clears the canvas, and this is told of one after the frame has been drawn: following
      every step of a dragged window edge (or of an iPad's split view) painted the chapter black for the
      whole drag, and made every buffer again each time. So the page stretches the old picture until
@@ -457,8 +453,13 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   post.setSamples(lv().samples); showAll(); post.render(scene, camera); await cardDone(renderer); await pause();
   if (rest) { leave(0.1, () => {}); await cardDone(renderer); await pause(); leave(0.6); await cardDone(renderer); kept = false; await pause(); }
   land(); await pause();
-  fit(); ro.observe(stage);
+  ro.observe(stage);
   live = true; drawn = -1;
-  render(); mark('ready');
-  return { wake, fit, render, renderer, view, scene, camera, stats: () => ({ frameMs: gov.m, dpr: baseDpr * part, level: Z.level, samples: lv().samples, gpu: gpuName(), programs: renderer.info.programs.length }) };
+  if (state.visible) { parts = { chip: true, table: true }; fit(); render(); }
+  else { giveBack(...scenesOf.chip(), ...scenesOf.table()); rest?.letGo(); }   // (everything but its programs)
+  mark('ready');
+  window.SceneIdle?.changed?.();
+  // the graphics were taken away and are back: three makes everything again by itself but what the card had drawn
+  async function again() { await xr?.relight(); kept = false; drawn = gone = -1; sized = ''; parts = { chip: false, table: false }; rest?.letGo(); resize(); if (!parked) render(); wake(); window.SceneIdle?.changed?.(); }
+  return { again, wake, fit, render, renderer, view, scene, camera, stats: () => ({ frameMs: gov.m, dpr: baseDpr * part, level: Z.level, samples: lv().samples, gpu: gpuName(), programs: renderer.info.programs.length }) };
 }

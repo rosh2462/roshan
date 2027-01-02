@@ -71,6 +71,7 @@
       ready = false;
       glVeil = false;
       section.classList.remove('has-gl-veil');
+      canvas.style.visibility = 'hidden';   // (a dead canvas is a white box)
       stop();
     }, { once: true });
     const posBuf = gl.createBuffer();

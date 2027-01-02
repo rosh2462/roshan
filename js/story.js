@@ -369,17 +369,13 @@
     }
     // whether the lab's canvas is looked at at all
     function look() {
-      // (over: the letters of chapter 05 stand there. away: the lab is left: from the second game on it lets its large
-      // buffers go, for those to come. On the way back it gets them again, and draws, a little before it is seen)
-      const over = c >= END - 1e-4, seen = Boolean(lab.near) && (c < RING || (back && c < FIRST + 0.1)), gone = c > FIRST + WALK.NEXT * (lab.away ? 0.3 : 0.6);
-      if (gone !== Boolean(lab.away)) { lab.away = gone; if (gone) window.SceneIdle?.claim('dust'); lab.ring?.fit(); }
-      const turned = over !== Boolean(lab.over);
-      lab.over = over;
+      // (over: the letters of chapter 05 stand there. On the way back the lab draws a little before it is seen)
+      const seen = Boolean(lab.near) && (c < RING || (back && c < FIRST + 0.1));
+      lab.over = c >= END - 1e-4;
       if (seen !== lab.visible) {
         lab.visible = seen;
         beyond.dispatchEvent(new Event('sceneprogress'));
       }
-      if (turned) { if (over) window.SceneIdle?.claim('degree'); }   // (chapter 06 may take its own canvas)
     }
 
     // ---- the clock: where the page is, and nothing else
@@ -525,7 +521,7 @@
     // ---- what a moment of it looks like
     const now = { come: 0, close: 0, rest: WALL.REST };
     let q = 0, way = 0;                                          // how far the sun has come; how far it is from there to chapter 06's headset
-    let shown = null, here = null, late = false, letting = false, dusty = false;
+    let shown = null, here = null, late = false, dusty = false;
     function show(still) {
       now.come = q; now.close = clamp01(way / WALL.DARK);
       wall.dark = shown && way >= WALL.DARK;                     // (chapter 06's stage may be there)
@@ -535,11 +531,6 @@
       // (somebody jumped here before it was made: it comes up behind the words)
       if (waits !== late) section.classList.toggle('is-late', late = waits);
       if (wall.drawing) { if (!wall.scene.draw(now, still)) setPlain(true); }   // (the graphics card has let it go)
-      else if (window.SceneIdle?.leaving('degree') && !letting) {
-        // (its canvas goes in the next pause, not in the very picture in which the next chapter takes over)
-        letting = true;
-        window.SceneIdle.quiet(250).then(() => { letting = false; if (!wall.drawing) wall.scene?.release(); });
-      }
             // (at first this stage is only as black as what it lies over; the sun comes after that)
       stage.style.opacity = shown ? smooth(seg(q, 0.12, 0.34)).toFixed(3) : '0';
       stage.style.pointerEvents = shown && q > 0.32 ? '' : 'none';
@@ -563,7 +554,7 @@
     // how far the sun has come in (drawn at once, in the same picture as the dust)
     wall.come = (to) => {
       if (to === q) return;
-      if (!q) { window.SceneIdle?.claim('degree'); if (plain && wall.scene && !wall.failed) setPlain(false); }   // (made since it was last here)
+      if (!q && plain && wall.scene && !wall.failed) setPlain(false);   // (made since it was last here)
       q = to;
       if (wall.failed) setPlain(true);
       step(Steps.time(), true);

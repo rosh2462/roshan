@@ -235,7 +235,7 @@
       clear();
       return;
     }
-    if (!state.visible) { window.SceneIdle?.claim('bmw'); paint(experience.shown); }
+    if (!state.visible) paint(experience.shown);
     state.visible = !document.hidden;
     layer.classList.add('is-active');
     // During a late entry the native scenes stay visible underneath until
@@ -316,7 +316,11 @@
     if (motion.matches) return null;
     return loadCar();
   });
-  window.SceneIdle?.holds('bmw', () => { if (!state.visible) experience?.release(); });
+  window.SceneIdle?.holds('bmw', {
+    full: () => !experience || !state.ready || !experience.released,   // (not made yet: nothing to bring)
+    give: () => { if (!state.visible && state.ready) experience.release(); },
+    bring: async (gap) => { if (state.ready && !state.visible) await experience.warm(state.progress, gap); },
+  });
   // First in story order: prepared during the first pause after the opening.
   window.SceneIdle?.prepare(1, () => { if (!motion.matches) return load(); });
   window.addEventListener('sceneclock', sync);

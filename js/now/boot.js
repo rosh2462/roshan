@@ -22,7 +22,8 @@
 
   const state = (window.NowState = window.NowState || { progress: 0, visible: false });
   // (a phone may take the graphics away: then the words stand on the dark stage, not before a white square)
-  canvas.addEventListener('webglcontextlost', () => { canvas.style.visibility = 'hidden'; });
+  canvas.addEventListener('webglcontextlost', (event) => { event.preventDefault(); canvas.style.visibility = 'hidden'; });
+  canvas.addEventListener('webglcontextrestored', () => { if (api) api.again().then(() => { canvas.style.visibility = ''; }, () => {}); });
 
   /* ---------------- the words, and the clock ---------------- */
   const words = (() => {

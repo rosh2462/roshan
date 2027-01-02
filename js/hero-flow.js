@@ -526,26 +526,16 @@
     // first swipe. Making the drawing buffer again each time dropped frames and could blink, so
     // the canvas keeps its size (never stretched) until the height has settled.
     let slidAt = 0, slidTo = 0;
-    // Once the headlamps have taken over there is nothing on it: after a few seconds its buffer (up to
-    // 60 MB on a large tablet) is given back, and made again when the visitor comes back up.
-    let parked = false, parking = 0;
-    function park() {
-      if (parked || parking) return;
-      parking = setTimeout(() => {
-        parking = 0;
-        // (in a pause: it can hold the page for a moment)
-        (window.SceneIdle ? window.SceneIdle.quiet(250, 8000) : Promise.resolve()).then(() => {
-          if (disposed || lost || parked || lastHandoff < .999) return;
-          parked = true; canvas.width = canvas.height = 1;
-        });
-      }, 3000);
-    }
-    window.SceneIdle?.holds('hero', () => {
-      if (disposed || lost || parked || lastHandoff < .999) return;
-      clearTimeout(parking); parking = 0; parked = true; canvas.width = canvas.height = 1;
+    // Once the headlamps have taken over there is nothing on it: its buffer (up to 60 MB on a large
+    // tablet) is given back, and made again before the visitor comes back up (js/keeper.js).
+    let parked = false;
+    window.SceneIdle?.holds('hero', {
+      full: () => !parked || disposed || lost,
+      give() { if (!disposed && !lost && !parked && lastHandoff >= .999) { parked = true; canvas.width = canvas.height = 1; } },
+      async bring() { if (parked) { parked = false; resizeViewport(); } },
     });
     // (the page has gone past the field without its last frame being drawn)
-    function rest() { lastHandoff = 1; previousTick = 0; slowFrames = 0; park(); }
+    function rest() { lastHandoff = 1; previousTick = 0; slowFrames = 0; }
     function resizeViewport() {
       if (disposed || lost || parked || gl.isContextLost()) return;
       const nextWidth = Math.max(1, Math.round(canvas.parentElement?.clientWidth || document.documentElement.clientWidth || innerWidth));
@@ -608,7 +598,7 @@
         catch (problem) { reportError(problem); dispose(); throw problem; }
       }
       // No stretched old framebuffer while mobile browser chrome resizes.
-      if (clamp(handoff) < .999) { if (parked) window.SceneIdle?.claim('hero'); parked = false; if (parking) { clearTimeout(parking); parking = 0; } }
+      if (clamp(handoff) < .999) parked = false;
       resizeViewport();
       lastProgress = clamp(progress); lastTransition = clamp(transition); lastHandoff = clamp(handoff);
       lastBMWProgress = clamp(bmwProgress);
@@ -618,7 +608,7 @@
       lastTime = Math.max(0, Number(time) || 0); lastScrollOffset = Math.max(0, Number(scrollOffset) || 0);
       titleRect = rectValues(nextTitle, titleRect); copyRect = rectValues(nextCopy, copyRect); bmwRect = rectValues(nextBMW, bmwRect);
       gl.clear(gl.COLOR_BUFFER_BIT); drawCalls = 0; drawnCount = 0;
-      if (lastHandoff >= .999) { previousTick = 0; slowFrames = 0; park(); return; }
+      if (lastHandoff >= .999) { previousTick = 0; slowFrames = 0; return; }
       const start = performance.now();
       const dt = previousTick ? Math.min(.05, Math.max(0, (start - previousTick) / 1000)) : .016;
       const targetX = clamp(pointer[0], -1, 1), targetY = clamp(pointer[1], -1, 1);

@@ -542,17 +542,19 @@ export function startPortrait({
       releasePointer();
     }
     if (state.interactive === false) releasePointer();
-    if (viewport && (viewport.width !== width || viewport.height !== height)) resize();
+    if (viewport && (viewport.width !== width || viewport.height !== height || (small && active()))) resize();
     requestFrame();
   }
 
-  function resize() {
+  function resize(whole) {
     if (disposed) return;
     const rect = container.getBoundingClientRect();
     const viewport = state.viewport;
     const nextWidth = Math.max(1, Math.round(viewport?.width || rect.width || window.innerWidth));
     const nextHeight = Math.max(1, Math.round(viewport?.height || rect.height || window.innerHeight));
-    if (nextWidth !== width || nextHeight !== height || renderer.getPixelRatio() !== dpr) {
+    if (small && !active() && whole !== true) return;
+    if (small || nextWidth !== width || nextHeight !== height || renderer.getPixelRatio() !== dpr) {
+      small = false;
       width = nextWidth;
       height = nextHeight;
       renderer.setPixelRatio(dpr);
@@ -818,6 +820,17 @@ export function startPortrait({
   document.addEventListener('visibilitychange', visibilityChanged);
   canvas.addEventListener('webglcontextlost', contextFailed);
   canvas.addEventListener('webglcontextrestored', contextRestored);
+  // (its canvas gives its height back while the page is in another chapter; resize() brings it back)
+  let small = false;
+  window.SceneIdle?.holds('portrait', {
+    full: () => !small,
+    give() {
+      if (disposed || small || active() || contextLost) return;
+      small = true; if (raf) cancelAnimationFrame(raf); raf = 0; hadPixels = needsClear = false;
+      renderer.setSize(width, 1, false);
+    },
+    async bring() { resize(true); },
+  });
   const resizeObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
   resizeObserver?.observe(container);
   if (!resizeObserver) window.addEventListener('resize', resize);

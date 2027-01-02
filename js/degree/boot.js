@@ -30,7 +30,7 @@
         const scene = bundle.startDegree({ canvas, state, pause: step, onLost: () => state.changed?.(), onFound: () => state.changed?.() });
         await scene.ready;
         state.scene = scene;
-        window.SceneIdle.holds('degree', () => { if (!state.drawing) scene.release(); });
+        window.SceneIdle.holds('degree', { full: () => scene.full, give: scene.release, bring: async () => scene.bring() });
       } catch (error) {
         // (a download that failed is tried once more)
         if (error.again && !tries++) { loading = null; setTimeout(load, 1500); return; }

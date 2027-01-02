@@ -320,7 +320,7 @@ export function startDegree({ canvas, state, pause = () => Promise.resolve(), on
     const now = performance.now(), took = now - last; last = now;
     if (took < 250) slow = Math.max(0, slow + (took > Math.max(27, window.SceneIdle.pace() * 1.28) ? 1 : -1));   // (slower than the screen itself is)
     if (slow > 12 && less > (took > 40 ? 0.75 : 0.9)) { less -= 0.15; slow = 0; }
-    const all = Math.min(devicePixelRatio || 1, 2, Math.sqrt(MOST / (W * H))), dpr = all * (still ? 1 : less);
+    const all = sharp(), dpr = all * (still ? 1 : less);
     const w = Math.round(W * dpr), h = Math.round(H * dpr), fullW = Math.round(W * all), fullH = Math.round(H * all);
     if (canvas.width !== fullW || canvas.height !== fullH) { drop(); canvas.width = fullW; canvas.height = fullH; }
     const part = w < fullW;
@@ -349,12 +349,15 @@ export function startDegree({ canvas, state, pause = () => Promise.resolve(), on
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   function texture(i, t, name) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(picture.at(name), i); }
-  function release() { drop(); if (canvas.width > 1) canvas.width = canvas.height = 1; less = 1; slow = 0; }
+  const sharp = () => Math.min(devicePixelRatio || 1, 2, Math.sqrt(MOST / (W * H)));
+  function release() { if (state.drawing) return; drop(); if (canvas.width > 1) canvas.width = canvas.height = 1; less = 1; slow = 0; }
+  // (its canvas before it is seen: a first picture, still dark)
+  function bring() { if (!state.drawing && wall && picture && canvas.width <= 1) draw({}, true); }
 
   canvas.addEventListener('webglcontextlost', (event) => { event.preventDefault(); picture = wall = small = null; warm = false; if (!disposed) onLost?.(); });
   canvas.addEventListener('webglcontextrestored', () => { if (disposed) return; none = gl.createVertexArray(); fit().then(() => right() && onFound?.()); });
   return {
-    ready: fit(), draw, fit, release,
+    ready: fit(), draw, fit, release, bring, get full() { return !wall || canvas.width > 1; },
     // where the words and the light stand on the stage, for the page's own text: the words' left edge, the light's lower one there;
     // and the sun's whole place there, for the star dust that hangs in it (js/dust): its box, and how its upper and lower edge slope
     get place() {

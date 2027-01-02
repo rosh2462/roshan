@@ -20,6 +20,7 @@ import { createDeskGlow } from './components/desk-glow.js';
 import { createInteraction, LIFT } from './components/interaction.js';
 import { createAtmosphere } from './components/atmosphere.js';
 import { releaseRoundedBoxes } from './kit.js';
+import { bringBack, giveBack, picturesOf, steady } from './give-back.js';
 import { releaseChair } from './shapes.js';
 
 /* The HiWi laboratory: a real-time three.js scene, drawn only while it is
@@ -72,7 +73,7 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
   let contextGeneration = 0;
 
   const renderer = new THREE.WebGLRenderer({
-    canvas,
+    canvas: steady(canvas),
     // The post pipeline smooths its own edges (FXAA); the direct path used
     // on phones has no post, so it takes the hardware's multisampling.
     antialias: !quality.bloom,
@@ -126,22 +127,14 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
     await yieldToPage();
     pieceAt = restAt = performance.now();
   };
-  // The buffers the size of the screen (4x smoothed: 80 MB on a foldable, 200 on a big tablet) are
-  // held only while the visitor is within a few screens of the chapter; further away they are
-  // parked at next to nothing (see fit()). In screens: on the way to it, and past it (less, as
-  // chapter 06, with its own large buffers, begins under two screens after it).
-  const AHEAD = 2.5, PAST = 1.5;
+  // What it holds on the graphics card (4x smoothed buffers: 80 MB on a foldable, 200 on a big tablet; the painted
+  // pictures; the room's shapes) it has only while the visitor is a step away or here; js/keeper.js says when.
   const chapter = stage.closest('.story');
-  const isNear = (ahead = AHEAD, past = PAST) => {
-    const r = (chapter || stage).getBoundingClientRect(), H = window.innerHeight;
-    return r.top < H * (1 + ahead) && r.bottom > -H * past;
-  };
-  let nearby = typeof IntersectionObserver === 'undefined' || isNear();
-  let parked = !nearby;
+  let parked = driven && Boolean(window.SceneIdle?.changed);
   // Size the drawing buffer now, while nothing is queued on the GPU. Sized
   // after the environment below, the canvas had to wait for that render to
   // finish first: a quarter-second stall on the main thread.
-  if (parked) renderer.setDrawingBufferSize(4, 4, 1);
+  if (parked) renderer.setDrawingBufferSize(Math.max(1, stage.clientWidth), 1, Math.min(window.devicePixelRatio || 1, quality.maxDpr));
   else renderer.setDrawingBufferSize(Math.max(1, stage.clientWidth), Math.max(1, stage.clientHeight),
     Math.min(window.devicePixelRatio || 1, quality.maxDpr));
   await piece('renderer');
@@ -257,7 +250,7 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
     if (disposed) return;
     const w = Math.max(1, stage.clientWidth);
     const h = Math.max(1, stage.clientHeight);
-    const buffer = parked ? [4, 4, 1] : [w, h, dpr];
+    const buffer = parked ? [w, 1, dpr] : [w, h, dpr];
     const fits = bufferIs(...buffer), same = w === size.w && h === size.h;
     if (same && fits) return;
     size.w = w;
@@ -275,67 +268,38 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
     state.sharp = false;
     // A new size clears the picture: draw it again at once. (Driven mode has nothing
     // to keep until it has drawn once: its first draw waits for the visitor.)
-    if (!driven || (drawn > 0 && primed)) drawFrame();
+    if (!driven || (drawn > 0 && primed && !parked)) drawFrame();
+    if (parked && prepared) lighten();
     return true;
   }
+  // (everything but its programs: three.js brings the rest back with the next drawing)
+  function lighten() { giveBack(scene, ring.scene); renderer.shadowMap.needsUpdate = true; stale = true; }
   function layoutRing() {
     const { fov, dist } = cameraRig.end();
     ring.layout(size.w, size.h, fov, dist);
     stale = true;
   }
-  /* Parked about three seconds after the visitor has gone, and back at full size, and drawn, before
-     they are here again. While it is still being compiled it stays small (a new size would hold the
-     page until the graphics card was done); start() sizes it in any case, so a jump of the dial
-     straight into the room never finds it empty. */
-  let parking = 0;
+  /* Parked while the visitor is elsewhere, and back at full size, and drawn, before they are here (js/keeper.js). While
+     it is still being compiled it stays small (a new size would hold the page until the graphics card was done);
+     start() sizes it in any case, so a jump of the dial straight into the room never finds it empty. */
   let prepared = false;
-  const letGo = () => {
-    // (`away`: the page has gone on to the games, and nothing of the lab is seen from there: js/story.js)
-    if (disposed || parked || (nearby && !state.away) || running) return;
-    clearTimeout(parking);
-    parking = 0;
-    parked = true;
-    state.sharp = false;
-    resize();
-  };
-  window.SceneIdle?.holds('lab', letGo);
   function unpark() {
-    clearTimeout(parking);
-    parking = 0;
-    if (!disposed) window.SceneIdle?.claim('lab');
     if (!parked || disposed) return;
     parked = false;
     if (driven) L = target();
     resize();
-    if (driven && !primed) prepare(); // (the graphics were taken away meanwhile)
   }
-  function arrive() {
-    if (parked && prepared && !state.away && isNear(0.25, 0.25)) { nearby = true; unpark(); }
-  }
-  function fit() {
-    if (nearby) {
-      window.SceneIdle?.claim('lab');
-      clearTimeout(parking);
-      parking = 0;
-      // (in a pause of the scrolling if there is one soon: the first picture at a new size is a slow one)
-      if (prepared && parked && !state.away) (idle ? idle.quiet(120, 400) : Promise.resolve()).then(() => { if (nearby && !state.away) unpark(); });
-    } else if (!running && window.SceneIdle?.leaving('lab')) {
-      letGo();
-    } else if (!parked && !parking) {
-      parking = setTimeout(() => {
-        parking = 0;
-        if (disposed) return;
-        if (running) { fit(); return; } // (still on the screen: a moment longer)
-        // (in a pause: letting go of that much memory can hold the page for a moment)
-        (window.SceneIdle ? window.SceneIdle.quiet(250, 8000) : Promise.resolve()).then(() => {
-          if (disposed || parked || nearby || running) return;
-          parked = true;
-          state.sharp = false;
-          resize();
-        });
-      }, 3000);
-    }
-  }
+  if (driven) window.SceneIdle?.holds('lab', {
+    full: () => !prepared || !parked,
+    give() { if (parked || running || disposed) return; parked = true; state.sharp = false; resize(); },
+    async bring(gap) {
+      if (!await bringBack(renderer, picturesOf(scene, ring.scene), gap, () => parked && contextAvailable && !disposed) || !prepared) return;
+      timeScreen();
+      primed = true;
+      unpark();
+      if (!drawn) drawFrame();
+    },
+  });
   const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
   ro?.observe(stage);
   if (!ro) window.addEventListener('resize', resize, { passive: true });
@@ -698,6 +662,7 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
     primed = false;
     priming = false;
     preparation = null;
+    prepared = false;
     standIns.length = 0;
     stop();
   }
@@ -709,7 +674,7 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
     applyEnvironment(scene, createEnvironmentNow(renderer));
     poseRevision++;
     renderer.shadowMap.needsUpdate = true;
-    if (driven) wake();
+    if (driven) { wake(); prepare().then((yes) => yes && made()); }
     else drawFrame();
   }
   canvas.addEventListener('webglcontextlost', contextLost);
@@ -918,23 +883,11 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
   }
   // For the clock of the flight, js/story.js. (layout: the page is measured before the observer has told
   // of the new size, in a slow turn of the device. fit: `away` has changed.)
-  state.ring = { layout: () => { if (!resize()) layoutRing(); }, fit: () => fit() };
+  state.ring = { layout: () => { if (!resize()) layoutRing(); } };
   const warm = driven ? prepare() : Promise.resolve(false);
   if (!driven) ring.ready.then(() => drawFrame());
-  warm.then(() => { prepared = true; fit(); });
-  let nearIo = null;
-  if (typeof IntersectionObserver !== 'undefined') {
-    nearIo = new IntersectionObserver((entries) => {
-      nearby = entries[entries.length - 1].isIntersecting;
-      if (nearby) timeScreen();
-      fit();
-    }, { rootMargin: `${PAST * 100}% 0px ${AHEAD * 100}% 0px` });
-    nearIo.observe(chapter || stage);
-    // (an observer is told only after the frame has been shown: a jump of the dial straight into
-    // the room is met here, before it)
-    window.addEventListener('scroll', arrive, { passive: true });
-  }
-
+  function made() { prepared = true; if (parked) lighten(); window.SceneIdle?.changed?.(); }
+  warm.then(() => { if (contextAvailable && !disposed) made(); });
   return {
     warm,
     renderer,
@@ -987,9 +940,6 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
       ro?.disconnect();
       window.removeEventListener('resize', resize);
       io?.disconnect();
-      nearIo?.disconnect();
-      window.removeEventListener('scroll', arrive);
-      clearTimeout(parking);
       chapter?.removeEventListener('sceneprogress', poll);
       document.removeEventListener('visibilitychange', poll);
       canvas.removeEventListener('webglcontextlost', contextLost);

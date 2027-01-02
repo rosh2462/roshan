@@ -327,5 +327,7 @@ export async function buildXray({ quest, renderer, pause, coarse, studio, chip }
     for (const m of seen) { m.envMapIntensity = 0.12; m.depthWrite = !outer.visible; }   // (or the clear shell would be lost behind it here and there)
   }
   function showAll() { q3.visible = panes.visible = outer.visible = shell.visible = inside.visible = chip.mesh.visible = true; }
-  return { group, update, light, points, showAll, U, SOCW, q3, panes };
+  // (the card drew the reflections itself: after lost graphics they have to be drawn again)
+  const relight = async () => { const t = await bakeEnvironment(renderer, new RoomEnvironment(), 0.04); for (const m of seen) m.envMap = t; };
+  return { relight, group, update, light, points, showAll, U, SOCW, q3, panes };
 }
