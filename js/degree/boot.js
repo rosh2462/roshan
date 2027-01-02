@@ -27,9 +27,10 @@
       try {
         if (!window.canScene3D()) throw new Error('WebGL 2 unavailable');
         const [bundle] = await Promise.all([window.loadScene3D().catch((error) => { error.again = true; throw error; }), letters()]);
-        const scene = bundle.startDegree({ canvas, state, pause: step, onLost: () => state.changed?.(), onFound: () => state.changed?.() });
+        const scene = bundle.startDegree({ canvas, state, pause: step, onLost: () => state.changed?.(), onFound: () => { state.changed?.(); window.SceneIdle.changed?.(); } });
         await scene.ready;
         state.scene = scene;
+        window.SceneIdle.holds('wall', { full: () => scene.whole || state.failed, give: scene.give, bring: async (gap) => { await scene.pour(gap); state.changed?.(); } });
         window.SceneIdle.holds('degree', { full: () => scene.full, give: scene.release, bring: async () => scene.bring() });
       } catch (error) {
         // (a download that failed is tried once more)

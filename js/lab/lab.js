@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 import { PALETTE, SCHEDULE, LEAVE } from './config.js';
 import { seg, smooth } from './timeline.js';
-import { createMaterials, createEnvironment, createEnvironmentNow, applyEnvironment, paintTexture, paintAll } from './materials.js';
+import { createMaterials, createReflections, applyEnvironment, paintTexture, paintAll } from './materials.js';
 import { createLighting } from './lighting.js';
 import { createCameraRig } from './camera-rig.js';
 import { createRing } from './ring.js';
@@ -199,7 +199,8 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
   // as the visitor arrived), or goes at once if the visitor gets there first.
   await yieldToPage(250, 800, true);
   pieceAt = performance.now();
-  applyEnvironment(scene, await createEnvironment(renderer));
+  const shine = createReflections(renderer);
+  applyEnvironment(scene, await shine.first());
   await piece('environment');
   // What is behind the monitor's glass. (Its picture is the game's own; pages opened from disk can't
   // hand picture files to WebGL and take the copy that is a script.)
@@ -273,7 +274,7 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
     return true;
   }
   // (everything but its programs: three.js brings the rest back with the next drawing)
-  function lighten() { giveBack(scene, ring.scene); renderer.shadowMap.needsUpdate = true; stale = true; }
+  function lighten() { giveBack(scene, ring.scene); shine.drop(); renderer.shadowMap.needsUpdate = true; stale = true; }
   function layoutRing() {
     const { fov, dist } = cameraRig.end();
     ring.layout(size.w, size.h, fov, dist);
@@ -286,6 +287,7 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
   function unpark() {
     if (!parked || disposed) return;
     parked = false;
+    if (!shine.texture) applyEnvironment(scene, shine.now());
     if (driven) L = target();
     resize();
   }
@@ -293,6 +295,8 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
     full: () => !prepared || !parked,
     give() { if (parked || running || disposed) return; parked = true; state.sharp = false; resize(); },
     async bring(gap) {
+      if (!prepared || !parked || !contextAvailable || disposed) return;
+      if (!shine.texture) { applyEnvironment(scene, shine.now()); await gap(); }
       if (!await bringBack(renderer, picturesOf(scene, ring.scene), gap, () => parked && contextAvailable && !disposed) || !prepared) return;
       timeScreen();
       primed = true;
@@ -671,7 +675,7 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
     contextAvailable = true;
     // The reflections were drawn by the graphics card itself, so they went with the old context
     // and nothing can upload them again: without this the room came back darker.
-    applyEnvironment(scene, createEnvironmentNow(renderer));
+    applyEnvironment(scene, shine.now());
     poseRevision++;
     renderer.shadowMap.needsUpdate = true;
     if (driven) { wake(); prepare().then((yes) => yes && made()); }

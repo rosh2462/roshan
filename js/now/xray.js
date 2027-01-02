@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { bakeEnvironment } from '../lab/compile.js';
+import { reflections } from '../lab/compile.js';
 import { unpackModel } from '../opening/unpack.js';
 import { STUDIO } from './studio.js';
 import { PACK } from './chip.js';
@@ -231,7 +231,7 @@ export async function buildXray({ quest, renderer, pause, coarse, studio, chip }
   /* ---------------- the headset as it was first seen: solid, in its studio light ----------------
    * Its own materials, lit by the studio's soft boxes. */
   await pause(true);
-  const envTex = await bakeEnvironment(renderer, new RoomEnvironment(), 0.04);
+  const shine = reflections(renderer, new RoomEnvironment(), 0.04), envTex = await shine.first();
   await pause();
   const seen = new Set();
   for (const m of meshes) {
@@ -327,7 +327,7 @@ export async function buildXray({ quest, renderer, pause, coarse, studio, chip }
     for (const m of seen) { m.envMapIntensity = 0.12; m.depthWrite = !outer.visible; }   // (or the clear shell would be lost behind it here and there)
   }
   function showAll() { q3.visible = panes.visible = outer.visible = shell.visible = inside.visible = chip.mesh.visible = true; }
-  // (the card drew the reflections itself: after lost graphics they have to be drawn again)
-  const relight = async () => { const t = await bakeEnvironment(renderer, new RoomEnvironment(), 0.04); for (const m of seen) m.envMap = t; };
-  return { relight, group, update, light, points, showAll, U, SOCW, q3, panes };
+  // (the card draws the reflections itself: they have to be drawn again when they were given back, or lost)
+  function relight() { const t = shine.now(); for (const m of seen) m.envMap = t; }
+  return { shine, relight, board: tBoard, group, update, light, points, showAll, U, SOCW, q3, panes };
 }

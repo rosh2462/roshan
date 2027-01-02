@@ -526,7 +526,7 @@
       now.come = q; now.close = clamp01(way / WALL.DARK);
       wall.dark = shown && way >= WALL.DARK;                     // (chapter 06's stage may be there)
       next.light = shown ? seg(way, WALL.LIT, 1) : 1;
-      const waits = shown && !plain && !wall.scene;
+      const waits = shown && !plain && !wall.scene?.whole;
       wall.drawing = shown && way < WALL.DARK && !plain && !waits;
       // (somebody jumped here before it was made: it comes up behind the words)
       if (waits !== late) section.classList.toggle('is-late', late = waits);

@@ -25,7 +25,8 @@ import { MOVED, makeParts } from './parts.js';
 import { PAINT_BASE, PAINT_HEAD, PAINT_LIT } from './paint.js';
 import { BARE, PASS_HEAD, passes } from './passes.js';
 import { threads } from './wind.js';
-import { bringBack, dropDepth, giveBack, picturesOf, steady } from '../lab/give-back.js';
+import { bringBack, giveBack, picturesOf, steady } from '../lab/give-back.js';
+import { reflections } from '../lab/compile.js';
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -287,11 +288,7 @@ function studio(renderer, lights, blur, dark = 0) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(power), side: THREE.DoubleSide }));
     m.position.set(x, y, z); m.lookAt(0, 0, 0); room.add(m);
   }
-  const pm = new THREE.PMREMGenerator(renderer), baked = pm.fromScene(room, blur), map = baked.texture;
-  dropDepth(renderer, baked);
-  pm.dispose();
-  room.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
-  return map;
+  return reflections(renderer, room, blur);
 }
 
 export function startBMWDrive({ canvas, state, model, display, low = false, onFrame, onError, settle = () => Promise.resolve() }) {
@@ -301,7 +298,7 @@ export function startBMWDrive({ canvas, state, model, display, low = false, onFr
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(40, 1, 0.03, 30);
   let disposed = false, active = false, raf = 0, q = state.progress, last = 0, built = false, dirty = true;
-  let W = 1, H = 1, dpr = 1, slow = 0, fine = true, close = true;
+  let W = 1, H = 1, dpr = 1, slow = 0, fine = true;
 
   const std = (color, roughness, metalness = 0, more = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...more });
   const glow = (color, power) => new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(power), toneMapped: false });
@@ -754,14 +751,14 @@ export function startBMWDrive({ canvas, state, model, display, low = false, onFr
   }
 
   let released = false;
-  // At either end, where the camera is slow, a phone draws every pixel it has: the lamps and the
-  // dials are as sharp as in the chapters' pictures, and not from the moment these take over.
-  // (No more than four million: a large tablet has enough already.)
+  // (One size all the way. At either end a phone used to draw every pixel it has, as sharp as the chapters' pictures
+  // that take over there: but a canvas of another size is made in the middle of a swipe, a stop of a quarter of a second,
+  // and it took 45 MB more; the difference can only be found under a magnifying glass.)
   const usual = () => Math.min(devicePixelRatio || 1, low ? (fine ? Math.max(1.75, Math.min(2.25, Math.sqrt(2.4e6 / (W * H)))) : 1.75) : 2);
   function sharpness() {
     const all = devicePixelRatio || 1;
     if (slow) return Math.min(all, low ? 1.75 : 2) * 0.7;
-    return close && fine && !window.CARSOFT ? Math.max(usual(), Math.min(all, 3, Math.sqrt(4e6 / (W * H)))) : usual();
+    return usual();
   }
   function resize() {
     released = false;
@@ -775,8 +772,6 @@ export function startBMWDrive({ canvas, state, model, display, low = false, onFr
   }
   function approach(t) {
     if (!way) survey();
-    const u = moment(t); close = u > (close ? 0.83 : 0.86) || u < (close ? 0.07 : 0.05);
-    if (Math.abs(sharpness() - dpr) > 0.01) { dpr = sharpness(); renderer.setPixelRatio(dpr); dirty = true; }
   }
   // The camera has stopped, and nothing changes any more until the chapter takes over.
   function still(t) {
@@ -842,9 +837,16 @@ export function startBMWDrive({ canvas, state, model, display, low = false, onFr
   }
   function wake() { if (active && built && !raf && !disposed) raf = requestAnimationFrame(frame); }
 
+  // what its surfaces mirror, outside and in the cabin: drawn by the graphics card, and again when the visitor comes back
+  const around = studio(renderer, OUTSIDE, 0.012), within = studio(renderer, CABIN, 0.04, 0.02), mirrors = [];
+  function shine() {
+    if (around.texture) return;
+    scene.environment = M.glass.envMap = around.now(); const room = within.now();
+    for (const m of mirrors) m.envMap = room;
+  }
+
   const ready = (async () => {
-    scene.environment = M.glass.envMap = studio(renderer, OUTSIDE, 0.012);
-    const room = studio(renderer, CABIN, 0.04, 0.02);
+    shine();
     await settle();
     const gltf = await new Promise((res, rej) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parse(model, '', res, rej));
     if (disposed) return;
@@ -878,7 +880,7 @@ export function startBMWDrive({ canvas, state, model, display, low = false, onFr
     }
     indoors.push(screen);
     screenPanel();
-    scene.traverse((o) => { const m = o.material; if (m?.isMeshStandardMaterial && (Object.values(cabin).includes(m) || o.parent === screen)) { m.envMap = room; m.envMapIntensity = 1.45; } });
+    scene.traverse((o) => { const m = o.material; if (m?.isMeshStandardMaterial && (Object.values(cabin).includes(m) || o.parent === screen)) { m.envMapIntensity = 1.45; mirrors.push(m); m.envMap = within.texture; } });
     await settle();
     resize();
     await renderer.compileAsync(scene, camera);
@@ -902,17 +904,17 @@ export function startBMWDrive({ canvas, state, model, display, low = false, onFr
     // how far each of the shader's layers has come, from the first (the triangles) to the last (the water)
     laid: (u) => [0, 1, 2, 3, 4].map((k) => smooth(LAID[0] + 0.009 * k + 0.012, LAID[1] + 0.0085 * k, u)),
     snap(t) { q = t; dirty = true; wake(); },
-    setActive(on) { if (on === active) { if (on) wake(); return; } active = on; if (on) { if (released) resize(); dirty = true; last = 0; wake(); } else if (raf) { cancelAnimationFrame(raf); raf = 0; } },
+    setActive(on) { if (on === active) { if (on) wake(); return; } active = on; if (on) { if (released) { shine(); resize(); } dirty = true; last = 0; wake(); } else if (raf) { cancelAnimationFrame(raf); raf = 0; } },
     get released() { return released; },
-    async warm(t, gap) { if (!await bringBack(renderer, picturesOf(scene), gap, () => released && !active && built && !disposed)) return; q = t; resize(); approach(q); draw(q); drawn = q; dirty = false; },
+    async warm(t, gap) { if (!released || active || !built || disposed) return; shine(); await gap(); if (!await bringBack(renderer, picturesOf(scene), gap, () => released && !active && built && !disposed)) return; q = t; resize(); approach(q); draw(q); drawn = q; dirty = false; },
     // its screen-size buffers given back while another scene needs the room (js/scene-idle.js)
-    release() { if (active || released) return; released = true; renderer.setDrawingBufferSize(W, 1, dpr); pool.dispose(); giveBack(scene); },
+    release() { if (active || released) return; released = true; renderer.setDrawingBufferSize(W, 1, dpr); pool.dispose(); giveBack(scene); around.drop(); within.drop(); },
     draw, stand(u) { if (!way) survey(); pose(u); light(u); }, scene, camera, screen, indoors, uniforms: shared, stats: () => ({ q, dpr, slow, triangles: renderer.info.render.triangles, calls: renderer.info.render.calls }),
     dispose() {
       if (disposed) return; disposed = true;
       if (raf) cancelAnimationFrame(raf);
       scene.traverse((o) => { o.geometry?.dispose(); for (const m of [].concat(o.material || [])) { m.map?.dispose(); m.dispose(); } });
-      pool.dispose(); clouds.dispose(); scene.environment?.dispose(); renderer.dispose(); renderer.forceContextLoss();
+      pool.dispose(); clouds.dispose(); around.dispose(); within.dispose(); renderer.dispose(); renderer.forceContextLoss();
     },
   };
 }

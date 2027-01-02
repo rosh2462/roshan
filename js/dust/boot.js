@@ -33,7 +33,7 @@
       try {
         if (!window.canScene3D()) throw new Error('WebGL 2 unavailable');
         const bundle = await window.loadScene3D().catch((error) => { error.again = true; throw error; });
-        scene = bundle.startDust({ canvas, state, pictures, pause: step, onLost: () => fails(true), onFound: () => fails(false) });
+        scene = bundle.startDust({ canvas, state, pictures, pause: step, onLost: () => fails(true), onFound: () => { fails(false); window.SceneIdle.changed?.(); } });
         await scene.ready;   // (until then it draws nothing; if the graphics are lost meanwhile, it is made again when they are back)
       } catch (error) {
         // (a download that failed is tried once more)
@@ -43,7 +43,7 @@
       }
       done();
       state.changed?.();
-      if (scene) window.SceneIdle.holds('dust', { full: () => scene.full, give: scene.release, bring: scene.bring });
+      if (scene) { window.SceneIdle.holds('dust', scene.cards); window.SceneIdle.holds('veil', scene.veil); }
     })());
   }
 

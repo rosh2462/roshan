@@ -19,53 +19,68 @@
   const bosch = Steps.first('chapter-bosch'), beyond = Steps.first('chapter-beyond'), work = Steps.first('chapter-work'), sun = Steps.first('chapter-education'), now = Steps.first('chapter-now');
   const lab = Steps.list.find((step) => step.chapter === 'chapter-beyond' && /^Lab/.test(step.name))?.k ?? beyond + 1;
   const car = Steps.first('bmw-chapter');
-  /* .. and how many steps before that it is made whole. (One, for who swipes once. The name's page is where a quick visitor
-     sets off from, and the room has most to fetch: there a little more.) */
+  /* .. and how many steps before that, and after it, it is made whole. (One, for who swipes once. The name's page is where
+     a quick visitor sets off from; and between the car and the lab there is nothing else to hold, so they have longer.)
+     A tablet has four times a phone's pixels: its screen-size buffers together would be more than it can hold. There they
+     are made as they are needed (`tight`), a matter of moments: what has to be sent or drawn first is there before, as on a phone. */
+  const tight = matchMedia('(pointer: coarse)').matches && innerWidth * innerHeight * Math.min(devicePixelRatio || 1, 2) ** 2 > 2.6e6;
+  const row = (at, before = 1, after = before) => ({ at, before, after });
   const SEEN = {
-    hero: [0, car - 0.3, 1],
-    bmw: [car + 0.1, bosch - 0.25, 1.2],
-    portrait: [beyond - 0.65, lab - 0.5, 1],
-    lab: [lab - 0.6, work - 0.25, 1.5, 1],
-    dust: [work - 0.75, now - 0.01, 1],
-    degree: [sun - 0.9, sun + 0.55, 1],
-    // (chapter 06 in three parts: its chip, its table, and the buffers as large as the screen)
-    chip: [sun + 0.45, now + 3.6, 1],
-    table: [now + 3.05, Infinity, 1],
-    now: [sun + 0.45, Infinity, 1],
+    hero: row([[0, car - 0.3]]),
+    bmw: row([[car + 0.1, bosch - 0.25]], 1.2, 2),
+    portrait: row([[beyond - 0.65, lab - 0.5]]),
+    lab: row([[lab - 0.6, work - 0.25]], 2.5, 1),
+    // (the star dust: the games' pictures; and its canvas)
+    dust: row([[work - 0.75, now - 0.01]]),
+    veil: tight ? row([[work - 0.75, now - 0.01]], 0.2, 0) : row([[work - 0.75, now - 0.01]]),
+    // (chapter 05: its concrete; and its canvas)
+    wall: row([[sun - 0.9, sun + 0.5]]),
+    degree: tight ? row([[sun - 0.9, sun + 0.5]], 0) : row([[sun - 0.9, sun + 0.5]], 1, 0.4),
+    // (chapter 06: the headset, which comes back at the end; the board in it; the chip; the table; and the buffers as large as the screen)
+    headset: row([[sun + 0.45, now + 0.7], [now + 3.05, Infinity]]),
+    board: row([[now + 0.15, now + 1.75]]),
+    chip: row([[now + 0.15, now + 3.6]]),
+    table: row([[now + 3.05, Infinity]]),
+    now: tight ? row([[sun + 0.5, Infinity]], 0) : row([[sun + 0.45, Infinity]]),
   };
   const QUIET = 160;
   const gap = SceneIdle.nextGap, { holders } = SceneIdle;
-  const off = ([a, b], r) => Math.max(0, a - r, r - b);   // (how many steps from a place to where it is seen)
+  const off = (name, r) => Math.min(...SEEN[name].at.map(([a, b]) => Math.max(0, a - r, r - b)));   // (how many steps from a place to where it is seen)
   // where the visitor is, and the step they are on the way to
   const here = () => Steps.at, goal = () => Steps.goal;
   const wanted = (name) => {
-    const at = SEEN[name], k = goal(), [from, to, before, after = before] = at;
-    return (k > from - before - 1e-3 && k < to + after + 1e-3) || off(at, here()) <= 0;
+    const { at, before, after } = SEEN[name], k = tight && !before ? here() : goal();
+    return at.some(([a, b]) => k > a - before - 1e-3 && k < b + after + 1e-3) || off(name, here()) <= 0;
   };
-  const soon = (name) => off(SEEN[name], goal()) < 0.5 || off(SEEN[name], here()) < 0.5;
+  const soon = (name) => off(name, goal()) < 0.5 || off(name, here()) < 0.5;
+  const any = (h) => (h.any || h.full)();
 
-  let busy = false, again = false, was = '';
+  let busy = false, again = false, was = '', hurry = null;
+  // (a pause in the scrolling; or something has changed, and may not wait for one)
+  const calm = () => Promise.race([SceneIdle.quiet(QUIET, 4000), new Promise((done) => { hurry = done; })]);
   async function see() {
-    if (busy) { again = true; return; }
+    if (busy) { again = true; hurry?.(); return; }
     busy = true;
     try {
       do {
         again = false;
         const ours = [...holders].filter(([name]) => SEEN[name]);
-        const next = ours.filter(([name, h]) => h.bring && wanted(name) && !h.full()).sort(([a], [b]) => off(SEEN[a], goal()) - off(SEEN[b], goal()));
-        if (!next.some(([name]) => soon(name)) && (next.length || ours.some(([name, h]) => !wanted(name) && h.full()))) await SceneIdle.quiet(QUIET, 4000);
-        for (const [name, h] of ours) if (!wanted(name) && h.full()) { h.give(); await gap(); }
+        const next = ours.filter(([name, h]) => h.bring && wanted(name) && !h.full()).sort(([a], [b]) => off(a, goal()) - off(b, goal()));
+        if (!next.some(([name]) => soon(name)) && (next.length || ours.some(([name, h]) => !wanted(name) && any(h)))) { if (!tight) await calm(); }
+        for (const [name, h] of ours) if (!wanted(name) && any(h)) { h.give(); if (!tight) await gap(); }
         for (const [name, h] of next) {
           if (again) break;       // (they have gone on meanwhile: what is next may be something else)
           if (!wanted(name) || h.full()) continue;
           // (a piece a picture; and while the page moves only what is about to be seen)
-          await h.bring(async () => { await gap(); if (!soon(name)) await SceneIdle.quiet(QUIET, 4000); }).catch((error) => console.warn(`${name}: not ready,`, error));
+          const turn = async () => { await gap(); if (!soon(name) && !again) await calm(); };
+          await turn();
+          await h.bring(turn).catch((error) => console.warn(`${name}: not ready,`, error));
         }
       } while (again);
     } finally { busy = false; }
   }
-  // (looked at when they set off for another step, and again as they stand on it)
-  const look = () => { const k = goal(), is = `${k} ${Math.abs(here() - k) < 0.01}`; if (is !== was) { was = is; see(); } };
+  // (looked at when they set off for another step, and again as they stand on it; on a tablet as soon as anything comes or goes)
+  const look = () => { const k = goal(), r = here(), is = `${k} ${Math.abs(r - k) < 0.01} ${tight ? Object.keys(SEEN).filter((name) => off(name, r) <= 0) : ''}`; if (is !== was) { was = is; see(); } };
   Steps.follow(look);
   SceneIdle.changed = see;                // (a scene has been made, or lost and made again)
   look();

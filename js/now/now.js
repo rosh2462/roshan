@@ -17,7 +17,7 @@
 import * as THREE from 'three';
 import { createNowPost } from './post.js';
 import { compileInTurn, cardDone } from '../lab/compile.js';
-import { bringBack, giveBack, picturesOf, steady } from '../lab/give-back.js';
+import { bringBack, picturesOf, steady } from '../lab/give-back.js';
 import { buildXray } from './xray.js';
 import { through } from './through.js';
 import { WALL, makeStudio } from './studio.js';
@@ -226,6 +226,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     gone = exit; shone = glow.now;
     placeCamera(c); placeLights(c, T - paused, exit > 0 ? 0 : dt);
     if (xr) {
+      if (!xr.shine.texture && c < GLASS[1]) xr.relight();   // (somebody has jumped here)
       xr.light(light);
       const near = ramp(c, DIVE[0] + 0.05, DIVE[1] - 0.04);
       // (inside the headset it is lit a little brighter than in the end, when it is all there is)
@@ -291,29 +292,42 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     sized = sizeKey; drawn = gone = -1; kept = false;
     renderer.setDrawingBufferSize(w, h, d); post.setSize(w, h, d); studio.wall.uPx.value.set(...post.setPart(part));
   }
-  /* What it holds on the graphics card, in three parts, each there only as long as it is seen here or on the next swipe
-     (js/keeper.js): the chip with its pictures; the table with its own, and with what is drawn for it each time; and the
-     buffers as large as the screen. */
-  let parts = { chip: false, table: false };
-  const scenesOf = { chip: () => [scene, chip.mesh], table: () => (rest ? rest.scenes : []) };
-  const part_ = (name, prime) => window.SceneIdle?.holds(name, {
-    full: () => !live || parts[name],
-    give() { if (live && !shownNow(name)) { parts[name] = false; giveBack(...scenesOf[name]()); if (name === 'table') { rest?.letGo(); kept = false; } } },
-    async bring(gap) { if (await bringBack(renderer, picturesOf(...scenesOf[name]()), gap, () => live)) { prime?.(); parts[name] = true; } },
-  });
-  const shownNow = (name) => state.visible && !state.unseen && (name === 'chip' ? (state.exit || 0) < 0.2 : state.exit > 0);
-  part_('chip');
-  part_('table', () => { if (rest && !(state.visible && state.exit > 0)) { rest.update(0.3, fov, VW / VH, 1); rest.before(); renderer.initRenderTarget(rest.picture); renderer.setRenderTarget(null); } });
-  window.SceneIdle?.holds('now', {
-    full: () => !live || !parked,
-    give() { if (!state.visible && !parked) { parked = true; resize(); } },
-    // (its buffers one after another, and then the first picture itself: when it is seen there is nothing left to set up)
-    async bring(gap) {
-      parked = false; resize();
-      for (const make of post.pieces()) { if (state.visible || parked) break; make(); await gap(); }
-      if (!parked && !state.visible) render();
-    },
-  });
+  /* What it holds on the graphics card, in parts, each there only as long as it is seen here or on the next swipe
+     (js/keeper.js): the headset, which the chapter opens with and ends with; the board in it; the chip; the table with what
+     is drawn for it each time; and the buffers as large as the screen. */
+  const shapesOf = (...scenes) => { const all = new Set(); for (const s of scenes) s.traverse((o) => o.geometry && all.add(o.geometry)); return all; };
+  const less = (all, ...others) => new Set([...all].filter((x) => !others.some((o) => o.has(x))));
+  const holds = {};
+  function share() {
+    const chips = { pictures: picturesOf(chip.mesh), shapes: shapesOf(chip.mesh) };
+    holds.chip = { ...chips, seen: () => (state.exit || 0) < 0.2 };
+    if (!xr) return;
+    const board = new Set([xr.board]), worn = { pictures: less(picturesOf(scene), chips.pictures, board), shapes: less(shapesOf(scene), chips.shapes) };
+    holds.board = { pictures: board, shapes: new Set(), seen: () => words.at() < DIVE[1] && !(state.exit > 0) };
+    holds.headset = { ...worn, seen: () => words.at() < GLASS[1] || state.exit > 0, before: () => { if (!xr.shine.texture) xr.relight(); }, after: () => xr.shine.drop() };
+    holds.table = { pictures: less(picturesOf(...rest.scenes), worn.pictures, chips.pictures), shapes: less(shapesOf(...rest.scenes), worn.shapes, chips.shapes), seen: () => state.exit > 0,
+      // (what the card draws for it beforehand: the shadows, the mirror image, the lenses' picture)
+      ready: () => { rest.update(0.3, fov, VW / VH, 1); rest.before(); renderer.initRenderTarget(rest.picture); renderer.setRenderTarget(null); }, after: () => { rest.letGo(); kept = false; } };
+  }
+  const onShow = (part) => state.visible && !state.unseen && part.seen();
+  function give(part) { part.full = false; for (const t of part.pictures) t.dispose(); for (const g of part.shapes) g.dispose(); part.after?.(); }
+  function offer() {
+    for (const [name, part] of Object.entries(holds)) window.SceneIdle?.holds(name, {
+      full: () => part.full,
+      give: () => { if (!onShow(part)) give(part); },
+      async bring(gap) { part.before?.(); await gap(); if (!await bringBack(renderer, part.pictures, gap)) return; if (!onShow(part)) part.ready?.(); part.full = true; },
+    });
+    window.SceneIdle?.holds('now', {
+      full: () => !parked,
+      give() { if (!state.visible && !parked) { parked = true; resize(); } },
+      // (its buffers one after another, and then the first picture itself: when it is seen there is nothing left to set up)
+      async bring(gap) {
+        parked = false; resize();
+        for (const make of post.pieces()) { if (state.visible || parked) break; make(); await gap(); }
+        if (!parked && !state.visible) render();
+      },
+    });
+  }
   // (somebody who jumps here finds it without its buffers: then it makes them with its first picture)
   function fit() { if (state.visible && parked && live) { parked = false; resize(); } }
   /* A new size clears the canvas, and this is told of one after the frame has been drawn: following
@@ -455,11 +469,17 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   land(); await pause();
   ro.observe(stage);
   live = true; drawn = -1;
-  if (state.visible) { parts = { chip: true, table: true }; fit(); render(); }
-  else { giveBack(...scenesOf.chip(), ...scenesOf.table()); rest?.letGo(); }   // (everything but its programs)
+  share();
+  for (const part of Object.values(holds)) if (onShow(part)) part.full = true; else give(part);   // (everything but its programs: three.js sends the rest again when it is drawn)
+  if (state.visible) { fit(); render(); }
   mark('ready');
-  window.SceneIdle?.changed?.();
+  offer();
   // the graphics were taken away and are back: three makes everything again by itself but what the card had drawn
-  async function again() { await xr?.relight(); kept = false; drawn = gone = -1; sized = ''; parts = { chip: false, table: false }; rest?.letGo(); resize(); if (!parked) render(); wake(); window.SceneIdle?.changed?.(); }
+  async function again() {
+    kept = false; drawn = gone = -1; sized = '';
+    for (const part of Object.values(holds)) give(part);
+    resize(); if (!parked) render();
+    wake(); window.SceneIdle?.changed?.();
+  }
   return { again, wake, fit, render, renderer, view, scene, camera, stats: () => ({ frameMs: gov.m, dpr: baseDpr * part, level: Z.level, samples: lv().samples, gpu: gpuName(), programs: renderer.info.programs.length }) };
 }

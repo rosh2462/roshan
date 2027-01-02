@@ -131,7 +131,7 @@
       const low = b.top - s.top + 16 - new DOMMatrixReadOnly(getComputedStyle(contact.querySelector('.finale-footer')).transform).m42;
       return tall ? [0.05, 0.95, (box('.reach').bottom - s.top + 14) / h, (low - (w > 480 ? 10 : 36)) / h] : [end, 1, 0, 1];
     }
-    return { clock, draw, low, room, still: () => !moving };
+    return { clock, draw, low, room, still: () => !moving, at: () => c ?? 0 };
   })();
 
   // Until the picture is there they run on their own, on the same clock.

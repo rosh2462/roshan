@@ -233,7 +233,7 @@ export function startDegree({ canvas, state, pause = () => Promise.resolve(), on
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
   if (!gl) throw new Error('WebGL 2 unavailable');
   const parallel = gl.getExtension('KHR_parallel_shader_compile');
-  let none = gl.createVertexArray();
+  let none = gl.createVertexArray(), known = new Map();   // (known: the programs that draw the concrete; they stay, it goes and comes: js/keeper.js)
 
   async function build(vertex, fragment) {
     const program = gl.createProgram();
@@ -284,8 +284,16 @@ export function startDegree({ canvas, state, pause = () => Promise.resolve(), on
     at.data = null;
     const area = { x: -0.62 * w / k, y: -0.6 * h / k, w: 1.24 * w / k, h: 1.2 * h / k };
     await pause();
-    const { broad, fine } = await makeConcrete(gl, { build, area, texel: 1 / k, side: SIDE, size: 1024, toSun, gap: pause });
-    return { w, h, k, plan: words, at, area, sheet, broad, fine, gone() { [sheet, broad, fine].forEach((t) => gl.deleteTexture(t)); } };
+    const made = { w, h, k, plan: words, at, area, sheet, broad: null, fine: null, gone() { [sheet, this.broad, this.fine].forEach((t) => gl.deleteTexture(t)); this.broad = this.fine = null; } };
+    await pour(made, pause);
+    return made;
+  }
+  // the concrete itself, 8 MB and more on the graphics card, which draws it
+  async function pour(made, gap) {
+    const again = async (vertex, fragment) => { const key = vertex + fragment; if (!known.has(key)) known.set(key, await build(vertex, fragment)); return known.get(key); };
+    const { broad, fine } = await makeConcrete(gl, { build: again, area: made.area, texel: 1 / made.k, side: SIDE, size: 1024, toSun, gap });
+    if (gl.isContextLost()) return;
+    [made.broad, made.fine].forEach((t) => t && gl.deleteTexture(t)); made.broad = broad; made.fine = fine;
   }
   /* (one at a time; a stage turned again meanwhile is made again after it) */
   let making = null;
@@ -315,7 +323,7 @@ export function startDegree({ canvas, state, pause = () => Promise.resolve(), on
   }
   function drop() { if (small) { gl.deleteFramebuffer(small.at); gl.deleteTexture(small.to); small = null; } }
   function draw(p, still = false) {
-    if (!wall || !picture || gl.isContextLost()) return false;
+    if (!wall?.broad || !picture || gl.isContextLost()) return false;
     // (a device that can't keep up gets fewer pixels while the picture moves, and all of them when it stands)
     const now = performance.now(), took = now - last; last = now;
     if (took < 250) slow = Math.max(0, slow + (took > Math.max(27, window.SceneIdle.pace() * 1.28) ? 1 : -1));   // (slower than the screen itself is)
@@ -352,12 +360,15 @@ export function startDegree({ canvas, state, pause = () => Promise.resolve(), on
   const sharp = () => Math.min(devicePixelRatio || 1, 2, Math.sqrt(MOST / (W * H)));
   function release() { if (state.drawing) return; drop(); if (canvas.width > 1) canvas.width = canvas.height = 1; less = 1; slow = 0; }
   // (its canvas before it is seen: a first picture, still dark)
-  function bring() { if (!state.drawing && wall && picture && canvas.width <= 1) draw({}, true); }
+  function bring() { if (!state.drawing && wall && picture && canvas.width <= 1) { draw({}, true); } }
+  const whole = () => Boolean(wall?.broad);
+  function give() { if (wall?.broad && !state.drawing) { gl.deleteTexture(wall.broad); gl.deleteTexture(wall.fine); wall.broad = wall.fine = null; } }
 
-  canvas.addEventListener('webglcontextlost', (event) => { event.preventDefault(); picture = wall = small = null; warm = false; if (!disposed) onLost?.(); });
+  canvas.addEventListener('webglcontextlost', (event) => { event.preventDefault(); picture = wall = small = null; known = new Map(); warm = false; if (!disposed) onLost?.(); });
   canvas.addEventListener('webglcontextrestored', () => { if (disposed) return; none = gl.createVertexArray(); fit().then(() => right() && onFound?.()); });
   return {
     ready: fit(), draw, fit, release, bring, get full() { return !wall || canvas.width > 1; },
+    give, pour: (gap) => (wall && !wall.broad ? pour(wall, gap) : Promise.resolve()), get whole() { return whole(); },
     // where the words and the light stand on the stage, for the page's own text: the words' left edge, the light's lower one there;
     // and the sun's whole place there, for the star dust that hangs in it (js/dust): its box, and how its upper and lower edge slope
     get place() {

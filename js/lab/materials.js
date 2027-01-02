@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { PALETTE } from './config.js';
-import { bakeEnvironment } from './compile.js';
+import { reflections } from './compile.js';
 
 /* The lab's material set: the things a real university lab is made of —
  * painted plaster, vinyl floor, beech desk-tops, laminate, powder-coated
@@ -85,23 +85,7 @@ function studio() {
 
   return env;
 }
-function clear(env) {
-  env.traverse((o) => {
-    if (o.geometry) o.geometry.dispose();
-    if (o.material) o.material.dispose();
-  });
-}
-export async function createEnvironment(renderer) {
-  const env = studio();
-  try { return await bakeEnvironment(renderer, env, 0.04); } finally { clear(env); }
-}
-/* (in one go: for a room already on screen whose graphics memory was lost) */
-export function createEnvironmentNow(renderer) {
-  const env = studio(), pmrem = new THREE.PMREMGenerator(renderer);
-  const { texture } = pmrem.fromScene(env, 0.04);
-  pmrem.dispose(); clear(env);
-  return texture;
-}
+export const createReflections = (renderer) => reflections(renderer, studio(), 0.04);
 
 /* The reflection map, once it exists (it is made late in the build, in a
  * pause of its own): every reflective material, copies included, takes it. */

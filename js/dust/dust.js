@@ -272,28 +272,35 @@ export function startDust({ canvas, state, pictures, pause = () => Promise.resol
   // (of the pictures those which the visitor sees here, or on the next swipe)
   const first = window.Steps ? window.Steps.first('chapter-work') - 1 : 0;
   const needs = (pic, i) => !window.Steps || Math.abs(i + 1 - Math.min(window.Steps.goal - first, 3.9)) < 1.01;
-  const full = () => !made || (made.pics.every((pic, i) => Boolean(pic.t) === needs(pic, i)) && canvas.width > 1);
-  function release() { if (state.shown) return; if (canvas.width > 1) canvas.width = canvas.height = 1; if (made && !gl.isContextLost()) made.pics.forEach((pic) => pic.down()); }
-  async function bring(gap) {
-    resize();
-    made?.pics.forEach((pic, i) => { if (!needs(pic, i)) pic.down(); });
-    for (const i of [0, 1, 2]) {
-      const pic = made?.pics[i]; if (!pic || pic.t || !needs(pic, i)) continue;
-      await pic.image.decode().catch(() => {}); await gap();
-      if (!made || gl.isContextLost()) return;
-      pic.up(); await gap();
-    }
-    if (!made || state.shown || !W || !H) return;
-    const [w, h] = size(); if (canvas.width === w && canvas.height === h) return;
-    canvas.width = w; canvas.height = h; gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-  }
+  const cards = {
+    full: () => !made || made.pics.every((pic, i) => Boolean(pic.t) === needs(pic, i)),
+    any: () => Boolean(made?.pics.some((pic) => pic.t)),
+    give() { if (made && !state.shown && !gl.isContextLost()) made.pics.forEach((pic) => pic.down()); },
+    async bring(gap) {
+      for (const i of [0, 1, 2]) {
+        const pic = made?.pics[i]; if (!pic || Boolean(pic.t) === needs(pic, i)) continue;
+        if (pic.t) { pic.down(); continue; }
+        await pic.image.decode().catch(() => {}); await gap();
+        if (!made || gl.isContextLost()) return;
+        pic.up(); await gap();
+      }
+    },
+  };
+  const veil = {
+    full: () => !made || canvas.width > 1,
+    give() { if (!state.shown && canvas.width > 1) { canvas.width = canvas.height = 1; shown = false; } },
+    async bring() {
+      resize(); if (!made || state.shown || !W || !H) return;
+      [canvas.width, canvas.height] = size(); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    },
+  };
 
   const sized = new ResizeObserver(() => { resize(); });
   sized.observe(canvas);
   canvas.addEventListener('webglcontextlost', (event) => { event.preventDefault(); made = null; if (!disposed) onLost?.(); });
   canvas.addEventListener('webglcontextrestored', () => { if (!disposed) make().then(() => { if (made) onFound?.(); }, () => {}); });
   return {
-    ready: make(), draw, resize, release, bring, get full() { return full(); },
-    dispose() { disposed = true; made = null; sized.disconnect(); release(); gl.getExtension('WEBGL_lose_context')?.loseContext(); },
+    ready: make(), draw, resize, cards, veil,
+    dispose() { disposed = true; made = null; sized.disconnect(); canvas.width = canvas.height = 1; gl.getExtension('WEBGL_lose_context')?.loseContext(); },
   };
 }
