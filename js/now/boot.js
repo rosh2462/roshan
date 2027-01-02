@@ -67,7 +67,7 @@
     const contact = document.getElementById('chapter-contact');
     const last = contact ? [...contact.querySelectorAll('.finale > *:not(.reach), .reach > *, .finale-footer')].map((el, i) => ({ el, from: 0.62 + i * 0.022 })) : [];
     contact?.addEventListener('focusin', () => {
-      if (u > 0.8 || section.classList.contains('is-plain')) return;
+      if (u > 0.8) return;
       window.Steps.go(window.Steps.last, 'jump');
     });
     function reach() {
@@ -137,28 +137,18 @@
   let api = null, failed = false, talking = 0, talkedAt = 0;
   function talk(now) {
     talking = 0;
-    if (api || !state.visible || section.classList.contains('is-plain')) return;
+    if (api || !state.visible) return;
     talking = requestAnimationFrame(talk);
     words.draw(words.clock());
     talkedAt = now;
   }
 
   /* ---------------- if the 3D can't start ---------------- */
-  /* The words are the chapter then: a short ordinary page of them (.is-plain, css/style.css).
-     That changes the length of the page, so it waits until the visitor is above the chapter,
-     and pauses; someone already in it reads the words over the dark stage as they scroll. */
-  const goPlain = () => {
-    if (section.classList.contains('is-plain') || section.getBoundingClientRect().top < innerHeight) return;
-    section.classList.add('is-plain');
-    document.documentElement.classList.add('now-is-plain');
-    window.ScrollTrigger?.refresh();
-  };
-  const shorten = () => window.SceneIdle.quiet(200, 2500).then(goPlain);
+  // (then the same steps, with their words alone, over the same dark)
   function fail(err) {
     console.warn('Now chapter: 3D scene unavailable —', err);
     failed = state.made = true;
     stage.classList.add('is-failed');
-    shorten();
   }
 
   /* ---------------- loading ---------------- */
@@ -207,7 +197,7 @@
   // within a few screens) changes.
   state.changed = () => {
     if (api) { api.fit(); api.wake(); return; }
-    if (failed) { if (!state.visible) shorten(); } else if (close()) load();
+    if (!failed && close()) load();
     if (state.visible && !talking) { talkedAt = 0; talking = requestAnimationFrame(talk); }
   };
   state.changed();

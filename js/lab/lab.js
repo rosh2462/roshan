@@ -182,6 +182,7 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
     // without it the page simply goes there.
     onOpen: () => {
       if (window.WorksPlayer?.showGame?.(0)) return;
+      if (window.Steps) { Steps.go(Steps.chapter('chapter-work').first); return; }
       const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
       document.getElementById('chapter-work')?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
     },

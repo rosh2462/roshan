@@ -12,9 +12,22 @@
    *   The rest  (the dial, a link, find in page, a focused link): the page ends on a step, always.
    *
    * What is on the screen depends on one number, the page's place, and it is the same for every chapter.
-   * A chapter with N steps gets it as x: 0 at its first step, 1 at its second ..; from -1 to 0 it comes (the
-   * chapter before it stands on its last step at -1), from N - 1 to N it goes. Before and after that nothing of
-   * it is seen. See Steps.scene below, and js/STEPS.md.
+   *
+   * What a chapter's scene agrees to (Steps.scene(id, { near, show, draw }), or Steps.follow for an old one):
+   *   1  A chapter with N steps (CHAPTERS, below) gets one number, x: 0 at its first step, 1 at its second ..
+   *      N - 1 at its last. From -1 to 0 it comes, while the chapter before it goes; from N - 1 to N it goes.
+   *   2  draw(x) draws that moment, whole, whatever was drawn before: from any x to any other in the next picture.
+   *      No clock of its own for anything the page's place decides, no longest speed, no waiting. (What moves by
+   *      itself at rest may: dust, a light. It must look right from any moment on.)
+   *   3  At every whole x there is a finished picture with its words, all of them readable, nothing half-way.
+   *      Words are up by 0.25 before their step and gone by 0.3 after it, so that two are never up at once.
+   *   4  At x <= -1 and x >= N nothing of it is seen: show(false) has hidden it. Nothing of it may hang on the
+   *      body, or on another chapter's stage.
+   *   5  Between two chapters both stages stand on the screen, the later one on top. On x from -1 to 0 the later
+   *      one decides what is seen of the earlier one; at 0 it covers the whole screen with a ground of its own
+   *      (the stage below it leaves from there on).
+   *   6  Not ready? Then the words and a quiet ground, and the picture comes up when it is there; x never waits.
+   *   7  near(true) is some three steps before: make it, in pieces, in pauses. near(false): let go of what is large.
    */
   const root = document.documentElement;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches || (!window.STEPS_BARE && (typeof gsap === 'undefined' || typeof ScrollTrigger === 'undefined'))) return;
@@ -167,8 +180,10 @@
   function frame(now) {
     raf = 0;
     place(now);
+    note(now);
     tell(now);
-    if (way || finger || shown !== y || now - movedAt < 200) wake();
+    calm++;
+    if (way || finger || timer || shown !== y || now - movedAt < 200) wake();
   }
   function wake() { if (!raf) raf = requestAnimationFrame(frame); }
   // at once, where the page is (after a jump, or when it was measured anew)
@@ -219,6 +234,15 @@
   // the marks a swipe in this direction may come to rest on: those ahead of the step it began on
   // (only once the page moves under the finger: before that the browser would jump to the nearest mark that is left)
   let begun = 0;
+  // (a busy page is told late of a finger. So the step a swipe begins on is the one the page was on, or on its way
+  // to, when the finger came down, not when this hears of it)
+  const trail = [];
+  function note(t) { trail.push([t, goal, scrollY]); if (trail.length > 90) trail.splice(0, 30); }
+  function stepAt(t) {
+    let i = trail.length - 1;
+    while (i > 0 && trail[i][0] > t + 1) i--;
+    return i < 0 || performance.now() - t < 40 ? goal ?? nearest(scrollY) : trail[i][1] ?? nearest(trail[i][2]);
+  }
   function allow(dir) {
     if (dir === off && allow.from === begun) return;
     off = dir; allow.from = begun;
@@ -228,8 +252,9 @@
     if (event.touches.length !== 1 || event.target.closest?.('.dial')) { finger = null; return; }
     const p = event.touches[0].clientY;
     // (touched while it is still on its way: it is on that step already, as far as the next swipe goes)
-    begun = goal ?? nearest(scrollY);
-    finger = { start: p, far: p, turned: p };
+    begun = stepAt(event.timeStamp);
+    finger = { start: p, far: p };
+    touched = true;
     stop();
     wake();
   }, { passive: true });
@@ -242,27 +267,33 @@
     finger.dir = Math.abs(gone) > HAND && !back ? dir : 0;
     if (finger.moves) allow(finger.dir);
   }, { passive: true });
-  function lift() {
+  function lift(event) {
     if (!finger) return;
     const { dir } = finger;
     finger = null;
     if (dir !== undefined) goal = dir ? Math.max(0, Math.min(LAST, begun + dir)) : null;   // (dir undefined: only touched, it goes on to where it was going)
+    note(event.timeStamp);
     watch();
   }
-  addEventListener('touchend', (event) => { if (!event.touches.length) lift(); }, { passive: true });
-  addEventListener('touchcancel', (event) => { if (!event.touches.length) lift(); }, { passive: true });
+  addEventListener('touchend', (event) => { if (!event.touches.length) lift(event); }, { passive: true });
+  addEventListener('touchcancel', (event) => { if (!event.touches.length) lift(event); }, { passive: true });
 
   /* ---- standing? then on a step, and all marks are back ---- */
-  let timer = 0, tried = 0;
-  function watch() { clearTimeout(timer); timer = setTimeout(rested, REST_MS); }
+  let timer = 0, tried = 0, calm = 0, touched = false;   // (calm: pictures shown since the page last moved)
+  function watch() { clearTimeout(timer); timer = setTimeout(rested, REST_MS); wake(); }
   function rested() {
+    timer = 0;
     if (finger || way) return;
-    if (performance.now() - movedAt < REST_MS - 10) { watch(); return; }
-    if (dialled() || busy() || (window.visualViewport?.scale || 1) > 1.02) { timer = setTimeout(rested, 400); return; }
+    // (still moving; or the page was busy, and what happened meanwhile is only told after this)
+    const stood = performance.now() - movedAt, now = scrollY, k = goal ?? nearest(now);
+    if (stood < REST_MS - 10 || calm < 4) { watch(); return; }
+    // (after a swipe the browser brings the page to the step by itself. If it isn't there yet, it was only held up)
+    if (touched && Math.abs(now - spotOf(k)) >= 3 && (stood < 600 || calm < 12)) { watch(); return; }
+    touched = false;
+    if (window.Steps.hold || dialled() || busy() || (window.visualViewport?.scale || 1) > 1.02) { setTimeout(() => { if (!timer) rested(); }, 400); return; }
     steer(false);
-    const now = scrollY, k = goal ?? nearest(now);
     allow(0);
-    if (Math.abs(now - spotOf(k)) < 3 || (k === LAST && now > spotOf(k)) || tried > 1) { goal = null; tried = 0; return; }   // (never twice in vain)
+    if (Math.abs(now - spotOf(k)) < 3 || (k === LAST && now > spotOf(k)) || tried > 1) { goal = null; tried = 0; note(performance.now()); return; }   // (never twice in vain)
     tried++;
     // (a browser that doesn't snap, or a jump from elsewhere)
     go(found() ?? k);
@@ -272,7 +303,14 @@
     const sel = getSelection?.(), node = sel && !sel.isCollapsed && sel.anchorNode, k = node ? stepOf(node.parentElement) : -1;
     return k >= 0 ? k : null;
   }
-  addEventListener('scroll', () => { movedAt = performance.now(); if (finger && !finger.moves) { finger.moves = true; allow(finger.dir || 0); } if (!way) { wake(); watch(); } }, { passive: true });
+  // (the same for a find that leaves its words marked, as it does when its field is closed; what a hand marks stays where it is)
+  let pressed = -1e9;
+  for (const type of ['pointerdown', 'pointerup']) addEventListener(type, () => { pressed = performance.now(); }, { passive: true, capture: true });
+  document.addEventListener('selectionchange', () => {
+    const k = performance.now() - pressed > 1000 && String(getSelection()).length < 120 && !busy() ? found() : null;
+    if (k !== null && k !== (goal ?? nearest(scrollY))) go(k, Math.abs(k - nearest(scrollY)) < 2 ? 'glide' : 'jump');
+  });
+  addEventListener('scroll', () => { movedAt = performance.now(); calm = 0; if (finger && !finger.moves) { finger.moves = true; allow(finger.dir || 0); } if (!way) { wake(); watch(); } }, { passive: true });
 
   /* ---- the wheel ----
    * A trackpad sends a push and then its run-out, a second and more of ever smaller moves; a wheel sends a few
@@ -368,6 +406,7 @@
     /* A chapter's scene: { near(on), show(on), draw(x, now) }. near: it is worth making (or letting go); show: may
        anything of it be seen; draw: exactly this moment, whatever was drawn before. */
     scene(id, scene) { const c = chapters.get(id); c.scene = scene; c.near = c.seen = false; c.again = true; wake(); return () => { if (c.scene === scene) c.scene = null; }; },
+    hold: false,               // (for films and pictures: it may stand between two steps)
     follow(fn) { followers.push(fn); return () => followers.splice(followers.indexOf(fn), 1); },
     // the dial moves the page itself, and lets go of it on a step
     pause() { way = null; goal = null; steer(true); watch(); },
