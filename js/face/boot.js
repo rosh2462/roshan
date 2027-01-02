@@ -49,6 +49,8 @@
     if (node.style.getPropertyValue(key) !== next) node.style.setProperty(key, next);
   };
 
+  window.Stills?.scene('face', () => state.ready && !failed);
+
   // The words are not formed out of the stars any more (the user found it didn't look
   // good): they come in plainly, line by line, with the page's own animation in
   // js/story.js. Set to true to bring the star-formed copy back.
@@ -354,7 +356,7 @@
       photo.appendChild(crop);
       layer.append(black, canvas, photo, hint);
       const me = window.Steps?.first('chapter-beyond');
-      (me ? window.Steps.frame(me - 1, me + 1, 5) : document.body).appendChild(layer);
+      (me ? window.Steps.frame(me - 1, me + 1.5, 5) : document.body).appendChild(layer);
       const portraitData = await asset;
       presentation = portraitData.presentation || bundle.portraitPresentation;
       bounds = portraitData.bounds;
@@ -373,11 +375,6 @@
       await window.Line.picture(section.querySelector('.reveal-photo--after').dataset.picture, { at: 3, ahead: 2.3 });
       await Promise.all([experience.ready, image.decode()]);
       if (failed) return;
-      // Someone already among the stars' first seconds sees them come up, not appear.
-      if (source._sceneProgress >= 0.885 && state.photoOpacity < 0.02) {
-        layer.style.transition = 'opacity .6s ease-out';
-        setTimeout(() => { layer.style.transition = ''; }, 700);
-      }
       state.ready = true;
       document.documentElement.classList.add('has-face-portrait');
       sync();   // (its layer may only show from now on)

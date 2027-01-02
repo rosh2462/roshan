@@ -123,8 +123,8 @@
     const out = [0];
     for (let k = 1; k <= LAST; k += 1) {
       let y;
-      const first = window.Steps?.chapter(SECTIONS[k])?.first;
-      if (first !== undefined) y = window.Steps.placeAt(first);   // (each chapter's first step: js/steps.js)
+      const first = window.Steps?.chapter(SECTIONS[k])?.land;
+      if (first !== undefined) y = window.Steps.placeAt(first);   // (js/steps.js)
       else if (k === LAST) y = rangeY(SECTIONS[k], 0) !== null ? max : anchorY(HASHES[k]);
       else y = reduce.matches ? anchorY(HASHES[k]) : (rangeY(SECTIONS[k], LAND_P[k]) ?? anchorY(HASHES[k]));
       out.push(clamp(y ?? max, 0, max));

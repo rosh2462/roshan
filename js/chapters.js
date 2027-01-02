@@ -453,7 +453,6 @@
     // renders, and whenever the layout changes under them.
     const render = () => {
       if (scene.render) scene.render(ctx);
-      scene.pictures?.(ctx, tl.progress());
       // Smoke reads the very same eased pose as the car and its lamps.
       section._sceneProgress = tl.progress();
       // Where the whole photograph is on screen (relative to the sticky
@@ -603,22 +602,6 @@
       tl.to(dock, { opacity: 0, duration: 0.02, ease: 'power1.in' }, 0.85);
     },
 
-    /* Until the 3D car is here (js/bmw/boot.js), or without it: each line stands over the still picture of its own
-       moment (js/stills.js), the front of the car being the first of them. */
-    pictures({ $, img, plane }, p) {
-      if (!window.Stills || !window.BMWSteps) return;
-      const holder = $('.goggles').parentElement;
-      this.stills ||= window.Stills.make(holder, window.BMWSteps, 1);
-      const ways = [[0.47, 0.51], [0.566, 0.592], [0.65, 0.676]];
-      const x = ways.reduce((sum, [a, b]) => sum + Math.min(1, Math.max(0, (p - a) / (b - a))), 0);
-      this.stills.draw(x - 1);
-      const gone = Math.min(1, x), up = gone * gone * (3 - 2 * gone) * 0.72 * holder.clientHeight;
-      img.style.translate = gone ? `0 ${(-up).toFixed(1)}px` : '';
-      img.style.visibility = gone >= 1 ? 'hidden' : '';
-      this.stills.box.style.transform = gone >= 1 ? `translate3d(0, ${gsap.getProperty(plane, 'y')}px, 0)` : '';
-      this.stills.box.style.opacity = gone >= 1 ? String(Math.min(1, Math.max(0, (1 - p) / 0.06))) : '1';
-    },
-
     render({ screenPoint, veil }) {
       if (!veil) return;
       // The lamps are the light sources, so the veil's holes and the
@@ -674,8 +657,8 @@
   const BOSCH_SCENE = {
     id: 'chapter-bosch',
     // the last line about the car; in the car (0.22: the 3D car's last picture is this one's); the title card; the
-    // display's three pages; into the display, which is behind the camera at half of the way
-    moments: [[-1, 0], [-0.3, 0.22], [0, 0.37], [1, 0.592], [2, 0.69], [3, 0.77], [3.5, 1], [4, 1]],
+    // display's three pages; into the display, which is behind the camera before the stars stand
+    moments: [[-1, 0], [-0.3, 0.22], [0, 0.37], [1, 0.592], [2, 0.69], [3, 0.77], [3.7, 1], [4, 1]],
     continues: true,
     // The car's own cabin, taken by js/bmw/shoot-cockpit.cjs, which also
     // prints the places below. In units of half a pixel of the @2x frame

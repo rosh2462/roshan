@@ -1401,19 +1401,8 @@ p { margin: 0; }
 }
 .story .slate-dock { display: none; }
 
-.has-story .story { margin-top: calc(-1 * var(--stage-h)); pointer-events: none; }
-/* (--tail: its stage stands still that much longer than its own story runs: under chapter 04, whose
-   games stand on this chapter's canvas. --walk: css/works.css) */
-.has-story .story--beyond { --portrait-stretch: 1.6; --tail: var(--walk); height: calc((6 + var(--portrait-stretch) + var(--reads, 0) + var(--tail) + var(--late)) * var(--stage-h)); }
+.has-story .story { pointer-events: none; }   /* (where each stands on the page: css/steps.css) */
 .has-story .story--beyond .story-stage { background: #000; }
-/* (--over: chapter 05's stage stands so much longer than its own story runs, under chapter 06's: js/story.js) */
-.has-story { --over: 3; }
-/* (--early: and is there so many screens before it, unseen over the end of chapter 04 until all is dark there) */
-.has-story .story--education { --early: 4; height: calc((3.48 + var(--early) + var(--over)) * var(--stage-h)); margin-top: calc(-1 * (1 + var(--early) + var(--late)) * var(--stage-h)); }
-/* (--exit: how many screens chapter 06's stage stays for the way out of the headset, js/now/rest.js.
-   Contact lies over it all that time, clear, and brings the words.) */
-.has-story { --exit: 2.6; }
-.has-story .story--contact { height: calc((1 + var(--exit)) * var(--stage-h)); margin-top: calc(-1 * (1 + var(--exit)) * var(--stage-h)); }
 .has-story .story-stage {
   pointer-events: auto;
   position: sticky;
@@ -1423,8 +1412,8 @@ p { margin: 0; }
 }
 /* These two stand until the page's very end. While the browser's bar shows, a stage is higher than what
    can be seen, and would slide up by that much there: it may reach below the page's end instead. */
-.has-story:not(.now-is-plain) :is(.story--now, .story--contact) { overflow: clip; }
-.has-story:not(.now-is-plain) :is(.story--now, .story--contact) .story-stage { margin-bottom: calc(-1 * var(--lip)); }
+.has-story :is(.story--now, .story--contact) { overflow: clip; }
+.has-story :is(.story--now, .story--contact) .story-stage { margin-bottom: calc(-1 * var(--lip)); }
 .has-story .story .slate {
   position: absolute;
   margin: 0 auto;
@@ -1607,7 +1596,6 @@ p { margin: 0; }
   height: 100%;
   display: block;
   opacity: 0;
-  transition: opacity 0.8s ease;
 }
 /* Shown from the first real frame — never an empty black canvas. Until then
    (the 3D is downloading, or compiling its shaders) a small spinner says the
@@ -2298,9 +2286,8 @@ a:focus-visible, button:focus-visible {
 /* ================= 05 · Education =================
    Letters on a wall in the sun (js/degree/, the chapter's clock is setupWall in js/story.js), and
    under them, in the shade, a few words. Where these stand comes from the wall (--left, --top).
-   Without the wall (.is-plain, or no .has-story) the same words stand on a plain page like it. */
+   Without the scroll story the same words stand on a plain page like it. */
 .story--education { --accent: #e8b566; --accent-rgb: 232, 181, 102; --left: clamp(24px, 7.5vw, 160px); --sun: #ecdcb8; }
-.has-story #education { top: calc((var(--early) + 0.92) * var(--stage-h)); }   /* (everything can be read) */
 .degree-wall { display: none; }
 .has-story .degree-wall {
   display: block;
@@ -2361,14 +2348,6 @@ a:focus-visible, button:focus-visible {
 }
 .story--education.is-here .degree-notes { pointer-events: auto; }
 
-/* the plain page of it, and the scene without its wall: the same brass on the same wall, in the shade */
-/* (--day: it comes out of the dark and goes back into it, when and as calmly as the sun does on the wall: js/story.js) */
-.has-story .story--education .story-stage::before { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse 100% 90% at 45% 35%, #4b4742, #2b2a2c 70%, #232226 100%); opacity: 0; transition: opacity 0s 0.7s; }
-.has-story .story--education:is(.is-plain, .is-late) .story-stage::before { opacity: var(--day, 0); transition: none; }
-.has-story .is-plain .degree-words { opacity: var(--day, 0); }
-.is-plain .degree-wall { visibility: hidden; }
-.has-story .degree-wall { transition: opacity 0.7s; }
-.is-late .degree-wall { opacity: 0; }
 /* held upright: a word or two to a line, as on the wall */
 @media (max-aspect-ratio: 9/10) {
   .degree-words { max-width: 84vw; }
@@ -2629,9 +2608,6 @@ html:not(.has-story) .story--education .degree-notes { margin-top: 56px; }
 @media (max-width: 720px), (max-height: 600px) {
   .chapter-container--handoff { height: calc((4.2 + var(--reads, 0)) * var(--stage-h)); }
   .chapter-container--continues { height: calc((4.8 + var(--reads, 0)) * var(--stage-h)); }
-  .has-story .story--beyond { --portrait-stretch: 1.8; height: calc((5.4 + var(--portrait-stretch) + var(--reads, 0) + var(--tail) + var(--late)) * var(--stage-h)); }
-  .has-story .story--education { height: calc((3.32 + var(--early) + var(--over)) * var(--stage-h)); }
-  .has-story { --exit: 2.3; }
   .poster + .poster { border-top: 1px solid var(--surface-border); }
   .poster-bg { height: clamp(240px, 65vw, 440px); }
   .poster-bg::after { background: linear-gradient(to bottom, transparent 55%, #0b0c13); }
@@ -2653,8 +2629,6 @@ html:not(.has-story) .story--education .degree-notes { margin-top: 56px; }
   .loop-trail { display: none; }
   .reach-address { padding: 13px 16px 13px 22px; font-size: 1.08rem; }
   .reach-copy { gap: 8px; padding: 0 20px 0 15px; letter-spacing: 0.18em; }
-  .has-story #education { top: calc((var(--early) + 0.84) * var(--stage-h)); }
-  #beyond { top: calc((1.2 + var(--portrait-stretch, 0)) * var(--stage-h)); }
 }
 
 @media (max-width: 720px) and (orientation: portrait) {
@@ -2845,19 +2819,11 @@ html:not(.has-story) .story--education .degree-notes { margin-top: 56px; }
 .now-self { margin: 12px 0 0; font-size: clamp(1.06rem, 0.75vw + 1.35vh, 1.5rem); font-weight: 500; line-height: 1.35; text-align: center; color: var(--text); }
 @media (max-width: 340px) { :is(.now-light, .now-why, .now-last) { font-size: 1.52rem; } }
 
-/* (--len: how many screens the chapter takes, js/now/boot.js. --early: its stage
-   is there so many screens before the chapter begins, unseen over the end of chapter 05: js/story.js, NOW.
-   --exit: how many screens longer the next chapter keeps it for its own first move) */
-.has-story .story--now { --len: 2.48; --early: 4; --tail: var(--exit, 0); margin-top: calc(-1 * (1 + var(--early) + var(--over)) * var(--stage-h)); height: calc((var(--len) + 1 + var(--early) + var(--exit, 0)) * var(--stage-h)); }
-.has-story .story--now .scene-anchor { margin-top: calc(var(--early) * var(--stage-h)); }
 .has-story .story--now .story-stage { background: #050507; }
 .has-story .now-scene { display: block; position: absolute; inset: 0; }
 .has-story .now-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-/* (until it is ready it draws its first pictures a few points small, not to be seen. If that is while the
-   visitor is already here, the picture fades up behind the words) */
+/* (until it is ready it draws its first pictures a few points small, not to be seen) */
 .now-scene:not(.is-ready) .now-canvas { opacity: 0; }
-.now-scene.is-late .now-canvas { animation: nowIn .9s ease-out; }
-@keyframes nowIn { from { opacity: 0; } }
 .now-scene.is-failed .now-canvas { display: none; }
 /* (each comes and goes by js/now/boot.js) */
 .has-story .story--now :is(.slate > *, .slate-dock, .moment > *, .now-light, .now-self, .now-why, .now-last) { opacity: 0; }
@@ -2882,10 +2848,6 @@ html:not(.has-story) .story--education .degree-notes { margin-top: 56px; }
   .has-story .story--now .now-print { top: 46%; translate: 0 -50%; left: clamp(20px, 4.5vw, 64px); right: auto; width: 34vw; }
   .now-print > * { text-align: left; }
 }
-/* Phones: the same story in a tenth less scrolling. */
-@media (max-width: 720px), (max-height: 600px) {
-  .has-story .story--now { height: calc((0.9 * var(--len) + 1 + var(--early) + var(--exit, 0)) * var(--stage-h)); }
-}
 /* (there the dial, while it is awake, stands under the end of that line) */
 @media (max-width: 720px) and (max-aspect-ratio: 1/1) { .has-story .story--now .now-last { bottom: calc(max(13%, 118px) + var(--lip)); } }
 /* (a small phone on its side: hardly any room beside the chip, and over and under the headset) */
@@ -2895,37 +2857,12 @@ html:not(.has-story) .story--education .degree-notes { margin-top: 56px; }
   .has-story .story--now .now-last { bottom: calc(40px + var(--lip)); }
 }
 
-/* As an ordinary page: when nothing here moves with the scroll (no .has-story), or when the 3D can't
-   start (.is-plain, js/now/boot.js). The words are the chapter then, in the page's own flow, over the
-   same dark, which comes up out of Education's and goes back into Contact's. */
-html:not(.has-story) .story--now .moments, .has-story .story--now.is-plain .moments { position: static; display: grid; gap: 30px; width: min(100%, 560px); margin: 0 auto; }
-html:not(.has-story) .story--now .moments { padding: 0 24px 64px; box-sizing: border-box; }
+/* As an ordinary page, when nothing here moves with the scroll (no .has-story): the words are the chapter then, in the
+   page's own flow. */
+html:not(.has-story) .story--now .moments { position: static; display: grid; gap: 30px; width: min(100%, 560px); margin: 0 auto; padding: 0 24px 64px; box-sizing: border-box; }
 html:not(.has-story) .story--now .slate { padding-top: 88px; }
-html:not(.has-story) .story--now .moment, .has-story .story--now.is-plain .moment { position: static; width: auto; text-align: center; }
-html:not(.has-story) .story--now .moment > *, .has-story .story--now.is-plain .moment > * { max-width: none; margin-inline: auto; }
-.has-story .story--now.is-plain { --early: 0; height: auto; margin-top: 0; background: none; }
-.has-story .story--now.is-plain .story-stage {
-  position: relative; height: auto; min-height: var(--stage-h); box-sizing: border-box;
-  padding: max(104px, 13vh) 24px max(80px, 12vh); opacity: 1 !important; visibility: visible !important;
-  background: linear-gradient(to bottom, var(--bg) 0, #050507 30vh, #050507 calc(100% - 30vh), var(--bg) 100%);
-}
-.has-story .story--now.is-plain::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 30vh; pointer-events: none;
-  background: linear-gradient(to bottom, transparent, var(--bg)); }
-.story--now.is-plain .scene-anchor { top: 0; }
-.has-story .story--now.is-plain :is(.now-scene, .slate-dock) { display: none; }
-.has-story .story--now.is-plain .slate { position: relative; inset: auto; width: auto; max-width: 560px; margin: 0 auto clamp(36px, 7vh, 64px); text-align: center; }
-.has-story .story--now.is-plain .slate-lede { margin-inline: auto; }
-.has-story .story--now.is-plain :is(.now-print, .now-why, .now-last) { position: static; }
-.has-story .story--now.is-plain :is(.slate > *, .moment > *, .now-light, .now-self, .now-why, .now-last) { opacity: 1 !important; transform: none !important; will-change: auto; }
-/* (and Contact follows it, an ordinary page as well) */
-.has-story.now-is-plain { --exit: 0; --over: 0; }
-.now-is-plain .story--contact { height: auto; margin-top: 0; }
-.now-is-plain .story--contact .story-stage { position: relative; height: auto; pointer-events: auto; }
-.has-story.now-is-plain .story--contact :is(.finale, .finale-footer) { position: static; width: auto; max-width: 640px; margin: 0 auto; padding: 24px 24px 0; text-align: center; transform: none; }
-.has-story.now-is-plain .story--contact .finale-footer { padding: 72px 24px calc(28px + var(--dial-floor, 0px)); }
-.has-story.now-is-plain .story--contact :is(.finale > *, .reach > *, .finale-footer) { opacity: 1 !important; transform: none !important; pointer-events: auto; }
-.has-story.now-is-plain .story--contact .finale-lede { margin-inline: auto; }
-.has-story.now-is-plain .story--contact .reach-more { justify-content: center; }
+html:not(.has-story) .story--now .moment { position: static; width: auto; text-align: center; }
+html:not(.has-story) .story--now .moment > * { max-width: none; margin-inline: auto; }
 
 /* ---------- The opening (js/opening.js): the headset forms from light, the camera goes
    through its lens to the name. Over everything, dark from the first paint. ---------- */
@@ -3071,9 +3008,5 @@ html:not(.has-story) .story--now .moment > *, .has-story .story--now.is-plain .m
 }
 @media (max-width: 340px) { .finale { padding: 0 16px; } .reach-mail .reach-address { font-size: 0.94rem; padding-inline: 14px 10px; } .reach-mail .reach-copy { padding: 0 6px 0 10px; letter-spacing: 0.14em; } .reach-copy span { min-width: 5em; } .reach-more { font-size: 0.82rem; } .has-story .story--contact .reach-more { font-size: 0.8rem; } .reach-more li + li::before { margin: 0 6px; } .has-story .story--contact .finale-footer { padding: 0 76px 0 44px; } }
 
-/* ---------- The stills of the chapters' steps (js/stills.js) ---------- */
-.stills { position: absolute; inset: 0; z-index: 4; overflow: hidden; pointer-events: none; }
-.stills::after { content: ''; position: absolute; z-index: 1; inset: auto 0 0; height: 17%; background: linear-gradient(to top, var(--bg), rgb(8 9 15 / .844) 25%, rgb(8 9 15 / .5) 50%, rgb(8 9 15 / .156) 75%, rgb(8 9 15 / 0)); }   /* (the floor ends softly above the foot of the page, as in js/bmw/drive.js) */
-.still { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 0 0; visibility: hidden; will-change: transform; }
 /* (the player's two pictures are for the player) */
 html:not(.is-player-open) :is(.poster-capture, .eq-feed) { background-image: none !important; }

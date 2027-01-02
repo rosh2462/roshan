@@ -33,7 +33,8 @@
   if (matchMedia('(prefers-reduced-motion: reduce)').matches || (!window.STEPS_BARE && (typeof gsap === 'undefined' || typeof ScrollTrigger === 'undefined'))) return;
 
   /* far: how long the way to it is, in screens. The ways on which much happens are a little longer.
-     words: what can be read there (for the keyboard, and for find in page). */
+     words: what can be read there (for the keyboard, and for find in page). land: which of its steps the dial and a link
+     lead to, where that isn't the first. */
   const CHAPTERS = [
     { id: 'hero', steps: [{ name: 'Name', words: '.hero-inner, .scroll-hint' }] },
     { id: 'bmw-chapter', steps: [
@@ -44,10 +45,11 @@
     { id: 'chapter-bosch', steps: [
       { name: 'Bosch', far: 1.15, words: '.slate' },
       { name: 'Frontend', words: '.contrib-list li:nth-child(1)' },
-      { name: 'APIs', far: 0.75, words: '.contrib-list li:nth-child(2)' },
-      { name: 'Integration', far: 0.75, words: '.contrib-list li:nth-child(3)' }] },
-    { id: 'chapter-beyond', steps: [
-      { name: 'Portrait', far: 1.15, words: '.reveal, .toolkit-marquee' },
+      { name: 'APIs', words: '.contrib-list li:nth-child(2)' },
+      { name: 'Integration', words: '.contrib-list li:nth-child(3)' }] },
+    { id: 'chapter-beyond', land: 1, steps: [
+      { name: 'Stars', far: 1.15 },
+      { name: 'Portrait', far: 1.3, words: '.reveal, .toolkit-marquee' },
       { name: 'Lab: Blender', words: '.console-beat:nth-child(1), .console-kicker, .console-role' },
       { name: 'Lab: Unity', words: '.console-beat:nth-child(2)' },
       { name: 'Lab: XR', words: '.console-beat:nth-child(3)' }] },
@@ -55,16 +57,16 @@
       { name: 'NeuroMaze', far: 1.15, words: '.slate, .game:nth-child(1)' },
       { name: 'Escape Quest', words: '.game:nth-child(2)' },
       { name: 'LoopShoot VR', words: '.game:nth-child(3)' }] },
-    { id: 'chapter-education', steps: [{ name: 'Education', far: 1, words: '.story-stage' }] },
+    { id: 'chapter-education', steps: [{ name: 'Education', words: '.story-stage' }] },
     { id: 'chapter-now', steps: [
-      { name: 'OVGU', far: 1, words: '.slate' },
+      { name: 'OVGU', words: '.slate' },
       { name: 'What it is', words: '.moment' },
-      { name: 'Printed with light', far: 1, words: '.now-light' },
-      { name: 'You do it', far: 0.75, words: '.now-self' },
-      { name: 'Why VR', far: 1, words: '.now-why, .now-last' }] },
-    { id: 'chapter-contact', steps: [{ name: 'Contact', far: 1, words: '.story-stage' }] },
+      { name: 'Printed with light', words: '.now-light' },
+      { name: 'You do it', words: '.now-self' },
+      { name: 'Why VR', words: '.now-why, .now-last' }] },
+    { id: 'chapter-contact', steps: [{ name: 'Contact', words: '.story-stage' }] },
   ];
-  const FAR = 0.85;            // screens from one step to the next, where nothing else is said
+  const FAR = 1;               // screens from one step to the next, where nothing else is said (never less: the stills lie one under the other)
   const STIFF = 30;            // the picture follows the page on a spring that never swings: some 0.07 s behind it
   const HAND = 14;             // px a finger must go before it is a swipe
   const GLIDE = 640;           // ms for a way that is moved by the wheel or a key; a longer one takes longer:
@@ -82,7 +84,7 @@
       if (list.length) long += step.far ?? FAR;
       list.push({ ...step, k: list.length, chapter: c.id, i, at: long, section });
     });
-    chapters.set(c.id, { id: c.id, section, first, n: c.steps.length, x: -Infinity, near: false, seen: false, scene: null });
+    chapters.set(c.id, { id: c.id, section, first, land: first + (c.land || 0), n: c.steps.length, x: -Infinity, near: false, seen: false, scene: null });
   }
   const LAST = list.length - 1;
   const at = (k) => list[Math.max(0, Math.min(LAST, k))].at;   // (in screens)
@@ -94,7 +96,7 @@
     c.section.style.setProperty('--in', at(c.first - 1).toFixed(4));
     c.section.style.setProperty('--out', at(c.first + c.n).toFixed(4));
     const link = c.section.querySelector('.scene-anchor');
-    if (link) { link.style.top = `calc(${(at(c.first) - at(c.first - 1)).toFixed(4)} * var(--stage-h))`; link.style.margin = '0'; }
+    if (link) { link.style.top = `calc(${(at(c.land) - at(c.first - 1)).toFixed(4)} * var(--stage-h))`; link.style.margin = '0'; }
   }
   /* Frames: nothing of a chapter is fixed to the screen. What isn't in a chapter's own section stands in a frame, a
      piece of the page that reaches from the step where it is first seen to the step where it is last seen, with a stage
@@ -109,12 +111,6 @@
     box.append(stage); main.append(box);
     return stage;
   }
-  /* Under everything lies the page as it would be without any script: a column with the finished picture of each step at
-     its place. A live chapter lies over it only where it belongs. So when the page is thrown somewhere faster than
-     anything can be drawn there (or the script stands still, or the 3D isn't loaded yet), the right picture is there. */
-  const column = document.createElement('div'); column.className = 'step-stills'; column.setAttribute('aria-hidden', 'true');
-  const stills = list.map((step) => { const el = document.createElement('img'); el.alt = ''; el.decoding = 'async'; el.loading = step.k < 3 ? 'eager' : 'lazy'; el.src = `assets/stills/${String(step.k).padStart(2, '0')}.webp`; el.style.setProperty('--at', step.at.toFixed(4)); column.append(el); return el; });
-  main.prepend(column);
   const row = document.createElement('div');
   row.className = 'step-marks'; row.setAttribute('aria-hidden', 'true');
   const marks = list.map((step) => { const el = document.createElement('i'); el.style.setProperty('--at', step.at.toFixed(4)); row.append(el); return el; });
@@ -164,10 +160,9 @@
   function tell(now) {
     const r = rowAt(shown);
     for (const fn of followers) fn(shown, now);
-    // (what is live now: the chapters of the two steps the page is between. All others are off, and there the stills show)
+    // (what is live now: the chapters of the two steps the page is between. All others are off; js/stills.js)
     const k = Math.min(LAST - 1, Math.floor(r)), on = r === k ? k : k + 1;
     for (const c of chapters.values()) c.section.classList.toggle('is-off', c.first > on || c.first + c.n <= k - (c.id === 'chapter-now' ? 1 : 0));
-    stills.forEach((el, i) => { el.style.visibility = i === k || i === k + 1 ? 'hidden' : ''; });
     for (const c of chapters.values()) {
       const x = r - c.first, near = x > -3 && x < c.n + 1.5, seen = x > -1 && x < c.n, was = c.x;
       c.x = x;

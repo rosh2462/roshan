@@ -133,9 +133,10 @@
   const BEYOND = {
     id: 'chapter-beyond',
     transitions: [[0, 0.24], [0.40, 0.48], [0.88, 1]],
-    // out of the car's display, where the stars are (from half of the way on, js/chapters.js); the face; the
-    // introduction; the lab built; the same lab in Unity; the monitor picked out; and away
-    moments: [[-1, 0], [-0.5, 0], [-0.1, 0.105], [0, 0.4], [1, 0.672], [2, 0.755], [3, LEAVE_AT], [4, 1]],
+    // out of the car's display, where the stars are (js/chapters.js); the river of stars, to be touched; they have
+    // gathered into the face, and its words have come; the lab built; the same lab in Unity; the monitor picked
+    // out; and away
+    moments: [[-1, 0], [-0.3, 0], [0, 0.0354], [0.66, 0.115], [0.7, 0.235], [0.96, 0.32], [1, 0.4], [2, 0.672], [3, 0.755], [4, LEAVE_AT], [5, 1]],
     build(tl, { $, $$, geo, compact }) {
       // Scene A holds a single, sharp portrait while the introduction
       // settles in. The particles arrive through the dashboard display;
@@ -300,9 +301,8 @@
     const ways = [[0, 0], [WALK.POURS, 0], [RING, WALK.MOUTH], [FIRST, 1], [LAST, 3], [END, 4]];
     // (the lab's last step; the ring; the three games; and the sun)
     const me = Steps.chapter('chapter-work'), WAY = Steps.table([[-1, 0], [-0.4, RING], [0, FIRST], [1, FIRST + WALK.NEXT], [2, LAST], [3, END]]);
-    let S = 1, flat = false;
+    let S = 1;
     function measure() {
-      flat = document.documentElement.classList.contains('has-no-lab');
       S = stage.clientHeight || 1;
       // (from the layout alone, so no movement of its own counts)
       dust.boxes = games.map(({ picture }) => { let x = 0, y = 0; for (let n = picture; n && n !== stage; n = n.offsetParent) { x += n.offsetLeft; y += n.offsetTop; } return { x, y, w: picture.offsetWidth, h: picture.offsetHeight }; });
@@ -322,23 +322,19 @@
       el.style.opacity = v.toFixed(3);
       el.style.transform = y ? `translate3d(0, ${y.toFixed(1)}px, 0)` : 'none';
     }
-    let drawn = NaN, words = NaN, shaded = '', ground = null, blank = null, past = null, plain = null, on = null, asked = -1;   // (asked: the game a hand has just asked for)
+    let drawn = NaN, words = NaN, shaded = '', ground = null, blank = null, past = null, on = null, asked = -1;   // (asked: the game a hand has just asked for)
     function show(c, now) {
-      const at = through(ways, c), q = clamp01(at - 3), dusty = Boolean(window.Dust && made && !window.Dust.fail);
+      const at = through(ways, c), q = clamp01(at - 3);
       pose.fly = clamp01(c / RING);
       pose.step++;
       // the words come as the picture is nearly whole, one line after the other, and are gone before the next ones come
-      // (without the dust they come and go with their picture)
-      if (plain !== !dusty) { plain = !dusty; section.classList.toggle('is-dusty', dusty); }
-      const come = (x, i) => (plain ? smooth(seg(x, 0, 0.3)) : smooth(seg(x, i * 0.05, 0.17 + i * 0.05))), go = (x, i) => (plain ? smooth(seg(x, 0.1, 0.4)) : smooth(seg(x, i * 0.015, 0.10 + i * 0.015)));
+      const come = (x, i) => smooth(seg(x, i * 0.05, 0.17 + i * 0.05)), go = (x, i) => smooth(seg(x, i * 0.015, 0.10 + i * 0.015));
       const stand = (el, n, early, i) => line(el, come(at - n + early, i), go(at - n, i));
       heading.forEach((el, i) => stand(el, 1, 0.44, i));
       line(dock, come(at - 1.3, 0), go(at - 3, 0));
       games.forEach(({ lines }, i) => lines.forEach((el, k) => stand(el, i + 1, 0.32, k)));
       const near = Math.round(at), reach = near >= 1 && near <= 3 && Math.abs(at - near) < 0.12 ? near - 1 : -1;
       if (reach !== on) { on = reach; if (on === asked) asked = -1; games.forEach(({ el }, i) => el.classList.toggle('is-here', i === on)); }
-      // (without the dust: one picture goes and the next one comes)
-      if (plain) games.forEach(({ picture }, i) => { picture.style.opacity = (1 - smooth(seg(Math.abs(at - 1 - i), 0.12, 0.54))).toFixed(3); });
 
       // chapter 03's own words, and the shade under them, go as the camera leaves
       const away = Math.min(1.6 * c / RING, 1), left = smooth(seg(away, 0, 0.2)), shade = (1 - smooth(seg(away, 0, 0.5))).toFixed(3);
@@ -364,7 +360,7 @@
         dust.at = at; dust.shown = at > 0 && at < 4;
         if (c >= RING) dust.mouth = open;   // (the lab, which tells it before, may never have drawn: a jump)
         dust.lifted = games.findIndex(({ picture }) => picture.classList.contains('is-lifted'));
-        if (dusty) window.Dust.draw(now);
+        window.Dust?.draw(now);
       }
     }
     // whether the lab's canvas is looked at at all
@@ -403,7 +399,7 @@
       // (standing still, a few loose stars drift on for some seconds, and come to a stop: js/dust/dust.js. Every
       // second picture is enough for them; further down the page there is nothing of it)
       else if (c && c < END && (odd = !odd)) show(c, now);
-      const drifts = c > WALK.POURS && c < END && !plain && now - stirred < 15000 && !document.documentElement.matches('.is-player-covered, .is-court-covered');
+      const drifts = c > WALK.POURS && c < END && now - stirred < 15000 && !document.documentElement.matches('.is-player-covered, .is-court-covered');
       return (more = Boolean(busy || drifts));
     }
     let touched = false;
@@ -414,9 +410,6 @@
     function jump() { blank = null; last = 0; step(performance.now()); touch(); }
     lab.walk = pose;
     lab.tick = step;
-    let made = false;
-    const dustMade = () => { window.Dust?.ready?.then(() => { made = true; touch(); }, () => {}); };
-    dustMade();
     dust.changed = () => { touch(); wall.changed?.(); };   // (the dust is there, or has lost its graphics, or has them again)
 
     // the games by hand: a swipe across goes to the next one, a link reached by keyboard comes to the front
@@ -432,21 +425,12 @@
       if (Math.abs(x) > 36 && Math.abs(x) > 1.6 * Math.abs(y)) { if (i >= 0 && i < games.length) section._show(i); } else if (Math.abs(y) > 12) asked = -1;
     };
     const unfollow = Steps.follow((y, now) => { if (step(now)) wake(); });
-    const events = [[window, 'scenesettle', jump], [window, 'worksplayer', touch], [window, 'courtopen', touch], [window, 'load', dustMade],
+    const events = [[window, 'scenesettle', jump], [window, 'worksplayer', touch], [window, 'courtopen', touch],
       [window, 'touchstart', onDown], [window, 'touchend', onUp], [section, 'lifted', touch]];
     events.forEach(([el, type, fn]) => el.addEventListener(type, fn, { passive: true }));
-    // (the lab may come alive, or fail, while this is already on the screen; its canvas fades in, .lab-canvas)
-    let live = labStage.classList.contains('is-live'), coming = 0;
-    const watch = new MutationObserver(() => {
-      const now = labStage.classList.contains('is-live');
-      clearTimeout(coming);
-      if (labStage.classList.contains('is-failed') && !flat) {
-        document.documentElement.classList.add('has-no-lab');   // (css/works.css: a shorter chapter)
-        ScrollTrigger.refresh();
-      }
-      if (now && !live) coming = setTimeout(() => { live = true; touch(); }, 850);
-      else { live = now; touch(); }
-    });
+    // (the lab may come alive, or fail, while this is already on the screen; until then its still is there)
+    let live = labStage.classList.contains('is-live');
+    const watch = new MutationObserver(() => { live = labStage.classList.contains('is-live'); touch(); });
     watch.observe(labStage, { attributes: true, attributeFilter: ['class'] });
     ScrollTrigger.addEventListener('refresh', measure);
     walk = { build, look };
@@ -455,7 +439,6 @@
       unfollow();
       cancelAnimationFrame(raf);
       watch.disconnect();
-      clearTimeout(coming);
       events.forEach(([el, type, fn]) => el.removeEventListener(type, fn));
       ScrollTrigger.removeEventListener('refresh', measure);
       range.kill();
@@ -463,10 +446,9 @@
       section._sceneRange = section._show = null;
       lab.walk = lab.tick = null;
       lab.over = lab.away = dust.shown = false; dust.changed = null;
-      section.classList.remove('is-dusty');
       scene.classList.remove('is-leaving', 'is-past');
       consoleRoot.style.removeProperty('visibility');
-      games.forEach(({ el, picture }) => { el.classList.remove('is-here'); picture.style.removeProperty('opacity'); });
+      games.forEach(({ el }) => el.classList.remove('is-here'));
       for (const el of set.keys()) ['opacity', 'transform'].forEach((k) => el.style.removeProperty(k));
       section.style.background = '';
     };
@@ -503,7 +485,7 @@
     });
     section._sceneRange = range;
 
-    let S = 1, plain = false;
+    let S = 1;
     function measure() {
       S = stage.clientHeight || 1;
       wall.lip = parseFloat(getComputedStyle(canvas).scrollMarginBottom) || 0;
@@ -513,8 +495,8 @@
     }
     // the page's words stand under the letters, in the shade
     function place() {
-      const at = plain ? null : wall.scene?.place;
-      dust.beam = at ? at.beam : null;
+      const at = wall.scene?.place || window.Stills?.letters();   // (without the wall: where its still has them)
+      dust.beam = wall.scene?.place ? at.beam : null;
       notes.classList.toggle('is-placed', Boolean(at));
       if (!at) return;
       notes.style.setProperty('--left', `${at.left.toFixed(1)}px`);
@@ -525,26 +507,21 @@
     // ---- what a moment of it looks like
     const now = { come: 0, close: 0, rest: WALL.REST };
     let q = 0, way = 0;                                          // how far the sun has come; how far it is from there to chapter 06's headset
-    let shown = null, here = null, late = false, letting = false, dusty = false;
+    let shown = null, here = null, letting = false, dusty = false;
     function show(still) {
       now.come = q; now.close = clamp01(way / WALL.DARK);
       wall.dark = shown && way >= WALL.DARK;                     // (chapter 06's stage may be there)
       next.light = shown ? seg(way, WALL.LIT, 1) : 1;
-      const waits = shown && !plain && !wall.scene;
-      wall.drawing = shown && way < WALL.DARK && !plain && !waits;
-      // (somebody jumped here before it was made: it comes up behind the words)
-      if (waits !== late) section.classList.toggle('is-late', late = waits);
-      if (wall.drawing) { if (!wall.scene.draw(now, still)) setPlain(true); }   // (the graphics card has let it go)
+      wall.drawing = Boolean(shown && way < WALL.DARK && wall.scene && !wall.lost);
+      if (wall.drawing) { if (!wall.scene.draw(now, still)) wall.lost = true; }   // (the graphics card has let it go)
       else if (window.SceneIdle?.leaving('degree') && !letting) {
         // (its canvas goes in the next pause, not in the very picture in which the next chapter takes over)
         letting = true;
         window.SceneIdle.quiet(250).then(() => { letting = false; if (!wall.drawing) wall.scene?.release(); });
       }
-            // (at first this stage is only as black as what it lies over; the sun comes after that)
+      // (at first this stage is only as black as what it lies over; the sun comes after that)
       stage.style.opacity = shown ? smooth(seg(q, 0.12, 0.34)).toFixed(3) : '0';
       stage.style.pointerEvents = shown && q > 0.32 ? '' : 'none';
-      // without the wall: the same light on a plain page (css/style.css)
-      if (plain || waits) stage.style.setProperty('--day', (smooth(seg(q, 0.35, 0.9)) * (1 - smooth(now.close))).toFixed(3));
       rows.forEach((row, i) => {
         const up = smooth(seg(q, 0.81 + i * 0.018, 0.87 + i * 0.018)), v = up * (1 - smooth(seg(way, 0, 0.15)));
         row.style.opacity = v.toFixed(3);
@@ -563,20 +540,10 @@
     // how far the sun has come in (drawn at once, in the same picture as the dust)
     wall.come = (to) => {
       if (to === q) return;
-      if (!q) { window.SceneIdle?.claim('degree'); if (plain && wall.scene && !wall.failed) setPlain(false); }   // (made since it was last here)
+      if (!q) window.SceneIdle?.claim('degree');
       q = to;
-      if (wall.failed) setPlain(true);
       step(Steps.time(), true);
     };
-    // without the wall: the same words, on a page of the same light (css/style.css, .is-plain)
-    function setPlain(on) {
-      if (plain === on) return;
-      plain = wall.plain = on;
-      wall.drawing = false;
-      section.classList.toggle('is-plain', on);
-      place();
-    }
-
     // ---- the clock: where the page is, and nothing else
     let raf = 0, blown = 0, stirred = 0, touched = false, settled = false, was = '';
     function step(time, came = false) {
@@ -584,18 +551,17 @@
       way = q < 1 ? 0 : clamp01(x);
       const on = q > 0 && x < 1;
       if (on !== shown) { shown = wall.shown = on; touched = true; }
-      if (plain && wall.scene && !wall.failed && (!shown || wall.dark)) setPlain(false);
       const key = `${q} ${way}`, still = key === was && !came;
       if (!still || touched) { was = key; stirred = time; touched = false; show(still); settled = still; }
       else if (!settled) { settled = true; show(true); }
       // (while nothing else moves, what floats in the sun does with half as many pictures)
       if (!still || time - blown > 30) { blown = time; blow(time); }
-      if (shown && (!still || !settled || (!plain && !wall.scene) || (dust.shown && q >= 1 && time - stirred < 25000))) wake();   // (by then what floats in the sun has come to a stop: js/dust/dust.js)
+      if (shown && (!still || !settled || (dust.shown && q >= 1 && time - stirred < 25000))) wake();   // (by then what floats in the sun has come to a stop: js/dust/dust.js)
     }
     function wake() { if (!raf) raf = requestAnimationFrame((now) => { raf = 0; step(now); }); }
     function touch() { touched = true; wake(); }
     const jump = touch;
-    wall.changed = () => { place(); touch(); };
+    wall.changed = () => { wall.lost = false; place(); touch(); };   // (made, or lost, or there again)
     const unfollow = Steps.follow((y, now) => step(now));
     const on = [[window, 'scenesettle', jump]];
     on.forEach(([el, type, fn]) => el.addEventListener(type, fn, { passive: true }));
@@ -609,8 +575,8 @@
       trackTransitions(scenery, { isActive: false, progress: 0 });
       section._sceneRange = wall.changed = wall.come = null;
       wall.shown = wall.drawing = wall.dark = false; next.light = 1;
-      section.classList.remove('is-here', 'is-late');
-      [stage, ...rows].forEach((el) => ['opacity', 'transform', 'pointer-events', '--day'].forEach((name) => el.style.removeProperty(name)));
+      section.classList.remove('is-here');
+      [stage, ...rows].forEach((el) => ['opacity', 'transform', 'pointer-events'].forEach((name) => el.style.removeProperty(name)));
     };
   }
 
