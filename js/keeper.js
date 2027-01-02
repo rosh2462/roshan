@@ -102,6 +102,7 @@
   Steps.follow(look);
   // (a scene has been made, or is whole again)
   SceneIdle.changed = see;
+  addEventListener('resize', () => setTimeout(see, 250), { passive: true });
   // (or its graphics were taken away: its still has to be there at once. The event doesn't bubble, but it comes down)
   addEventListener('webglcontextlost', () => setTimeout(() => { window.Stills?.look?.(); see(); }), true);
   look();

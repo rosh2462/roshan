@@ -292,7 +292,8 @@ export function startDust({ canvas, state, pictures, pause = () => Promise.resol
     },
   };
   const veil = {
-    full: () => !made || canvas.width > 1,
+    full: () => !made || (canvas.width > 1 && (!W || canvas.width === size()[0])),   // (the phone may have been turned over meanwhile)
+    any: () => Boolean(made) && canvas.width > 1,
     give() { if (canvas.width > 1) { canvas.width = canvas.height = 1; shown = false; } },
     async bring() {
       resize(); if (!made || state.shown || !W || !H) return;
