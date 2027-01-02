@@ -6,9 +6,9 @@
  * headlights of the car (js/chapters.js lights the real ones in the same place).
  *
  * Everything is one number: draw(x), 0 the name at rest, 1 the car with its title (js/steps.js); any x gives its own
- * picture at once, however one got there. It is drawn in one 2D canvas: the headset out of some sixty small pictures
- * of its turn (assets/intro, made of the page's own model), each moved and scaled as the real one would be and mixed
- * with the next, so it goes smoothly at any speed; the dust over it. Every fourth picture comes first, so a quick
+ * picture at once, however one got there. It is drawn in one 2D canvas: the headset out of some seventy small pictures
+ * of its turn (assets/intro, made of the page's own model), always the nearest one alone, moved and scaled as the real
+ * one would be at x, so it goes smoothly at any speed; the dust over it. Every fourth picture comes first, so a quick
  * visitor has the whole passage, only a little rougher; until they are there the still goes its way alone. */
 (() => {
   const root = document.documentElement, hero = document.getElementById('hero'), bmw = document.getElementById('bmw-chapter');
@@ -134,12 +134,7 @@
       if (dim > 0.004) pen.drawImage(still, r[0], r[1], r[2] - r[0], r[3] - r[1]);
     } else if (a < 0) { if (b >= 0) paint(b, where, light); }
     else if (b < 0) paint(a, where, light);
-    else {
-      // (they change over in the middle of the way, quickly; where the page stands it is always one of them alone)
-      const gap = b - a, t = (where - a) / gap - 0.5, w = calm ? Number(t > 0) : ease(clamp(t * (2 + 2 * gap) + 0.5));
-      if (w < 1) paint(a, where, light * (1 - w));
-      if (w > 0) paint(b, where, light * w);
-    }
+    else paint(where - a < b - where ? a : b, where, light);      // (always one alone: two of them would show as a ghost)
     pen.setTransform(1, 0, 0, 1, 0, 0);
   }
 
@@ -279,17 +274,17 @@
   }
 
   /* ---- the picture at x ---- */
-  let at = -1, queued = 0, late = 0, calm = false, before = -1;
-  function stands() {      // (looked at some 20 times a second while it moves: does it stand?)
+  let at = -1, queued = 0, late = 0, before = -1;
+  function stands() {      // (looked at some 20 times a second while it moves: are those between wanted here?)
     late = 0;
     if (at <= 0 || at >= THERE) return;
     between(at / THERE);
-    if (at === before) { calm = true; again(); } else { before = at; late = setTimeout(stands, 50); }
+    if (at !== before) { before = at; late = setTimeout(stands, 50); }
   }
   let moving = false;
   function draw(x) {
     x = x > 0.998 ? 1 : x < 0.001 ? 0 : x;             // (a place on the page is a whole number of px)
-    const from = at; at = x; if (x !== from) calm = false;
+    const from = at; at = x;
     const on = x > 0 && x < 1;
     if (on !== moving) { moving = on; box.classList.toggle('is-moving', on); }
     if ((x === 1) !== (from === 1)) leave(x === 1);
@@ -309,7 +304,7 @@
     const pan = smooth(0.72, 1, u), tan = LENS.x / (o.z - LENS.z), rise = smooth(0, 0.62, u);
     view.f = F0 * zoom; view.x = lerp(X0, W / 2, rise) + pan * tan * view.f; view.y = lerp(Y0, H / 2, rise);
     for (const k of [0, 1]) { const s = project(k ? -LENS.x : LENS.x, LENS.y, -LENS.z); glass[k][0] = s.x; glass[k][1] = s.y; glass[k][2] = LENS.r * view.f / s.d; }
-    pen.setTransform(1, 0, 0, 1, 0, 0); pen.globalCompositeOperation = 'copy'; pen.globalAlpha = 0; pen.fillRect(0, 0, 1, 1);
+    pen.setTransform(1, 0, 0, 1, 0, 0); pen.clearRect(0, 0, canvas.width, canvas.height);
     // (the headset is drawn in px of the screen, the dust in px of the canvas)
     const keep = { f: view.f, x: view.x, y: view.y }; view.f *= dpr; view.x *= dpr; view.y *= dpr;
     drawHeadset(where, u, 1 - smooth(IN[0], IN[1], x));
