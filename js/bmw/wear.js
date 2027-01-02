@@ -12,7 +12,7 @@
  * function of one number (0..1 through the moment), so scrolling back runs it in
  * reverse: the headset comes off, turns round and goes back down.
  */
-import { unpackModel } from '../opening/unpack.js';
+import { unpackModel } from '../now/unpack.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';

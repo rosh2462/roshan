@@ -294,22 +294,15 @@
     console.warn('Portrait: keeping the original photograph.', error);
   }
 
-  /* When its steps may run. While the headset waits to be put on, in quiet moments: nothing else
-     is going on then, and most visitors have the stars ready before they have even tapped. Not
-     while the headset goes on or the name forms. After that in quiet moments again, and from the
-     moment the visitor has set off down the page, one step between each two frames: waiting for
-     them to stop only made the stars arrive after them. */
-  const opening = document.querySelector('.opening');
-  const busy = () => {
-    if (window.OpeningActive) return !opening?.classList.contains('is-waiting');
-    const intro = window.HeroIntroState;
-    return !!intro && !intro.completed && !intro.fallback && scrollY < 40;
-  };
-  const near = () => !window.OpeningActive && scrollY > 40;
+  /* When its steps may run: in quiet moments, never while the page begins; and from the moment the
+     visitor has set off down the page, one step between each two frames: waiting for them to stop
+     only made the stars arrive after them. */
+  const near = () => scrollY > 40;
+  const busy = () => window.HeroIntroState && !window.HeroIntroState.completed && !near();
   async function pause(ms = 200, limit = 800) {
     const since = performance.now();
-    // (the name takes three seconds; never held for good if something goes wrong with it)
-    while (busy() && (window.OpeningActive || performance.now() - since < 12000)) await new Promise((resolve) => setTimeout(resolve, 100));
+    // (never held for good if something goes wrong with the beginning)
+    while (busy() && performance.now() - since < 6000) await new Promise((resolve) => setTimeout(resolve, 100));
     await SceneIdle.pauseUntil(near, ms, limit);
   }
 
@@ -389,15 +382,6 @@
   }
   // After the BMW bridge (order 1): prepared during an early pause.
   SceneIdle.prepare(2, load);
-  if (window.OpeningActive && opening) {
-    let waited = 0;
-    const watch = setInterval(() => {
-      if (loadStarted || !window.OpeningActive) { clearInterval(watch); return; }
-      waited = opening.classList.contains('is-waiting') && !document.hidden ? waited + 200 : 0;
-      // (after the smoke's programs, which js/bmw-smoke.js makes in the same wait)
-      if (waited >= 1600) { clearInterval(watch); load(); }
-    }, 200);
-  }
 
   source.addEventListener('sceneprogress', sync);
   section.addEventListener('sceneprogress', sync);

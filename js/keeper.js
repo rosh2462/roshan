@@ -30,7 +30,6 @@
   const row = (at, before = 1, after = before) => ({ at, before, after });
   const SEEN = {
     smoke: row([[car - 0.85, car + 1.3]]),
-    hero: row([[0, car - 0.3]]),
     bmw: row([[car + 0.1, bosch - 0.25]], 1.2, 2),
     portrait: row([[beyond - 0.65, lab - 0.5]]),
     lab: row([[lab - 0.6, work - 0.25]], 2.5, 1),

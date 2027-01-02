@@ -40,6 +40,9 @@
 }
 </script>
 <meta name="theme-color" content="#000000" />
+<link rel="preload" href="assets/fonts/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/intro/headset-s.webp?v=1" as="image" type="image/webp" media="(max-width: 599px)" fetchpriority="high">
+<link rel="preload" href="assets/intro/headset-l.webp?v=1" as="image" type="image/webp" media="(min-width: 600px)" fetchpriority="high">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <script>
@@ -56,55 +59,21 @@
   })();
 </script>
 <script>
-  // The opening (js/opening.js): chapter 06's headset forms from light and the
-  // camera goes through its lens to the name. Once per visit (a reload doesn't
-  // replay it), never with reduced motion, only from the top of the page.
-  (() => {
-    try {
-      if (matchMedia('(prefers-reduced-motion: reduce)').matches || !window.WebGLRenderingContext) return;
-      const key = 'rm-opening-seen', seen = Number(sessionStorage.getItem(key)) || 0;
-      const leave = () => { try { if (document.visibilityState === 'hidden' && sessionStorage.getItem(key)) sessionStorage.setItem(key, String(Date.now())); } catch (e) { /* full or refused */ } };
-      document.addEventListener('visibilitychange', leave);
-      if (Date.now() - seen < 18e5 || (location.hash && location.hash !== '#top')) return;
-      const [tries, at] = (sessionStorage.getItem('rm-opening-try') || '0:0').split(':').map(Number);
-      if (tries >= 2 && Date.now() - at < 18e5) return;   // (js/opening.js: it didn't end well, twice)
-      const root = document.documentElement;
-      root.classList.add('has-opening');
-      window.OpeningActive = true; window.HeroHold = true; window.HeroFromOpening = true;
-      // If its script never comes, the page must not stay dark behind it.
-      const guard = setInterval(() => {
-        if (window.OpeningState || !window.OpeningActive) { clearInterval(guard); return; }
-        if (window.SeenMs() < 7000) return;
-        clearInterval(guard); root.classList.remove('has-opening');
-        window.OpeningActive = window.HeroHold = false; window.HeroReleasedAt = window.SeenMs();
-        window.dispatchEvent(new Event('openingreveal')); window.dispatchEvent(new Event('openingdone'));
-      }, 250);
-    } catch (e) { /* storage refused: no opening */ }
-  })();
-</script>
-<script>
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches && window.WebGLRenderingContext) {
-    window.HeroStartupExpired = false;
-    document.documentElement.classList.add('hero-vortex-pending');
-    // (with the opening on, the name's own clock starts when it reaches the lens)
-    const arm = () => {
-      const from = window.SeenMs();
-      const clock = setInterval(() => {
-        if (window.SeenMs() - from < 1800) return;
-        clearInterval(clock);
-        if (document.documentElement.classList.contains('hero-vortex-active')) return;
-        window.HeroStartupExpired = true;
-        document.documentElement.classList.remove('hero-vortex-pending');
-        window.dispatchEvent(new Event('herointrotimeout'));
-      }, 100);
-    };
-    if (window.OpeningActive) addEventListener('openingreveal', arm, { once: true }); else arm();
-  }
+  // The beginning moves with the page (js/intro.js). Without this class (no scripts, less motion, its file never came)
+  // it is a plain first screen that scrolls away.
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('has-intro');
 </script>
 <script>
   // Every visit opens on the intro: no scroll position restored from last
   // time, and no chapter left in the address by an earlier visit.
   try { history.scrollRestoration = 'manual'; } catch (error) { /* older browsers */ }
+  // But the same visit loaded again (by hand, or by a phone that had to put the page away) goes on at its step
+  // (js/steps.js), and the beginning isn't shown on the way there.
+  try {
+    const how = performance.getEntriesByType('navigation')[0]?.type, root = document.documentElement;
+    window.StepsBack = /reload|back_forward/.test(how) && root.classList.contains('has-intro') && !location.hash ? Number(sessionStorage.getItem('rm-step')) || 0 : 0;
+    if (window.StepsBack) { root.classList.add('is-coming-back'); addEventListener('load', () => root.classList.remove('is-coming-back')); }
+  } catch (error) { /* storage refused */ }
   if (/^#(top|journey|bosch|beyond|work|education|now|contact)$/.test(location.hash)) {
     try { history.replaceState(null, '', location.pathname + location.search); } catch (error) { /* file:// may refuse */ }
   }
@@ -125,36 +94,18 @@
     setTimeout(() => document.documentElement.classList.remove('scenes-pending'), 10000);
   }
 </script>
-<link id="portfolioFonts" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="css/style.css?v=229" />
+<link id="portfolioFonts" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="css/style.css?v=230" />
 <link rel="stylesheet" href="css/portrait-mask.css?v=8" />
 <link rel="stylesheet" href="css/bmw-drive.css?v=5" />
-<link rel="stylesheet" href="css/hero-particles.css?v=19" />
+<link rel="stylesheet" href="css/intro.css?v=1" />
 <link rel="stylesheet" href="css/works.css?v=25" />
 <link rel="stylesheet" href="css/dial.css?v=11" />
 <link rel="stylesheet" href="css/court.css?v=2" />
 <link rel="stylesheet" href="css/quick.css?v=2" />
-<link rel="stylesheet" href="css/steps.css?v=3" />
-<style>#hero .stage-text { opacity: 1; }</style>
+<link rel="stylesheet" href="css/steps.css?v=4" />
 </head>
 <body>
-  <!-- The opening, once per visit (js/opening.js, js/opening/opening.js). -->
-  <div class="opening">
-    <canvas class="opening-canvas" aria-hidden="true"></canvas>
-  </div>
-
-
-  <!-- Legacy light anchors retained for the existing chapter timelines.
-       The particle homepage hides this beam and uses a hero-local canvas. -->
-  <div class="persistent-spotlight" id="persistentSpotlight" aria-hidden="true">
-    <div class="ps-rig">
-      <div class="ps-cone">
-        <span class="ps-glow"></span>
-        <span class="ps-core"></span>
-      </div>
-    </div>
-  </div>
-
   <div class="progress-rail" aria-hidden="true"><div class="progress-fill" id="pageProgress"></div></div>
 
   <!-- Navigation is a chapter dial (js/dial.js, css/dial.css): a machined
@@ -208,35 +159,29 @@
 
   <main id="top">
 
-    <!-- HERO: falling particles gather into the identity, then continue into
-         the BMW entrance. Native typography remains the static fallback. -->
+    <!-- The name, and under it the headset: real text and one picture. The first swipe turns the headset round, goes
+         through one of its lenses and comes out at the car's headlights (js/intro.js, css/intro.css). -->
     <section class="hero" id="hero">
-      <!-- Legacy stage anchors remain local. The shared particle canvas is
-           mounted outside this curtain so it can travel into the BMW scene. -->
-      <div class="hero-stage" aria-hidden="true">
-        <div class="stage-floor"></div>
-        <!-- Retained for the original chapter scroll-exit timeline. -->
-        <div class="stage-light">
-          <div class="spotlight-haze">
-            <span class="haze-wisp haze-wisp--a"></span>
-            <span class="haze-wisp haze-wisp--b"></span>
-          </div>
-          <div class="spotlight-pool"></div>
-        </div>
-        <div class="stage-vignette"></div>
-      </div>
-
       <div class="hero-hold">
-      <div class="hero-inner">
-        <h1 class="hero-title stage-text">ROSHAN M</h1>
-        <p class="hero-role stage-text">Software Visualization Engineer</p>
-        <p class="hero-sub stage-text">
-          Building immersive experiences through real-time 3D and interactive technology.
-        </p>
-      </div>
-      <a href="#journey" class="scroll-hint stage-text" aria-label="Scroll to explore the journey">
-        <span class="hint-fade">Scroll to explore<i>↓</i></span>
-      </a>
+        <div class="hero-ground"></div>
+        <div class="intro" aria-hidden="true">
+          <div class="intro__pool"></div>
+          <picture><source media="(max-width: 599px)" srcset="assets/intro/headset-s.webp?v=1" /><img src="assets/intro/headset-l.webp?v=1" alt="" width="1127" height="937" decoding="async" fetchpriority="high" /></picture>
+          <canvas></canvas>
+        </div>
+        <script>
+          // It comes up when its picture is ready to be drawn; the words never wait for it.
+          (() => {
+            const box = document.querySelector('.intro'), lit = () => box.classList.add('is-lit'), img = box.querySelector('img');
+            if (img.decode) img.decode().then(lit, lit); else lit();
+          })();
+        </script>
+        <div class="hero-inner">
+          <h1 class="hero-title">ROSHAN M</h1>
+          <p class="hero-role">Software Visualization Engineer</p>
+          <p class="hero-sub">Building immersive experiences through real-time 3D and interactive technology.</p>
+        </div>
+        <a href="#journey" class="scroll-hint" aria-label="Scroll to explore the journey"><span>Scroll to explore<i>↓</i></span></a>
       </div>
     </section>
 
@@ -269,7 +214,7 @@
         <div class="zoom-bg-layer zoom-bg-blur" data-picture="assets/m4-front-motion.jpg?v=2" data-at="2" data-ahead="1.2" aria-hidden="true"></div>
         <!-- Light lives on the car, so it scales/moves with it: the flash of
              each lamp as it comes on, and how far on it is (.lamp-lit draws
-             nothing; js/bmw-smoke.js and js/hero-intro.js read it). Placed on
+             nothing; js/bmw-smoke.js and js/intro.js read it). Placed on
              the picture's own lamps by js/chapters.js. -->
         <div class="lamp-spill lamp-spill--left" aria-hidden="true"></div>
         <div class="lamp-spill lamp-spill--right" aria-hidden="true"></div>
@@ -947,31 +892,28 @@
     </div>
   </section>
 
-  <!-- First, so the opening never waits for the rest: deferred scripts run in order. -->
+  <!-- First what the beginning needs: deferred scripts run in order. -->
+  <script src="js/intro-flight.js?v=1" defer fetchpriority="high"></script>
+  <script src="js/intro.js?v=1" defer fetchpriority="high" onerror="document.documentElement.classList.remove('has-intro')"></script>
   <script src="js/line.js?v=1" defer fetchpriority="high"></script>
-  <script src="js/scene-idle.js?v=56" defer fetchpriority="high"></script>
-  <script src="js/opening.js?v=52" defer fetchpriority="high"></script>
-  <!-- Local particles initialize independently of the chapter animation library. -->
-  <script src="assets/hero-bmw-points.js?v=1" defer></script>
-  <script src="js/hero-flow.js?v=42" defer></script>
-  <script src="js/hero-intro.js?v=58" defer></script>
+  <script src="js/scene-idle.js?v=57" defer fetchpriority="high"></script>
   <!-- GSAP 3.12.5, unmodified, served from here so the chapters depend on no other site. -->
   <script src="js/vendor/gsap-3.12.5.min.js" defer></script>
   <script src="js/vendor/ScrollTrigger-3.12.5.min.js" defer></script>
-  <script src="js/steps.js?v=4" defer></script>
-  <script src="js/keeper.js?v=7" defer></script>
-  <script src="js/stills.js?v=4" defer></script>
-  <script src="js/chapters.js?v=108" defer></script>
-  <script src="js/story.js?v=115" defer></script>
+  <script src="js/steps.js?v=5" defer></script>
+  <script src="js/keeper.js?v=8" defer></script>
+  <script src="js/stills.js?v=5" defer></script>
+  <script src="js/chapters.js?v=109" defer></script>
+  <script src="js/story.js?v=116" defer></script>
   <script src="js/works.js?v=15" defer></script>
-  <script src="js/dial-feel.js?v=6" defer></script>
+  <script src="js/dial-feel.js?v=7" defer></script>
   <script src="js/court.js?v=2" defer></script>
   <script src="js/quick.js?v=2" defer></script>
   <script src="js/dial.js?v=31" defer></script>
-  <script src="js/face/boot.js?v=107" defer></script>
-  <script src="js/bmw/boot.js?v=33" defer></script>
+  <script src="js/face/boot.js?v=108" defer></script>
+  <script src="js/bmw/boot.js?v=34" defer></script>
   <script src="js/bmw/goggles.js?v=25" defer></script>
-  <script src="js/bmw-smoke.js?v=63" defer></script>
+  <script src="js/bmw-smoke.js?v=64" defer></script>
   <script src="js/main.js?v=15" defer></script>
 
   <!-- The HiWi lab (chapter 03, scene B) is real-time 3D. boot.js is tiny; it

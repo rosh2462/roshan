@@ -28,7 +28,7 @@
   window.canScene3D.yes = () => { can = true; };
 
   /* ---- the 3D bundle (three.js and every scene), once ---- */
-  const bundleUrl = new URL('lab/lab.bundle.js?v=177', base).href;
+  const bundleUrl = new URL('lab/lab.bundle.js?v=178', base).href;
   let bundle;
   window.loadScene3D = () => {
     if (window.HiWiLabBundle?.startPortrait) return Promise.resolve(window.HiWiLabBundle);
@@ -37,14 +37,11 @@
   };
   window.loadScene3D.url = bundleUrl; // (js/bmw/boot.js fetches it ahead)
 
-  /* ---- the headset, once: the opening and chapter 06 share it ----
-     The page's head has already started this download when the opening is going to play
-     (window.QuestFetch). Its progress is kept in window.QuestState for the opening's ring.
+  /* ---- the headset of chapter 06, once ----
      Pages opened from disk can't fetch, and take the copy that is a script. */
   const questUrl = (type) => new URL(`../assets/now/quest3-packed.${type}?v=1`, base).href;
-  const quest = window.QuestState = { loaded: 0, total: 1284268, began: 0, done: false };
   let questModel;
-  const download = () => window.Line.model(questUrl('glb'), { at: 6, ahead: 1, size: 1284e3, zip: 628e3, heard: (n) => { quest.began ||= performance.now(); quest.loaded = n; } });
+  const download = () => window.Line.model(questUrl('glb'), { at: 6, ahead: 1, size: 1284e3, zip: 628e3 });
   async function fromScript() {
     if (!window.NowAssets?.['quest3-packed']) await inject(questUrl('js'));
     const text = atob(window.NowAssets['quest3-packed']), out = new Uint8Array(text.length);
@@ -53,8 +50,7 @@
     return out.buffer;
   }
   window.loadQuestModel = () => (questModel ||= (location.protocol === 'file:' ? fromScript() : download())
-    .then((buffer) => { quest.loaded = quest.total; quest.done = true; return buffer; },
-      (error) => { questModel = null; quest.loaded = 0; throw error; }));
+    .catch((error) => { questModel = null; throw error; }));
 
   /* ---- the queue ----
      Background preparation (downloads, GPU programs, texture uploads) waits
@@ -157,18 +153,15 @@
     return api;
   })();
 
-  /* The opening, then the name's own three seconds, come first; preparation follows them.
+  /* The beginning of the page (js/intro.js) comes first; preparation follows it.
      (It used to wait for the page's `load` event too, which a slow picture or font could hold
      back for many seconds: someone swiping straight on then met scenes nobody had begun.) */
-  addEventListener('openingloaded', SceneIdle.openLine, { once: true });
-  addEventListener('openingdone', SceneIdle.openLine, { once: true });
   const begin = () => {
-    let t0 = performance.now();
-    if (!window.OpeningActive) setTimeout(SceneIdle.openLine, 800);
+    const t0 = performance.now();
+    setTimeout(SceneIdle.openLine, 800);
     const wait = () => {
       const intro = window.HeroIntroState;
-      if (window.OpeningActive) { t0 = performance.now(); setTimeout(wait, 150); return; }
-      if (!intro || intro.completed || intro.fallback || performance.now() - t0 > 4000) SceneIdle.start();
+      if (!intro || intro.completed || performance.now() - t0 > 4000) SceneIdle.start();
       else setTimeout(wait, 150);
     };
     wait();

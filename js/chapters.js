@@ -48,8 +48,8 @@
   ScrollTrigger.config({ autoRefreshEvents: 'visibilitychange,DOMContentLoaded,resize' });
 
   // Chapter 01's goggles (js/bmw/goggles.js) would get their own stretch of scroll
-  // with the class has-goggles. They are off: the site opens with the headset instead
-  // (js/opening.js), so the car is revealed as it always was.
+  // with the class has-goggles. They are off: the first swipe of the page goes through a
+  // headset instead (js/intro.js), so the car is revealed as it always was.
 
   /* ---------- Photographic chapter scenes ----------
    * Every career chapter is one scene built on a real photograph, and the
@@ -120,10 +120,6 @@
   // Move through the display itself. Its glass becomes the particle portal;
   // the surrounding cockpit leaves the frame through camera travel alone.
   const BOSCH_HANDOFF = { zoomStart: 0.78, zoomEnd: 0.99, portalStart: 0.855, portalReady: 0.885 };
-
-  // The page's stage light (the persistent beam), which the crane leaves
-  // behind outside the car. See .ps-rig.
-  const stageRig = () => document.querySelector('#persistentSpotlight .ps-rig');
 
   // Scenes currently mid-transition (per their `transitions` windows). While
   // any is, the page is marked so the cursor glow can sit it out.
@@ -528,9 +524,9 @@
   const DRIVE_FROM = window.BMWDriveFrom = 0.475;
   const BMW_SCENE = {
     id: 'bmw-chapter',
-    // the name; the title card; the three lines about the work; gone. (From DRIVE_FROM on the 3D car has its own
+    // the name, and the way through the headset (js/intro.js); the lamps come on; the title card; the three lines about the work; gone. (From DRIVE_FROM on the 3D car has its own
     // places: js/bmw/boot.js. These are for the pictures, where it can't play.)
-    moments: [[-1, 0], [0, 0.418], [0.16, 0.475], [1, 0.54], [2, 0.624], [3, 0.708], [3.4, 0.85], [4, 1]],
+    moments: [[-1, 0], [-0.36, 0.225], [0, 0.418], [0.16, 0.475], [1, 0.54], [2, 0.624], [3, 0.708], [3.4, 0.85], [4, 1]],
     // Where the lamps are in assets/m4-front.webp, in its own pixel space:
     // their centre and size (js/bmw/shoot-front.mjs prints them).
     image: { w: 2160, h: 3840 },
@@ -565,7 +561,7 @@
     // trails behind it, so the grille and bonnet are found by the light
     // rather than simply uncovered. They overlap the lamps' own wake-up
     // below. The name's points finish tracing the LEDs by 0.215 and hold
-    // there, charging, until native light begins at 0.245. Its reach then
+    // there until native light begins at 0.245. Its reach then
     // finds the full front by 0.405, before the camera sets off.
     intro(tl, { img, veil }) {
       if (veil) {
@@ -637,8 +633,7 @@
     // gently and gathering speed, so the car sinks out through the bottom
     // of the frame into the dark above its bonnet. As it speeds up, motion
     // blur takes over and the lit lamps and emblem smear into light
-    // trails. The stage light goes as the camera lifts off, sinking a
-    // little and fading. It exits at full speed — the next scene picks the
+    // trails. It exits at full speed — the next scene picks the
     // move up from there.
     outro(tl, { $, img, plane, geo }) {
       const AT = 0.87;
@@ -646,8 +641,7 @@
       const EASE = 'power1.in';
       tl.to(plane, { y: () => CRANE_OUT * geo.ch * (narrow.matches ? 0.75 : 1), duration: DUR, ease: EASE }, AT)
         .to(img, { scale: 1, duration: DUR, ease: EASE }, AT)
-        .to($('.zoom-bg-blur'), { autoAlpha: 1, duration: 0.06, ease: 'power1.in' }, 0.92)
-        .to(stageRig(), { '--ps-leave': 1, duration: 0.09, ease: EASE }, AT);
+        .to($('.zoom-bg-blur'), { autoAlpha: 1, duration: 0.06, ease: 'power1.in' }, 0.92);
     },
   };
 
@@ -998,47 +992,6 @@
   };
   window.SceneKit = { timed, trackTransitions, driveSharedScene, settle, scrollPosition: () => sharedScroll.y };
 
-  /* ---------- The hero lifting away ----------
-   * The hero is a curtain over the BMW scene, which starts a screen early,
-   * pinned underneath it. As the hero lifts, what belongs to its stage — the
-   * haze, the dust, the pool of light on its floor — fades with it, so none
-   * of it is left floating in the beam when the car arrives. The scroll
-   * hint, its job done, goes first. (The beam itself stays: it's the one
-   * stage light, struck on by js/hero-intro.js.)
-   */
-  function setupHeroExit() {
-    const hero = document.getElementById('hero');
-    if (!hero) return;
-    const light = hero.querySelector('.stage-light');
-    const hint = hero.querySelector('.hint-fade');
-    if (light) {
-      gsap.to(light, {
-        opacity: 0,
-        ease: 'power1.in',
-        scrollTrigger: { trigger: hero, start: 'top top', end: '60% top', scrub: true },
-      });
-    }
-    if (hint) {
-      gsap.to(hint, {
-        opacity: 0,
-        ease: 'none',
-        scrollTrigger: { trigger: hero, start: 'top top', end: '15% top', scrub: true },
-      });
-    }
-    // The beam belongs to the landing page. It lifts away with the hero,
-    // so the BMW chapter beneath is lit by the car's own headlamps and
-    // never by a light from above. (Scrubbed, so it comes back on the way
-    // up.) The rig's --ps-leave is the crane's, further down the page.
-    const rig = stageRig();
-    if (rig) {
-      gsap.to(rig, {
-        '--ps-hero': 0,
-        ease: 'none',
-        scrollTrigger: { trigger: hero, start: 'top top', end: '65% top', scrub: true },
-      });
-    }
-  }
-
   // Everything here reads real layout (vh units, pin measurements), so it waits
   // for a painted, non-zero viewport (a collapsed 0-size one would wedge the
   // pins). It no longer waits for window `load`, which also waits for every
@@ -1047,7 +1000,6 @@
   // Layout is remeasured on every refresh; remeasure(), below, asks for one if
   // the fonts and images that arrive later have changed the page's length.
   function init() {
-    setupHeroExit();
     setupPhotoScene(BMW_SCENE);
     setupPhotoScene(BOSCH_SCENE);
     ScrollTrigger.refresh();
