@@ -5,7 +5,7 @@
 :root {
   --seen-h: calc(var(--stage-h) - var(--lip));                       /* (what the browser's bar leaves of the stage) */
   --headset: min(77vw, calc(var(--seen-h) * .46));                   /* how wide the headset is at rest */
-  --headset-y: calc(var(--seen-h) * .61 + 17px);                         /* and where its middle stands */
+  --headset-y: calc(var(--seen-h) * .61 + 17px);              /* and where its middle stands */
 }
 .hero { position: relative; z-index: 5; height: var(--stage-h); text-align: center; }
 /* (Its piece of the page reaches to the car; the stage stands still in it all that way. js/steps.js has the numbers.) */
@@ -75,6 +75,7 @@
   :root { --headset: min(70vw, calc(var(--seen-h) * .4)); --headset-y: calc(var(--seen-h) * .74); }
   .hero-inner { top: 180px; }
 }
+@media (scripting: none) and (max-width: 359px) { :root { --headset: 52vw; --headset-y: calc(var(--seen-h) * .77); } }
 
 /* ---- the first moment: the words are there at once, the headset comes up as soon as its picture is there ---- */
 .has-intro .intro { opacity: 0; animation: intro-in .1s 5s forwards; }        /* (should the picture never come) */
