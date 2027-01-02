@@ -2005,18 +2005,6 @@ p { margin: 0; }
   will-change: opacity, transform;
 }
 .face-portrait__canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
-.face-portrait__hint {
-  position: absolute;
-  left: 20px;
-  right: 20px;
-  bottom: max(36px, env(safe-area-inset-bottom, 0px));
-  margin: 0;
-  opacity: 0;
-  color: rgba(220, 226, 237, 0.58);
-  font-size: clamp(0.65rem, 1.1vw, 0.75rem);
-  letter-spacing: 0.04em;
-  text-align: center;
-}
 .face-portrait__photo {
   position: absolute;
   opacity: 0;

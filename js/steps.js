@@ -277,6 +277,13 @@
     const sel = getSelection?.(), node = sel && !sel.isCollapsed && sel.anchorNode, k = node ? stepOf(node.parentElement) : -1;
     return k >= 0 ? k : null;
   }
+  // (the same for a find that leaves its words marked, as it does when its field is closed; what a hand marks stays where it is)
+  let pressed = -1e9;
+  for (const type of ['pointerdown', 'pointerup']) addEventListener(type, () => { pressed = performance.now(); }, { passive: true, capture: true });
+  document.addEventListener('selectionchange', () => {
+    const k = performance.now() - pressed > 1000 && String(getSelection()).length < 120 && !busy() ? found() : null;
+    if (k !== null && k !== (goal ?? nearest(scrollY))) go(k, Math.abs(k - nearest(scrollY)) < 2 ? 'glide' : 'jump');
+  });
   addEventListener('scroll', () => { movedAt = performance.now(); calm = 0; if (finger && !finger.moves) { finger.moves = true; allow(finger.dir || 0); } if (!way) { wake(); watch(); } }, { passive: true });
 
   /* ---- the wheel ----

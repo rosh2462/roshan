@@ -23,7 +23,6 @@
   let photo;
   let glow;
   let flash;
-  let hint;
   let presentation;
   let bounds;
   let failed = false;
@@ -272,9 +271,6 @@
       photo.style.opacity = inIntro ? String(state.photoOpacity) : '0';
       style(photo, 'transform', lightsDown > 0 && inIntro ? `scale(${(1 - 0.035 * lightsDown).toFixed(4)})` : '');
     }
-    if (hint) hint.style.opacity = String(
-      smooth((state.progress - 0.25) / 0.08) * (1 - smooth((state.progress - 0.58) / 0.1)),
-    );
     experience?.update();
   }
 
@@ -337,11 +333,6 @@
       flash.className = 'face-portrait__flash';
       const crop = document.createElement('div');
       crop.className = 'face-portrait__crop';
-      hint = document.createElement('p');
-      hint.className = 'face-portrait__hint';
-      hint.textContent = matchMedia('(pointer: coarse)').matches
-        ? 'Touch to stir the stars · Scroll to reveal'
-        : 'Move your cursor through the stars · Scroll to reveal';
       const image = document.createElement('img');
       image.className = 'face-portrait__image';
       image.alt = '';
@@ -352,7 +343,7 @@
       image.src = section.querySelector('.reveal-photo--after').src;
       crop.appendChild(image);
       photo.appendChild(crop);
-      layer.append(black, canvas, photo, hint);
+      layer.append(black, canvas, photo);
       document.body.appendChild(layer);
       const portraitData = await asset;
       presentation = portraitData.presentation || bundle.portraitPresentation;

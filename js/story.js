@@ -135,7 +135,7 @@
     transitions: [[0, 0.24], [0.40, 0.48], [0.88, 1]],
     // out of the car's display, where the stars are (from half of the way on, js/chapters.js); the face; the
     // introduction; the lab built; the same lab in Unity; the monitor picked out; and away
-    moments: [[-1, 0], [-0.5, 0], [-0.15, 0.125], [0, 0.4], [1, 0.672], [2, 0.755], [3, LEAVE_AT], [4, 1]],
+    moments: [[-1, 0], [-0.5, 0], [-0.1, 0.105], [0, 0.4], [1, 0.672], [2, 0.755], [3, LEAVE_AT], [4, 1]],
     build(tl, { $, $$, geo, compact }) {
       // Scene A holds a single, sharp portrait while the introduction
       // settles in. The particles arrive through the dashboard display;
