@@ -2,7 +2,7 @@
   /* ---------- One swipe, one step ----------
    * The page is a row of steps. Each is a finished picture with its words, and has one place on the
    * page; the browser's own scroll snapping brings every swipe to rest on the next one, soft or hard
-   * (css/style.css, "Steps"). Nothing here ever holds a finger up: the page is scrolled by the browser.
+   * (css/steps.css). Nothing here ever holds a finger up: the page is scrolled by the browser.
    *
    *   Touch     the browser scrolls and comes to rest by itself. This only takes the marks away that are
    *             behind a swipe (the one it began on, and the one a swipe before it was still on its way to),
@@ -26,7 +26,8 @@
    *   5  Between two chapters both stages stand on the screen, the later one on top. On x from -1 to 0 the later
    *      one decides what is seen of the earlier one; at 0 it covers the whole screen with a ground of its own
    *      (the stage below it leaves from there on).
-   *   6  Not ready? Then the words and a quiet ground, and the picture comes up when it is there; x never waits.
+   *   6  Not ready? It says so (Stills.scene(name, () => ready), js/stills.js), and the page moves over its stills there
+   *      meanwhile, under the words; x never waits.
    *   7  near(true) is some three steps before: make it, in pieces, in pauses. near(false): let go of what is large.
    */
   const root = document.documentElement;
