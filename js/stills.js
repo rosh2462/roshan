@@ -31,7 +31,7 @@
     tablet: { left: 0.1456, low: 0.4091, tall: true },
     wide: { left: 0.0936, low: 0.0284, tall: false },
   };
-  const VERSION = 1;
+  const VERSION = 2;
 
   // the photographs in the page's own markup (js/line.js puts them there when they are whole)
   const painted = (sel) => { const el = document.querySelector(sel); return () => Boolean(el?.tagName === 'IMG' ? el.naturalWidth : el?.style.backgroundImage); };
