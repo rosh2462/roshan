@@ -10,7 +10,7 @@
  * Triangles are put in an order where each shares an edge with one just before it, and each new
  * vertex is stored as its difference from where that edge says it should be. What is left is
  * mostly small numbers, which the server's own gzip then squeezes well.
- * js/opening/unpack.js turns it back into an ordinary GLB.
+ * js/now/unpack.js turns it back into an ordinary GLB.
  */
 import fs from 'fs';
 import zlib from 'zlib';

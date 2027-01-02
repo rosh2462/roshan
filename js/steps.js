@@ -37,7 +37,7 @@
   const CHAPTERS = [
     { id: 'hero', steps: [{ name: 'Name', words: '.hero-inner, .scroll-hint' }] },
     { id: 'bmw-chapter', steps: [
-      { name: 'BMW', far: 1.15, words: '.slate' },
+      { name: 'BMW', far: 1.35, words: '.slate' },
       { name: 'Shaders', words: '.moment:nth-child(1)' },
       { name: 'Assets', words: '.moment:nth-child(2)' },
       { name: 'Sound', words: '.moment:nth-child(3)' }] },
@@ -191,7 +191,7 @@
 
   /* ---- moved from here: a wheel, a key, a page that stands between two steps ---- */
   const hands = matchMedia('(hover: none) and (pointer: coarse)');
-  const busy = () => document.hidden || /\bis-(player|quick|court)-open\b/.test(root.className) || Boolean(window.OpeningActive);
+  const busy = () => document.hidden || /\bis-(player|quick|court)-open\b/.test(root.className);
   const dialled = () => window.SiteDial && window.SiteDial.state.owner !== 'page';
   let goal = null;             // the step the page is on its way to (by hand, or from here)
   const steer = (on) => root.classList.toggle('is-steered', on);
@@ -293,11 +293,15 @@
     if (window.Steps.hold || dialled() || busy() || (window.visualViewport?.scale || 1) > 1.02) { setTimeout(() => { if (!timer) rested(); }, 400); return; }
     steer(false);
     allow(0);
-    if (Math.abs(now - spotOf(k)) < 3 || (k === LAST && now > spotOf(k)) || tried > 1) { goal = null; tried = 0; note(performance.now()); return; }   // (never twice in vain)
+    if (Math.abs(now - spotOf(k)) < 3 || (k === LAST && now > spotOf(k)) || tried > 1) { goal = null; tried = 0; note(performance.now()); keep(k); return; }   // (never twice in vain)
     tried++;
     // (a browser that doesn't snap, or a jump from elsewhere)
     go(found() ?? k);
   }
+  // (loaded again, the page goes on at this step: index.html)
+  function keep(k) { try { sessionStorage.setItem('rm-step', k); } catch (e) { /* refused: it begins at the top */ } }
+  addEventListener('pagehide', () => keep(goal ?? nearest(scrollY)));
+  document.addEventListener('visibilitychange', () => { if (document.hidden) keep(goal ?? nearest(scrollY)); });
   // (find in page shows a chapter, not the line in it: the step that has the words it marked)
   function found() {
     const sel = getSelection?.(), node = sel && !sel.isCollapsed && sel.anchorNode, k = node ? stepOf(node.parentElement) : -1;
@@ -416,5 +420,6 @@
       return { at: (x) => through(x, 0, 1), when: (t) => through(t, 1, 0) };
     },
   };
+  if (window.StepsBack) { go(window.StepsBack, 'jump'); root.classList.remove('is-coming-back'); }
   wake();
 })();

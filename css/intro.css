@@ -1,0 +1,84 @@
+/* ---------- The beginning (js/intro.js): the name, and under it the headset ----------
+   At rest all of it is real text and one picture, there with the page's first paint. The first swipe is drawn by
+   js/intro.js into the canvas over it. */
+@font-face { font-family: 'Space Grotesk'; src: url(../assets/fonts/space-grotesk-latin.woff2) format('woff2'); font-weight: 300 700; font-display: swap; }
+:root {
+  --seen-h: calc(var(--stage-h) - var(--lip));                       /* (what the browser's bar leaves of the stage) */
+  --headset: min(77vw, calc(var(--seen-h) * .46));                   /* how wide the headset is at rest */
+  --headset-y: calc(var(--seen-h) * .61 + 17px);                         /* and where its middle stands */
+}
+.hero { position: relative; z-index: 5; height: var(--stage-h); text-align: center; }
+/* (Its piece of the page reaches to the car; the stage stands still in it all that way. js/steps.js has the numbers.) */
+.has-intro .hero { height: calc(2.35 * var(--stage-h)); }
+.has-steps .hero { height: calc((var(--out) + 1) * var(--stage-h)); }
+.has-intro .chapter-container--opening { margin-top: calc(-2.35 * var(--stage-h)); }
+/* (the chapter under it has a ground of its own, or the stills farther down the page show through it just before it stands) */
+.has-steps .chapter-container--opening { background: var(--bg); }
+.hero-hold { position: sticky; top: 0; height: var(--stage-h); overflow: clip; }
+/* Its ground: the page's own dark, which goes when the headlights come. (Above chapter 01, whose raw words it hides.) */
+.hero-ground { position: absolute; inset: 0; background: var(--bg); opacity: var(--cover, 1); }
+
+/* (the page was loaded again in the middle of it: nothing of the beginning until it stands there. js/steps.js) */
+.is-coming-back .hero-hold { visibility: hidden; }
+
+/* ---- the words ---- */
+.hero-inner { position: absolute; z-index: 3; left: 0; right: 0; top: calc(var(--seen-h) * .175 - 22px); padding: 0 24px; pointer-events: none; }
+.hero-title { margin: 0 0 12px; font-size: clamp(2.5rem, min(13.4vw, 10vh), 6.4rem); font-weight: 700; line-height: 1.12; white-space: nowrap; color: #f5efe0; }
+.hero-role { margin: 0 0 14px; font-size: clamp(1.06rem, min(4.5vw, 3.1vh), 2rem); font-weight: 500; line-height: 1.4; text-wrap: balance; color: rgba(232, 227, 213, .86); }
+.hero-sub { max-width: 22.5em; margin: 0 auto; font-size: clamp(.86rem, min(4.15vw, 2.25vh), 1.4rem); line-height: 1.6; text-wrap: balance; color: rgba(210, 204, 192, .76); }
+.hero :is(.hero-role, .hero-sub, .scroll-hint) { opacity: var(--words, 1); }
+.scroll-hint {
+  position: absolute; z-index: 3; bottom: calc(26px + var(--lip)); left: 50%; transform: translateX(-50%); white-space: nowrap;
+  font-size: .8rem; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--text-dim); transition: color .3s ease;
+}
+.scroll-hint span { display: inline-flex; align-items: center; gap: 8px; }
+.scroll-hint:hover { color: var(--text); }
+.scroll-hint i { font-style: normal; animation: scroll-hint-bob 1.6s ease-in-out infinite; }
+@keyframes scroll-hint-bob {
+  0%, 100% { transform: translateY(0); opacity: .5; }
+  50% { transform: translateY(6px); opacity: 1; }
+}
+
+/* ---- the headset ---- */
+.intro { position: absolute; inset: 0; pointer-events: none; }
+/* (a soft light on the wall behind it) */
+.intro__pool {
+  position: absolute; left: 50%; top: var(--headset-y); width: calc(var(--headset) * 3); height: calc(var(--headset) * 2.6); translate: -50% -52%;
+  background: radial-gradient(closest-side, rgba(126, 138, 168, .15), rgba(126, 138, 168, .105) 24%, rgba(126, 138, 168, .05) 50%, rgba(126, 138, 168, .014) 76%, transparent);
+}
+.intro img { position: absolute; left: 50%; top: var(--headset-y); width: var(--headset); height: auto; translate: -50% -50%; }
+.intro canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; visibility: hidden; }
+
+/* (an iPad upright) */
+@media (min-width: 600px) and (max-aspect-ratio: 1/1) {
+  :root { --headset: min(64vw, calc(var(--seen-h) * .5)); --headset-y: calc(var(--seen-h) * .63); }
+  .hero-sub { max-width: 30em; }
+}
+/* (wide: a computer, an iPad on its side) */
+@media (min-aspect-ratio: 1001/1000) {
+  :root { --headset: min(50vw, calc(var(--seen-h) * .53)); --headset-y: calc(var(--seen-h) * .655); }
+  .hero-inner { top: calc(var(--seen-h) * .1); }
+  .hero-sub { max-width: none; }
+}
+/* (a phone on its side: everything closer together) */
+@media (max-height: 480px) and (min-aspect-ratio: 1001/1000) {
+  :root { --headset: calc(var(--seen-h) * .56); --headset-y: calc(var(--seen-h) * .645); }
+  .hero-inner { top: calc(var(--seen-h) * .045); }
+  .hero-title { margin-bottom: 2px; font-size: 2.5rem; }
+  .hero-role { margin-bottom: 2px; font-size: 1.05rem; }
+  .hero-sub { font-size: .92rem; }
+  .scroll-hint { bottom: calc(8px + var(--lip)); font-size: .7rem; }
+}
+
+/* (without scripts the chapters' links stand in rows at the top of a phone) */
+@media (scripting: none) and (max-width: 599px) {
+  :root { --headset: min(70vw, calc(var(--seen-h) * .4)); --headset-y: calc(var(--seen-h) * .74); }
+  .hero-inner { top: 180px; }
+}
+
+/* ---- the first moment: the words are there at once, the headset comes up as soon as its picture is there ---- */
+.has-intro .intro { opacity: 0; animation: intro-in .1s 5s forwards; }        /* (should the picture never come) */
+.has-intro .intro.is-lit { opacity: 1; animation: none; transition: opacity .45s cubic-bezier(.3, 0, .3, 1); }
+.has-intro .intro.is-moving { transition: none; }
+@keyframes intro-in { to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .scroll-hint i { animation: none; } }

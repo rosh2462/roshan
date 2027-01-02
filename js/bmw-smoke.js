@@ -1393,7 +1393,7 @@
     if (sim && shouldRun()) frameId = requestAnimationFrame(frame);
     else stop();
   }
-  // Programs are built after the opening, or as soon as the car is near.
+  // Programs are built after the beginning, or as soon as the car is near.
   const begin = () => buildPrograms().then((built) => {
     if (!built || ready) return;
     progs = built;
@@ -1402,22 +1402,6 @@
   });
   window.SceneIdle?.prepare(0, begin, 150, 1200);
   if (!window.SceneIdle) begin();
-  // With the opening on, its programs and canvas are made sooner, while the headset waits to be put
-  // on. Left until the first scroll, making them held that scroll for a sixth of a second.
-  const opening = window.OpeningActive ? document.querySelector('.opening') : null;
-  if (opening) {
-    let waited = 0;
-    const watch = setInterval(() => {
-      if (ready || building || !window.OpeningActive) { clearInterval(watch); return; }
-      waited = opening.classList.contains('is-waiting') && !document.hidden ? waited + 200 : 0;
-      if (waited < 1200) return;
-      clearInterval(watch);
-      buildPrograms().then((built) => {
-        if (!built || sim) return;
-        progs = built; resize(); sizeDirty = false;
-      });
-    }, 200);
-  }
   section.addEventListener('sceneprogress', () => { geometryDirty = true; if (!ready && progress > 0) begin(); wake(); });
   new IntersectionObserver((entries) => {
     visible = entries[entries.length - 1].isIntersecting;   // (several at once after a fast jump: the last one counts)

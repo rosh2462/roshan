@@ -1,6 +1,6 @@
 /* Chapter 06's headset, and what it has inside.
  *
- *   it stands in the dark, solid and white, as the site's opening left it
+ *   it stands in the dark, solid and white, as it stood under the name
  *   its shell clears to glass, softly from one side to the other, and one thing is lit in there: the main chip
  *   (js/now/chip.js). The board round it, the memory and the cameras stay nearly black
  *
@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { bakeEnvironment } from '../lab/compile.js';
-import { unpackModel } from '../opening/unpack.js';
+import { unpackModel } from './unpack.js';
 import { STUDIO } from './studio.js';
 import { PACK } from './chip.js';
 import { TAU, Q, flat, round, wall, over, shapes } from './shapes.js';
