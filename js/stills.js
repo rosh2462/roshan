@@ -51,7 +51,13 @@
 
   const column = document.createElement('div');
   column.className = 'step-stills'; column.setAttribute('aria-hidden', 'true');
-  const cells = list.map((step) => { const el = document.createElement('img'); el.alt = ''; el.decoding = 'sync'; el.style.setProperty('--at', step.at.toFixed(4)); el.hidden = true; column.append(el); return { el, src: '', z: '' }; });
+  const cells = list.map((step, k) => {
+    const el = document.createElement('img'), box = document.createElement('div');
+    el.alt = ''; el.decoding = 'sync'; el.hidden = true;
+    box.style.setProperty('--from', step.from.toFixed(4)); box.style.setProperty('--to', (list[k + 1]?.from ?? step.to + 1).toFixed(4));
+    box.append(el); column.append(box);
+    return { el, src: '', z: '' };
+  });
   document.querySelector('main').prepend(column);
 
   /* ---- loading: one after the other, from where the visitor is ---- */

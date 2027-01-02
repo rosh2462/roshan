@@ -1,15 +1,8 @@
 (() => {
-  /* ---------- One swipe, one step ----------
-   * The page is a row of steps. Each is a finished picture with its words, and has one place on the
-   * page; the browser's own scroll snapping brings every swipe to rest on the next one, soft or hard
-   * (css/steps.css). Nothing here ever holds a finger up: the page is scrolled by the browser.
-   *
-   *   Touch     the browser scrolls and comes to rest by itself. This only takes the marks away that are
-   *             behind a swipe (the one it began on, and the one a swipe before it was still on its way to),
-   *             so that a swipe with hardly any speed gets there too, and every quick one counts.
-   *   Wheel     one turn of a wheel, one push on a trackpad: the next step. Its run-out is ignored.
-   *   Keys      arrows, space, page up and down: the next step. Home and End: the first, the last.
-   *   The rest  (the dial, a link, find in page, a focused link): the page ends on a step, always.
+  /* ---------- The page as a row of steps ----------
+   * Each step is a finished picture with its words; it stands for a while as the page is scrolled on, and then the way to
+   * the next one is scrolled through. The visitor scrolls as far and as fast as they like: the browser does it, with a
+   * little help to come to rest where there is something to read ("Soft stops", below).
    *
    * What is on the screen depends on one number, the page's place, and it is the same for every chapter.
    *
@@ -33,46 +26,44 @@
   const root = document.documentElement;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches || (!window.STEPS_BARE && (typeof gsap === 'undefined' || typeof ScrollTrigger === 'undefined'))) return;
 
-  /* far: how long the way to it is, in screens. The ways on which much happens are a little longer.
-     words: what can be read there (for the keyboard, and for find in page). land: which of its steps the dial and a link
-     lead to, where that isn't the first. */
+  /* far: how long the way to it is, in screens; rest: for how long it then stands, finished and readable, while the page
+     is scrolled on. words: what can be read there (for the keyboard, and for find in page). land: which of its steps the
+     dial and a link lead to, where that isn't the first. dust: half-way to it there is nothing to look at but star dust.
+     (A rest and the way after it are never less than one screen together: the stills lie one under the other.) */
   const CHAPTERS = [
-    { id: 'hero', steps: [{ name: 'Name', words: '.hero-inner, .scroll-hint' }] },
+    { id: 'hero', steps: [{ name: 'Name', rest: 0.1, words: '.hero-inner, .scroll-hint' }] },
     { id: 'bmw-chapter', steps: [
-      { name: 'BMW', far: 1.35, words: '.slate' },
-      { name: 'Shaders', words: '.moment:nth-child(1)' },
-      { name: 'Assets', words: '.moment:nth-child(2)' },
-      { name: 'Sound', words: '.moment:nth-child(3)' }] },
+      { name: 'BMW', far: 1.6, rest: 0.9, words: '.slate' },
+      { name: 'Shaders', far: 1.1, rest: 0.7, words: '.moment:nth-child(1)' },
+      { name: 'Assets', far: 0.7, rest: 0.5, words: '.moment:nth-child(2)' },
+      { name: 'Sound', far: 0.95, rest: 0.4, words: '.moment:nth-child(3)' }] },
     { id: 'chapter-bosch', steps: [
-      { name: 'Bosch', far: 1.15, words: '.slate' },
-      { name: 'Frontend', words: '.contrib-list li:nth-child(1)' },
-      { name: 'APIs', words: '.contrib-list li:nth-child(2)' },
-      { name: 'Integration', words: '.contrib-list li:nth-child(3)' }] },
+      { name: 'Bosch', far: 1.5, rest: 0.75, words: '.slate' },
+      { name: 'Frontend', far: 0.7, rest: 0.5, words: '.contrib-list li:nth-child(1)' },
+      { name: 'APIs', far: 0.5, rest: 0.5, words: '.contrib-list li:nth-child(2)' },
+      { name: 'Integration', far: 0.5, rest: 0.5, words: '.contrib-list li:nth-child(3)' }] },
     { id: 'chapter-beyond', land: 1, steps: [
-      { name: 'Stars', far: 1.15 },
-      { name: 'Portrait', far: 1.3, words: '.reveal, .toolkit-marquee' },
-      { name: 'Lab: Blender', words: '.console-beat:nth-child(1), .console-kicker, .console-role' },
-      { name: 'Lab: Unity', words: '.console-beat:nth-child(2)' },
-      { name: 'Lab: XR', words: '.console-beat:nth-child(3)' }] },
+      { name: 'Stars', far: 1.8, rest: 0.5 },
+      { name: 'Portrait', far: 1.7, rest: 0.9, words: '.reveal, .toolkit-marquee' },
+      { name: 'Lab: Blender', far: 0.6, rest: 0.6, words: '.console-beat:nth-child(1), .console-kicker, .console-role' },
+      { name: 'Lab: Unity', far: 0.45, rest: 0.65, words: '.console-beat:nth-child(2)' },
+      { name: 'Lab: XR', far: 0.45, rest: 0.6, words: '.console-beat:nth-child(3)' }] },
     { id: 'chapter-work', steps: [
-      { name: 'NeuroMaze', far: 1.15, words: '.slate, .game:nth-child(1)' },
-      { name: 'Escape Quest', words: '.game:nth-child(2)' },
-      { name: 'LoopShoot VR', words: '.game:nth-child(3)' }] },
-    { id: 'chapter-education', steps: [{ name: 'Education', words: '.story-stage' }] },
+      { name: 'NeuroMaze', far: 2.1, rest: 0.4, words: '.slate, .game:nth-child(1)' },
+      { name: 'Escape Quest', far: 0.7, rest: 0.4, dust: true, words: '.game:nth-child(2)' },
+      { name: 'LoopShoot VR', far: 0.7, rest: 0.4, dust: true, words: '.game:nth-child(3)' }] },
+    { id: 'chapter-education', steps: [{ name: 'Education', far: 0.85, rest: 0.7, dust: true, words: '.story-stage' }] },
     { id: 'chapter-now', steps: [
-      { name: 'OVGU', words: '.slate' },
-      { name: 'What it is', words: '.moment' },
-      { name: 'Printed with light', words: '.now-light' },
-      { name: 'You do it', words: '.now-self' },
-      { name: 'Why VR', words: '.now-why, .now-last' }] },
-    { id: 'chapter-contact', steps: [{ name: 'Contact', words: '.story-stage' }] },
+      { name: 'OVGU', far: 1.15, rest: 0.4, dust: true, words: '.slate' },
+      { name: 'What it is', far: 0.7, rest: 0.4, words: '.moment' },
+      { name: 'Printed with light', far: 0.7, rest: 0.3, words: '.now-light' },
+      { name: 'You do it', far: 0.7, rest: 0.35, words: '.now-self' },
+      { name: 'Why VR', far: 0.9, rest: 0.45, words: '.now-why, .now-last' }] },
+    { id: 'chapter-contact', steps: [{ name: 'Contact', far: 1, rest: 0.12, words: '.story-stage' }] },
   ];
-  const FAR = 1;               // screens from one step to the next, where nothing else is said (never less: the stills lie one under the other)
   const STIFF = 30;            // the picture follows the page on a spring that never swings: some 0.07 s behind it
-  const HAND = 14;             // px a finger must go before it is a swipe
-  const GLIDE = 640;           // ms for a way that is moved by the wheel or a key; a longer one takes longer:
+  const GLIDE = 640;           // ms for a way on which the page is moved from here; a longer one takes longer:
   const LONGER = 260;          // so much more for each screen more
-  const REST_MS = 130;         // no scrolling for so long: the page stands
 
   /* ---- the row ---- */
   const list = [], chapters = new Map();
@@ -82,22 +73,26 @@
     if (!section) continue;
     const first = list.length;
     c.steps.forEach((step, i) => {
-      if (list.length) long += step.far ?? FAR;
-      list.push({ ...step, k: list.length, chapter: c.id, i, at: long, section });
+      if (list.length) long += step.far;
+      // (from, to: where it stands; at: where in this the page comes to rest, a little way in, so that everything has settled)
+      const from = long, to = (long += step.rest);
+      list.push({ ...step, k: list.length, chapter: c.id, i, from, to, at: list.length ? from + Math.min(step.rest * 0.4, 0.3) : 0, section });
     });
     chapters.set(c.id, { id: c.id, section, first, land: first + (c.land || 0), n: c.steps.length, x: -Infinity, near: false, seen: false, scene: null });
   }
   const LAST = list.length - 1;
-  const at = (k) => list[Math.max(0, Math.min(LAST, k))].at;   // (in screens)
+  const soft = (t) => t * (0.5 + 0.5 * t * (3 - 2 * t));
+  const one = (k) => list[Math.max(0, Math.min(LAST, k))];     // (its places are in screens)
+  list[LAST].at = list[LAST].to;
   root.classList.add('has-steps');
   const main = document.querySelector('main');
   main.style.setProperty('--steps', (long + 1).toFixed(4));
   for (const c of chapters.values()) {
     // (its stage stands from the last step of the chapter before to the first of the one after)
-    c.section.style.setProperty('--in', at(c.first - 1).toFixed(4));
-    c.section.style.setProperty('--out', at(c.first + c.n).toFixed(4));
+    c.section.style.setProperty('--in', one(c.first - 1).from.toFixed(4));
+    c.section.style.setProperty('--out', one(c.first + c.n).to.toFixed(4));
     const link = c.section.querySelector('.scene-anchor');
-    if (link) { link.style.top = `calc(${(at(c.land) - at(c.first - 1)).toFixed(4)} * var(--stage-h))`; link.style.margin = '0'; }
+    if (link) { link.style.top = `calc(${(one(c.land).at - one(c.first - 1).from).toFixed(4)} * var(--stage-h))`; link.style.margin = '0'; }
   }
   /* Frames: nothing of a chapter is fixed to the screen. What isn't in a chapter's own section stands in a frame, a
      piece of the page that reaches from the step where it is first seen to the step where it is last seen, with a stage
@@ -107,14 +102,13 @@
     const box = document.createElement('div'), stage = document.createElement('div');
     box.className = 'step-frame'; stage.className = 'step-frame__stage'; stage.style.zIndex = z;
     box.setAttribute('aria-hidden', 'true');
-    const spot = (r) => { const k = Math.min(LAST - 1, Math.floor(r)); return (at(k) + (at(k + 1) - at(k)) * (r - k)).toFixed(4); };
-    box.style.setProperty('--in', spot(from)); box.style.setProperty('--out', spot(to));
+    box.style.setProperty('--in', (Number.isInteger(from) ? one(from).from : along(from)).toFixed(4));
+    box.style.setProperty('--out', (Number.isInteger(to) ? one(to).to : along(to)).toFixed(4));
     box.append(stage); main.append(box);
     return stage;
   }
   const row = document.createElement('div');
-  row.className = 'step-marks'; row.setAttribute('aria-hidden', 'true');
-  const marks = list.map((step) => { const el = document.createElement('i'); el.style.setProperty('--at', step.at.toFixed(4)); row.append(el); return el; });
+  row.className = 'step-row'; row.setAttribute('aria-hidden', 'true');
   main.append(row);
 
   let S = 1;                   // a stage's height in px: the same with the browser's bar shown or folded
@@ -122,17 +116,24 @@
   const measure = () => { S = row.offsetHeight || innerHeight; top = Math.round(row.getBoundingClientRect().top + scrollY); };
   measure();
   const spotOf = (k) => top + list[k].at * S;
-  // a place of the page, px, as a place in the row (3.5: half-way from step 3 to step 4), and back
+  // a place of the page, px, as a place in the row (3: step 3 stands; 3.5: half-way from it to step 4), and back.
+  // (A way begins and ends a little slower than its middle.)
   function rowAt(y) {
     const s = (y - top) / S;
-    if (s <= 0) return 0;
     let k = 0;
-    while (k < LAST && s >= list[k + 1].at) k++;
-    return k >= LAST ? LAST : k + (s - list[k].at) / (list[k + 1].at - list[k].at);
+    while (k < LAST && s >= list[k + 1].from) k++;
+    if (k >= LAST || s <= list[k].to) return k;
+    return k + soft((s - list[k].to) / (list[k + 1].from - list[k].to));
+  }
+  function along(r) {          // (in screens; only for places on a way)
+    const k = Math.min(LAST - 1, Math.floor(r));
+    let lo = 0, hi = 1;
+    for (let i = 0; i < 22; i++) { const m = (lo + hi) / 2; if (soft(m) < r - k) lo = m; else hi = m; }
+    return list[k].to + (list[k + 1].from - list[k].to) * lo;
   }
   function placeAt(r) {
-    const k = Math.max(0, Math.min(LAST - 1, Math.floor(r)));
-    return top + (list[k].at + (list[k + 1].at - list[k].at) * (Math.max(0, Math.min(LAST, r)) - k)) * S;
+    r = Math.max(0, Math.min(LAST, r));
+    return top + (Number.isInteger(r) ? list[r].at : along(r)) * S;
   }
   const nearest = (y) => Math.round(rowAt(y));
 
@@ -152,7 +153,7 @@
       const gap = shown - y, e = Math.exp(-STIFF * dt), c = (pace + STIFF * gap) * dt;
       shown = y + (gap + c) * e; pace = (pace - STIFF * c) * e;
       // (and never in another passage than the page itself: between the same two steps, so no chapter is drawn that the page has left)
-      const k = Math.min(LAST - 1, Math.floor(rowAt(y))), lo = spotOf(k), hi = spotOf(k + 1);
+      const k = Math.min(LAST - 1, Math.floor(rowAt(y))), lo = top + list[k].from * S, hi = top + list[k + 1].from * S;
       if (shown < lo || shown > hi) { shown = Math.max(lo, Math.min(hi, shown)); pace = 0; }
       if (Math.abs(shown - y) < 0.3 && Math.abs(pace) < 12) { shown = y; pace = 0; }
     }
@@ -176,200 +177,166 @@
   function frame(now) {
     raf = 0;
     place(now);
-    note(now);
     tell(now);
-    calm++;
-    if (way || finger || timer || shown !== y || now - movedAt < 200) wake();
+    if (way || shown !== y || now - movedAt < 200) wake();
   }
   function wake() { if (!raf) raf = requestAnimationFrame(frame); }
   // at once, where the page is (after a jump, or when it was measured anew)
   function settle() { sudden = true; stamp = -1; y = Math.max(0, scrollY); place(); tell(stamp); }
 
-  /* ---- moved from here: a wheel, a key, a page that stands between two steps ---- */
+  /* ---- moved from here: to a step, for a link, the keyboard's focus, a page that stopped just before one ---- */
   const hands = matchMedia('(hover: none) and (pointer: coarse)');
   const busy = () => document.hidden || /\bis-(player|quick|court)-open\b/.test(root.className);
   const dialled = () => window.SiteDial && window.SiteDial.state.owner !== 'page';
-  let goal = null;             // the step the page is on its way to (by hand, or from here)
-  const steer = (on) => root.classList.toggle('is-steered', on);
+  let goal = null;             // the step the page is on its way to, if it is moved from here
   function travel(now) {
     way.t0 ??= now;
-    const t = Math.min(1, (now - way.t0) / way.ms), g = way.to - way.from, u = way.speed * way.ms;
-    // (a cubic from its place and speed to the step, at rest: it sets off at once and lands softly)
-    y = way.from + g * (t * t * (3 - 2 * t)) + u * (t * (1 - t) * (1 - t));
-    way.now = (g * 6 * t * (1 - t) + u * (1 - t) * (1 - 3 * t)) / way.ms;
+    const t = Math.min(1, (now - way.t0) / way.ms);
+    y = way.from + (way.to - way.from) * (t * t * (3 - 2 * t));
     scrollTo(0, y);
-    if (t >= 1) { y = way.to; way = null; goal = null; steer(false); }
+    if (t >= 1) { y = way.to; stop(); }
   }
-  function stop() { if (!way) return; way = null; steer(false); }
-  function go(k, how = 'glide') {
-    k = Math.max(0, Math.min(LAST, k));
-    const to = spotOf(k);
+  function stop() { way = null; goal = null; }
+  function go(k, how = 'glide', to = null) {
+    k = Math.max(0, Math.min(LAST, k)); to ??= spotOf(k);
+    stop(); setMark(null);
     if (how === 'jump') {
-      way = null; goal = null; steer(false);
       scrollTo({ top: to, behavior: 'instant' });
       window.SceneKit?.settle ? window.SceneKit.settle() : settle();
       return;
     }
+    const from = Math.max(0, scrollY), gap = Math.abs(to - from);
+    if (gap < 1) return;
     goal = k;
-    // (on a phone the browser does it, with its marks on: nothing is switched under a finger there)
-    if (hands.matches) { allow(0); scrollTo({ top: to, behavior: 'smooth' }); return; }
-    const from = way ? y : Math.max(0, scrollY), gap = to - from;
-    if (Math.abs(gap) < 1) { goal = null; return; }
-    const ms = Math.min(1100, GLIDE + LONGER * Math.max(0, Math.abs(gap) / S - FAR));
-    // (it never stands still first: a wheel that is turned moves the page in the very next picture)
-    const least = gap / ms, speed = way && Math.sign(way.now) === Math.sign(gap) ? Math.sign(gap) * Math.min(Math.abs(3 * gap / ms), Math.max(Math.abs(way.now), Math.abs(least))) : least;
-    way = { from, to, ms, speed, now: speed, t0: null };
-    steer(true);
+    if (hands.matches) { scrollTo({ top: to, behavior: 'smooth' }); return; }
+    way = { from, to, ms: Math.min(1300, GLIDE + LONGER * Math.max(0, gap / S - 1)), t0: null };
     movedAt = performance.now();
     wake();
   }
-  const next = (dir) => go((goal ?? (Math.abs(rowAt(scrollY) - nearest(scrollY)) < 0.02 ? nearest(scrollY) : dir > 0 ? Math.floor(rowAt(scrollY)) : Math.ceil(rowAt(scrollY)))) + dir);
 
-  /* ---- touch ---- */
-  let finger = null, off = 0;
-  // the marks a swipe in this direction may come to rest on: those ahead of the step it began on.
-  // (Only once the page moves under the finger, and no longer stands on that step: taken from under a page that stands, the
-  // browser would jump to the nearest mark that is left. A scroll that is told of after the finger came down may still be the
-  // end of the way before.)
-  let begun = 0;
-  const under = () => finger.dir !== undefined && Math.abs(scrollY - spotOf(begun)) > 3;
-  // (a busy page is told late of a finger. So the step a swipe begins on is the one the page was on, or on its way
-  // to, when the finger came down, not when this hears of it)
-  const trail = [];
-  function note(t) { trail.push([t, goal, scrollY]); if (trail.length > 90) trail.splice(0, 30); }
-  function stepAt(t) {
-    let i = trail.length - 1;
-    while (i > 0 && trail[i][0] > t + 1) i--;
-    return i < 0 || performance.now() - t < 40 ? goal ?? nearest(scrollY) : trail[i][1] ?? nearest(trail[i][2]);
+  /* ---- Soft stops ----
+   * The page is scrolled by the visitor, as far and as fast as they like. People used to fly past the words without
+   * meaning to; this helps the page come to rest where they are, and never holds it:
+   *
+   *   Touch: while a finger is swiping, its speed says how far the page will coast. If that would carry it past the next
+   *   text, one invisible mark is put there and the browser's own scroll snapping brings the coasting to rest on it; the
+   *   next swipe goes on as usual. Slow scrolling never meets a mark: snapping is off except during such a swipe.
+   *
+   *   Mouse and trackpad: scrolling is left entirely alone. Once it has stopped between two texts, close before the next
+   *   one, the page glides the rest of the way, in the direction it was going. Any input ends the glide at once.
+   *
+   *   On a way of star dust (dust: true) a page that has stopped is carried on to the picture: half-way there is none. */
+  const REACH = 0.6;           // how far before a text the page may still glide on to it, in screens
+  const ONWARD = 0.2;          // and of a way of dust: once this part of it is behind, all of it
+  const REST_MS = 200;         // no scrolling for this long: it has stopped
+  const MIN_MOVE = 60;         // px; less than this wasn't going anywhere
+  const COAST_MS = 480;        // a swipe let go at v px/ms coasts about v * this (Chrome and Safari alike)
+  const first = (z) => top + z.from * S, end = (z) => top + z.to * S, spot = (z) => Math.round(top + z.at * S);
+  // the text after (or before) a place, and how far a page must get to be carried on to it, if it is dust that leads there
+  const onwards = (from, dir) => (dir > 0 ? list.find((z) => first(z) > from) : list.filter((z) => end(z) < from).pop());
+  const edge = (z, dir) => {
+    const before = list[z.k - dir];
+    if (!before || !(dir > 0 ? z : before).dust) return null;
+    const [a, b] = dir > 0 ? [end(before), first(z)] : [first(before), end(z)];
+    return a + (b - a) * ONWARD;
+  };
+
+  const mark = document.createElement('div');
+  mark.className = 'soft-stop'; mark.setAttribute('aria-hidden', 'true');
+  document.body.append(mark);
+  let marked = null, samples = [], swiped = 0, free = 0, begun = null, hold = null, finger = false;
+  function setMark(to) {
+    if (to === marked) return;
+    marked = to;
+    if (to !== null) mark.style.top = `${to}px`;
+    root.classList.toggle('has-soft-stop', to !== null);
   }
-  function allow(dir) {
-    if (dir === off && allow.from === begun) return;
-    off = dir; allow.from = begun;
-    marks.forEach((el, k) => el.classList.toggle('is-off', dir > 0 ? k <= begun && k < LAST : dir < 0 ? k >= begun && k > 0 : false));
+  function aim(event) {
+    if (event.touches.length !== 1 || busy() || dialled()) { setMark(null); return; }
+    const now = event.timeStamp, hand = event.touches[0].clientY;
+    samples.push([now, hand]);
+    while (samples.length > 2 && now - samples[0][0] > 90) samples.shift();
+    swiped = now;
+    const [t0, y0] = samples[0], v = now > t0 ? (y0 - hand) / (now - t0) : 0, dir = Math.sign(v);   // > 0: down the page
+    if (Math.abs(v) < 0.5) { setMark(null); return; }
+    const from = scrollY, coast = from + v * COAST_MS;
+    // the first text on the way, not counting the one the swipe began on. (One the finger itself has just drawn in still
+    // counts while its place lies well ahead, out of the reach of the fast finger before the mark is there.)
+    const ahead = Math.max(innerHeight * 0.12, Math.abs(v) * 50);
+    const after = (y) => dir > 0 ? list.find((z) => first(z) > y + 4 || (z !== begun && spot(z) > y + ahead))
+      : list.filter((z) => end(z) < y - 4 || (z !== begun && spot(z) < y - ahead)).pop();
+    let next = after(from);
+    // (a busy page says late where it is: when the finger has already taken it past that text, it is the one after, or the
+    // page was drawn back a little on letting go. A finger moves some 15 px before the page goes with it.)
+    const there = hold ? hold[0] + hold[1] - hand - dir * 15 : from;
+    if (next && (there - spot(next)) * dir > 0) next = after(there);
+    const to = next ? spot(next) : null;
+    // (or one it would fall just short of)
+    setMark(to !== null && (coast - (edge(next, dir) ?? to - dir * innerHeight * 0.15)) * dir > 0 ? to : null);
   }
   addEventListener('touchstart', (event) => {
-    if (event.touches.length !== 1 || event.target.closest?.('.dial')) { finger = null; return; }
-    const p = event.touches[0].clientY;
-    // (touched while it is still on its way: it is on that step already, as far as the next swipe goes)
-    begun = stepAt(event.timeStamp);
-    finger = { start: p, far: p };
-    touched = true;
-    stop();
-    wake();
+    finger = true; samples = [];
+    const from = scrollY;
+    hold = event.touches.length === 1 ? [from, event.touches[0].clientY] : null;
+    begun = list.find((z) => from >= first(z) - 4 && from <= end(z) + 4) || null;
+    clearTimeout(free); setMark(null);
+    stop(); wake();
   }, { passive: true });
-  addEventListener('touchmove', (event) => {
-    if (!finger || event.touches.length !== 1) return;
-    const p = event.touches[0].clientY, gone = finger.start - p, dir = Math.sign(gone);
-    // (the farthest it has been, and has it turned back since?)
-    if (!dir || (finger.far - p) * dir > 0 || Math.sign(finger.start - finger.far) !== dir) finger.far = p;
-    const back = Math.abs(finger.far - p) > HAND;
-    finger.dir = Math.abs(gone) > HAND && !back ? dir : 0;
-    if (finger.moves && under()) allow(finger.dir);
-  }, { passive: true });
-  function lift(event) {
-    if (!finger) return;
-    const { dir } = finger;
-    finger = null;
-    if (dir !== undefined) goal = dir ? Math.max(0, Math.min(LAST, begun + dir)) : null;   // (dir undefined: only touched, it goes on to where it was going)
-    note(event.timeStamp);
-    watch();
+  addEventListener('touchmove', aim, { passive: true });
+  for (const type of ['touchend', 'touchcancel']) {
+    addEventListener(type, (event) => {
+      finger = event.touches.length > 0;
+      if (type === 'touchcancel' || event.timeStamp - swiped > 60) setMark(null);   // (it was held still before letting go)
+      watch();
+    }, { passive: true });
   }
-  addEventListener('touchend', (event) => { if (!event.touches.length) lift(event); }, { passive: true });
-  addEventListener('touchcancel', (event) => { if (!event.touches.length) lift(event); }, { passive: true });
 
-  /* ---- standing? then on a step, and all marks are back ---- */
-  let timer = 0, tried = 0, calm = 0, touched = false;   // (calm: pictures shown since the page last moved)
-  function watch() { clearTimeout(timer); timer = setTimeout(rested, REST_MS); wake(); }
+  let began = null, before = scrollY, heading = 0, byHand = false, timer = 0;
+  function watch() { clearTimeout(timer); timer = setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(rested)), REST_MS); }
   function rested() {
-    timer = 0;
-    if (finger || way) return;
-    // (still moving; or the page was busy, and what happened meanwhile is only told after this)
-    const stood = performance.now() - movedAt, now = scrollY, k = goal ?? nearest(now);
-    if (stood < REST_MS - 10 || calm < 4) { watch(); return; }
-    // (after a swipe the browser brings the page to the step by itself. If it isn't there yet, it was only held up)
-    if (touched && Math.abs(now - spotOf(k)) >= 3 && (stood < 600 || calm < 12)) { watch(); return; }
-    touched = false;
-    if (window.Steps.hold || dialled() || busy() || (window.visualViewport?.scale || 1) > 1.02) { setTimeout(() => { if (!timer) rested(); }, 400); return; }
-    steer(false);
-    allow(0);
-    if (Math.abs(now - spotOf(k)) < 3 || (k === LAST && now > spotOf(k)) || tried > 1) { goal = null; tried = 0; note(performance.now()); keep(k); return; }   // (never twice in vain)
-    tried++;
-    // (a browser that doesn't snap, or a jump from elsewhere)
-    go(found() ?? k);
+    if (finger || way || performance.now() - movedAt < REST_MS - 20) return;   // (a busy page hears late that it is still being scrolled)
+    const now = scrollY, moved = began === null ? 0 : Math.abs(now - began), wheel = byHand;
+    began = null; goal = null; byHand = false;
+    setMark(null);
+    keep(nearest(now));
+    if (window.Steps.hold || busy() || dialled() || !heading || (window.visualViewport?.scale || 1) > 1.02) return;
+    if (list.some((z) => now >= first(z) - 2 && now <= end(z) + 2)) return;
+    const k = Math.floor(rowAt(now)), ahead = list[heading > 0 ? k + 1 : k], on = ahead && edge(ahead, heading);
+    if (on !== null && ahead) {
+      const to = (now - on) * heading >= 0 ? ahead : list[ahead.k - heading];
+      if (hands.matches || wheel) go(to.k);
+      return;
+    }
+    if (hands.matches || !wheel || moved < MIN_MOVE || !ahead) return;
+    if (Math.abs((heading > 0 ? first(ahead) : end(ahead)) - now) > innerHeight * REACH) return;
+    go(ahead.k, 'glide', heading > 0 ? spot(ahead) : Math.round(Math.max(spot(ahead), end(ahead) - innerHeight * 0.3)));
   }
+  addEventListener('scroll', () => {
+    movedAt = performance.now();
+    const now = scrollY;
+    if (way) { before = now; return; }
+    began ??= before;
+    if (now !== before) heading = Math.sign(now - before);
+    before = now;
+    if (marked !== null) { clearTimeout(free); free = setTimeout(() => setMark(null), 400); }   // (arrived)
+    wake(); watch();
+  }, { passive: true });
+  addEventListener('wheel', (event) => { if (event.ctrlKey) return; stop(); byHand = true; }, { passive: true });
+  for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { if (way) stop(); byHand = false; }, { passive: true });
+
   // (loaded again, the page goes on at this step: index.html)
   function keep(k) { try { sessionStorage.setItem('rm-step', k); } catch (e) { /* refused: it begins at the top */ } }
-  addEventListener('pagehide', () => keep(goal ?? nearest(scrollY)));
-  document.addEventListener('visibilitychange', () => { if (document.hidden) keep(goal ?? nearest(scrollY)); });
-  // (find in page shows a chapter, not the line in it: the step that has the words it marked)
-  function found() {
-    const sel = getSelection?.(), node = sel && !sel.isCollapsed && sel.anchorNode, k = node ? stepOf(node.parentElement) : -1;
-    return k >= 0 ? k : null;
-  }
-  // (the same for a find that leaves its words marked, as it does when its field is closed; what a hand marks stays where it is)
+  addEventListener('pagehide', () => keep(nearest(scrollY)));
+  document.addEventListener('visibilitychange', () => { if (document.hidden) keep(nearest(scrollY)); });
+  // (find in page shows a chapter, not the line in it: the step that has the words it marked. What a hand marks stays where it is)
   let pressed = -1e9;
   for (const type of ['pointerdown', 'pointerup']) addEventListener(type, () => { pressed = performance.now(); }, { passive: true, capture: true });
   document.addEventListener('selectionchange', () => {
-    const k = performance.now() - pressed > 1000 && String(getSelection()).length < 120 && !busy() ? found() : null;
-    if (k !== null && k !== (goal ?? nearest(scrollY))) go(k, Math.abs(k - nearest(scrollY)) < 2 ? 'glide' : 'jump');
+    const sel = getSelection(), node = !sel.isCollapsed && sel.anchorNode;
+    const k = node && performance.now() - pressed > 1000 && String(sel).length < 120 && !busy() ? stepOf(node.parentElement) : -1;
+    if (k >= 0 && k !== (goal ?? nearest(scrollY))) go(k, Math.abs(k - nearest(scrollY)) < 2 ? 'glide' : 'jump');
   });
-  addEventListener('scroll', () => { movedAt = performance.now(); calm = 0; if (finger && under()) { finger.moves = true; allow(finger.dir); } if (!way) { wake(); watch(); } }, { passive: true });
 
-  /* ---- the wheel ----
-   * A trackpad sends a push and then its run-out, a second and more of ever smaller moves; a wheel sends a few
-   * equal notches. One push is one step. Another begins after a pause, when it gets stronger again in its
-   * run-out, the other way round, or when somebody simply goes on turning. */
-  const PAUSE = 150, AGAIN = 470;
-  const push = { last: -1e9, at: -1e9, dir: 0, sum: 0, size: 0, top: 0, low: Infinity, out: false, done: false };
-  function scrollsItself(el) {
-    for (; el && el !== document.body && el.nodeType === 1; el = el.parentElement) {
-      if (el.scrollHeight > el.clientHeight + 1 && /(auto|scroll)/.test(getComputedStyle(el).overflowY)) return true;
-    }
-    return false;
-  }
-  function onWheel(event) {
-    if (event.defaultPrevented || event.ctrlKey || busy() || scrollsItself(event.target)) return;
-    if (Math.abs(event.deltaX) > Math.abs(event.deltaY) * 1.2) return;
-    if (event.cancelable) event.preventDefault();
-    const size = Math.abs(event.deltaY) * (event.deltaMode === 1 ? 20 : event.deltaMode === 2 ? innerHeight : 1), dir = Math.sign(event.deltaY), now = event.timeStamp;
-    if (!size || dialled()) return;
-    const pause = now - push.last > PAUSE;
-    push.last = now;
-    if (pause || (dir !== push.dir && size > 3)) Object.assign(push, { dir, sum: 0, size, top: 0, low: Infinity, out: false, done: false });
-    push.sum += size;
-    push.size += (size - push.size) * 0.5;
-    push.top = Math.max(push.top, push.size);
-    if (push.done && push.size < push.top * 0.55) push.out = true;
-    if (push.out) push.low = Math.min(push.low, push.size);
-    const since = now - push.at;
-    const again = push.done && ((push.out && since > 200 && push.size > push.low * 1.9 + 3) || (!push.out && since > AGAIN));
-    if (!again && (push.done || push.sum < 4)) return;
-    Object.assign(push, { at: now, done: true, out: false, top: push.size, low: Infinity });
-    next(dir);
-  }
-  addEventListener('wheel', onWheel, { passive: false });
-
-  /* ---- keys ---- */
-  const KEYS = { ArrowDown: 1, PageDown: 1, ' ': 1, Spacebar: 1, ArrowUp: -1, PageUp: -1 };
-  addEventListener('keydown', (event) => {
-    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || busy()) return;
-    const el = event.target, tag = el?.tagName;
-    if (el?.closest?.('.dial') || /^(INPUT|TEXTAREA|SELECT|VIDEO)$/.test(tag) || el?.isContentEditable) return;
-    const space = event.key === ' ' || event.key === 'Spacebar';
-    if (space && /^(BUTTON|A|SUMMARY)$/.test(tag)) return;
-    if (event.key === 'Home' || event.key === 'End') {
-      event.preventDefault();
-      const k = event.key === 'Home' ? 0 : LAST;
-      if (Math.abs(nearest(scrollY) - k) <= 1) go(k); else if (!window.SiteDial?.goToHash(k ? '#contact' : '#top', { source: 'keyboard' })) go(k, 'jump');
-      return;
-    }
-    const dir = space && event.shiftKey ? -1 : KEYS[event.key];
-    if (!dir || (event.shiftKey && !space)) return;
-    event.preventDefault();
-    // (held down: one after the other, each as the one before is nearly there)
-    if (event.repeat && goal !== null && Math.abs(spotOf(goal) - y) > 0.3 * S) return;
-    next(dir);
-  });
   // Tab: to the step where what it has reached can be seen
   function stepOf(el) {
     const c = el && [...chapters.values()].find(({ section }) => section.contains(el));
@@ -393,18 +360,17 @@
     if (S === was) return;
     kept = r;
     clearTimeout(unkeep); unkeep = setTimeout(() => { kept = null; }, 1200);
-    scrollTo({ top: placeAt(Math.round(r)), behavior: 'instant' });
+    scrollTo({ top: placeAt(r), behavior: 'instant' });
     settle();
   }
   addEventListener('resize', reshape, { passive: true });
   if (typeof ScrollTrigger !== 'undefined') ScrollTrigger.addEventListener('refresh', () => { reshape(); settle(); });
-  window.visualViewport?.addEventListener('resize', () => steer(window.visualViewport.scale > 1.02 || Boolean(way)), { passive: true });   // (looked at through a magnifying glass: it goes where it is pushed)
 
   window.Steps = {
-    list, last: LAST, frame: pageFrame, first: (id) => chapters.get(id).first, time: frameTime, place, rowAt, placeAt, go, next, settle, measure,
+    list, last: LAST, frame: pageFrame, first: (id) => chapters.get(id).first, time: frameTime, place, rowAt, placeAt, go, settle, measure,
     get y() { return shown; },
     get at() { return rowAt(shown); },
-    get goal() { return goal ?? nearest(y); },   // (the step the page is on its way to, or stands on)
+    get goal() { return goal ?? nearest(y); },   // (the step the page is on its way to, or is nearest to)
     get screen() { return S; },
     chapter: (id) => chapters.get(id),
     /* A chapter's scene: { near(on), show(on), draw(x, now) }. near: it is worth making (or letting go); show: may
@@ -412,8 +378,7 @@
     scene(id, scene) { const c = chapters.get(id); c.scene = scene; c.near = c.seen = false; c.again = true; wake(); return () => { if (c.scene === scene) c.scene = null; }; },
     hold: false,               // (for films and pictures: it may stand between two steps)
     follow(fn) { followers.push(fn); return () => followers.splice(followers.indexOf(fn), 1); },
-    // the dial moves the page itself, and lets go of it on a step
-    pause() { way = null; goal = null; steer(true); watch(); },
+    pause() { stop(); setMark(null); },   // (the dial moves the page itself)
     /* A scene's own clock, made from the row: [[x, moment], ..], straight from one to the next. */
     table(points) {
       const through = (v, a, b) => { let i = 1; while (i < points.length - 1 && v > points[i][a]) i++; const p = points[i - 1], q = points[i], d = q[a] - p[a]; return d ? p[b] + (q[b] - p[b]) * Math.min(1, Math.max(0, (v - p[a]) / d)) : q[b]; };

@@ -1,13 +1,12 @@
-/* ---------- Steps: one swipe, one step (js/steps.js) ----------
-   The page is a row of steps, and every swipe comes to rest on the next one: that is the browser's own
-   scroll snapping, on one mark for each step. A chapter's section reaches from the last step of the
-   chapter before it (--in) to the first step of the one after it (--out), in screens, and its stage
-   stands still all that way: a stage never slides across the screen. */
-html.has-steps { scroll-snap-type: y mandatory; overflow-anchor: none; }
-html.has-steps.is-steered { scroll-snap-type: none; }        /* (moved by the wheel, a key, the dial) */
-.step-marks { position: absolute; top: 0; left: 0; width: 1px; height: var(--stage-h); visibility: hidden; pointer-events: none; }
-.step-marks i { position: absolute; top: calc(var(--at) * var(--stage-h)); left: 0; width: 1px; height: 1px; scroll-snap-align: start; scroll-snap-stop: always; }
-.step-marks i.is-off { scroll-snap-align: none; }            /* (behind a swipe that is under way) */
+/* ---------- The page as a row of steps (js/steps.js) ----------
+   Each step stands for a while as the page is scrolled, then comes the way to the next one. A chapter's section reaches
+   from the last step of the chapter before it (--in) to the first step of the one after it (--out), in screens, and its
+   stage stands still all that way: a stage never slides across the screen. */
+html.has-steps { overflow-anchor: none; }
+.step-row { position: absolute; top: 0; left: 0; width: 1px; height: var(--stage-h); visibility: hidden; pointer-events: none; }
+/* A hard swipe comes to rest on the next text instead of flying past several: one mark, only while such a swipe is under way. */
+html.has-soft-stop { scroll-snap-type: y mandatory; }
+.soft-stop { position: absolute; top: 0; left: 0; width: 1px; height: 1px; pointer-events: none; visibility: hidden; scroll-snap-align: start; scroll-snap-stop: always; }
 .has-steps main { position: relative; height: calc(var(--steps) * var(--stage-h)); }
 .has-steps main > section:not(.hero) {
   position: absolute; left: 0; right: 0; margin: 0;
@@ -20,9 +19,11 @@ html.has-steps.is-steered { scroll-snap-type: none; }        /* (moved by the wh
 .step-frame__stage { position: sticky; top: 0; height: var(--stage-h); overflow: clip; }
 .step-frame__stage > * { position: absolute !important; z-index: auto !important; }
 
-/* The stills, one for each step at its place, under everything (js/stills.js): .is-over, those far from the visitor, above
+/* The stills, one for each step at its place (it stands there until the next one comes), under everything (js/stills.js): .is-over, those far from the visitor, above
    everything. Without the live scenes (.is-stills) no chapter shows a picture of its own or a ground, only its words. */
-.step-stills img { position: absolute; z-index: 0; left: 0; top: calc(var(--at) * var(--stage-h)); width: 100%; height: var(--stage-h); object-fit: cover; pointer-events: none; }
+.step-stills > div { position: absolute; left: 0; right: 0; top: calc(var(--from) * var(--stage-h)); height: calc((var(--to) - var(--from)) * var(--stage-h)); pointer-events: none; }
+.step-stills img[hidden] { display: none; }
+.step-stills img { position: sticky; z-index: 0; top: 0; display: block; width: 100%; height: var(--stage-h); object-fit: cover; }
 .step-stills img.is-over { z-index: 9; will-change: transform; }   /* (a layer of its own each: it is there before the page comes to it) */
 .is-stills :is(.chapter-zoom-bg, .story-stage, main > section, .bmw-drive, .face-portrait) { background: none !important; }
 .is-stills :is(.chapter-zoom-bg, .bmw-drive > :not(.bmw-drive__words), .scene-bridge, .face-portrait > :not(.face-portrait__hint), .reveal-frame, .labspace, .lab-tag, .degree-wall, .degree-words, .now-scene, .dust, .game__picture > img) { opacity: 0 !important; }
