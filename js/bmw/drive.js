@@ -25,8 +25,6 @@ import { MOVED, makeParts } from './parts.js';
 import { PAINT_BASE, PAINT_HEAD, PAINT_LIT } from './paint.js';
 import { BARE, PASS_HEAD, passes } from './passes.js';
 import { threads } from './wind.js';
-import { bringBack, giveBack, picturesOf, steady } from '../lab/give-back.js';
-import { reflections } from '../lab/compile.js';
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -73,10 +71,15 @@ const KEYS = [
   [0.984, COCKPIT.at, COCKPIT.to, [1, 0, 0], [1, 0, 0]],
   [1.0, COCKPIT.at, COCKPIT.to, [1, 0, 0], [1, 0, 0]],
 ];
-// What is told on the way, each in its own stretch of it: [from, to]. In turn: the shaders, the parts, and the
-// sound in the wind tunnel. (Where the page rests in each: js/bmw/boot.js.)
-export const MOMENTS = [[0.185, 0.365], [0.4, 0.6], [0.655, 0.785]];
+// What is told on the way, each in its own stretch of it: [from, to, how much of the scroll it gets
+// on top of what the camera's move there takes]. In turn: the shaders, the parts, and the sound
+// in the wind tunnel.
+// (and where a hard swipe comes to rest, where that is not simply its middle: once the wind blows at
+// its strongest)
+export const MOMENTS = [[0.185, 0.365, 0.209], [0.4, 0.6, 0.139], [0.655, 0.785, 0.165, [0.738, 0.755]]];
 const LAID = [0.212, 0.24];
+// ... and one without words: the camera has arrived, and the red line opens into the Bosch picture.
+const RESTS = [...MOMENTS, [0.976, 0.9935, 0.044]];
 
 // A cubic through the keys, even in time.
 function track(column) {
@@ -288,17 +291,20 @@ function studio(renderer, lights, blur, dark = 0) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(power), side: THREE.DoubleSide }));
     m.position.set(x, y, z); m.lookAt(0, 0, 0); room.add(m);
   }
-  return reflections(renderer, room, blur);
+  const pm = new THREE.PMREMGenerator(renderer), map = pm.fromScene(room, blur).texture;
+  pm.dispose();
+  room.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
+  return map;
 }
 
 export function startBMWDrive({ canvas, state, model, display, low = false, onFrame, onError, settle = () => Promise.resolve() }) {
-  const renderer = new THREE.WebGLRenderer({ canvas: steady(canvas), antialias: true, alpha: true, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
   renderer.debug.checkShaderErrors = false;
   renderer.setClearColor(0x000000, 0);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(40, 1, 0.03, 30);
   let disposed = false, active = false, raf = 0, q = state.progress, last = 0, built = false, dirty = true;
-  let W = 1, H = 1, dpr = 1, slow = 0, fine = true;
+  let W = 1, H = 1, dpr = 1, slow = 0, fine = true, close = true;
 
   const std = (color, roughness, metalness = 0, more = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...more });
   const glow = (color, power) => new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(power), toneMapped: false });
@@ -399,7 +405,12 @@ export function startBMWDrive({ canvas, state, model, display, low = false, onFr
     const level = even(moves.map((x) => [x]), 5).map((x) => x[0]), most = Math.max(...level);
     // (the travelled way, as the eye sees it; shared out evenly over the scroll, with a slow start
     // and a slow arrival)
-    const n = level.length - 1, gone = [0], cost = level.map((x) => Math.max(x, most * 0.004) ** 0.92);
+    const n = level.length - 1, gone = [0], cost = level.map((x) => Math.max(x, most * 0.004) ** 0.92), whole = cost.reduce((a, b) => a + b);
+    const extra = RESTS.reduce((a, m) => a + m[2], 0);
+    for (const [from, to, share] of RESTS) {
+      const w = cost.map((_, i) => smooth(from, mix(from, to, 0.35), i / n) * (1 - smooth(mix(from, to, 0.65), to, i / n))), sum = w.reduce((a, b) => a + b);
+      w.forEach((x, i) => { cost[i] += x / sum * whole * share / (1 - extra); });
+    }
     for (let i = 1; i <= n; i++) gone.push(gone[i - 1] + cost[i]);
     const ease = (q) => smooth(-0.02, 0.08, q) * (1 - 0.6 * smooth(0.9, 1.03, q));
     const M1 = 800, run = [0];
@@ -429,7 +440,7 @@ export function startBMWDrive({ canvas, state, model, display, low = false, onFr
   /* The shader's layers: their edges set out from the nose one after the other, stand on the car side by
      side while it is told about them, and leave over the tail; last the water dries off. */
   function layers(t) {   // (LAID: when the first one comes and stands)
-    const k = H > W ? 1 : 0.6 * clamp((1.85 - (state.ratio || W / H)) / 0.5), rest = [-3.9, mix(0.52, 0.35, k), mix(0.95, 1.0, k), mix(1.33, 1.35, k), mix(1.72, 1.75, k)];
+    const k = H > W ? 1 : 0.6 * clamp((1.85 - W / H) / 0.5), rest = [-3.9, mix(0.52, 0.35, k), mix(0.95, 1.0, k), mix(1.33, 1.35, k), mix(1.72, 1.75, k)];
     const edge = (k) => (t < 0.28 ? mix(3.1, rest[k], smooth(LAID[0] + 0.009 * k, LAID[1] + 0.0085 * k, t)) : mix(rest[k], -3.9, smooth(0.316 + 0.004 * k, 0.348 + 0.005 * k, t)));
     if (t < 0.18) shared.uLayer.value.set(9, 9, 9, 9); else if (t > 0.37) shared.uLayer.value.set(-9, -9, -9, -9);
     else shared.uLayer.value.set(edge(0), edge(1), edge(2), edge(3));
@@ -704,7 +715,7 @@ export function startBMWDrive({ canvas, state, model, display, low = false, onFr
     const k = 0.5, w = Math.max(4, Math.round(W * dpr * k)), h = Math.max(4, Math.round(H * dpr * k));
     if (pool.width !== w || pool.height !== h) pool.setSize(w, h);
     ground.material.uniforms.uSize.value.set(W * dpr, H * dpr);
-    ground.material.uniforms.uFocal.value = camera.projectionMatrix.elements[0] * W / 2 * dpr * k;   // (the lens, in pixels)
+    ground.material.uniforms.uFocal.value = lens * dpr * k;
     const frame = shared.uFrame.value, hidden = [ground, night, ...indoors].filter((o) => o.visible);
     shared.uFrame.value = 0; for (const o of hidden) o.visible = false;
     renderer.setRenderTarget(pool); renderer.clear(); renderer.render(scene, mirror); renderer.setRenderTarget(null);
@@ -751,27 +762,26 @@ export function startBMWDrive({ canvas, state, model, display, low = false, onFr
   }
 
   let released = false;
-  // (One size all the way. At either end a phone used to draw every pixel it has, as sharp as the chapters' pictures
-  // that take over there: but a canvas of another size is made in the middle of a swipe, a stop of a quarter of a second,
-  // and it took 45 MB more; the difference can only be found under a magnifying glass.)
+  // At either end, where the camera is slow, a phone draws every pixel it has: the lamps and the
+  // dials are as sharp as in the chapters' pictures, and not from the moment these take over.
+  // (No more than four million: a large tablet has enough already.)
   const usual = () => Math.min(devicePixelRatio || 1, low ? (fine ? Math.max(1.75, Math.min(2.25, Math.sqrt(2.4e6 / (W * H)))) : 1.75) : 2);
   function sharpness() {
     const all = devicePixelRatio || 1;
     if (slow) return Math.min(all, low ? 1.75 : 2) * 0.7;
-    return usual();
+    return close && fine ? Math.max(usual(), Math.min(all, 3, Math.sqrt(4e6 / (W * H)))) : usual();
   }
   function resize() {
-    released = false;
-    // (the way goes by the size of the screen alone: worked out again only for another one)
-    const size = [Math.max(1, state.viewport.width), Math.max(1, state.viewport.height)];
-    if (size[0] !== W || size[1] !== H) way = null;
-    [W, H] = size;
+    released = false; way = null;
+    W = Math.max(1, state.viewport.width); H = Math.max(1, state.viewport.height);
     dpr = sharpness();
-    renderer.setDrawingBufferSize(W, H, dpr);
+    renderer.setPixelRatio(dpr); renderer.setSize(W, H, false);
     dirty = true; wake();
   }
   function approach(t) {
     if (!way) survey();
+    const u = moment(t); close = u > (close ? 0.83 : 0.86) || u < (close ? 0.07 : 0.05);
+    if (Math.abs(sharpness() - dpr) > 0.01) { dpr = sharpness(); renderer.setPixelRatio(dpr); dirty = true; }
   }
   // The camera has stopped, and nothing changes any more until the chapter takes over.
   function still(t) {
@@ -795,7 +805,9 @@ export function startBMWDrive({ canvas, state, model, display, low = false, onFr
     renderer.state.reset(); renderer.setClearColor(0x000000, 0);
   }
 
-  let late = 0, frames = 0, span = 0, doubt = '', judging = false, saving = -1e9, drawn = 0;
+  // The camera follows the scroll with a little weight, so a mouse wheel's steps don't show.
+  // A jump (a link, the dial) is not followed: it is simply there.
+  let late = 0, frames = 0, span = 0, pace = 0, doubt = '', judging = false, saving = -1e9, drawn = 0;
   // A device that can't keep up draws fewer pixels, once and for good. But a phone saving its
   // battery shows 30 pictures a second whatever is drawn, and keeps its sharpness. So when the
   // pictures came late, a few with nothing drawn are timed at the next rest: late as well, it is
@@ -822,7 +834,11 @@ export function startBMWDrive({ canvas, state, model, display, low = false, onFr
     const was = last, gap = was ? now - was : 16, dt = Math.min(64, gap || 16); last = now;
     // (over some time, not some number of pictures: the slowest device shows the fewest)
     if (!slow) { frames++; span += gap; if (gap > 30) late++; if (span > 700 && frames > 5) { if (late > frames / 2) doubt ||= dpr > Math.min(devicePixelRatio || 1, low ? 1.75 : 2) + 0.01 ? 'close' : 'all'; frames = late = span = 0; } }
-    const next = state.progress;   // (exactly where the page is: js/steps.js)
+    // a spring that never swings: it gathers speed and lets it go again, with no jerk at either
+    const goal = state.progress, w = 15, h = dt / 1000, x = q - goal, e = Math.exp(-w * h), c = (pace + w * x) * h;
+    let next = goal + (x + c) * e;
+    pace = (pace - w * c) * e;
+    if (Math.abs(x) > 0.5 || (next - goal) * x <= 0 || (Math.abs(next - goal) < 0.0004 && Math.abs(pace) < 0.02)) { next = goal; pace = 0; }
     const moved = next !== q; q = next;
     approach(q);
     // (what moves by itself goes on while the page rests: the light over the paint, the water, the wind)
@@ -837,16 +853,9 @@ export function startBMWDrive({ canvas, state, model, display, low = false, onFr
   }
   function wake() { if (active && built && !raf && !disposed) raf = requestAnimationFrame(frame); }
 
-  // what its surfaces mirror, outside and in the cabin: drawn by the graphics card, and again when the visitor comes back
-  const around = studio(renderer, OUTSIDE, 0.012), within = studio(renderer, CABIN, 0.04, 0.02), mirrors = [];
-  function shine() {
-    if (around.texture) return;
-    scene.environment = M.glass.envMap = around.now(); const room = within.now();
-    for (const m of mirrors) m.envMap = room;
-  }
-
   const ready = (async () => {
-    shine();
+    scene.environment = M.glass.envMap = studio(renderer, OUTSIDE, 0.012);
+    const room = studio(renderer, CABIN, 0.04, 0.02);
     await settle();
     const gltf = await new Promise((res, rej) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parse(model, '', res, rej));
     if (disposed) return;
@@ -880,7 +889,7 @@ export function startBMWDrive({ canvas, state, model, display, low = false, onFr
     }
     indoors.push(screen);
     screenPanel();
-    scene.traverse((o) => { const m = o.material; if (m?.isMeshStandardMaterial && (Object.values(cabin).includes(m) || o.parent === screen)) { m.envMapIntensity = 1.45; mirrors.push(m); m.envMap = within.texture; } });
+    scene.traverse((o) => { const m = o.material; if (m?.isMeshStandardMaterial && (Object.values(cabin).includes(m) || o.parent === screen)) { m.envMap = room; m.envMapIntensity = 1.45; } });
     await settle();
     resize();
     await renderer.compileAsync(scene, camera);
@@ -899,25 +908,18 @@ export function startBMWDrive({ canvas, state, model, display, low = false, onFr
     get place() { if (!way) survey(); return moment(q); },
     when(u) { if (!way) survey(); let a = 0, b = 1; for (let i = 0; i < 18; i++) { const m = (a + b) / 2; if (moment(m) < u) a = m; else b = m; } return (a + b) / 2; },
     moments: MOMENTS, wind,
-    // how long what moves by itself has been moving: the still pictures (js/bmw/shoot-steps.mjs) are of one such moment
-    get seconds() { return clock; }, set seconds(s) { blown += (s - clock) * wind(moment(q)) / 34; clock = s; dirty = true; },
     // how far each of the shader's layers has come, from the first (the triangles) to the last (the water)
     laid: (u) => [0, 1, 2, 3, 4].map((k) => smooth(LAID[0] + 0.009 * k + 0.012, LAID[1] + 0.0085 * k, u)),
-    snap(t) { q = t; dirty = true; wake(); },
-    setActive(on) {
-      if (on && released && window.SceneIdle?.waits?.('bmw')) { window.SceneIdle.changed(); return; }   // (its still is seen: js/keeper.js)
-      if (on === active) { if (on) wake(); return; } active = on; if (on) { if (released) { shine(); resize(); } dirty = true; last = 0; wake(); } else if (raf) { cancelAnimationFrame(raf); raf = 0; }
-    },
-    get released() { return released; },
-    async warm(t, gap) { if (!released || active || !built || disposed) return; shine(); await gap(); if (!await bringBack(renderer, picturesOf(scene), gap, () => released && !active && built && !disposed)) return; q = t; resize(); approach(q); draw(q); drawn = q; dirty = false; },
+    snap(t) { q = t; pace = 0; dirty = true; wake(); },
+    setActive(on) { if (on === active) { if (on) wake(); return; } active = on; if (on) { if (released) resize(); dirty = true; last = 0; wake(); } else if (raf) { cancelAnimationFrame(raf); raf = 0; } },
     // its screen-size buffers given back while another scene needs the room (js/scene-idle.js)
-    release() { if (active) return; if (!released) { released = true; renderer.setDrawingBufferSize(W, 1, dpr); } pool.dispose(); giveBack(scene); around.drop(); within.drop(); },
+    release() { if (active || released) return; released = true; renderer.setSize(1, 1, false); },
     draw, stand(u) { if (!way) survey(); pose(u); light(u); }, scene, camera, screen, indoors, uniforms: shared, stats: () => ({ q, dpr, slow, triangles: renderer.info.render.triangles, calls: renderer.info.render.calls }),
     dispose() {
       if (disposed) return; disposed = true;
       if (raf) cancelAnimationFrame(raf);
       scene.traverse((o) => { o.geometry?.dispose(); for (const m of [].concat(o.material || [])) { m.map?.dispose(); m.dispose(); } });
-      pool.dispose(); clouds.dispose(); around.dispose(); within.dispose(); renderer.dispose(); renderer.forceContextLoss();
+      pool.dispose(); clouds.dispose(); scene.environment?.dispose(); renderer.dispose(); renderer.forceContextLoss();
     },
   };
 }

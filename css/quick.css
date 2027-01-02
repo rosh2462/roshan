@@ -6,7 +6,7 @@
 .quick {
   position: fixed;
   inset: 0;
-  z-index: 1002;   /* over everything */
+  z-index: 1002;   /* over the opening too */
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;

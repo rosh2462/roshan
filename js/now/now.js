@@ -17,7 +17,6 @@
 import * as THREE from 'three';
 import { createNowPost } from './post.js';
 import { compileInTurn, cardDone } from '../lab/compile.js';
-import { bringBack, picturesOf, steady } from '../lab/give-back.js';
 import { buildXray } from './xray.js';
 import { through } from './through.js';
 import { WALL, makeStudio } from './studio.js';
@@ -47,11 +46,10 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   const yieldNow = () => (window.scheduler?.yield ? window.scheduler.yield() : new Promise((r) => setTimeout(r, 0)));
   const tick = async () => { if (performance.now() - sliceAt > 8) { await yieldNow(); sliceAt = performance.now(); } };
   // No multisampling on the canvas itself: the post pass has its own (and FXAA).
-  const renderer = new THREE.WebGLRenderer({ canvas: steady(canvas), antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
   renderer.debug.checkShaderErrors = false; // (reading each program's log holds the page)
   const coarse = matchMedia('(pointer: coarse)').matches;
-  // (a tablet's pixels all at once were 230 MB here alone, and half as many again on a large one: it draws a few fewer)
-  const baseDpr = Math.min(devicePixelRatio || 1, 2, coarse ? Math.max(1.7, Math.sqrt(3e6 / (innerWidth * innerHeight))) : 2);
+  const baseDpr = Math.min(devicePixelRatio || 1, 2);
   renderer.setPixelRatio(baseDpr);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   mark('renderer'); await pause();
@@ -218,7 +216,6 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     if (!rest) { const d = (1 - 0.9 * ramp(state.exit || 0, 0.40, 0.62)).toFixed(3); if (d !== dim) canvas.style.opacity = dim = d; }
     const light = state.light ?? 1; turning = light !== came;
     if (!paint && !turning) return;
-    if (late()) return;
     if (state.unseen && drawn > 0 && !turning) return;   // (not on the screen: then it only keeps the picture ready with which it comes)
     came = light;
     pixels(dt);
@@ -228,7 +225,6 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     gone = exit; shone = glow.now;
     placeCamera(c); placeLights(c, T - paused, exit > 0 ? 0 : dt);
     if (xr) {
-      if (!xr.shine.texture && c < GLASS[1]) xr.relight();   // (somebody has jumped here)
       xr.light(light);
       const near = ramp(c, DIVE[0] + 0.05, DIVE[1] - 0.04);
       // (inside the headset it is lit a little brighter than in the end, when it is all there is)
@@ -281,61 +277,49 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
     if (k === part) return;
     part = k; gone = -1; studio.wall.uPx.value.set(...post.setPart(part));
   }
-  // The buffers the size of the screen (about 170 MB on an iPad) are held only while the visitor is a
-  // step away or here; elsewhere they are parked at next to nothing.
-  let sized = '', parked = true;
+  // The buffers the size of the screen (about 170 MB on an iPad) are held only while the visitor is
+  // within a few screens of the chapter; further away they are parked at next to nothing.
+  let sized = '', parked = true, parking = 0;
   function resize() {
     VW = Math.max(1, stage.clientWidth); VH = Math.max(1, stage.clientHeight);
     layCamera();
     post.setSamples(lv().samples);
-    const [w, h, d] = parked ? [VW, 1, baseDpr] : [VW, VH, baseDpr];
+    const [w, h, d] = parked ? [4, 4, 1] : [VW, VH, baseDpr];
     const sizeKey = `${w}x${h}@${d}`;
     if (sizeKey === sized) return;
-    sized = sizeKey; drawn = gone = -1; kept = false;
+    sized = sizeKey; drawn = gone = -1; kept = false; if (parked) rest?.letGo();
     renderer.setDrawingBufferSize(w, h, d); post.setSize(w, h, d); studio.wall.uPx.value.set(...post.setPart(part));
   }
-  /* What it holds on the graphics card, in parts, each there only as long as it is seen here or on the next swipe
-     (js/keeper.js): the headset, which the chapter opens with and ends with; the board in it; the chip; the table with what
-     is drawn for it each time; and the buffers as large as the screen. */
-  const shapesOf = (...scenes) => { const all = new Set(); for (const s of scenes) s.traverse((o) => o.geometry && all.add(o.geometry)); return all; };
-  const less = (all, ...others) => new Set([...all].filter((x) => !others.some((o) => o.has(x))));
-  const holds = {};
-  function share() {
-    const chips = { pictures: picturesOf(chip.mesh), shapes: shapesOf(chip.mesh) };
-    holds.chip = { ...chips, seen: () => (state.exit || 0) < 0.2 };
-    if (!xr) return;
-    const board = new Set([xr.board]), worn = { pictures: less(picturesOf(scene), chips.pictures, board), shapes: less(shapesOf(scene), chips.shapes) };
-    holds.board = { pictures: board, shapes: new Set(), seen: () => words.at() < DIVE[1] && !(state.exit > 0) };
-    holds.headset = { ...worn, seen: () => words.at() < GLASS[1] || state.exit > 0, before: () => { if (!xr.shine.texture) xr.relight(); }, after: () => xr.shine.drop() };
-    holds.table = { pictures: less(picturesOf(...rest.scenes), worn.pictures, chips.pictures), shapes: less(shapesOf(...rest.scenes), worn.shapes, chips.shapes), seen: () => state.exit > 0,
-      // (what the card draws for it beforehand: the shadows, the mirror image, the lenses' picture)
-      ready: () => { rest.update(0.3, fov, VW / VH, 1); rest.before(); renderer.initRenderTarget(rest.picture); renderer.setRenderTarget(null); }, after: () => { rest.letGo(); kept = false; } };
+  function letGo() {
+    if (state.visible || state.soon || parked) return;
+    clearTimeout(parking); parked = true; resize();
   }
-  // (somebody has come here faster than it: its still is seen until it is whole, js/keeper.js)
-  const late = () => Boolean(offered && window.Stills?.scene) && ((parked && !window.SceneIdle.justInTime?.('now')) || Object.values(holds).some((part) => !part.full && onShow(part)));
-  let offered = false;
-  const onShow = (part) => state.visible && !state.unseen && part.seen();
-  function give(part) { part.full = false; for (const t of part.pictures) t.dispose(); for (const g of part.shapes) g.dispose(); part.after?.(); }
-  function offer() {
-    for (const [name, part] of Object.entries(holds)) window.SceneIdle?.holds(name, {
-      full: () => part.full, parts: true,
-      give: () => { if (!onShow(part)) give(part); },
-      async bring(gap) { part.before?.(); await gap(); if (!await bringBack(renderer, part.pictures, gap)) return; if (!onShow(part) || late()) part.ready?.(); part.full = true; drawn = gone = -1; },
-    });
-    offered = Boolean(window.SceneIdle);
-    window.SceneIdle?.holds('now', {
-      full: () => !parked,
-      give() { if (!parked) { parked = true; resize(); } },
-      // (its buffers one after another, and then the first picture itself: when it is seen there is nothing left to set up)
-      async bring(gap) {
-        parked = false; resize();
-        for (const make of post.pieces()) { if ((state.visible && !window.Stills?.scene) || parked) break; make(); await gap(); }
-        if (!parked && !state.visible) render(); else drawn = gone = -1;
-      },
-    });
+  function fit() {   // (js/now/boot.js calls it as the visitor comes near, and as they go)
+    clearTimeout(parking);
+    if (state.visible || state.soon) {
+      window.SceneIdle?.claim('now');
+      if (!parked) return;
+      parked = false; resize();
+      if (live) fill();
+    } else if (window.SceneIdle?.leaving('now')) letGo();
+    else if (!parked) parking = setTimeout(() => {
+      // (letting go of that much memory can hold the page for a moment: not in the middle of a scroll)
+      (window.SceneIdle ? window.SceneIdle.quiet(250, 8000) : Promise.resolve()).then(() => {
+        if (state.visible || state.soon || parked) return;
+        parked = true; resize();
+      });
+    }, 3000);
   }
-  // (somebody who jumps here finds it without its buffers: then it makes them with its first picture)
-  function fit() { if (state.visible && parked && live && !late()) { parked = false; resize(); } }
+  // Its buffers one after another, a picture each, and then the first picture itself: when it is seen there is nothing left to set up.
+  async function fill() {
+    for (const make of post.pieces()) {
+      if (state.visible) break;
+      make(); await nextFrame();
+      if (parked) return;
+    }
+    render();
+  }
+  window.SceneIdle?.holds('now', letGo);
   /* A new size clears the canvas, and this is told of one after the frame has been drawn: following
      every step of a dragged window edge (or of an iPad's split view) painted the chapter black for the
      whole drag, and made every buffer again each time. So the page stretches the old picture until
@@ -473,19 +457,8 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   post.setSamples(lv().samples); showAll(); post.render(scene, camera); await cardDone(renderer); await pause();
   if (rest) { leave(0.1, () => {}); await cardDone(renderer); await pause(); leave(0.6); await cardDone(renderer); kept = false; await pause(); }
   land(); await pause();
-  ro.observe(stage);
+  fit(); ro.observe(stage);
   live = true; drawn = -1;
-  share();
-  for (const part of Object.values(holds)) if (onShow(part)) part.full = true; else give(part);   // (everything but its programs: three.js sends the rest again when it is drawn)
-  if (state.visible) { fit(); render(); }
-  mark('ready');
-  offer();
-  // the graphics were taken away and are back: three makes everything again by itself but what the card had drawn
-  async function again() {
-    kept = false; drawn = gone = -1; sized = '';
-    for (const part of Object.values(holds)) give(part);
-    resize(); if (!parked) render();
-    wake(); window.SceneIdle?.changed?.();
-  }
-  return { again, wake, fit, render, renderer, view, scene, camera, stats: () => ({ frameMs: gov.m, dpr: baseDpr * part, level: Z.level, samples: lv().samples, gpu: gpuName(), programs: renderer.info.programs.length }) };
+  render(); mark('ready');
+  return { wake, fit, render, renderer, view, scene, camera, stats: () => ({ frameMs: gov.m, dpr: baseDpr * part, level: Z.level, samples: lv().samples, gpu: gpuName(), programs: renderer.info.programs.length }) };
 }

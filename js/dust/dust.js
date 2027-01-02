@@ -76,7 +76,9 @@ export function startDust({ canvas, state, pictures, pause = () => Promise.resol
     }
     return { cells, points, wide, heads: new Float32Array((STARS + GRAINS) * 3) };
   }
-  const fetched = pictures.map((url) => window.Line.picture(url, { at: 4, ahead: 2.2 }));
+  const fetched = pictures.map(async (url) => {
+    const image = new Image(); image.src = url; await image.decode(); return image;
+  });
 
   async function make() {
     plan ||= await grains();
@@ -87,18 +89,13 @@ export function startDust({ canvas, state, pictures, pause = () => Promise.resol
     gl.activeTexture(gl.TEXTURE0);
     const cells = texture(1, side, side); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, side, side, gl.RGBA, gl.UNSIGNED_BYTE, plan.cells);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-    // (the games' pictures: they go up when they are wanted, and again each time: js/keeper.js)
-    const pics = images.map((image) => ({
-      image, w: image.naturalWidth, h: image.naturalHeight, t: null,
-      up() {
-        if (this.t) return;
-        gl.activeTexture(gl.TEXTURE0);
-        this.t = texture(Math.floor(Math.log2(Math.max(this.w, this.h))) + 1, this.w, this.h);
-        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, image); gl.generateMipmap(gl.TEXTURE_2D);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-      },
-      down() { gl.deleteTexture(this.t); this.t = null; },
-    }));
+    const pics = [];
+    for (const image of images) {
+      const w = image.naturalWidth, h = image.naturalHeight; await pause(); if (gl.isContextLost()) return;
+      pics.push({ w, h, t: texture(Math.floor(Math.log2(Math.max(w, h))) + 1, w, h) });
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, image); gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    }
     const vertices = gl.createVertexArray(), heads = gl.createBuffer(); gl.bindVertexArray(vertices);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, plan.points, gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.UNSIGNED_SHORT, true, 12, 0);
@@ -189,8 +186,8 @@ export function startDust({ canvas, state, pictures, pause = () => Promise.resol
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, made.cells);
-    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, pics[clamp(ib, 0, 2)].t || made.cells);
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, pics[clamp(ia, 0, 2)].t || made.cells);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, pics[clamp(ib, 0, 2)].t);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, pics[clamp(ia, 0, 2)].t);
     for (const u of both) {
       if (u === quads && !isA && !isB) continue;
       gl.useProgram(u.program);
@@ -236,7 +233,6 @@ export function startDust({ canvas, state, pictures, pause = () => Promise.resol
     return other;
   }
   function resize() { W = canvas.clientWidth; H = canvas.clientHeight; }
-  const sharp = () => Math.min(devicePixelRatio || 1, weak ? 1.5 : 2, Math.sqrt(MOST / (W * H)));
   function draw(time = performance.now()) {
     if (!made || gl.isContextLost()) return false;
     if (!state.shown) {
@@ -245,11 +241,8 @@ export function startDust({ canvas, state, pictures, pause = () => Promise.resol
     }
     if (!W || !H) resize();
     if (!W || !H || state.boxes.length < 3) return false;
-    const two = state.at >= 4 ? [] : [-1, 0].map((i) => made.pics[clamp(Math.floor(state.at) + i, 0, 2)]);   // (from the sun to the headset there is none)
-    if (window.Stills?.scene && two.some((pic) => !pic.t)) return false;   // (they are on their way, and the still is seen)
-    for (const pic of two) pic.up();   // (they are there: only somebody who jumps here meets this)
     if (!shown || Math.round(state.at) === state.at) weak = Boolean(window.SceneWeak);   // (a slow device: fewer pixels, but never from one picture to the next on the way)
-    const dpr = sharp(), [w, h] = size(), fresh = canvas.width !== w || canvas.height !== h;
+    const dpr = Math.min(devicePixelRatio || 1, weak ? 1.5 : 2, Math.sqrt(MOST / (W * H))), w = Math.round(W * dpr), h = Math.round(H * dpr), fresh = canvas.width !== w || canvas.height !== h;
     const passed = Math.min(50, Math.max(0, time - last));
     if (changed(dpr) || fresh || !shown || moves) moved = time;
     else {
@@ -269,44 +262,14 @@ export function startDust({ canvas, state, pictures, pause = () => Promise.resol
     paint(dpr);
     return true;
   }
-  /* ---- what it holds on the graphics card, the games' pictures and a canvas as large as the screen ---- */
-  const size = () => { const dpr = sharp(); return [Math.round(W * dpr), Math.round(H * dpr)]; };
-  // (of the pictures those which the visitor sees here, or on the next swipe)
-  const first = window.Steps ? window.Steps.first('chapter-work') - 1 : 0;
-  const needs = (pic, i) => !window.Steps || Math.abs(i + 1 - (window.Steps.goal - first)) < 1.01;
-  const cards = {
-    full: () => !made || made.pics.every((pic, i) => Boolean(pic.t) === needs(pic, i)),
-    any: () => Boolean(made?.pics.some((pic) => pic.t)),
-    // (the pictures of this place, or of the way between two: stills.js)
-    has: (from, to) => !made || made.pics.every((pic, i) => pic.t || i + 1 < from - first || i + 1 > to - first),
-    give() { if (made && !gl.isContextLost()) made.pics.forEach((pic) => pic.down()); },
-    async bring(gap) {
-      for (const i of [0, 1, 2]) {
-        const pic = made?.pics[i]; if (!pic || Boolean(pic.t) === needs(pic, i)) continue;
-        if (pic.t) { pic.down(); continue; }
-        await pic.image.decode().catch(() => {}); await gap();
-        if (!made || gl.isContextLost()) return;
-        pic.up(); await gap();
-      }
-      state.changed?.();
-    },
-  };
-  const veil = {
-    full: () => !made || (canvas.width > 1 && (!W || canvas.width === size()[0])),   // (the phone may have been turned over meanwhile)
-    any: () => Boolean(made) && canvas.width > 1,
-    give() { if (canvas.width > 1) { canvas.width = canvas.height = 1; shown = false; } },
-    async bring() {
-      resize(); if (!made || state.shown || !W || !H) return;
-      [canvas.width, canvas.height] = size(); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-    },
-  };
+  function release() { if (canvas.width > 1) canvas.width = canvas.height = 1; }
 
   const sized = new ResizeObserver(() => { resize(); });
   sized.observe(canvas);
   canvas.addEventListener('webglcontextlost', (event) => { event.preventDefault(); made = null; if (!disposed) onLost?.(); });
   canvas.addEventListener('webglcontextrestored', () => { if (!disposed) make().then(() => { if (made) onFound?.(); }, () => {}); });
   return {
-    ready: make(), draw, resize, cards, veil,
-    dispose() { disposed = true; made = null; sized.disconnect(); canvas.width = canvas.height = 1; gl.getExtension('WEBGL_lose_context')?.loseContext(); },
+    ready: make(), draw, resize, release,
+    dispose() { disposed = true; made = null; sized.disconnect(); release(); gl.getExtension('WEBGL_lose_context')?.loseContext(); },
   };
 }

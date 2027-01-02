@@ -5,7 +5,7 @@
  *   assets/m4-front.webp          the car in the dark, its lamps on
  *   assets/m4-front-motion.jpg    smeared, for the plain camera move where there is no 3D
  * and prints where its lamps and emblem are, for BMW_SCENE, and the lamps' lines, for
- * LAMPS in js/intro.js.
+ * headlightPaths in js/hero-flow.js.
  *
  *   node js/bmw/shoot-front.mjs     (needs three, esbuild, playwright and sharp)
  */

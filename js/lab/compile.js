@@ -9,7 +9,6 @@
  *   target    what it is drawn into      gap      resolves when the next piece may go
  */
 import * as THREE from 'three';
-import { dropDepth } from './give-back.js';
 
 export async function compileInTurn(renderer, { objects, camera, lights = null, target = null, gap }) {
   const seen = new Set(), known = new Set(renderer.info.programs), list = [];
@@ -43,50 +42,34 @@ export async function compileInTurn(renderer, { objects, camera, lights = null, 
  * asks about them, the graphics card is given time to finish what it has: any question put to it
  * while it is busy holds the page until it is done.
  * (_setSize, _allocateTargets and _blurMaterial are three's own, r170: without them it is simply
- * drawn as before.)
- * The map goes when the visitor does, and is drawn again before they are back (js/keeper.js). */
-export function reflections(renderer, scene, sigma) {
+ * drawn as before.) */
+export async function bakeEnvironment(renderer, scene, sigma) {
   const pmrem = new THREE.PMREMGenerator(renderer);
-  let baked = null;
-  /* (three fills the background with a material that it throws away again, and its program with it. One of the same kind
-     stays here, so that drawing the map a second time compiles nothing.) */
-  const back = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false })), eye = new THREE.PerspectiveCamera(90, 1, 0.1, 100);
-  const small = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
-  function into(target, work) {   // (as the map is drawn: a program is made for what it draws into)
-    const before = renderer.getRenderTarget(), tone = renderer.toneMapping;
-    renderer.toneMapping = THREE.NoToneMapping; renderer.setRenderTarget(target);
-    try { return work(); } finally { renderer.setRenderTarget(before); renderer.toneMapping = tone; }
+  const spare = [];
+  if (renderer.extensions.has('KHR_parallel_shader_compile') && pmrem._allocateTargets && pmrem._setSize) {
+    try {
+      pmrem._setSize(256);
+      const target = pmrem._allocateTargets(); spare.push(target);
+      const eye = new THREE.PerspectiveCamera(90, 1, 0.1, 100), flat = new THREE.OrthographicCamera();
+      const back = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false }));
+      spare.push(back.geometry, back.material);
+      const before = renderer.getRenderTarget(), tone = renderer.toneMapping;
+      renderer.toneMapping = THREE.NoToneMapping;
+      renderer.setRenderTarget(target);
+      let ready;
+      try {
+        ready = Promise.all([renderer.compileAsync(scene, eye), renderer.compileAsync(back, eye),
+          renderer.compileAsync(new THREE.Mesh(pmrem._lodPlanes[0], pmrem._blurMaterial), flat)]);
+      } finally { renderer.setRenderTarget(before); renderer.toneMapping = tone; }
+      // (never held up by it: a context lost meanwhile might not answer)
+      await Promise.race([ready, new Promise((resolve) => setTimeout(resolve, 1500))]);
+      await cardDone(renderer, 1500);
+    } catch (error) { /* then it is drawn as before */ }
   }
-  const it = {
-    texture: null,
-    // the map, drawn at once
-    now() {
-      it.drop();
-      into(small, () => renderer.compile(back, eye));
-      baked = pmrem.fromScene(scene, sigma);
-      dropDepth(renderer, baked);
-      pmrem._pingPongRenderTarget?.dispose();   // (as large as the map: only used while it is drawn)
-      return (it.texture = baked.texture);
-    },
-    // .. and the first time, when its programs have to be made
-    async first() {
-      if (renderer.extensions.has('KHR_parallel_shader_compile') && pmrem._allocateTargets && pmrem._setSize) {
-        try {
-          pmrem._setSize(256);
-          pmrem._allocateTargets().dispose();
-          const ready = into(small, () => Promise.all([renderer.compileAsync(scene, eye), renderer.compileAsync(back, eye), renderer.compileAsync(new THREE.Mesh(pmrem._lodPlanes[0], pmrem._blurMaterial), new THREE.OrthographicCamera())]));
-          // (never held up by it: a context lost meanwhile might not answer)
-          await Promise.race([ready, new Promise((resolve) => setTimeout(resolve, 1500))]);
-          await cardDone(renderer, 1500);
-        } catch (error) { /* then it is drawn as before */ }
-      }
-      return it.now();
-    },
-    // (6 MB on the graphics card)
-    drop() { baked?.dispose(); baked = it.texture = null; },
-    dispose() { it.drop(); pmrem.dispose(); small.dispose(); back.geometry.dispose(); back.material.dispose(); scene.traverse((o) => { o.geometry?.dispose(); o.material?.dispose?.(); }); },
-  };
-  return it;
+  const { texture } = pmrem.fromScene(scene, sigma);
+  pmrem.dispose();
+  for (const thing of spare) thing.dispose();
+  return texture;
 }
 
 /* Resolves once the graphics card has done everything it was given, without the page standing

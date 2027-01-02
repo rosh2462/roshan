@@ -21,9 +21,10 @@
   // (the load under way; how often its download failed, and its graphics were taken away)
   let loads = 0, misses = 0, losses = 0;
   let sourceFrame, targetFrame, targetVeil;
-  let layoutKey = '';
-  // (until it is ready the page moves over its stills there: js/stills.js)
-  window.Stills?.scene('car', () => state.ready && !failed);
+  let layoutKey = '', deferEntry = false, fadeUntil = 0;
+  // A late entry crossfades over the native scenes instead of being skipped,
+  // as long as the camera is not on its way into the car already.
+  const LATE_ENTRY_LIMIT = .8, LATE_FADE_MS = 450;
   // A little way into the BMW chapter, preparation stops waiting for scroll
   // pauses and takes the gaps between frames instead: a visitor scrolling
   // straight through would arrive first. (Not from the very first pixel: the
@@ -31,36 +32,26 @@
   const near = () => {
     const a = bmw._sceneRange;
     return Boolean(a && state.end > 0 && window.SceneKit
-      && window.SceneKit.scrollPosition() > a.start + (state.start - a.start) * .1);
+      && window.SceneKit.scrollPosition() > a.start + (state.start - a.start) * .18);
   };
   const style = (node, key, value) => {
     if (node.style[key] !== value) node.style[key] = value;
   };
 
-  /* Where on its way the scene stands at a place of the row (js/steps.js), x counted in the BMW chapter's steps:
-     it takes over from that chapter's picture as the title has gone (FROM), stands at each of its three lines
-     (RESTS, places on its own way), and is the Bosch chapter's picture at TO. Between two of them the camera
-     goes at an even pace. */
-  const FROM = .16, TO = 3.7, RESTS = [.264, .497, .748];
-  let way = null, wayKey = '';
   function ranges() {
-    const c = window.Steps?.chapter('bmw-chapter');
-    if (!c || !bmw._sceneRange || !bosch._sceneRange) return false;
-    state.start = window.Steps.placeAt(c.first + FROM);
-    state.end = window.Steps.placeAt(c.first + TO);
-    const key = state.ready ? layoutKey : '-';
-    if (key !== wayKey) {
-      wayKey = key;
-      way = window.Steps.table([[FROM, 0], ...RESTS.map((u, i) => [i + 1, state.ready ? experience.when(u) : u]), [TO, 1]]);
-    }
+    const a = bmw._sceneRange, b = bosch._sceneRange;
+    if (!a || !b) return false;
+    const from = window.BMWDriveFrom;
+    state.start = a.start + (a.end - a.start) * (a._unmap ? a._unmap(from) : from);
+    state.end = b.start + (b.end - b.start) * (b._unmap ? b._unmap(0.22) : 0.22);
     return state.end > state.start;
   }
-  const along = (y) => way.at(window.Steps.rowAt(y) - window.Steps.chapter('bmw-chapter').first);
 
   function clear() {
     state.visible = false;
+    fadeUntil = 0;
     root.classList.remove('is-bmw-drive');
-    layer?.classList.remove('is-active');
+    layer?.classList.remove('is-active', 'is-late');
     experience?.setActive(false);
   }
 
@@ -76,7 +67,7 @@
   }
 
   // The browser takes graphics back when memory is short, often while the visitor is away in
-  // another app. That is no failure: the stills are there meanwhile (js/stills.js), and the drive is
+  // another app. That is no failure: the plain photo move plays meanwhile, and the drive is
   // made again in a quiet moment once the page is looked at. Twice at most, so that a phone
   // which really is short of memory is not asked for it over and over.
   function contextLost(event) {
@@ -86,10 +77,11 @@
     loads++;   // (a load still under way was for the canvas that is gone)
     state.ready = false;
     clear();
+    window.SoftStops?.refresh();
     experience?.dispose();
     layer?.remove();
     experience = layer = null;
-    loading = false;
+    loading = deferEntry = false;
     layoutKey = '';
     again();
   }
@@ -100,7 +92,7 @@
 
   let car = null;   // the download, once
   function loadCar() {
-    return (car ||= window.Line.model(carURL, { at: 1, ahead: 0.1, size: 1524e3, zip: 1197e3 })
+    return (car ||= fetch(carURL).then((r) => { if (!r.ok) throw new Error(`the car: ${r.status}`); return r.arrayBuffer(); })
       .catch((error) => { car = null; throw error; }));
   }
   // The picture on the display.
@@ -113,7 +105,7 @@
   let display = null;
   async function loadDisplay() {
     if (display) return display;
-    const img = await window.Line.picture(displayURL, { at: 1, ahead: 0.15, size: 25e3 }), c = document.createElement('canvas');
+    const img = await picture(displayURL), c = document.createElement('canvas');
     c.width = img.naturalWidth; c.height = img.naturalHeight;
     c.getContext('2d').drawImage(img, 0, 0);
     return (display = c);
@@ -191,6 +183,13 @@
     if (u > .65 && u < .79) say(live.wind, String(Math.round(experience.wind(u))));
     style(dock, 'opacity', (1 - smooth(.985, .994, u)).toFixed(3));
   }
+  // Where each line is fully up, in pixels of the page (js/stops.js).
+  window.BMWDriveStops = () => {
+    if (!state.ready || failed || !ranges()) return null;
+    const y = (u) => state.start + (state.end - state.start) * experience.when(u);
+    return { from: state.start, to: state.end, zones: experience.moments.map(([from, to, , rest]) => (rest || [from + (to - from) * .34, to - (to - from) * .24]).map(y)) };
+  };
+
   // The chapters' own pictures, only at the very ends: they are of this same 3D car, seen from
   // the same place, so nothing is seen to change.
   function paint(t) {
@@ -223,19 +222,30 @@
   function sync() {
     if (!ranges()) { clear(); return; }
     const y = window.SceneKit.scrollPosition();
-    const p = along(y);
+    const p = clamp((y - state.start) / (state.end - state.start));
     state.progress = p;
     if (!loading && !failed && !motion.matches && !document.hidden && near() && y < state.end + state.viewport.height) load();
-    const able = state.ready && !failed && !motion.matches;
-    if (!able || y < state.start || y > state.end) {
+    if (deferEntry && (p === 0 || p === 1)) deferEntry = false;
+    const able = state.ready && !failed && !motion.matches && !deferEntry;
+    // The camera follows the scroll with a little weight. Past either end it may still be on
+    // its last stretch: it finishes that before the chapter takes over (unless the page jumped).
+    const inside = y >= state.start && y <= state.end;
+    const room = state.viewport.height * .6;
+    const finishing = able && state.visible && !inside && Math.abs(experience.shown - p) > .0005
+      && y > state.start - room && y < state.end + room;
+    if (!able || !(inside || finishing)) {
       if (state.visible || experience?.shown !== p) experience?.snap(p);
       clear();
       return;
     }
-    if (!state.visible) paint(experience.shown);
+    if (!state.visible) { window.SceneIdle?.claim('bmw'); paint(experience.shown); }
     state.visible = !document.hidden;
     layer.classList.add('is-active');
-    root.classList.add('is-bmw-drive');
+    // During a late entry the native scenes stay visible underneath until
+    // the overlay has faded in over them.
+    const fading = fadeUntil > performance.now();
+    if (!fading) layer.classList.remove('is-late');
+    root.classList.toggle('is-bmw-drive', !fading);
     experience.setActive(state.visible);
   }
 
@@ -273,8 +283,7 @@
       canvas = document.createElement('canvas'); canvas.className = 'bmw-drive__canvas';
       const words = document.createElement('div'); words.className = 'bmw-drive__words scene-story scene-story--bmw';
       makeWords(words);
-      layer.append(canvas, source, target, words); const me = window.Steps?.first('bmw-chapter');
-      (me ? window.Steps.frame(me, me + 4, 6) : document.body).append(layer);
+      layer.append(canvas, source, target, words); document.body.append(layer);
       layout(true);
       await pause();
       experience = bundle.startBMWDrive({ canvas, state, model, display: shown,
@@ -285,9 +294,19 @@
       canvas.addEventListener('webglcontextlost', (event) => { if (mine === loads) contextLost(event); });
       await experience.ready;
       if (failed || mine !== loads) return;
-      experience.snap(state.progress);
+      // Early in the pass, fade in over the native scenes. Past that, do not
+      // replace a partially played fallback; the next entry gets the effect.
+      const p = state.progress;
+      experience.snap(p);
+      if (p > .02 && p < LATE_ENTRY_LIMIT) {
+        fadeUntil = performance.now() + LATE_FADE_MS;
+        layer.classList.add('is-late');
+        setTimeout(sync, LATE_FADE_MS + 20);
+      }
+      deferEntry = p >= LATE_ENTRY_LIMIT && p < .98;
       state.ready = true;
       sync();
+      window.SoftStops?.refresh();
       await pause();
       if (mine === loads) unpack();
     } catch (error) { if (mine === loads) fallback(error); }
@@ -298,19 +317,19 @@
   // not run: running it takes long enough to be seen in the name's formation.)
   window.SceneIdle?.fetchAhead(() => {
     if (motion.matches) return null;
+    if (window.loadScene3D?.url && !window.HiWiLabBundle) {
+      const link = document.createElement('link');
+      link.rel = 'preload'; link.as = 'script'; link.href = window.loadScene3D.url;
+      document.head.append(link);
+    }
     return loadCar();
   });
-  window.SceneIdle?.holds('bmw', {
-    full: () => !experience || !state.ready || !experience.released,   // (not made yet: nothing to bring)
-    parts: true,
-    give: () => { if (state.ready) { experience.setActive(false); experience.release(); } },
-    bring: async (gap) => { if (state.ready) { await experience.warm(state.progress, gap); sync(); } },
-  });
+  window.SceneIdle?.holds('bmw', () => { if (!state.visible) experience?.release(); });
   // First in story order: prepared during the first pause after the opening.
   window.SceneIdle?.prepare(1, () => { if (!motion.matches) return load(); });
   window.addEventListener('sceneclock', sync);
   // (the photos are only copied again if a refresh really moved them)
-  window.ScrollTrigger?.addEventListener('refresh', () => { layout(); sync(); });
+  window.ScrollTrigger?.addEventListener('refresh', () => { layout(); sync(); if (state.ready) window.SoftStops?.refresh(); });
   state.viewport.height = bmw.querySelector('.chapter-zoom-bg').clientHeight || innerHeight;
   sync();
   document.addEventListener('visibilitychange', () => { sync(); again(); });

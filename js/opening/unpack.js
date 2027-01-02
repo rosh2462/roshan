@@ -1,5 +1,6 @@
 /* The headset comes packed (see js/build-quest.mjs); this gives back an ordinary GLB for
- * three's loader. Anything that isn't packed is returned as it is. The work is done once. */
+ * three's loader. Anything that isn't packed is returned as it is. The opening and chapter 06
+ * both use it: the work is done once. */
 const memo = new WeakMap();
 
 export function unpackModel(packed) {

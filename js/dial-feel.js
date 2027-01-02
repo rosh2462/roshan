@@ -101,9 +101,10 @@
   // anywhere on the page, readies the dial's sound (silently), and wakes it
   // again after iOS has interrupted it.
   // Making the sound takes a moment (up to half a second on some machines), so it is never made
-  // on a tap that starts something moving (the first swipe, while the page begins): it is
+  // on a tap that starts something moving (the opening's, or one while the name forms): it is
   // made once the page is still, and a tap then only wakes it, which is instant.
-  const busy = () => window.HeroIntroState && !window.HeroIntroState.completed;
+  const busy = () => window.OpeningActive
+    || (window.HeroIntroState && !window.HeroIntroState.completed && !window.HeroIntroState.fallback);
   function unlock() {
     if (muted || (ctx && ctx.state === 'running')) return;
     if (!ctx && busy()) return;
@@ -113,8 +114,10 @@
   addEventListener('DOMContentLoaded', () => {
     const warm = () => { if (!muted && !ctx) audio(); };
     // (never while the page is scrolled: a visitor who doesn't stop gets it with their first tap)
-    // once the page has settled and everything else is ready
-    if (window.SceneIdle) window.SceneIdle.prepare(10, () => { window.SceneIdle.quiet(900).then(warm); }); else setTimeout(warm, 6000);
+    // under the opening's dark while its 3D loads (nothing on screen moves yet); otherwise once
+    // the page has settled and everything else is ready
+    if (document.documentElement.classList.contains('has-opening') && document.querySelector('.opening:not(.is-live)')) warm();
+    else if (window.SceneIdle) window.SceneIdle.prepare(10, () => { window.SceneIdle.quiet(900).then(warm); }); else setTimeout(warm, 6000);
   });
 
   function play(buffer, gain, rate) {

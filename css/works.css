@@ -75,8 +75,17 @@ html:not(.has-story) .game__picture { aspect-ratio: 1; max-width: 560px; }
 }
 
 /* ---- in the story (js/story.js, WALK) ----
-   Its stage lies over chapter 03's (css/steps.css), and its pictures are drawn by the star dust. */
+   This chapter's stage lies over chapter 03's, whose canvas goes on under it: both let go of the
+   screen at the same moment. --walk: how many screens that is, from the end of chapter 03's own
+   story (its last half screen is the flight's first: the flight takes --walk and that together).
+   --rest: where in it the first game stands (#work, the link target).
+   --late: and so many screens longer, under chapter 05: the dust is still on its way into the sun there,
+   and after a hard flick that takes a moment.
+   The dust takes the places of the pictures from here: this is where everything is arranged. */
+.has-story { --walk: 4.42; --rest: 2.1; --late: 4; }
 .has-story .story--works {
+  height: calc((1 + var(--walk) + var(--late)) * var(--stage-h));
+  margin-top: calc(-1 * (1 + var(--walk) + var(--late)) * var(--stage-h));
   --see: calc(var(--stage-h) - var(--lip));          /* (what a phone's own bars leave of the screen) */
   --pic: min(43vw, 0.7 * var(--see), 860px);
   --pic-top: calc((var(--see) - var(--pic)) / 2 + 0.015 * var(--see));
@@ -99,14 +108,17 @@ html:not(.has-story) .game__picture { aspect-ratio: 1; max-width: 560px; }
 .has-story .story--works :is(.slate-index, .slate-dock) { font-size: clamp(0.74rem, 0.9vmax, 1.05rem); }   /* (as chapter 05's) */
 /* (js/story.js brings them up; the links can always be reached by keyboard) */
 .has-story .story--works :is(.slate > *, .slate-dock, .game__words > *) { opacity: 0; will-change: opacity, transform; }
-.has-story .game__picture img { visibility: hidden; }   /* (it is drawn by the dust, js/dust) */
+.has-story .game__picture { opacity: 0; }
+.has-story .is-dusty .game__picture { opacity: 1; }
+.has-story .is-dusty .game__picture img { visibility: hidden; }   /* (there it is drawn by the dust) */
 /* (no star between two words: it would be read as a dot) */
-html:not(.is-stills).has-story .story--works :is(.slate > *, .slate-dock, .game__words > :not(.game__more)) { background: #000; }
+.has-story .is-dusty :is(.slate > *, .slate-dock, .game__words > :not(.game__more)) { background: #000; }
 .has-story .game.is-here :is(a, button) { pointer-events: auto; }
 
 /* Held upright: the heading above, the words under the picture, all in its left edge.
    (--head, --foot: what the two of them need at the least) */
 @media (max-aspect-ratio: 9/10) {
+  .has-story { --walk: 4.12; --rest: 1.74; }
   .has-story .story--works {
     --head: 210px;
     --foot: 236px;
@@ -149,6 +161,8 @@ html:not(.is-stills).has-story .story--works :is(.slate > *, .slate-dock, .game_
   .has-story .story--works .slate-role { margin-top: 4px; font-size: 0.95rem; }
   .has-story .game__words .game__line { margin-top: 4px; font-size: 0.95rem; }
 }
+/* (where the 3D can't run, there is nothing to fly through) */
+.has-story.has-no-lab { --walk: 2.6; --rest: 0.3; }
 
 /* ---- the player ---- */
 .player__backdrop, .player__ui { display: none; }

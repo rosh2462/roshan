@@ -77,6 +77,7 @@ const LIT = `${HEAD}
 
 /* { broad, fine }: textures; broad covers `area` (in centimetres), fine repeats every `side`. */
 export async function makeConcrete(gl, { build, area, texel, side, size, toSun, gap }) {
+  const empty = gl.createVertexArray();
   const bind = (texture, w, h, data) => {
     gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.texStorage2D(gl.TEXTURE_2D, data, gl.RGBA8, w, h);
@@ -92,7 +93,7 @@ export async function makeConcrete(gl, { build, area, texel, side, size, toSun, 
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     const sharp = gl.getExtension('EXT_texture_filter_anisotropic');
     if (sharp) gl.texParameteri(gl.TEXTURE_2D, sharp.TEXTURE_MAX_ANISOTROPY_EXT, 8);
-    const empty = gl.createVertexArray(), into = gl.createFramebuffer(), one = await build(VERTEX, HEIGHT(relief, defs)), two = await build(VERTEX, LIT);
+    const into = gl.createFramebuffer(), one = await build(VERTEX, HEIGHT(relief, defs)), two = await build(VERTEX, LIT);
     const rows = Math.max(64, Math.ceil(4e5 / w));       // (in strips, so that no picture of the page waits for it)
     for (const [program, target, setup] of [
       [one, heights, () => { gl.uniform2f(one.at('uFrom'), from[0], from[1]); gl.uniform1f(one.at('uTexel'), step); }],
@@ -110,7 +111,7 @@ export async function makeConcrete(gl, { build, area, texel, side, size, toSun, 
       }
     }
     gl.bindTexture(gl.TEXTURE_2D, lit); gl.generateMipmap(gl.TEXTURE_2D);
-    gl.deleteFramebuffer(into); gl.deleteTexture(heights); gl.deleteVertexArray(empty);
+    gl.deleteFramebuffer(into); gl.deleteTexture(heights); gl.deleteProgram(one.program); gl.deleteProgram(two.program);
     return lit;
   }
   const n = (big) => (Math.max(4, Math.round(side / big))).toFixed(1);

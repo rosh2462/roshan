@@ -28,20 +28,41 @@
   window.canScene3D.yes = () => { can = true; };
 
   /* ---- the 3D bundle (three.js and every scene), once ---- */
-  const bundleUrl = new URL('lab/lab.bundle.js?v=178', base).href;
+  const bundleUrl = new URL('lab/lab.bundle.js?v=166', base).href;
   let bundle;
   window.loadScene3D = () => {
     if (window.HiWiLabBundle?.startPortrait) return Promise.resolve(window.HiWiLabBundle);
     // (a failed download is forgotten, so the next scene to ask tries again)
-    return (bundle ||= window.Line.script(bundleUrl, { at: 7, ahead: 6.2, size: 310e3 }).then(() => window.HiWiLabBundle, (error) => { bundle = null; throw error; }));
+    return (bundle ||= inject(bundleUrl).then(() => window.HiWiLabBundle, (error) => { bundle = null; throw error; }));
   };
   window.loadScene3D.url = bundleUrl; // (js/bmw/boot.js fetches it ahead)
 
-  /* ---- the headset of chapter 06, once ----
+  /* ---- the headset, once: the opening and chapter 06 share it ----
+     The page's head has already started this download when the opening is going to play
+     (window.QuestFetch). Its progress is kept in window.QuestState for the opening's ring.
      Pages opened from disk can't fetch, and take the copy that is a script. */
   const questUrl = (type) => new URL(`../assets/now/quest3-packed.${type}?v=1`, base).href;
+  const quest = window.QuestState = { loaded: 0, total: 1284268, began: 0, done: false };
   let questModel;
-  const download = () => window.Line.model(questUrl('glb'), { at: 6, ahead: 1, size: 1284e3, zip: 628e3 });
+  async function download() {
+    const first = window.QuestFetch; window.QuestFetch = null;
+    let response = first ? await first : null;
+    if (!response) response = await fetch(questUrl('glb'));
+    if (!response.ok) throw new Error(`the headset: ${response.status}`);
+    quest.began = performance.now();
+    const reader = response.body?.getReader?.();
+    if (!reader) return response.arrayBuffer();
+    const parts = [];
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      parts.push(value); quest.loaded += value.byteLength;
+    }
+    const all = new Uint8Array(parts.reduce((n, p) => n + p.byteLength, 0));
+    let at = 0;
+    for (const p of parts) { all.set(p, at); at += p.byteLength; }
+    return all.buffer;
+  }
   async function fromScript() {
     if (!window.NowAssets?.['quest3-packed']) await inject(questUrl('js'));
     const text = atob(window.NowAssets['quest3-packed']), out = new Uint8Array(text.length);
@@ -49,8 +70,9 @@
     delete window.NowAssets['quest3-packed'];
     return out.buffer;
   }
-  window.loadQuestModel = () => (questModel ||= (location.protocol === 'file:' ? fromScript() : download())
-    .catch((error) => { questModel = null; throw error; }));
+  window.loadQuestModel = () => (questModel ||= (location.protocol === 'file:' ? fromScript() : download().catch(fromScript))
+    .then((buffer) => { quest.loaded = quest.total; quest.done = true; return buffer; },
+      (error) => { questModel = null; quest.loaded = 0; throw error; }));
 
   /* ---- the queue ----
      Background preparation (downloads, GPU programs, texture uploads) waits
@@ -146,22 +168,33 @@
         quiet(ms, limit).then(done);
       });
     }
-    /* What each scene holds on the graphics card, and how it lets go of it: see js/keeper.js, which says when. */
+    /* Phones and tablets: the scene the visitor is coming to makes the ones they have left give
+       their screen-size buffers back at once. Left to the next pause, a quick turn of the dial to
+       the end and back held every scene's together (335 MB on an iPad), and iOS closes the page. */
     const holders = new Map();
-    const holds = (name, how) => { holders.set(name, how); api.changed?.(); };
-    const api = { holds, holders, changed: null, pace: () => own, quiet, run, prepare, start, note, nextGap, pauseUntil, fetchAhead, openLine: () => open(), idleFor: () => performance.now() - lastInput };
-    return api;
+    const touch = matchMedia('(pointer: coarse)').matches;
+    const holds = (name, letGo) => holders.set(name, letGo);
+    let current = '';
+    const leaving = (name) => touch && current !== '' && current !== name; // (someone else needs the room)
+    function claim(name) {
+      current = name;
+      if (touch) for (const [other, letGo] of holders) if (other !== name) letGo();
+    }
+    return { holds, claim, leaving, pace: () => own, quiet, run, prepare, start, note, nextGap, pauseUntil, fetchAhead, openLine: () => open(), idleFor: () => performance.now() - lastInput };
   })();
 
-  /* The beginning of the page (js/intro.js) comes first; preparation follows it.
+  /* The opening, then the name's own three seconds, come first; preparation follows them.
      (It used to wait for the page's `load` event too, which a slow picture or font could hold
      back for many seconds: someone swiping straight on then met scenes nobody had begun.) */
+  addEventListener('openingloaded', SceneIdle.openLine, { once: true });
+  addEventListener('openingdone', SceneIdle.openLine, { once: true });
   const begin = () => {
-    const t0 = performance.now();
-    setTimeout(SceneIdle.openLine, 800);
+    let t0 = performance.now();
+    if (!window.OpeningActive) setTimeout(SceneIdle.openLine, 800);
     const wait = () => {
       const intro = window.HeroIntroState;
-      if (!intro || intro.completed || performance.now() - t0 > 4000) SceneIdle.start();
+      if (window.OpeningActive) { t0 = performance.now(); setTimeout(wait, 150); return; }
+      if (!intro || intro.completed || intro.fallback || performance.now() - t0 > 4000) SceneIdle.start();
       else setTimeout(wait, 150);
     };
     wait();

@@ -123,9 +123,7 @@
     const out = [0];
     for (let k = 1; k <= LAST; k += 1) {
       let y;
-      const first = window.Steps?.chapter(SECTIONS[k])?.land;
-      if (first !== undefined) y = window.Steps.placeAt(first);   // (js/steps.js)
-      else if (k === LAST) y = rangeY(SECTIONS[k], 0) !== null ? max : anchorY(HASHES[k]);
+      if (k === LAST) y = rangeY(SECTIONS[k], 0) !== null ? max : anchorY(HASHES[k]);
       else y = reduce.matches ? anchorY(HASHES[k]) : (rangeY(SECTIONS[k], LAND_P[k]) ?? anchorY(HASHES[k]));
       out.push(clamp(y ?? max, 0, max));
     }
@@ -154,7 +152,7 @@
   // Whether the scene between two chapters is ready to be scrubbed through
   // (its shaders compiled, its assets in). Unready spans are cut through.
   function spanReady(k) {
-    if (k === 0) { const h = window.HeroIntroState; return !h || h.completed; }
+    if (k === 0) { const h = window.HeroIntroState; return !h || h.completed || !!h.fallback; }
     if (k === 1) { const b = window.BMWDriveState; return !b || b.ready; }
     if (k === 2) return !root.classList.contains('has-story') || !!window.PortraitState?.ready || !window.PortraitState;
     if (k === 3 || k === 4) return !root.classList.contains('has-story') || window.HiWiLabState?.warmed === true;
@@ -717,7 +715,7 @@
     const v = Math.round(clamp(y, 0, max));
     if (v === lastWritten && Math.abs(window.scrollY - v) < 1) return;
     lastWritten = v;
-    window.Steps?.pause();   // (until it comes to rest: then on a step)
+    window.SoftStops?.pause();   // (the dial goes where it is turned to, not to the nearest text)
     window.scrollTo(0, v);
   }
   function spring(goal, dt, wn) {
@@ -1442,7 +1440,7 @@
     setTimeout(() => bezelTicks.forEach((tick) => tick.classList.remove('is-lit')), 1400);
   }
 
-  /* ---- showing the dial once the page has begun ---- */
+  /* ---- showing the dial once the opening has played ---- */
   function show() {
     if (shown) return;
     shown = true;
@@ -1455,9 +1453,10 @@
   const t0 = performance.now();
   (function waitForIntro() {
     const intro = window.HeroIntroState;
-    if (reduce.matches || !intro || intro.completed || performance.now() - t0 > 4000) { show(); return; }
+    if (reduce.matches || !intro || intro.completed || intro.fallback || window.HeroStartupExpired || performance.now() - t0 > 4000) { show(); return; }
     setTimeout(waitForIntro, 150);
   })();
+  window.addEventListener('herointrotimeout', show, { once: true });
 
   /* ---- the works player, refreshes, resizes, and hashes ---- */
   // The works player and the court (js/court.js) cover the page; the dial

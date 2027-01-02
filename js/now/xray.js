@@ -1,6 +1,6 @@
 /* Chapter 06's headset, and what it has inside.
  *
- *   it stands in the dark, solid and white, as it stood under the name
+ *   it stands in the dark, solid and white, as the site's opening left it
  *   its shell clears to glass, softly from one side to the other, and one thing is lit in there: the main chip
  *   (js/now/chip.js). The board round it, the memory and the cameras stay nearly black
  *
@@ -10,8 +10,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { reflections } from '../lab/compile.js';
-import { unpackModel } from './unpack.js';
+import { bakeEnvironment } from '../lab/compile.js';
+import { unpackModel } from '../opening/unpack.js';
 import { STUDIO } from './studio.js';
 import { PACK } from './chip.js';
 import { TAU, Q, flat, round, wall, over, shapes } from './shapes.js';
@@ -231,7 +231,7 @@ export async function buildXray({ quest, renderer, pause, coarse, studio, chip }
   /* ---------------- the headset as it was first seen: solid, in its studio light ----------------
    * Its own materials, lit by the studio's soft boxes. */
   await pause(true);
-  const shine = reflections(renderer, new RoomEnvironment(), 0.04), envTex = await shine.first();
+  const envTex = await bakeEnvironment(renderer, new RoomEnvironment(), 0.04);
   await pause();
   const seen = new Set();
   for (const m of meshes) {
@@ -327,7 +327,5 @@ export async function buildXray({ quest, renderer, pause, coarse, studio, chip }
     for (const m of seen) { m.envMapIntensity = 0.12; m.depthWrite = !outer.visible; }   // (or the clear shell would be lost behind it here and there)
   }
   function showAll() { q3.visible = panes.visible = outer.visible = shell.visible = inside.visible = chip.mesh.visible = true; }
-  // (the card draws the reflections itself: they have to be drawn again when they were given back, or lost)
-  function relight() { const t = shine.now(); for (const m of seen) m.envMap = t; }
-  return { shine, relight, board: tBoard, group, update, light, points, showAll, U, SOCW, q3, panes };
+  return { group, update, light, points, showAll, U, SOCW, q3, panes };
 }

@@ -22,8 +22,6 @@
 
   const state = (window.HiWiLabState = window.HiWiLabState || { progress: 0 });
 
-  window.Stills?.scene('lab', () => stage.classList.contains('is-live') && !stage.classList.contains('is-failed'));
-
   function fail(err) {
     console.warn('HiWi lab: 3D scene unavailable —', err);
     stage.classList.remove('is-loading');

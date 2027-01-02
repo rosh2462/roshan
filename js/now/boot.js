@@ -22,34 +22,89 @@
 
   const state = (window.NowState = window.NowState || { progress: 0, visible: false });
   // (a phone may take the graphics away: then the words stand on the dark stage, not before a white square)
-  canvas.addEventListener('webglcontextlost', (event) => { event.preventDefault(); canvas.style.visibility = 'hidden'; });
-  canvas.addEventListener('webglcontextrestored', () => { if (api) api.again().then(() => { canvas.style.visibility = ''; }, () => {}); });
+  canvas.addEventListener('webglcontextlost', () => { canvas.style.visibility = 'hidden'; });
 
   /* ---------------- the words, and the clock ---------------- */
   const words = (() => {
     const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
     const smooth = (t) => t * t * (3 - 2 * t);
-    /* Two places, each a function of the page's (js/steps.js), x counted in the chapter's own steps: c, on the way
-       from the headset to its chip and the printing of it; and u, on chapter 07's way out of the headset (js/now/rest.js),
-       where both lenses stand before the camera at REST.
-       PRINT: where on c the light that prints the chip sets off up the silicon, where it has printed the last row, and
-       where it has run on over the frame and is gone. */
-    const END = 2.48, PRINT = [1.862, 2.205, 2.36], REST = 0.356;
-    const me = window.Steps.chapter('chapter-now'), IN = window.Steps.table([[-1, 0], [-0.45, 0], [0, 0.352], [1, 1.156], [2, 1.863], [3, 2.393], [3.15, END]]), OUT = window.Steps.table([[3.08, 0], [4, REST], [5, 1]]);
-    let c = null, u = 0, was = -1;
+    /* c: how many screens into the chapter the visitor is (an iPad's; on a phone the same story takes a
+       tenth less, css/style.css). It follows the scroll as js/bmw/drive.js does, like a camera on a
+       spring: a jerky or hard scroll still reads as one smooth move, and a still page is still. After a
+       jump (the dial, a link) it is simply there. */
+    const END = 2.48, W = 15;
+    let c = null, pace = 0;
+    /* The light that prints the chip has a follower of its own, p, a place on the same clock: quicker than the
+       camera, so that it sticks to the finger, and without weight, so that it never goes too far and comes back.
+       PRINT: where on the clock it sets off up the silicon, where it has printed the last row, and where it has
+       run on over the frame and is gone. However hard the flick, that takes its time (LASTS, in seconds). The camera
+       follows the light, so it never leaves a chip that isn't finished; and the light waits for the camera (NEAR). */
+    const PRINT = [1.862, 2.205, 2.36], LASTS = [0.85, 0.50], NEAR = 0.16;
+    let p = 0, fresh = 0;
     // how far up the chip is printed, in its own heights (uFront, js/now/chip.js): a fifth of it when one arrives
     function front(at) {
       const [a, b, e] = PRINT, x = clamp((at - b) / (e - b)), v = 0.82 * (e - b) / (b - a);
       return 0.2 + 0.82 * clamp((at - a) / (b - a)) + v * x + (0.78 - v) * x * x;   // (it gathers speed over the frame)
     }
-    let moving = false;
-    function clock() {
-      const x = window.Steps.rowAt(window.Steps.place()) - me.first;
-      moving = x !== was; was = x;
-      c = IN.at(x); u = OUT.at(x);
-      state.front = front(c);
-      // (what has just been printed still glows, while the light is under way)
-      const k = clamp((c - PRINT[0]) / (PRINT[2] - PRINT[0])); state.fresh = smooth(clamp(k / 0.2)) * (1 - smooth(clamp((k - 0.7) / 0.3)));
+    function follow(goal, dt, haste) {
+      const [a, b, e] = PRINT, was = front(p), n = Math.ceil(dt * 120) || 1, h = dt / n;
+      for (let i = 0; i < n; i++) {
+        // (before and after there is nothing of it to see: there it is where the scroll is)
+        if ((p <= a && goal <= a) || (p >= e && goal >= e)) { p = goal; break; }
+        p = clamp(p, a, e);
+        const to = goal > p ? Math.min(goal, Math.max(p, c + NEAR)) : Math.max(goal, Math.min(p, c - NEAR)), left = Math.abs(to - p);
+        const top = haste * (p < b || (p === b && to < p) ? (b - a) / LASTS[0] : (e - b) / LASTS[1]);
+        p = left < 2e-4 ? to : p + Math.sign(to - p) * Math.min(left * (1 - Math.exp(-30 * h)), Math.min(top, Math.sqrt(9 * left)) * h);
+      }
+      const quick = dt ? clamp(Math.abs(front(p) - was) / dt) : 0;
+      fresh += (quick - fresh) * (1 - Math.exp(-(quick > fresh ? 14 : 5) * dt));
+      if (fresh < 0.004) fresh = 0;
+    }
+    /* Then chapter 07's way out of the headset (js/now/rest.js): u, how far through it, 0..1. It begins
+       as this chapter comes to its last picture, and on the way back this chapter waits for it and then
+       goes on no faster than a slow turn (`hold`), so the two are one move, without a stop between them.
+       However hard the flick it takes about two seconds, unless the visitor is already far back. */
+    const PACE = 0.42, PUSH = 1.6;
+    /* Where both lenses stand before the camera it rests (REST, js/now/rest.js), for as long as the visitor
+       does not scroll on: a stretch of the page (HOLD) in which it hardly turns (DRIFT: just enough that the picture
+       answers whoever scrolls), and then it sets off gently. */
+    const REST = 0.35, HOLD = [0.33, 0.52], DRIFT = 0.08;
+    const way = (x) => (x < HOLD[0] ? REST * x / HOLD[0] : REST + DRIFT * (x - HOLD[0]) + (1 - REST - DRIFT * (1 - HOLD[0])) * clamp((x - HOLD[1]) / (1 - HOLD[1])) ** 1.4);
+    let waited = false, u = 0, run = 0, was = 0, hold = 0, jumped = false, passed = 1, rising = false;
+    addEventListener('scenesettle', () => { jumped = true; });   // (js/chapters.js: the dial, a link)
+    function clock(dt) {
+      // (until all of its light is there, this chapter has not begun: js/story.js)
+      const dark = state.light < 1, told = dark ? 0 : clamp(state.progress || 0) * END, out = way(clamp(state.leave || 0)), at = told + out * 1.8;
+      const jump = jumped || c === null || dt >= 1 || (Math.abs(at - was) > 1.5 && !waited);
+      passed = jump ? 1 : dt;
+      was = at; jumped = false; waited = Boolean(dark || state.late);   // (let go after chapter 05: no jump, the camera goes after the page)
+      if (jump) hold = 0; else if (u > 0.03) hold = END; else if (hold) hold -= (1.3 + 3 * clamp(hold - told - 0.5)) * dt;
+      if (u <= 0.03 && hold <= told) hold = 0;
+      const far = Math.max(0, Math.abs(at - c) - 1.5 + 2 * (state.above || 0));   // (left far behind, it hurries: but over the print only on the way back)
+      if (jump) { c = p = hold || told; pace = fresh = 0; } else {
+        follow(hold || told, dt, at < c ? 1 + 2 * far : 1);
+        const goal = p;
+        const x = c - goal, e = Math.exp(-W * dt), k = (pace + W * x) * dt, to = goal + (x + k) * e, v = (pace - W * k) * e;
+        // (and it has a top speed, so one swipe doesn't rush through a picture nobody has seen yet; a lower one on the way to the chip and back)
+        const most = 1.15 * (1 - 0.38 * smooth(clamp((c - 1.30) / 0.14)) * (1 - smooth(clamp((c - 1.76) / 0.10)))) * (1 + 2 * far) * dt;
+        pace = Math.abs(to - c) > most ? Math.sign(to - c) * most / (dt || 1) : v; c += clamp(to - c, -most, most);
+        if (Math.abs(c - goal) < 1e-4 && Math.abs(pace) < 1e-3) { c = goal; pace = 0; }
+      }
+      state.front = front(p); state.fresh = fresh;
+      state.begun = c > 0.02;                     // (chapter 05 waits with its wall until this is over: js/story.js)
+      const to = c > END - 0.10 ? out : 0;
+      if (jump) { u = to; run = 0; } else {
+        // (the first part of it goes more slowly: there is a line to read)
+        const slow = u < REST ? 0.62 : 1;
+        const back = 3 * clamp(END - told - 0.3), most = PACE * slow + back, push = PUSH * (1 + back / PACE), n = Math.ceil(dt / 0.034) || 1, h = dt / n;
+        for (let i = 0; i < n; i++) {
+          // (it slows down more and more softly and is there: a last little step at the end would be seen)
+          const left = to - u, want = Math.sign(left) * Math.min(most, 2.1 * (1 + back) * Math.abs(left) ** 0.75);
+          run += clamp(want - run, -push * h, push * h);
+          u = clamp(u + run * h);
+        }
+        if (Math.abs(to - u) < 1e-5 && Math.abs(run) < 0.002) { u = to; run = 0; }
+      }
       state.exit = u;
       return c;
     }
@@ -57,7 +112,7 @@
     // when each comes up, is there, starts to go and is gone
     const $ = (q) => section.querySelector(q), $$ = (q) => [...section.querySelectorAll(q)];
     const lines = [
-      { parts: $$('.slate > *'), at: [0.08, 0.30, 0.58, 0.66] },
+      { parts: $$('.slate > *'), at: [0.02, 0.20, 0.58, 0.66], calm: 0.75, up: 0 },   // (calm: the seconds it takes at the least: it follows the dust's soft landing)
       { parts: [...$('.moment').children], at: [0.76, 1.02, 1.36, 1.44] },   // It teaches people how computer chips are made.
       // (the small one in the corner comes once the large one has gone: on a phone it stands in the same place)
       { parts: $$('.slate-dock'), at: [0.70, 0.78, 1.36, 1.44], dock: true },
@@ -68,11 +123,11 @@
     const contact = document.getElementById('chapter-contact');
     const last = contact ? [...contact.querySelectorAll('.finale > *:not(.reach), .reach > *, .finale-footer')].map((el, i) => ({ el, from: 0.62 + i * 0.022 })) : [];
     contact?.addEventListener('focusin', () => {
-      if (u > 0.8) return;
-      window.Steps.go(window.Steps.last, 'jump');
+      if (u > 0.8 || section.classList.contains('is-plain')) return;
+      scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }); jumped = true;
     });
     function reach() {
-      const now = u, key = now.toFixed(3);
+      const now = Math.min(u, (state.leave || 0) + 0.25), key = now.toFixed(3);
       if (key === reach.last) return;
       reach.last = key;
       for (const { el, from } of last) {
@@ -103,7 +158,8 @@
     function draw(now) {
       reach(); say();
       for (const ln of lines) {
-        const [a, b, d, e] = ln.at, up = clamp((now - a) / (b - a));
+        const [a, b, d, e] = ln.at; let up = clamp((now - a) / (b - a));
+        if (ln.calm) { const to = up; up = ln.up = Math.min(to, ln.up + passed / ln.calm); rising = up < to; }
         const off = smooth(clamp((now - d) / (e - d)));
         const key = `${up.toFixed(3)}|${off.toFixed(3)}`;
         if (key === ln.last) continue;
@@ -117,6 +173,12 @@
       }
     }
 
+    // Where each text is fully up, on the chapter's own 0..1 (js/stops.js); and of the chip that is printed: as one
+    // arrives, and finished. (The light sets off right where the page comes to rest: the next touch already moves it.)
+    const RESTS = [[1.838, 1.90], [2.368, 2.43]];
+    window.NowStops = () => [...lines.filter((ln) => !ln.dock).map((ln) => [ln.at[1], ln.at[2]]), ...RESTS].map(([a, b]) => [a / END, b / END]);
+    // (and that of the two lines over and under the lenses, on chapter 07's)
+    window.NowLastStop = () => (section.classList.contains('is-plain') ? null : HOLD);
     // how far down the picture the chapter's one text beside the headset reaches (0..1): on a tall screen it keeps clear of it
     function low() {
       const m = $('.moment'), s = canvas.getBoundingClientRect();
@@ -131,27 +193,36 @@
       const low = b.top - s.top + 16 - new DOMMatrixReadOnly(getComputedStyle(contact.querySelector('.finale-footer')).transform).m42;
       return tall ? [0.05, 0.95, (box('.reach').bottom - s.top + 14) / h, (low - (w > 480 ? 10 : 36)) / h] : [end, 1, 0, 1];
     }
-    return { clock, draw, low, room, still: () => !moving, at: () => c ?? 0 };
+    return { clock, draw, low, room, still: () => pace === 0 && run === 0 && fresh === 0 && !rising };
   })();
 
   // Until the picture is there they run on their own, on the same clock.
   let api = null, failed = false, talking = 0, talkedAt = 0;
   function talk(now) {
     talking = 0;
-    if (api || !state.visible) return;
+    if (api || !state.visible || section.classList.contains('is-plain')) return;
     talking = requestAnimationFrame(talk);
-    words.draw(words.clock());
+    const c = words.clock(talkedAt ? Math.min(0.5, (now - talkedAt) / 1000) : 1);
+    words.draw(c);
     talkedAt = now;
   }
 
-  window.Stills?.scene('now', () => Boolean(api) && canvas.style.visibility !== 'hidden');
-
   /* ---------------- if the 3D can't start ---------------- */
-  // (then the same steps, with their words alone, over the same dark)
+  /* The words are the chapter then: a short ordinary page of them (.is-plain, css/style.css).
+     That changes the length of the page, so it waits until the visitor is above the chapter,
+     and pauses; someone already in it reads the words over the dark stage as they scroll. */
+  const goPlain = () => {
+    if (section.classList.contains('is-plain') || section.getBoundingClientRect().top < innerHeight) return;
+    section.classList.add('is-plain');
+    document.documentElement.classList.add('now-is-plain');
+    window.ScrollTrigger?.refresh();
+  };
+  const shorten = () => window.SceneIdle.quiet(200, 2500).then(goPlain);
   function fail(err) {
     console.warn('Now chapter: 3D scene unavailable —', err);
     failed = state.made = true;
     stage.classList.add('is-failed');
+    shorten();
   }
 
   /* ---------------- loading ---------------- */
@@ -180,6 +251,8 @@
         const quest = await model;
         api = await bundle.startNow({ canvas, stage, state, words, quest, pause });
         window.NowScene = api; state.made = true;   // (js/story.js: the star dust may have been waiting for it)
+        // (someone already in it sees the picture come up behind the words instead of cutting in)
+        stage.classList.toggle('is-late', Boolean(state.visible));
         stage.classList.add('is-ready');
         api.wake();
       } catch (err) {
@@ -198,7 +271,7 @@
   // within a few screens) changes.
   state.changed = () => {
     if (api) { api.fit(); api.wake(); return; }
-    if (!failed && close()) load();
+    if (failed) { if (!state.visible) shorten(); } else if (close()) load();
     if (state.visible && !talking) { talkedAt = 0; talking = requestAnimationFrame(talk); }
   };
   state.changed();

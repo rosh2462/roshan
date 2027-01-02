@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { PALETTE } from './config.js';
-import { reflections } from './compile.js';
+import { bakeEnvironment } from './compile.js';
 
 /* The lab's material set: the things a real university lab is made of —
  * painted plaster, vinyl floor, beech desk-tops, laminate, powder-coated
@@ -85,7 +85,23 @@ function studio() {
 
   return env;
 }
-export const createReflections = (renderer) => reflections(renderer, studio(), 0.04);
+function clear(env) {
+  env.traverse((o) => {
+    if (o.geometry) o.geometry.dispose();
+    if (o.material) o.material.dispose();
+  });
+}
+export async function createEnvironment(renderer) {
+  const env = studio();
+  try { return await bakeEnvironment(renderer, env, 0.04); } finally { clear(env); }
+}
+/* (in one go: for a room already on screen whose graphics memory was lost) */
+export function createEnvironmentNow(renderer) {
+  const env = studio(), pmrem = new THREE.PMREMGenerator(renderer);
+  const { texture } = pmrem.fromScene(env, 0.04);
+  pmrem.dispose(); clear(env);
+  return texture;
+}
 
 /* The reflection map, once it exists (it is made late in the build, in a
  * pause of its own): every reflective material, copies included, takes it. */
@@ -116,13 +132,10 @@ export function drawTexture(draw, w = 512, h = 512, { anisotropy = 4, redraw = f
   tex.anisotropy = anisotropy;
   tex.needsUpdate = false;
   let painted = false;
-  // (while the room is far away the picture goes as well, and is painted again when the visitor is back)
-  tex.userData.wipe = () => { if (!painted) return; painted = false; c.width = c.height = 1; unpainted.add(tex); };
   tex.userData.paint = () => {
     if (painted) return;
     painted = true;
     unpainted.delete(tex);
-    if (c.width !== w) { c.width = w; c.height = h; }
     draw(g, w, h);
     tex.needsUpdate = true;
   };

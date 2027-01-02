@@ -64,23 +64,15 @@
     if (!context) return false;
     window.canScene3D?.yes?.();
     if (!context.getExtension('EXT_color_buffer_float') && !context.getExtension('EXT_color_buffer_half_float')) return false;
-    const first = !gl;
     gl = context;
     parallelCompile = gl.getExtension('KHR_parallel_shader_compile');
-    // A lost context hands the veil straight back to CSS; the smoke stops, and starts anew once the graphics are back.
-    if (first) canvas.addEventListener('webglcontextlost', (event) => {
-      event.preventDefault();
+    // A lost context hands the veil straight back to CSS; the smoke stops.
+    canvas.addEventListener('webglcontextlost', () => {
       ready = false;
       glVeil = false;
       section.classList.remove('has-gl-veil');
-      canvas.style.visibility = 'hidden';   // (a dead canvas is a white box)
       stop();
-      sim = progs = building = null;
-    });
-    if (first) canvas.addEventListener('webglcontextrestored', () => {
-      cw = ch = 0; sizeDirty = true; canvas.style.visibility = '';
-      window.SceneIdle?.changed?.(); setTimeout(begin, 300);
-    });
+    }, { once: true });
     const posBuf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
     // One oversized triangle covering the whole clip-space square — cheaper
@@ -1243,9 +1235,8 @@
   // the CSS veil stays underneath as the fallback, hidden once this draws.
   let glVeil = false;
   let veilKey = '';
-  let away = false;   // (it holds nothing now: js/keeper.js)
   function present() {
-    if (!ready || !gl || away) return;
+    if (!ready || !gl) return;
     if (sizeDirty || !sim) {
       resize();
       sizeDirty = false;
@@ -1359,7 +1350,7 @@
     ptr.active = 0;
   }
   function shouldRun() {
-    if (!visible || away || document.hidden) return false;
+    if (!visible || document.hidden) return false;
     // Smoke on the canvas keeps the loop alive until it is cleared; the veil
     // alone does not (it is redrawn on change, from the scene clock).
     return (progress > SIM_FROM && progress < 0.62) || coverage > 0.002 || smokeState.drawn
@@ -1402,25 +1393,31 @@
     if (sim && shouldRun()) frameId = requestAnimationFrame(frame);
     else stop();
   }
-  // Programs are built after the beginning, or as soon as the car is near.
+  // Programs are built after the opening, or as soon as the car is near.
   const begin = () => buildPrograms().then((built) => {
-    if (!built || ready || gl.isContextLost()) return;
+    if (!built || ready) return;
     progs = built;
     ready = true;
     wake();
   });
-  // (away from here it holds no grids and no canvas: js/keeper.js)
-  window.SceneIdle?.holds('smoke', {
-    full: () => !ready || Boolean(sim),
-    give() {
-      if (!ready || !sim) return;
-      coverage = 0; stop(); disposeSim(sim); sim = null; away = sizeDirty = true;
-      canvas.width = canvas.height = 1; cw = ch = 0; drawn = smokeState.drawn = false; veilKey = '';
-    },
-    async bring() { if (!ready || sim) return; away = false; resize(); sizeDirty = false; wake(); },
-  });
   window.SceneIdle?.prepare(0, begin, 150, 1200);
   if (!window.SceneIdle) begin();
+  // With the opening on, its programs and canvas are made sooner, while the headset waits to be put
+  // on. Left until the first scroll, making them held that scroll for a sixth of a second.
+  const opening = window.OpeningActive ? document.querySelector('.opening') : null;
+  if (opening) {
+    let waited = 0;
+    const watch = setInterval(() => {
+      if (ready || building || !window.OpeningActive) { clearInterval(watch); return; }
+      waited = opening.classList.contains('is-waiting') && !document.hidden ? waited + 200 : 0;
+      if (waited < 1200) return;
+      clearInterval(watch);
+      buildPrograms().then((built) => {
+        if (!built || sim) return;
+        progs = built; resize(); sizeDirty = false;
+      });
+    }, 200);
+  }
   section.addEventListener('sceneprogress', () => { geometryDirty = true; if (!ready && progress > 0) begin(); wake(); });
   new IntersectionObserver((entries) => {
     visible = entries[entries.length - 1].isIntersecting;   // (several at once after a fast jump: the last one counts)

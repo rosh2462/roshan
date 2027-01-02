@@ -49,8 +49,6 @@
     if (node.style.getPropertyValue(key) !== next) node.style.setProperty(key, next);
   };
 
-  window.Stills?.scene('face', () => state.ready && !failed);
-
   // The words are not formed out of the stars any more (the user found it didn't look
   // good): they come in plainly, line by line, with the page's own animation in
   // js/story.js. Set to true to bring the star-formed copy back.
@@ -171,6 +169,7 @@
   }
   if (plain) root.classList.add('has-plain-portrait');
 
+  let photoShown = 0, photoClock = 0, photoFrame = 0;
   function sync() {
     const bosch = source._sceneProgress || 0;
     // Both sides use the rendered camera clock. During a fast reverse flick,
@@ -202,8 +201,17 @@
       // (all of it before the words begin, on the chapter's stretched first part: js/story.js)
       : 0.22 + 0.78 * clamp(intro / 0.12);
     // The photograph comes up through the gathering stars (they go out as they arrive:
-    // js/face/renderer.js), so a dotted copy of his face is never held on screen.
-    state.photoOpacity = smooth((state.progress - 0.68) / 0.2);
+    // js/face/renderer.js), so a dotted copy of his face is never held on screen. It
+    // follows the scroll with about a third of a second's ease, so no flick makes it pop.
+    const photoGoal = smooth((state.progress - 0.68) / 0.2);
+    const photoNow = performance.now();
+    const photoDt = photoClock ? Math.min(0.1, (photoNow - photoClock) / 1000) : 0;
+    photoClock = photoNow;
+    photoShown += (photoGoal - photoShown) * (1 - Math.exp(-photoDt / 0.32));
+    if (Math.abs(photoGoal - photoShown) < 0.004) photoShown = photoGoal;
+    state.photoOpacity = photoShown;
+    if (photoShown !== photoGoal && !photoFrame) photoFrame = requestAnimationFrame(() => { photoFrame = 0; sync(); });
+    if (photoShown === photoGoal) photoClock = 0;
     const inIntro = intro < 0.50;
     state.textProgress = [0.12, 0.14, 0.16].map((start) => textReady ? clamp((intro - start) / 0.115) : 0);
     state.textOpacity = state.textProgress.map((progress) => smooth((progress - 0.86) / 0.14));
@@ -294,15 +302,22 @@
     console.warn('Portrait: keeping the original photograph.', error);
   }
 
-  /* When its steps may run: in quiet moments, never while the page begins; and from the moment the
-     visitor has set off down the page, one step between each two frames: waiting for them to stop
-     only made the stars arrive after them. */
-  const near = () => scrollY > 40;
-  const busy = () => window.HeroIntroState && !window.HeroIntroState.completed && !near();
+  /* When its steps may run. While the headset waits to be put on, in quiet moments: nothing else
+     is going on then, and most visitors have the stars ready before they have even tapped. Not
+     while the headset goes on or the name forms. After that in quiet moments again, and from the
+     moment the visitor has set off down the page, one step between each two frames: waiting for
+     them to stop only made the stars arrive after them. */
+  const opening = document.querySelector('.opening');
+  const busy = () => {
+    if (window.OpeningActive) return !opening?.classList.contains('is-waiting');
+    const intro = window.HeroIntroState;
+    return !!intro && !intro.completed && !intro.fallback && scrollY < 40;
+  };
+  const near = () => !window.OpeningActive && scrollY > 40;
   async function pause(ms = 200, limit = 800) {
     const since = performance.now();
-    // (never held for good if something goes wrong with the beginning)
-    while (busy() && performance.now() - since < 6000) await new Promise((resolve) => setTimeout(resolve, 100));
+    // (the name takes three seconds; never held for good if something goes wrong with it)
+    while (busy() && (window.OpeningActive || performance.now() - since < 12000)) await new Promise((resolve) => setTimeout(resolve, 100));
     await SceneIdle.pauseUntil(near, ms, limit);
   }
 
@@ -344,12 +359,11 @@
       image.height = 941;
       image.decoding = 'async';
       image.draggable = false;
-      window.Line.picture(section.querySelector('.reveal-photo--after').dataset.picture, { at: 3, ahead: 2.3, size: 57e3 }).then((whole) => { image.src = whole.src; }, () => {});
+      image.src = section.querySelector('.reveal-photo--after').src;
       crop.appendChild(image);
       photo.appendChild(crop);
       layer.append(black, canvas, photo, hint);
-      const me = window.Steps?.first('chapter-beyond');
-      (me ? window.Steps.frame(me - 1, me + 1.5, 5) : document.body).appendChild(layer);
+      document.body.appendChild(layer);
       const portraitData = await asset;
       presentation = portraitData.presentation || bundle.portraitPresentation;
       bounds = portraitData.bounds;
@@ -365,9 +379,13 @@
       experience = bundle.startPortrait({ canvas, container: layer, state, portraitData, onError: fallback,
         settle: () => pause() });
       window.PortraitExperience = experience;
-      await window.Line.picture(section.querySelector('.reveal-photo--after').dataset.picture, { at: 3, ahead: 2.3 });
       await Promise.all([experience.ready, image.decode()]);
       if (failed) return;
+      // Someone already among the stars' first seconds sees them come up, not appear.
+      if (source._sceneProgress >= 0.885 && state.photoOpacity < 0.02) {
+        layer.style.transition = 'opacity .6s ease-out';
+        setTimeout(() => { layer.style.transition = ''; }, 700);
+      }
       state.ready = true;
       document.documentElement.classList.add('has-face-portrait');
       sync();   // (its layer may only show from now on)
@@ -382,6 +400,15 @@
   }
   // After the BMW bridge (order 1): prepared during an early pause.
   SceneIdle.prepare(2, load);
+  if (window.OpeningActive && opening) {
+    let waited = 0;
+    const watch = setInterval(() => {
+      if (loadStarted || !window.OpeningActive) { clearInterval(watch); return; }
+      waited = opening.classList.contains('is-waiting') && !document.hidden ? waited + 200 : 0;
+      // (after the smoke's programs, which js/bmw-smoke.js makes in the same wait)
+      if (waited >= 1600) { clearInterval(watch); load(); }
+    }, 200);
+  }
 
   source.addEventListener('sceneprogress', sync);
   section.addEventListener('sceneprogress', sync);

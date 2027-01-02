@@ -73,6 +73,86 @@ p { margin: 0; }
   color: #08090f;
 }
 
+/* ---------- The stage light ----------
+   One beam, fixed to the viewport, lighting the hero and the BMW chapter.
+   There used to be two — the hero's own, which scrolled away with it, and
+   this one fading in behind it — and in between they overlapped, offset,
+   as a doubled light. Now the hero is lit by this beam from its first
+   frame (js/hero-intro.js strikes it on), so there is nothing to hand
+   over: the page moves beneath one light that never does.
+
+   Stacking: above the scenes (z 0) and the hero's backdrop (z 1), below
+   every line of text (z 3+), so it lights the pictures but never washes
+   over the words. */
+.persistent-spotlight {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+}
+/* The beam's rig: how the car-to-cabin crane moves the stage light. As
+   the camera starts to rise away from the car, the light sinks with the
+   scene and fades out (--ps-leave, 0 → 1) — only 8vh, just short of where
+   its top would slide into view (.ps-cone starts 8% above the viewport),
+   so it never reads as a cone floating in mid-air. From the cabin on,
+   each chapter brings its own light. */
+/* --ps-hero is the beam's own presence in the landing page: 1 while the
+   hero is on screen, eased to 0 by js/chapters.js (setupHeroExit) as the
+   hero lifts away, so the BMW chapter is lit by the car's own headlamps
+   and never by this. Kept separate from --ps-leave so the two never
+   fight over the same property. */
+.ps-rig {
+  position: absolute;
+  inset: 0;
+  --ps-leave: 0;
+  --ps-hero: 1;
+  opacity: calc((1 - var(--ps-leave)) * var(--ps-hero));
+  translate: 0 calc(var(--ps-leave) * 8vh);
+}
+
+.ps-cone {
+  position: absolute;
+  top: -8%;
+  left: 50%;
+  width: 44vw;
+  max-width: 600px;
+  height: 130%;
+  transform: translateX(-50%);
+  animation: bulb-shimmer 9s ease-in-out infinite;
+}
+.ps-glow {
+  position: absolute;
+  inset: -6% -22% -10% -22%;
+  clip-path: polygon(44% 0%, 56% 0%, 100% 97%, 0% 97%);
+  background: radial-gradient(
+    ellipse 65% 130% at 50% 0%,
+    rgba(255, 233, 195, 0.11) 0%,
+    rgba(255, 233, 195, 0.05) 35%,
+    rgba(255, 233, 195, 0.018) 62%,
+    transparent 88%
+  );
+  filter: blur(24px);
+  mix-blend-mode: screen;
+}
+.ps-core {
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(47.5% 0%, 52.5% 0%, 100% 100%, 0% 100%);
+  background: radial-gradient(
+    ellipse 46% 145% at 50% -2%,
+    rgba(255, 228, 182, 0.58) 0%,
+    rgba(255, 235, 198, 0.26) 24%,
+    rgba(255, 239, 210, 0.1) 48%,
+    rgba(255, 240, 214, 0.04) 70%,
+    rgba(255, 240, 214, 0.015) 88%,
+    transparent 100%
+  );
+  filter: blur(11px);
+  mix-blend-mode: screen;
+}
+
 /* ---------- The site mark (navigation is the chapter dial, css/dial.css) ---------- */
 /* ---------- Progress rail ---------- */
 .progress-rail {
@@ -101,11 +181,262 @@ p { margin: 0; }
   margin: 0 0 14px;
 }
 
+/* ---------- Hero: a dark stage. A single overhead spotlight switches on,
+   haze drifts through the beam, and the name emerges into the light before
+   the site's own colour and chrome fade in underneath. ---------- */
+/* No z-index of its own, deliberately: its backdrop (z 1) and its words
+   (z 3) have to interleave with the page's fixed stage light (z 2), which
+   a stacking context here would prevent. */
+.hero {
+  position: relative;
+  min-height: var(--stage-h);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 140px 24px calc(100px + var(--lip));
+  overflow: hidden;
+}
+
+/* The stage backdrop and everything lighting it. Opaque so nothing behind
+   the page bleeds into the hero at first paint, but it fades out over the
+   hero's last stretch instead of stopping at a hard edge: the hero's own
+   beam, floor glow and vignette all used to end in a straight line right
+   where the next chapter began. Faded out, what shows through at the seam
+   is the page's persistent beam — the same light, continuing. Starts late
+   enough that the pool where the beam lands stays at full strength. */
+.hero-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: var(--bg);
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 82%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 82%, transparent 100%);
+}
+
+/* A soft pool of ambient light the beam appears to be cast onto — static
+   gradient, no per-frame cost. */
+.stage-floor {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 50%;
+  background: linear-gradient(to top, rgba(255, 244, 220, 0.05), transparent);
+  pointer-events: none;
+}
+
+.stage-light {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* Drifting haze caught inside the beam — two blurred wisps looping slowly.
+   Blur radius is fixed; only transform/opacity move. The container clips
+   the wisps to the beam's width, so its sides are feathered: clipped
+   square, the wisps ended in a hard vertical edge on either side. */
+.spotlight-haze {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 48vw;
+  max-width: 620px;
+  height: 100%;
+  transform: translateX(-50%);
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 22%, #000 78%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 22%, #000 78%, transparent);
+}
+.haze-wisp {
+  position: absolute;
+  left: 50%;
+  width: 70%;
+  height: 24%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(255, 249, 232, 0.16), transparent 70%);
+  filter: blur(16px);
+  will-change: transform;
+}
+.haze-wisp--a { top: 10%; animation: haze-drift-a 9s ease-in-out infinite; }
+.haze-wisp--b { top: 42%; animation: haze-drift-b 12s ease-in-out infinite 1.4s; }
+@keyframes haze-drift-a {
+  0%, 100% { transform: translate(-56%, 0) scale(1); }
+  50%      { transform: translate(-44%, 5%) scale(1.08); }
+}
+@keyframes haze-drift-b {
+  0%, 100% { transform: translate(-44%, 0) scale(1.06); }
+  50%      { transform: translate(-56%, -4%) scale(0.95); }
+}
+
+/* Where the beam lands on the floor. A dark penumbra ring sits just outside
+   the bright core before fading out — real spotlights read brightest at
+   the centre with the surrounding floor reading darker by contrast, not a
+   flat glow. */
+.spotlight-pool {
+  position: absolute;
+  bottom: 16%;
+  left: 50%;
+  width: 34vw;
+  max-width: 460px;
+  height: 90px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(255, 249, 230, 0.3) 0%,
+    rgba(255, 247, 226, 0.14) 30%,
+    rgba(8, 6, 4, 0.22) 62%,
+    transparent 80%
+  );
+  filter: blur(8px);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Dust caught in the beam: sparse, drifting, twinkling motes. Generated by
+   js/hero-intro.js (randomised per load) inside a container matching the
+   cone's own footprint. Only transform/opacity ever animate — position and
+   blur stay static. */
+.dust-field {
+  position: absolute;
+  top: -8%;
+  left: 50%;
+  width: 44vw;
+  max-width: 600px;
+  height: 130%;
+  transform: translateX(-50%);
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.dust-mote {
+  position: absolute;
+  top: var(--y, 50%);
+  left: var(--x, 50%);
+  width: var(--size, 2px);
+  height: var(--size, 2px);
+  border-radius: 50%;
+  background: rgba(255, 250, 236, 0.95);
+  box-shadow: 0 0 3px rgba(255, 246, 220, 0.7);
+  opacity: 0;
+  animation: dust-drift var(--duration, 9s) ease-in-out infinite;
+  animation-delay: var(--delay, 0s);
+  will-change: transform, opacity;
+}
+@keyframes dust-drift {
+  0%   { transform: translate(0, 0); opacity: 0; }
+  15%  { opacity: var(--peak, 0.6); }
+  50%  { transform: translate(var(--dx, 8px), var(--dy, -26px)); opacity: calc(var(--peak, 0.6) * 0.45); }
+  85%  { opacity: var(--peak, 0.6); }
+  100% { transform: translate(0, calc(var(--dy, -26px) * 1.6)); opacity: 0; }
+}
+
+/* A soft frame that crushes the corners toward black, the way a single
+   overhead spotlight in an otherwise dark room actually falls off — the
+   centre stays clear so nothing beneath it is obscured. */
+.stage-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  background: radial-gradient(ellipse at 50% 38%, transparent 32%, rgba(0, 0, 0, 0.55) 100%);
+  pointer-events: none;
+}
+
+/* (only words: after a jump of the dial they may still lie, unseen, over another chapter's links) */
+.hero-inner { position: relative; z-index: 3; max-width: 720px; pointer-events: none; }
+
+/* Lit only by the spotlight during the intro: warm, monochrome, no accent
+   gradients. Colour returns once the beam gives way to the site itself. */
+.hero .eyebrow { color: rgba(232, 224, 206, 0.7); }
+.hero-title {
+  font-size: clamp(2.6rem, 7vw, 4.6rem);
+  font-weight: 700;
+  margin: 6px 0;
+  color: #f5efe0;
+  /* A tight dark contact shadow (light falling from directly above casts a
+     faint shadow just beneath each glyph) underneath the warm glow. */
+  text-shadow:
+    0 3px 2px rgba(0, 0, 0, 0.45),
+    0 0 50px rgba(255, 241, 209, 0.3),
+    0 0 10px rgba(255, 251, 240, 0.25);
+}
+.hero-role {
+  font-size: clamp(1.1rem, 2.4vw, 1.5rem);
+  font-weight: 500;
+  color: rgba(232, 227, 213, 0.82);
+  margin: 0 0 20px;
+  text-shadow: 0 2px 3px rgba(0, 0, 0, 0.35);
+}
+.hero-sub {
+  color: rgba(191, 185, 172, 0.65);
+  font-size: 1.05rem;
+  max-width: 480px;
+  margin: 0 auto;
+}
+
+/* Elements that stage in during the autoplay reveal (js/hero-intro.js).
+   Hidden by default so there is no flash of fully-lit content before the
+   timeline starts; the reduced-motion block below forces them visible. */
+.stage-text { opacity: 0; }
+
+.scroll-hint {
+  position: absolute;
+  z-index: 3;
+  bottom: calc(44px + var(--lip));
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+  transition: color 0.3s ease;
+}
+.scroll-hint:hover { color: var(--text); }
+.hint-fade {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.scroll-hint i {
+  font-style: normal;
+  animation: scroll-hint-bob 1.6s ease-in-out infinite;
+}
+@keyframes scroll-hint-bob {
+  0%, 100% { transform: translateY(0); opacity: 0.5; }
+  50%      { transform: translateY(6px); opacity: 1; }
+}
+
+/* ---------- Responsive ---------- */
+}
 @media (prefers-reduced-motion: reduce) {
-  .now-dot, .poster-pulse, .poster-rec i {
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .now-dot, .scroll-hint i, .poster-pulse, .poster-rec i {
     animation: none !important;
   }
   .loop-hud-swish { display: none; }
+
+  .stage-floor, .spotlight-haze, .spotlight-pool, .dust-field { display: none; }
+  .stage-text { opacity: 1 !important; transform: none !important; }
+  /* That rule also strips the translateX(-50%) the scroll hint is centred
+     with, so centre it without a transform here. */
+  .scroll-hint { left: 0; right: 0; width: max-content; margin: 0 auto; }
+
+  /* A static beam over the hero only, rather than over every section
+     (nothing moves it away here) — the BMW chapter is lit by the car's
+     own headlamps, not by this. */
+  .persistent-spotlight {
+    position: absolute;
+    height: 100vh;
+    opacity: 0.4 !important;
+  }
 
   /* js/chapters.js never sets up the scenes under reduced motion (the
      whole file returns early), so the veil's own closed default would
@@ -400,7 +731,7 @@ p { margin: 0; }
 .wear-seal { position: absolute; inset: 0; }
 /* Your head tipping down to meet the headset: the whole scene shifts in the frame (the
    photo itself through GSAP, js/bmw/goggles.js; these through a separate translate). */
-.has-goggles #bmw-chapter :is(.reveal-veil, .bmw-smoke-canvas) { translate: 0 var(--head-y, 0px); }
+.has-goggles #bmw-chapter :is(.reveal-veil, .bmw-smoke-canvas, .hero-particle-journey) { translate: 0 var(--head-y, 0px); }
 /* The BMW chapter's extra stretch of scroll for the headset, in screens. */
 .has-goggles #bmw-chapter { --goggles: 3; height: calc(400vh + (3 + var(--reads, 0)) * var(--stage-h)); }
 
@@ -414,8 +745,8 @@ p { margin: 0; }
   pointer-events: none;
 }
 
-/* How far on each lamp is, as its opacity: js/bmw-smoke.js and js/intro.js light the smoke
-   and the headlights' dust by it. It draws nothing. Its size and position are set from
+/* How far on each lamp is, as its opacity: js/bmw-smoke.js and js/hero-intro.js light the smoke
+   and the name's particles by it. It draws nothing. Its size and position are set from
    js/chapters.js, on the picture's own lamps. */
 .lamp-lit {
   position: absolute;
@@ -635,6 +966,7 @@ p { margin: 0; }
 .moment-live { margin-top: 20px; font-size: clamp(0.8rem, 0.95vw, 0.92rem); line-height: 1.4; color: var(--text); font-variant-numeric: tabular-nums; }
 .moment-live b { margin: 0 0.1em; font-size: 1.7em; font-weight: 600; letter-spacing: -0.02em; }
 /* (what belongs to the 3D car is only said where that plays) */
+#bmw-chapter :is(.moment-steps, .moment-live) { display: none !important; }
 @media (max-aspect-ratio: 1/1) { .moment-steps, .moment-live { margin-top: 14px; font-size: clamp(0.8rem, 2vw, 1.05rem); } }
 @media (max-width: 420px) { .moment-steps { gap: 4px 0.95em; font-size: 0.78rem; } }
 @media (max-aspect-ratio: 1/1) and (max-width: 720px) and (max-height: 870px) { .moment-steps, .moment-live { margin-top: 9px; } }
@@ -1070,8 +1402,22 @@ p { margin: 0; }
 }
 .story .slate-dock { display: none; }
 
-.has-story .story { pointer-events: none; }   /* (where each stands on the page: css/steps.css) */
+/* Phones: a swipe comes to rest on the next text instead of flying past several (js/stops.js). */
+html.has-soft-stop { scroll-snap-type: y mandatory; }
+.soft-stop { position: absolute; top: 0; left: 0; width: 1px; height: 1px; pointer-events: none; visibility: hidden; scroll-snap-align: start; scroll-snap-stop: always; }
+.has-story .story { margin-top: calc(-1 * var(--stage-h)); pointer-events: none; }
+/* (--tail: its stage stands still that much longer than its own story runs: under chapter 04, whose
+   games stand on this chapter's canvas. --walk: css/works.css) */
+.has-story .story--beyond { --portrait-stretch: 1.6; --tail: var(--walk); height: calc((6 + var(--portrait-stretch) + var(--reads, 0) + var(--tail) + var(--late)) * var(--stage-h)); }
 .has-story .story--beyond .story-stage { background: #000; }
+/* (--over: chapter 05's stage stands so much longer than its own story runs, under chapter 06's: js/story.js) */
+.has-story { --over: 3; }
+/* (--early: and is there so many screens before it, unseen over the end of chapter 04 until all is dark there) */
+.has-story .story--education { --early: 4; height: calc((3.48 + var(--early) + var(--over)) * var(--stage-h)); margin-top: calc(-1 * (1 + var(--early) + var(--late)) * var(--stage-h)); }
+/* (--exit: how many screens chapter 06's stage stays for the way out of the headset, js/now/rest.js.
+   Contact lies over it all that time, clear, and brings the words.) */
+.has-story { --exit: 2.6; }
+.has-story .story--contact { height: calc((1 + var(--exit)) * var(--stage-h)); margin-top: calc(-1 * (1 + var(--exit)) * var(--stage-h)); }
 .has-story .story-stage {
   pointer-events: auto;
   position: sticky;
@@ -1081,8 +1427,8 @@ p { margin: 0; }
 }
 /* These two stand until the page's very end. While the browser's bar shows, a stage is higher than what
    can be seen, and would slide up by that much there: it may reach below the page's end instead. */
-.has-story :is(.story--now, .story--contact) { overflow: clip; }
-.has-story :is(.story--now, .story--contact) .story-stage { margin-bottom: calc(-1 * var(--lip)); }
+.has-story:not(.now-is-plain) :is(.story--now, .story--contact) { overflow: clip; }
+.has-story:not(.now-is-plain) :is(.story--now, .story--contact) .story-stage { margin-bottom: calc(-1 * var(--lip)); }
 .has-story .story .slate {
   position: absolute;
   margin: 0 auto;
@@ -1265,9 +1611,12 @@ p { margin: 0; }
   height: 100%;
   display: block;
   opacity: 0;
+  transition: opacity 0.8s ease;
 }
-/* Shown from the first real frame — never an empty black canvas. Until then its still is there (js/stills.js);
-   in the page without the scroll story a small spinner says the lab is on its way (.is-loading: js/lab/boot.js). */
+/* Shown from the first real frame — never an empty black canvas. Until then
+   (the 3D is downloading, or compiling its shaders) a small spinner says the
+   lab is on its way (.is-loading is set by js/lab/boot.js when it starts
+   fetching); if the 3D can't run at all (.is-failed) neither is shown. */
 .labspace.is-live .lab-canvas { opacity: 1; }
 .labspace.is-failed .lab-canvas { display: none; }
 .labspace.is-loading:not(.is-live):not(.is-failed)::after {
@@ -1363,6 +1712,9 @@ p { margin: 0; }
 /* The camera leaves into the monitor (js/story.js, WALK): the words go, then the shade under them. */
 .has-story .is-leaving :is(.console-kicker, .console-role, .console-beats, .lab-steps) { filter: opacity(var(--words)); }
 .has-story .is-leaving .lab-vignette { opacity: var(--shade); }
+/* (the lab still on its way when the visitor has gone on, by the dial: neither its label nor the ring) */
+.has-story .is-leaving .labspace:not(.is-live) ~ .lab-tag { filter: opacity(var(--words)); }
+.has-story .is-past .labspace.is-loading:not(.is-live)::after { content: none; }
 /* The tools' own marks, beside the stage they belong to. */
 .beat-logo {
   width: 1.15em;
@@ -1950,8 +2302,9 @@ a:focus-visible, button:focus-visible {
 /* ================= 05 · Education =================
    Letters on a wall in the sun (js/degree/, the chapter's clock is setupWall in js/story.js), and
    under them, in the shade, a few words. Where these stand comes from the wall (--left, --top).
-   Without the scroll story the same words stand on a plain page like it. */
+   Without the wall (.is-plain, or no .has-story) the same words stand on a plain page like it. */
 .story--education { --accent: #e8b566; --accent-rgb: 232, 181, 102; --left: clamp(24px, 7.5vw, 160px); --sun: #ecdcb8; }
+.has-story #education { top: calc((var(--early) + 0.92) * var(--stage-h)); }   /* (everything can be read) */
 .degree-wall { display: none; }
 .has-story .degree-wall {
   display: block;
@@ -2012,6 +2365,14 @@ a:focus-visible, button:focus-visible {
 }
 .story--education.is-here .degree-notes { pointer-events: auto; }
 
+/* the plain page of it, and the scene without its wall: the same brass on the same wall, in the shade */
+/* (--day: it comes out of the dark and goes back into it, when and as calmly as the sun does on the wall: js/story.js) */
+.has-story .story--education .story-stage::before { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse 100% 90% at 45% 35%, #4b4742, #2b2a2c 70%, #232226 100%); opacity: 0; transition: opacity 0s 0.7s; }
+.has-story .story--education:is(.is-plain, .is-late) .story-stage::before { opacity: var(--day, 0); transition: none; }
+.has-story .is-plain .degree-words { opacity: var(--day, 0); }
+.is-plain .degree-wall { visibility: hidden; }
+.has-story .degree-wall { transition: opacity 0.7s; }
+.is-late .degree-wall { opacity: 0; }
 /* held upright: a word or two to a line, as on the wall */
 @media (max-aspect-ratio: 9/10) {
   .degree-words { max-width: 84vw; }
@@ -2272,6 +2633,9 @@ html:not(.has-story) .story--education .degree-notes { margin-top: 56px; }
 @media (max-width: 720px), (max-height: 600px) {
   .chapter-container--handoff { height: calc((4.2 + var(--reads, 0)) * var(--stage-h)); }
   .chapter-container--continues { height: calc((4.8 + var(--reads, 0)) * var(--stage-h)); }
+  .has-story .story--beyond { --portrait-stretch: 1.8; height: calc((5.4 + var(--portrait-stretch) + var(--reads, 0) + var(--tail) + var(--late)) * var(--stage-h)); }
+  .has-story .story--education { height: calc((3.32 + var(--early) + var(--over)) * var(--stage-h)); }
+  .has-story { --exit: 2.3; }
   .poster + .poster { border-top: 1px solid var(--surface-border); }
   .poster-bg { height: clamp(240px, 65vw, 440px); }
   .poster-bg::after { background: linear-gradient(to bottom, transparent 55%, #0b0c13); }
@@ -2293,6 +2657,8 @@ html:not(.has-story) .story--education .degree-notes { margin-top: 56px; }
   .loop-trail { display: none; }
   .reach-address { padding: 13px 16px 13px 22px; font-size: 1.08rem; }
   .reach-copy { gap: 8px; padding: 0 20px 0 15px; letter-spacing: 0.18em; }
+  .has-story #education { top: calc((var(--early) + 0.84) * var(--stage-h)); }
+  #beyond { top: calc((1.2 + var(--portrait-stretch, 0)) * var(--stage-h)); }
 }
 
 @media (max-width: 720px) and (orientation: portrait) {
@@ -2483,11 +2849,19 @@ html:not(.has-story) .story--education .degree-notes { margin-top: 56px; }
 .now-self { margin: 12px 0 0; font-size: clamp(1.06rem, 0.75vw + 1.35vh, 1.5rem); font-weight: 500; line-height: 1.35; text-align: center; color: var(--text); }
 @media (max-width: 340px) { :is(.now-light, .now-why, .now-last) { font-size: 1.52rem; } }
 
+/* (--len: how many screens the chapter takes, js/now/boot.js. --early: its stage
+   is there so many screens before the chapter begins, unseen over the end of chapter 05: js/story.js, NOW.
+   --exit: how many screens longer the next chapter keeps it for its own first move) */
+.has-story .story--now { --len: 2.48; --early: 4; --tail: var(--exit, 0); margin-top: calc(-1 * (1 + var(--early) + var(--over)) * var(--stage-h)); height: calc((var(--len) + 1 + var(--early) + var(--exit, 0)) * var(--stage-h)); }
+.has-story .story--now .scene-anchor { margin-top: calc(var(--early) * var(--stage-h)); }
 .has-story .story--now .story-stage { background: #050507; }
 .has-story .now-scene { display: block; position: absolute; inset: 0; }
 .has-story .now-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-/* (until it is ready it draws its first pictures a few points small, not to be seen) */
+/* (until it is ready it draws its first pictures a few points small, not to be seen. If that is while the
+   visitor is already here, the picture fades up behind the words) */
 .now-scene:not(.is-ready) .now-canvas { opacity: 0; }
+.now-scene.is-late .now-canvas { animation: nowIn .9s ease-out; }
+@keyframes nowIn { from { opacity: 0; } }
 .now-scene.is-failed .now-canvas { display: none; }
 /* (each comes and goes by js/now/boot.js) */
 .has-story .story--now :is(.slate > *, .slate-dock, .moment > *, .now-light, .now-self, .now-why, .now-last) { opacity: 0; }
@@ -2512,6 +2886,10 @@ html:not(.has-story) .story--education .degree-notes { margin-top: 56px; }
   .has-story .story--now .now-print { top: 46%; translate: 0 -50%; left: clamp(20px, 4.5vw, 64px); right: auto; width: 34vw; }
   .now-print > * { text-align: left; }
 }
+/* Phones: the same story in a tenth less scrolling. */
+@media (max-width: 720px), (max-height: 600px) {
+  .has-story .story--now { height: calc((0.9 * var(--len) + 1 + var(--early) + var(--exit, 0)) * var(--stage-h)); }
+}
 /* (there the dial, while it is awake, stands under the end of that line) */
 @media (max-width: 720px) and (max-aspect-ratio: 1/1) { .has-story .story--now .now-last { bottom: calc(max(13%, 118px) + var(--lip)); } }
 /* (a small phone on its side: hardly any room beside the chip, and over and under the headset) */
@@ -2521,12 +2899,103 @@ html:not(.has-story) .story--education .degree-notes { margin-top: 56px; }
   .has-story .story--now .now-last { bottom: calc(40px + var(--lip)); }
 }
 
-/* As an ordinary page, when nothing here moves with the scroll (no .has-story): the words are the chapter then, in the
-   page's own flow. */
-html:not(.has-story) .story--now .moments { position: static; display: grid; gap: 30px; width: min(100%, 560px); margin: 0 auto; padding: 0 24px 64px; box-sizing: border-box; }
+/* As an ordinary page: when nothing here moves with the scroll (no .has-story), or when the 3D can't
+   start (.is-plain, js/now/boot.js). The words are the chapter then, in the page's own flow, over the
+   same dark, which comes up out of Education's and goes back into Contact's. */
+html:not(.has-story) .story--now .moments, .has-story .story--now.is-plain .moments { position: static; display: grid; gap: 30px; width: min(100%, 560px); margin: 0 auto; }
+html:not(.has-story) .story--now .moments { padding: 0 24px 64px; box-sizing: border-box; }
 html:not(.has-story) .story--now .slate { padding-top: 88px; }
-html:not(.has-story) .story--now .moment { position: static; width: auto; text-align: center; }
-html:not(.has-story) .story--now .moment > * { max-width: none; margin-inline: auto; }
+html:not(.has-story) .story--now .moment, .has-story .story--now.is-plain .moment { position: static; width: auto; text-align: center; }
+html:not(.has-story) .story--now .moment > *, .has-story .story--now.is-plain .moment > * { max-width: none; margin-inline: auto; }
+.has-story .story--now.is-plain { --early: 0; height: auto; margin-top: 0; background: none; }
+.has-story .story--now.is-plain .story-stage {
+  position: relative; height: auto; min-height: var(--stage-h); box-sizing: border-box;
+  padding: max(104px, 13vh) 24px max(80px, 12vh); opacity: 1 !important; visibility: visible !important;
+  background: linear-gradient(to bottom, var(--bg) 0, #050507 30vh, #050507 calc(100% - 30vh), var(--bg) 100%);
+}
+.has-story .story--now.is-plain::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 30vh; pointer-events: none;
+  background: linear-gradient(to bottom, transparent, var(--bg)); }
+.story--now.is-plain .scene-anchor { top: 0; }
+.has-story .story--now.is-plain :is(.now-scene, .slate-dock) { display: none; }
+.has-story .story--now.is-plain .slate { position: relative; inset: auto; width: auto; max-width: 560px; margin: 0 auto clamp(36px, 7vh, 64px); text-align: center; }
+.has-story .story--now.is-plain .slate-lede { margin-inline: auto; }
+.has-story .story--now.is-plain :is(.now-print, .now-why, .now-last) { position: static; }
+.has-story .story--now.is-plain :is(.slate > *, .moment > *, .now-light, .now-self, .now-why, .now-last) { opacity: 1 !important; transform: none !important; will-change: auto; }
+/* (and Contact follows it, an ordinary page as well) */
+.has-story.now-is-plain { --exit: 0; --over: 0; }
+.now-is-plain .story--contact { height: auto; margin-top: 0; }
+.now-is-plain .story--contact .story-stage { position: relative; height: auto; pointer-events: auto; }
+.has-story.now-is-plain .story--contact :is(.finale, .finale-footer) { position: static; width: auto; max-width: 640px; margin: 0 auto; padding: 24px 24px 0; text-align: center; transform: none; }
+.has-story.now-is-plain .story--contact .finale-footer { padding: 72px 24px calc(28px + var(--dial-floor, 0px)); }
+.has-story.now-is-plain .story--contact :is(.finale > *, .reach > *, .finale-footer) { opacity: 1 !important; transform: none !important; pointer-events: auto; }
+.has-story.now-is-plain .story--contact .finale-lede { margin-inline: auto; }
+.has-story.now-is-plain .story--contact .reach-more { justify-content: center; }
+
+/* ---------- The opening (js/opening.js): the headset forms from light, the camera goes
+   through its lens to the name. Over everything, dark from the first paint. ---------- */
+.opening { display: none; }
+.has-opening .opening {
+  display: block; position: fixed; inset: 0; z-index: 1000; background: var(--bg);   /* the page's own dark, so the hand-over has no seam */
+  touch-action: none; cursor: pointer; transition: opacity .6s ease; -webkit-tap-highlight-color: transparent;
+  /* a hair short of opaque, so the page under it is still drawn (and its first frames are
+     over before the lens shows it) rather than skipped as hidden */
+  opacity: .996;
+}
+.opening-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity .5s ease; }
+.opening.is-live .opening-canvas { opacity: 1; }
+.opening.is-leaving { opacity: 0; pointer-events: none; }
+/* while its files arrive: a fine ring where the headset's own ring of light will be, filling as
+   they come (--load, js/opening.js); it goes as the light comes up */
+.opening-load {
+  position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px;
+  border-radius: 50%; opacity: 0; transition: opacity .6s ease; pointer-events: none;
+  background: conic-gradient(rgba(240, 196, 128, .85) calc(var(--load, 0) * 1turn), rgba(226, 162, 78, .16) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 1.5px), #000 calc(100% - 1px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 1.5px), #000 calc(100% - 1px));
+}
+.opening-load.is-on { opacity: 1; }
+.opening:is(.is-live, .is-leaving) .opening-load { opacity: 0; }
+/* until then, the pictures of the chapters below don't share the line with it */
+.has-opening:not(.opening-loaded) :is(.photo-plane, .zoom-bg-layer, .poster-capture, .eq-feed, .quick__media) { background-image: none !important; }
+/* "Tap to put it on": comes up once the headset has formed, goes as it is put on. A hairline
+   gold ring with one slow ripple, and a quiet line under it (nothing blinks). */
+.opening-begin {
+  position: absolute; left: 50%; bottom: clamp(18px, 4.5vh, 52px); transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 14px;
+  padding: 12px 22px; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  font: inherit; opacity: 0; pointer-events: none; transition: opacity 1.4s ease;
+}
+.opening.is-waiting .opening-begin { opacity: 1; pointer-events: auto; transition-delay: .4s; }
+.opening-begin__ring {
+  position: relative; width: 30px; height: 30px; border-radius: 50%;
+  border: 1px solid rgba(226, 162, 78, .55);
+  transition: border-color .4s ease, transform .4s ease;
+}
+.opening-begin__ring::before {
+  content: ''; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px;
+  border-radius: 50%; background: rgba(240, 196, 128, .9);
+}
+.opening-begin__ring::after {
+  content: ''; position: absolute; inset: -1px; border-radius: 50%; border: 1px solid rgba(226, 162, 78, .35);
+  opacity: 0; animation: opening-begin-ripple 4.2s cubic-bezier(.22, .61, .36, 1) 1.4s infinite;
+}
+@keyframes opening-begin-ripple {
+  0% { transform: scale(1); opacity: 0; }
+  12% { opacity: .7; }
+  60%, 100% { transform: scale(2.1); opacity: 0; }
+}
+.opening-begin__label {
+  font-size: .82rem; font-weight: 400; letter-spacing: .02em; color: rgba(236, 238, 244, .58);
+  transition: color .4s ease;
+}
+.opening-begin:hover .opening-begin__label { color: rgba(236, 238, 244, .9); }
+.opening-begin:hover .opening-begin__ring { border-color: rgba(240, 196, 128, .9); transform: scale(1.06); }
+.opening-begin:focus { outline: none; }
+.opening-begin:focus-visible .opening-begin__ring { border-color: rgba(240, 196, 128, .95); }
+@media (prefers-reduced-motion: reduce) { .opening-begin__ring::after { animation: none; } }
+/* the dial waits for the page: drawn under the opening, its first frame (cold graphics
+   effects) stalled the headset's formation for a third of a second at a time */
+.has-opening #siteDial, .opening-after #siteDial { visibility: hidden; }
 
 /* ---------- The end card (js/end-card.js): the page ends like a film. The section fades
    on to black from the page's own dark (no edge), the name gathers out of gold dust, holds,
@@ -2605,6 +3074,3 @@ html:not(.has-story) .story--now .moment > * { max-width: none; margin-inline: a
   .has-story .story--contact .finale-footer { bottom: calc(7px + var(--lip)); padding: 0 62px; font-size: 0.74rem; line-height: 1.38; text-wrap: balance; }
 }
 @media (max-width: 340px) { .finale { padding: 0 16px; } .reach-mail .reach-address { font-size: 0.94rem; padding-inline: 14px 10px; } .reach-mail .reach-copy { padding: 0 6px 0 10px; letter-spacing: 0.14em; } .reach-copy span { min-width: 5em; } .reach-more { font-size: 0.82rem; } .has-story .story--contact .reach-more { font-size: 0.8rem; } .reach-more li + li::before { margin: 0 6px; } .has-story .story--contact .finale-footer { padding: 0 76px 0 44px; } }
-
-/* (the player's two pictures are for the player) */
-html:not(.is-player-open) :is(.poster-capture, .eq-feed) { background-image: none !important; }

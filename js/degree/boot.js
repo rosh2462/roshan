@@ -12,8 +12,6 @@
   if (!canvas || !document.documentElement.classList.contains('has-story')) return;
   const state = (window.DegreeState = window.DegreeState || { shown: false });
 
-  window.Stills?.scene('wall', () => Boolean(state.scene) && !state.failed && !state.lost);
-
   let near = false, tries = 0, loading = null;
   const step = () => window.SceneIdle.pauseUntil(() => near || state.shown, 120, 250);
   const fonts = async () => {
@@ -29,11 +27,10 @@
       try {
         if (!window.canScene3D()) throw new Error('WebGL 2 unavailable');
         const [bundle] = await Promise.all([window.loadScene3D().catch((error) => { error.again = true; throw error; }), letters()]);
-        const scene = bundle.startDegree({ canvas, state, pause: step, onLost: () => state.changed?.(), onFound: () => { state.changed?.(); window.SceneIdle.changed?.(); } });
+        const scene = bundle.startDegree({ canvas, state, pause: step, onLost: () => state.changed?.(), onFound: () => state.changed?.() });
         await scene.ready;
         state.scene = scene;
-        window.SceneIdle.holds('wall', { full: () => scene.whole || state.failed, give: scene.give, bring: async (gap) => { await scene.pour(gap); state.changed?.(); } });
-        window.SceneIdle.holds('degree', { full: () => scene.full, give: scene.release, bring: async () => scene.bring() });
+        window.SceneIdle.holds('degree', () => { if (!state.drawing) scene.release(); });
       } catch (error) {
         // (a download that failed is tried once more)
         if (error.again && !tries++) { loading = null; setTimeout(load, 1500); return; }
