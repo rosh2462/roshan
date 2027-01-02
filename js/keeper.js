@@ -81,10 +81,12 @@
       do {
         again = false;
         const ours = [...holders].filter(([name]) => SEEN[name]);
+        // (a tablet's screen-size buffers make room at once for the next ones)
+        for (const [name, h] of ours) if (SceneIdle.justInTime(name) && !wanted(name) && any(h)) h.give();
         const next = ours.filter(([name, h]) => h.bring && wanted(name) && !h.full()).sort(([a], [b]) => off(a, goal()) - off(b, goal()));
         const rush = (name) => !stills() && soon(name);
-        if (!next.some(([name]) => rush(name)) && (next.length || ours.some(([name, h]) => !wanted(name) && any(h)))) { if (!tight) { await calm(() => again); if (again) continue; } }
-        for (const [name, h] of ours) if (!wanted(name) && any(h)) { h.give(); if (!tight) await gap(); }
+        if (!next.some(([name]) => rush(name)) && (next.length || ours.some(([name, h]) => !wanted(name) && any(h)))) { await calm(() => again); if (again) continue; }
+        for (const [name, h] of ours) if (!wanted(name) && any(h)) { h.give(); await gap(); }
         for (const [name, h] of next) {
           if (again) break;       // (they have gone on meanwhile: what is next may be something else)
           if (!wanted(name) || h.full()) continue;

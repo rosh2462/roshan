@@ -189,8 +189,8 @@ export function startDust({ canvas, state, pictures, pause = () => Promise.resol
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, made.cells);
-    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, pics[clamp(ib, 0, 2)].t);
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, pics[clamp(ia, 0, 2)].t);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, pics[clamp(ib, 0, 2)].t || made.cells);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, pics[clamp(ia, 0, 2)].t || made.cells);
     for (const u of both) {
       if (u === quads && !isA && !isB) continue;
       gl.useProgram(u.program);
@@ -245,8 +245,8 @@ export function startDust({ canvas, state, pictures, pause = () => Promise.resol
     }
     if (!W || !H) resize();
     if (!W || !H || state.boxes.length < 3) return false;
-    const two = [-1, 0].map((i) => made.pics[clamp(Math.min(4, Math.floor(state.at)) + i, 0, 2)]);
-    if (window.Stills?.scene && state.at > 0.02 && state.at < 3.98 && two.some((pic) => !pic.t)) return false;   // (they are on their way, and the still is seen)
+    const two = state.at >= 4 ? [] : [-1, 0].map((i) => made.pics[clamp(Math.floor(state.at) + i, 0, 2)]);   // (from the sun to the headset there is none)
+    if (window.Stills?.scene && two.some((pic) => !pic.t)) return false;   // (they are on their way, and the still is seen)
     for (const pic of two) pic.up();   // (they are there: only somebody who jumps here meets this)
     if (!shown || Math.round(state.at) === state.at) weak = Boolean(window.SceneWeak);   // (a slow device: fewer pixels, but never from one picture to the next on the way)
     const dpr = sharp(), [w, h] = size(), fresh = canvas.width !== w || canvas.height !== h;
@@ -273,7 +273,7 @@ export function startDust({ canvas, state, pictures, pause = () => Promise.resol
   const size = () => { const dpr = sharp(); return [Math.round(W * dpr), Math.round(H * dpr)]; };
   // (of the pictures those which the visitor sees here, or on the next swipe)
   const first = window.Steps ? window.Steps.first('chapter-work') - 1 : 0;
-  const needs = (pic, i) => !window.Steps || Math.abs(i + 1 - Math.min(window.Steps.goal - first, 3.9)) < 1.01;
+  const needs = (pic, i) => !window.Steps || Math.abs(i + 1 - (window.Steps.goal - first)) < 1.01;
   const cards = {
     full: () => !made || made.pics.every((pic, i) => Boolean(pic.t) === needs(pic, i)),
     any: () => Boolean(made?.pics.some((pic) => pic.t)),

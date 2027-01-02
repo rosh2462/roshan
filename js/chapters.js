@@ -167,11 +167,20 @@
       section._sceneTimeline = timeline;
       section._sceneRange = range;
     }
+    // A timeline reads where everything stands when it gets there for the first time, which held a swipe for a moment:
+    // so it goes through once while the page rests.
+    const warm = () => window.SceneIdle?.prepare(0.5, () => {
+      if (!sharedScenes.has(entry)) return;
+      const at = timeline.progress();
+      timeline.progress(1, true).progress(at, true);
+    }, 200, 3000);
+    warm();
     const invalidate = () => {
       // Rewind every paused timeline before invalidating its captured starts.
       // Resizing mid-scene otherwise captures visible pages as their hidden start.
       timeline.progress(0, true);
       timeline.invalidate();
+      warm();
     };
     ScrollTrigger.addEventListener('refreshInit', invalidate);
     if (!driveSharedScene.on) { driveSharedScene.on = true; ScrollTrigger.addEventListener('refresh', renderSharedScenes); }
