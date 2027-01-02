@@ -288,10 +288,11 @@
   }
   let moving = false;
   function draw(x) {
-    x = clamp(x);
+    x = x > 0.998 ? 1 : x < 0.001 ? 0 : x;             // (a place on the page is a whole number of px)
     const from = at; at = x; if (x !== from) calm = false;
     const on = x > 0 && x < 1;
     if (on !== moving) { moving = on; box.classList.toggle('is-moving', on); }
+    if ((x === 1) !== (from === 1)) leave(x === 1);
     put(canvas, 'visibility', on ? 'visible' : 'hidden'); put(still, 'visibility', on ? 'hidden' : '');
     const words = 1 - smooth(0.01, 0.13, x), v = (x - GONE[0]) / (GONE[1] - GONE[0]);
     put(hero, '--words', words.toFixed(3));
@@ -340,14 +341,14 @@
   function near(on) {
     if (on === wanted) return;
     wanted = on;
-    if (on) { measure(); size(); ready(); } else { rough = false; for (const i of [...asked]) drop(i); canvas.width = canvas.height = 1; }
+    if (on) { measure(); if (at < 1) size(); ready(); } else { rough = false; for (const i of [...asked]) drop(i); canvas.width = canvas.height = 1; }
   }
   // the car stands: of the turn only the first set is kept, and the rest again once the page comes back
   let gone = 0;
-  function show(on) {
+  const show = (on) => { if (!on) draw(1); };
+  function leave(on) {
     clearTimeout(gone);
-    if (on) { if (wanted) { size(); ready(); } return; }
-    draw(1);
+    if (!on) { if (wanted) { size(); ready(); } return; }
     gone = setTimeout(() => { for (const i of [...asked]) if (!PACKS[0].includes(i)) drop(i); canvas.width = canvas.height = 1; }, 1500);
   }
 
