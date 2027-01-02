@@ -69,8 +69,10 @@
   /* ---- live, or the stills: for the step the page stands on, or the way it is on ---- */
   let live = true, before = false, on = NaN, late = 0, watch = 0;
   const still = (r) => Math.abs(r - Math.round(r)) < 0.004;
-  const way = (k) => can([...needs[k], ...needs[k + 1]]);
-  const ready = (r) => (window.STILLS_ONLY ? false : still(r) ? can(needs[Math.round(r)]) : way(Math.floor(r)));
+  // (a scene may have given its pictures back while the visitor was elsewhere: js/keeper.js)
+  const whole = (from, to) => window.SceneIdle?.whole?.(from, to) ?? true;
+  const way = (k) => can([...needs[k], ...needs[k + 1]]) && whole(k, k + 1);
+  const ready = (r) => (window.STILLS_ONLY ? false : still(r) ? can(needs[Math.round(r)]) && whole(Math.round(r)) : way(Math.floor(r)));
   function choose(r) {
     const place = still(r) ? Math.round(r) : Math.floor(r) + 0.5, was = live;
     // (on the way a scene may only be lost; where the page stands it comes once it has been ready for a moment, and so has drawn)
@@ -91,7 +93,7 @@
   function lay(r) {
     const k = Math.min(LAST - 1, Math.floor(r)), sure = live && !late && [k - 1, k, k + 1].every((i) => i < 0 || i >= LAST || way(i));
     cells.forEach((cell, i) => {
-      const d = Math.abs(i - r), z = d > 3.5 || !cell.src ? 'off' : d > 1.3 ? 'over' : sure || !i ? 'off' : 'under';   // (the name is its own words)
+      const d = Math.abs(i - r), z = d > (set === 'phone' ? 3.5 : 2.5) || !cell.src ? 'off' : d > 1.3 ? 'over' : sure || !i ? 'off' : 'under';   // (the name is its own words)
       if (z === cell.z) return;
       cell.z = z; cell.el.hidden = z === 'off'; cell.el.classList.toggle('is-over', z === 'over');
     });
@@ -110,6 +112,8 @@
     letters() { const at = LETTERS[kind()], S = Steps.screen; return at.low === undefined ? null : { left: at.left * innerWidth, low: S / 2 + at.low * innerWidth, tall: at.tall }; },
     has: (name) => Boolean(scenes.get(name)?.()),
     way, needs, cells, kind,
+    // (something has just been lost, or is there again: js/keeper.js)
+    look() { choose(Steps.at); lay(Steps.at); },
   };
   choose(Steps.at);
   if (!/[?&]stills=none/.test(location.search)) load();   // (js/shoot-stills.mjs takes them)

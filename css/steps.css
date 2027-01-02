@@ -28,7 +28,7 @@ html.has-steps.is-steered { scroll-snap-type: none; }        /* (moved by the wh
 /* The stills, one for each step at its place, under everything (js/stills.js): .is-over, those far from the visitor, above
    everything. Without the live scenes (.is-stills) no chapter shows a picture of its own or a ground, only its words. */
 .step-stills img { position: absolute; z-index: 0; left: 0; top: calc(var(--at) * var(--stage-h)); width: 100%; height: var(--stage-h); object-fit: cover; pointer-events: none; }
-.step-stills img.is-over { z-index: 9; }
+.step-stills img.is-over { z-index: 9; will-change: transform; }   /* (a layer of its own each: it is there before the page comes to it) */
 .is-stills :is(.chapter-zoom-bg, .story-stage, main > section, .bmw-drive, .face-portrait) { background: none !important; }
 .is-stills :is(.chapter-zoom-bg, .bmw-drive > :not(.bmw-drive__words), .scene-bridge, .face-portrait > :not(.face-portrait__hint), .reveal-frame, .labspace, .lab-tag, .degree-wall, .degree-words, .now-scene, .dust, .game__picture > img) { opacity: 0 !important; }
 /* A chapter that is off shows nothing of itself. */
