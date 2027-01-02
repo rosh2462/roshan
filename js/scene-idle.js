@@ -28,12 +28,12 @@
   window.canScene3D.yes = () => { can = true; };
 
   /* ---- the 3D bundle (three.js and every scene), once ---- */
-  const bundleUrl = new URL('lab/lab.bundle.js?v=167', base).href;
+  const bundleUrl = new URL('lab/lab.bundle.js?v=169', base).href;
   let bundle;
   window.loadScene3D = () => {
     if (window.HiWiLabBundle?.startPortrait) return Promise.resolve(window.HiWiLabBundle);
     // (a failed download is forgotten, so the next scene to ask tries again)
-    return (bundle ||= inject(bundleUrl).then(() => window.HiWiLabBundle, (error) => { bundle = null; throw error; }));
+    return (bundle ||= window.Line.script(bundleUrl, { at: 7, ahead: 6.2, size: 310e3 }).then(() => window.HiWiLabBundle, (error) => { bundle = null; throw error; }));
   };
   window.loadScene3D.url = bundleUrl; // (js/bmw/boot.js fetches it ahead)
 
@@ -44,25 +44,7 @@
   const questUrl = (type) => new URL(`../assets/now/quest3-packed.${type}?v=1`, base).href;
   const quest = window.QuestState = { loaded: 0, total: 1284268, began: 0, done: false };
   let questModel;
-  async function download() {
-    const first = window.QuestFetch; window.QuestFetch = null;
-    let response = first ? await first : null;
-    if (!response) response = await fetch(questUrl('glb'));
-    if (!response.ok) throw new Error(`the headset: ${response.status}`);
-    quest.began = performance.now();
-    const reader = response.body?.getReader?.();
-    if (!reader) return response.arrayBuffer();
-    const parts = [];
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      parts.push(value); quest.loaded += value.byteLength;
-    }
-    const all = new Uint8Array(parts.reduce((n, p) => n + p.byteLength, 0));
-    let at = 0;
-    for (const p of parts) { all.set(p, at); at += p.byteLength; }
-    return all.buffer;
-  }
+  const download = () => window.Line.model(questUrl('glb'), { at: 6, ahead: 1, size: 1284e3, zip: 628e3, heard: (n) => { quest.began ||= performance.now(); quest.loaded = n; } });
   async function fromScript() {
     if (!window.NowAssets?.['quest3-packed']) await inject(questUrl('js'));
     const text = atob(window.NowAssets['quest3-packed']), out = new Uint8Array(text.length);
@@ -70,7 +52,7 @@
     delete window.NowAssets['quest3-packed'];
     return out.buffer;
   }
-  window.loadQuestModel = () => (questModel ||= (location.protocol === 'file:' ? fromScript() : download().catch(fromScript))
+  window.loadQuestModel = () => (questModel ||= (location.protocol === 'file:' ? fromScript() : download())
     .then((buffer) => { quest.loaded = quest.total; quest.done = true; return buffer; },
       (error) => { questModel = null; quest.loaded = 0; throw error; }));
 

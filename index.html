@@ -71,11 +71,6 @@
       const root = document.documentElement;
       root.classList.add('has-opening');
       window.OpeningActive = true; window.HeroHold = true; window.HeroFromOpening = true;
-      // what it needs, fetched from the start; the headset is handed to js/scene-idle.js
-      // (as a preload link Safari downloaded it twice, and it then came too late to play)
-      const pre = document.createElement('link'); pre.rel = 'preload'; pre.as = 'script'; pre.href = 'js/lab/lab.bundle.js?v=167';
-      document.head.appendChild(pre);
-      if (location.protocol !== 'file:') window.QuestFetch = fetch('assets/now/quest3-packed.glb?v=1').catch(() => null);
       // If its script never comes, the page must not stay dark behind it.
       const guard = setInterval(() => {
         if (window.OpeningState || !window.OpeningActive) { clearInterval(guard); return; }
@@ -131,7 +126,7 @@
   }
 </script>
 <link id="portfolioFonts" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="css/style.css?v=225" />
+<link rel="stylesheet" href="css/style.css?v=227" />
 <link rel="stylesheet" href="css/portrait-mask.css?v=8" />
 <link rel="stylesheet" href="css/bmw-drive.css?v=5" />
 <link rel="stylesheet" href="css/hero-particles.css?v=19" />
@@ -266,12 +261,12 @@
       <!-- The whole picture, and everything that belongs to it. This
            window (.zoom-bg-image) is the camera's frame; the plane slides
            behind it when the camera cranes. -->
-      <div class="photo-plane" style="background-image: url('assets/m4-front.webp?v=2');">
+      <div class="photo-plane" data-small="assets/m4-front-phone.webp?v=1" data-enough data-picture="assets/m4-front.webp?v=2" data-at="1" data-ahead="1">
         <!-- The same picture, pre-smeared vertically: faded in at the fastest
              moment of the crane as motion blur, which turns the lamps into
              light trails (see .zoom-bg-blur). Both are taken of the 3D car
              by js/bmw/shoot-front.mjs. -->
-        <div class="zoom-bg-layer zoom-bg-blur" style="background-image: url('assets/m4-front-motion.jpg?v=2');" aria-hidden="true"></div>
+        <div class="zoom-bg-layer zoom-bg-blur" data-picture="assets/m4-front-motion.jpg?v=2" data-at="2" data-ahead="1.2" aria-hidden="true"></div>
         <!-- Light lives on the car, so it scales/moves with it: the flash of
              each lamp as it comes on, and how far on it is (.lamp-lit draws
              nothing; js/bmw-smoke.js and js/hero-intro.js read it). Placed on
@@ -327,7 +322,7 @@
           <span class="moment-kicker">Acoustics · Master thesis</span>
           <span class="moment-text">I made sure it sounds like the real car</span>
           <span class="moment-note">I measured how loud it is in VR, against a real car in the wind tunnel.</span>
-          <span class="moment-live">Wind <b data-live="wind">120</b> km/h</span>
+          <span class="moment-live">Wind <b data-live="wind">108</b> km/h</span>
         </li>
       </ol>
     </div>
@@ -350,14 +345,14 @@
           <!-- The cabin of the 3D car the camera has just flown into, taken
                from exactly where it stops, so the two are the same picture.
                From js/bmw/shoot-cockpit.cjs, 2442 x 4884. -->
-          <div class="photo-plane" style="background-image: url('assets/m4-cockpit-off@2x.webp?v=2');">
-            <div class="zoom-bg-layer zoom-bg-blur" style="background-image: url('assets/m4-cockpit-motion.jpg?v=2');" aria-hidden="true"></div>
+          <div class="photo-plane" data-small="assets/m4-cockpit-off-phone.webp?v=1" data-picture="assets/m4-cockpit-off@2x.webp?v=2" data-at="2" data-ahead="1.4" data-size="490">
+            <div class="zoom-bg-layer zoom-bg-blur" data-picture="assets/m4-cockpit-motion.jpg?v=2" data-at="2" data-ahead="1.2" aria-hidden="true"></div>
             <!-- The display and what is around it at full sharpness, for the lean-in
                  (fetched and put in place by js/chapters.js). -->
             <img class="cabin-near" alt="" aria-hidden="true" decoding="async">
             <!-- The display, on: only that part of the picture, laid over it and
                  clipped to the glass by js/chapters.js. -->
-            <div class="zoom-bg-layer screen-on" style="background-image: url('assets/m4-cockpit-display.webp');" aria-hidden="true"></div>
+            <div class="zoom-bg-layer screen-on" data-picture="assets/m4-cockpit-display.webp" data-at="2" data-ahead="1.4" aria-hidden="true"></div>
             <!-- Data pulses riding the cabin's own red ambient strips, laid
                  along them by js/chapters.js: out from the display to the
                  car, back again, and in from the driver's side. -->
@@ -403,7 +398,7 @@
           </div>
           <div class="sui-page sui-page--3">
             <p class="sui-kicker">03 · Integration</p>
-            <p class="sui-title">Frontend ↔ backend integration</p>
+            <p class="sui-title">Frontend ↔&#xFE0E; backend integration</p>
             <div class="sui-pipe">
               <span><b>Frontend</b><em>Components</em><em>State</em><em>Requests</em></span>
               <i class="sui-wire"><b></b><b></b><b></b></i>
@@ -430,7 +425,7 @@
         <ol class="contrib-list">
           <li>Dynamic frontend interfaces</li>
           <li>API configuration, testing &amp; validation</li>
-          <li>Frontend ↔ backend integration</li>
+          <li>Frontend ↔&#xFE0E; backend integration</li>
         </ol>
       </div>
     </section>
@@ -453,7 +448,7 @@
             <!-- The source remains My_picture_after_reveal.png; the WebP is
                  re-encoded without resizing so the portrait stays sharp.
                  (Low priority: the opening's files come first; it is far down.) -->
-            <img class="reveal-photo reveal-photo--after" src="assets/roshan-portrait.webp?v=2" width="1672" height="941" alt="Portrait of Roshan M" decoding="async" fetchpriority="low" />
+            <img class="reveal-photo reveal-photo--after" data-picture="assets/roshan-portrait.webp?v=2" data-at="3" data-ahead="2.3" width="1672" height="941" alt="Portrait of Roshan M" decoding="async" fetchpriority="low" />
           </div>
           <div class="reveal-copy">
             <h2 class="intro-pull">I turn real-time 3D pipelines into experiences people can step into.</h2>
@@ -524,7 +519,7 @@
 
         <ul class="games" aria-label="Creative works">
           <li class="game">
-            <a class="game__picture" href="#play-neuromaze" tabindex="-1" aria-hidden="true"><img src="assets/works/neuromaze-card.webp?v=2" width="800" height="1000" alt="" decoding="async" loading="lazy" /></a>
+            <a class="game__picture" href="#play-neuromaze" tabindex="-1" aria-hidden="true"><img data-picture="assets/works/neuromaze-card.webp?v=2" data-at="4" data-ahead="2.2" width="800" height="1000" alt="" decoding="async" loading="lazy" /></a>
             <div class="game__words">
               <h3 class="game__name">NeuroMaze</h3>
               <p class="game__line">A 3D horror game in Unity, made by a team of four.</p>
@@ -532,7 +527,7 @@
             </div>
           </li>
           <li class="game">
-            <a class="game__picture" href="#play-escapequest" tabindex="-1" aria-hidden="true"><img src="assets/works/escapequest-card.webp?v=2" width="800" height="1000" alt="" decoding="async" loading="lazy" /></a>
+            <a class="game__picture" href="#play-escapequest" tabindex="-1" aria-hidden="true"><img data-picture="assets/works/escapequest-card.webp?v=2" data-at="4" data-ahead="2.2" width="800" height="1000" alt="" decoding="async" loading="lazy" /></a>
             <div class="game__words">
               <h3 class="game__name">Escape Quest</h3>
               <p class="game__line">A hand-drawn <span>point-and-click</span> horror game.</p>
@@ -540,7 +535,7 @@
             </div>
           </li>
           <li class="game">
-            <a class="game__picture" href="#play-loopshoot" tabindex="-1" aria-hidden="true"><img src="assets/works/loopshoot-card.webp?v=2" width="800" height="1000" alt="" decoding="async" loading="lazy" /></a>
+            <a class="game__picture" href="#play-loopshoot" tabindex="-1" aria-hidden="true"><img data-picture="assets/works/loopshoot-card.webp?v=2" data-at="4" data-ahead="2.2" width="800" height="1000" alt="" decoding="async" loading="lazy" /></a>
             <div class="game__words">
               <h3 class="game__name">LoopShoot VR</h3>
               <p class="game__line">Multiplayer basketball in VR, made in Unity.</p>
@@ -819,7 +814,7 @@
               <button type="button" class="reach-copy" data-copy="rosh2462@gmail.com"><i aria-hidden="true"></i><span aria-live="polite">Copy</span></button>
             </div>
             <ul class="reach-more">
-              <li><a href="https://www.linkedin.com/in/roshan-m-5635021b7/" target="_blank" rel="noopener noreferrer">LinkedIn<i aria-hidden="true">&#8599;</i></a></li>
+              <li><a href="https://www.linkedin.com/in/roshan-m-5635021b7/" target="_blank" rel="noopener noreferrer">LinkedIn<i aria-hidden="true">&#8599;&#xFE0E;</i></a></li>
               <li><a href="tel:+4917687978492">+49 176 8797 8492</a></li>
               <li><a href="assets/Roshan-Muralidharan-CV.pdf" download aria-label="Download CV (PDF)"><span class="reach-word">Download </span>CV<i aria-hidden="true">&#8595;</i></a></li>
             </ul>
@@ -886,7 +881,7 @@
           <p class="quick__open"><i aria-hidden="true"></i>Open to new opportunities in VR/AR and real-time 3D.</p>
           <ul class="quick__contact">
             <li><span>Email</span><a href="mailto:rosh2462@gmail.com">rosh2462@gmail.com</a><button class="quick__copy" type="button" data-copy="rosh2462@gmail.com">Copy</button></li>
-            <li><span>LinkedIn</span><a href="https://www.linkedin.com/in/roshan-m-5635021b7/" target="_blank" rel="noopener noreferrer">Connect on LinkedIn ↗</a></li>
+            <li><span>LinkedIn</span><a href="https://www.linkedin.com/in/roshan-m-5635021b7/" target="_blank" rel="noopener noreferrer">Connect on LinkedIn ↗&#xFE0E;</a></li>
             <li><span>Phone</span><a href="tel:+4917687978492">+49 176 8797 8492</a></li>
             <li><span>CV</span><a href="assets/Roshan-Muralidharan-CV.pdf" download>Download PDF ↓</a></li>
           </ul>
@@ -917,7 +912,7 @@
               </li>
               <li class="quick__job">
                 <p class="quick__org">Bosch</p>
-                <p class="quick__what"><b>UI/UX Developer</b><span>Frontend interfaces and backend systems in one dependable, tested pipeline.</span><em>Dynamic frontend interfaces · API configuration, testing &amp; validation · Frontend ↔ backend integration</em></p>
+                <p class="quick__what"><b>UI/UX Developer</b><span>Frontend interfaces and backend systems in one dependable, tested pipeline.</span><em>Dynamic frontend interfaces · API configuration, testing &amp; validation · Frontend ↔&#xFE0E; backend integration</em></p>
               </li>
               <li class="quick__job">
                 <p class="quick__org">University lab</p>
@@ -931,11 +926,11 @@
             <ul class="quick__works">
               <li><a class="quick__work" href="https://micapigment.itch.io/neuromaze" target="_blank" rel="noopener noreferrer" style="--glow: 255, 51, 85;">
                 <span class="quick__media" style="background-image: url('assets/works/neuromaze-card.webp?v=2');"><video muted playsinline disablepictureinpicture disableremoteplayback preload="none" aria-hidden="true" data-src="assets/neuromaze-loop.mp4?v=3" data-from="7"></video></span>
-                <b>NeuroMaze</b><span>First-person 3D horror in Unity · one of four developers · <i>Play ↗</i></span>
+                <b>NeuroMaze</b><span>First-person 3D horror in Unity · one of four developers · <i>Play ↗&#xFE0E;</i></span>
               </a></li>
               <li><a class="quick__work" href="https://puddleofspace.itch.io/escape-quest" target="_blank" rel="noopener noreferrer" style="--glow: 240, 110, 90;">
                 <span class="quick__media" style="background-image: url('assets/works/escapequest-card.webp?v=2');"><video muted playsinline disablepictureinpicture disableremoteplayback preload="none" aria-hidden="true" data-src="assets/escapequest-loop.mp4"></video></span>
-                <b>Escape Quest</b><span>2D point &amp; click horror · Yarn Spinner · co-developed · <i>Play ↗</i></span>
+                <b>Escape Quest</b><span>2D point &amp; click horror · Yarn Spinner · co-developed · <i>Play ↗&#xFE0E;</i></span>
               </a></li>
               <li><div class="quick__work" style="--glow: 132, 120, 255;">
                 <span class="quick__media" style="background-image: url('assets/works/loopshoot-card.webp?v=2');"></span>
@@ -953,7 +948,10 @@
   </section>
 
   <!-- First, so the opening never waits for the rest: deferred scripts run in order. -->
-  <script src="js/scene-idle.js?v=46" defer fetchpriority="high"></script>
+  <script src="js/line.js?v=1" defer fetchpriority="high"></script>
+  <script src="js/stills.js?v=1" defer></script>
+  <script src="js/bmw/steps.js?v=1" defer></script>
+  <script src="js/scene-idle.js?v=48" defer fetchpriority="high"></script>
   <script src="js/opening.js?v=52" defer fetchpriority="high"></script>
   <!-- Local particles initialize independently of the chapter animation library. -->
   <script src="assets/hero-bmw-points.js?v=1" defer></script>
@@ -963,15 +961,15 @@
   <script src="js/vendor/gsap-3.12.5.min.js" defer></script>
   <script src="js/vendor/ScrollTrigger-3.12.5.min.js" defer></script>
   <script src="js/steps.js?v=1" defer></script>
-  <script src="js/chapters.js?v=105" defer></script>
+  <script src="js/chapters.js?v=106" defer></script>
   <script src="js/story.js?v=112" defer></script>
   <script src="js/works.js?v=15" defer></script>
   <script src="js/dial-feel.js?v=6" defer></script>
   <script src="js/court.js?v=2" defer></script>
   <script src="js/quick.js?v=2" defer></script>
   <script src="js/dial.js?v=30" defer></script>
-  <script src="js/face/boot.js?v=104" defer></script>
-  <script src="js/bmw/boot.js?v=29" defer></script>
+  <script src="js/face/boot.js?v=106" defer></script>
+  <script src="js/bmw/boot.js?v=30" defer></script>
   <script src="js/bmw/goggles.js?v=25" defer></script>
   <script src="js/bmw-smoke.js?v=60" defer></script>
   <script src="js/main.js?v=15" defer></script>
@@ -980,7 +978,7 @@
        loads js/lab/lab.bundle.js (the lab + three.js, one classic script)
        only once the visitor nears that chapter. -->
   <script src="js/lab/boot.js?v=102" defer></script>
-  <script src="js/dust/boot.js?v=2" defer></script>
+  <script src="js/dust/boot.js?v=3" defer></script>
   <script src="js/degree/boot.js?v=1" defer></script>
   <script src="js/now/boot.js?v=86" defer></script>
 </body>

@@ -242,9 +242,8 @@ export async function loadPortraitAsset({ signal, baseUrl } = {}) {
     return parsePortraitAsset(buffer, { textureUrl });
   }
   const supportsGzip = typeof DecompressionStream === 'function';
-  const response = await fetch(supportsGzip ? compressedUrl : rawUrl, { signal, cache: 'force-cache' });
-  if (!response.ok) throw new Error(`Portrait asset unavailable (${response.status}).`);
-  let buffer = await response.arrayBuffer();
+  const sent = await awaitWithSignal(window.Line.get((supportsGzip ? compressedUrl : rawUrl).href, { at: 3, ahead: 0.5, size: 58e3 }), signal);
+  let buffer = await sent.arrayBuffer();
   // Some hosts transparently decode gzip through Content-Encoding; detect the
   // bytes so such hosts do not cause accidental double decompression.
   const signature = new Uint8Array(buffer, 0, Math.min(buffer.byteLength, 2));
