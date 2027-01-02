@@ -8,6 +8,7 @@
  *     full()        does it hold its large things now?
  *     give()        let go of them (it may refuse: a scene that is still seen)
  *     bring(gap)    have them again, in small pieces with `await gap()` between two of them, and the first picture drawn
+ *     parts: true   bring() may be left between two pieces (gap() throws), and give() then lets go of what has come
  *
  * It works while the page stands, so that a swipe meets nothing of it: first what is left behind goes, then what is next
  * comes. Somebody who swipes on and on may come to a scene that isn't whole. Then that way is a way over the stills, which
@@ -46,7 +47,7 @@
     table: row([[now + 3.05, Infinity]]),
     now: tight ? row([[sun + 0.5, Infinity]], 0) : row([[sun + 0.45, Infinity]]),
   };
-  const QUIET = 160;
+  const QUIET = 120, AWAY = new Error('the visitor has gone elsewhere');
   const gap = SceneIdle.nextGap, { holders } = SceneIdle;
   const off = (name, r) => Math.min(...SEEN[name].at.map(([a, b]) => Math.max(0, a - r, r - b)));   // (how many steps from a place to where it is seen)
   // where the visitor is, and the step they are on the way to
@@ -65,11 +66,16 @@
   // has this one to wait until it is whole, with its still to be seen meanwhile?
   SceneIdle.waits = (name) => stills() && holders.has(name) && !holders.get(name).full();
 
-  let busy = false, again = false, was = '', hurry = null;
-  // (a pause in the scrolling; or something has changed, and may not wait for one)
-  const calm = () => Promise.race([SceneIdle.quiet(QUIET, stills() ? 12000 : 4000), new Promise((done) => { hurry = done; })]);
+  let busy = false, again = false, was = '';
+  /* A rest: nothing has moved for a moment (or it is no longer worth waiting for: `over`). Not SceneIdle's
+     quiet(), which asks for an idle moment as well: beside a scene that draws all the time that came half a second later. */
+  const calm = (over) => new Promise((done) => {
+    const late = performance.now() + (stills() ? 12000 : 4000);
+    const look = () => { const left = QUIET - SceneIdle.idleFor(); if (over() || performance.now() > late || (left <= 0 && !document.hidden)) done(); else setTimeout(look, Math.max(16, Math.min(left, 100))); };
+    look();
+  });
   async function see() {
-    if (busy) { again = true; hurry?.(); return; }
+    if (busy) { again = true; return; }
     busy = true;
     try {
       do {
@@ -77,15 +83,14 @@
         const ours = [...holders].filter(([name]) => SEEN[name]);
         const next = ours.filter(([name, h]) => h.bring && wanted(name) && !h.full()).sort(([a], [b]) => off(a, goal()) - off(b, goal()));
         const rush = (name) => !stills() && soon(name);
-        if (!next.some(([name]) => rush(name)) && (next.length || ours.some(([name, h]) => !wanted(name) && any(h)))) { if (!tight) await calm(); }
+        if (!next.some(([name]) => rush(name)) && (next.length || ours.some(([name, h]) => !wanted(name) && any(h)))) { if (!tight) { await calm(() => again); if (again) continue; } }
         for (const [name, h] of ours) if (!wanted(name) && any(h)) { h.give(); if (!tight) await gap(); }
         for (const [name, h] of next) {
           if (again) break;       // (they have gone on meanwhile: what is next may be something else)
           if (!wanted(name) || h.full()) continue;
           // (a piece a picture; and while the page moves only what is about to be seen)
-          const turn = async () => { await gap(); if (!rush(name) && !again) await calm(); };
-          await turn();
-          await h.bring(turn).catch((error) => console.warn(`${name}: not ready,`, error));
+          const turn = async () => { await gap(); if (!rush(name)) await calm(() => h.parts && !wanted(name)); if (h.parts && !wanted(name)) throw AWAY; };
+          try { await turn(); await h.bring(turn); } catch (error) { if (error === AWAY) h.give(); else console.warn(`${name}: not ready,`, error); }
         }
       } while (again);
     } finally { busy = false; }

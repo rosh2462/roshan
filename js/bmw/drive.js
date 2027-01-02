@@ -911,7 +911,7 @@ export function startBMWDrive({ canvas, state, model, display, low = false, onFr
     get released() { return released; },
     async warm(t, gap) { if (!released || active || !built || disposed) return; shine(); await gap(); if (!await bringBack(renderer, picturesOf(scene), gap, () => released && !active && built && !disposed)) return; q = t; resize(); approach(q); draw(q); drawn = q; dirty = false; },
     // its screen-size buffers given back while another scene needs the room (js/scene-idle.js)
-    release() { if (active || released) return; released = true; renderer.setDrawingBufferSize(W, 1, dpr); pool.dispose(); giveBack(scene); around.drop(); within.drop(); },
+    release() { if (active) return; if (!released) { released = true; renderer.setDrawingBufferSize(W, 1, dpr); } pool.dispose(); giveBack(scene); around.drop(); within.drop(); },
     draw, stand(u) { if (!way) survey(); pose(u); light(u); }, scene, camera, screen, indoors, uniforms: shared, stats: () => ({ q, dpr, slow, triangles: renderer.info.render.triangles, calls: renderer.info.render.calls }),
     dispose() {
       if (disposed) return; disposed = true;

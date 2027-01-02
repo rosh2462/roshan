@@ -34,8 +34,8 @@
        where both lenses stand before the camera at REST.
        PRINT: where on c the light that prints the chip sets off up the silicon, where it has printed the last row, and
        where it has run on over the frame and is gone. */
-    const END = 2.48, PRINT = [1.862, 2.205, 2.36], REST = 0.37;
-    const me = window.Steps.chapter('chapter-now'), IN = window.Steps.table([[-1, 0], [-0.45, 0], [0, 0.44], [1, 1.19], [2, 1.87], [3, 2.42], [3.15, END]]), OUT = window.Steps.table([[3.08, 0], [4, REST], [5, 1]]);
+    const END = 2.48, PRINT = [1.862, 2.205, 2.36], REST = 0.356;
+    const me = window.Steps.chapter('chapter-now'), IN = window.Steps.table([[-1, 0], [-0.45, 0], [0, 0.352], [1, 1.156], [2, 1.863], [3, 2.393], [3.15, END]]), OUT = window.Steps.table([[3.08, 0], [4, REST], [5, 1]]);
     let c = null, u = 0, was = -1;
     // how far up the chip is printed, in its own heights (uFront, js/now/chip.js): a fifth of it when one arrives
     function front(at) {
@@ -57,7 +57,7 @@
     // when each comes up, is there, starts to go and is gone
     const $ = (q) => section.querySelector(q), $$ = (q) => [...section.querySelectorAll(q)];
     const lines = [
-      { parts: $$('.slate > *'), at: [0.10, 0.38, 0.58, 0.66] },
+      { parts: $$('.slate > *'), at: [0.08, 0.30, 0.58, 0.66] },
       { parts: [...$('.moment').children], at: [0.76, 1.02, 1.36, 1.44] },   // It teaches people how computer chips are made.
       // (the small one in the corner comes once the large one has gone: on a phone it stands in the same place)
       { parts: $$('.slate-dock'), at: [0.70, 0.78, 1.36, 1.44], dock: true },
@@ -144,6 +144,8 @@
     talkedAt = now;
   }
 
+  window.Stills?.scene('now', () => Boolean(api) && canvas.style.visibility !== 'hidden');
+
   /* ---------------- if the 3D can't start ---------------- */
   // (then the same steps, with their words alone, over the same dark)
   function fail(err) {
@@ -178,8 +180,6 @@
         const quest = await model;
         api = await bundle.startNow({ canvas, stage, state, words, quest, pause });
         window.NowScene = api; state.made = true;   // (js/story.js: the star dust may have been waiting for it)
-        // (someone already in it sees the picture come up behind the words instead of cutting in)
-        stage.classList.toggle('is-late', Boolean(state.visible));
         stage.classList.add('is-ready');
         api.wake();
       } catch (err) {

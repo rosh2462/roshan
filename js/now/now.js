@@ -318,7 +318,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   function give(part) { part.full = false; for (const t of part.pictures) t.dispose(); for (const g of part.shapes) g.dispose(); part.after?.(); }
   function offer() {
     for (const [name, part] of Object.entries(holds)) window.SceneIdle?.holds(name, {
-      full: () => part.full,
+      full: () => part.full, parts: true,
       give: () => { if (!onShow(part)) give(part); },
       async bring(gap) { part.before?.(); await gap(); if (!await bringBack(renderer, part.pictures, gap)) return; if (!onShow(part) || late()) part.ready?.(); part.full = true; drawn = gone = -1; },
     });

@@ -12,6 +12,8 @@
   if (!canvas || !document.documentElement.classList.contains('has-story')) return;
   const state = (window.DegreeState = window.DegreeState || { shown: false });
 
+  window.Stills?.scene('wall', () => Boolean(state.scene) && !state.failed && !state.lost);
+
   let near = false, tries = 0, loading = null;
   const step = () => window.SceneIdle.pauseUntil(() => near || state.shown, 120, 250);
   const fonts = async () => {

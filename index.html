@@ -126,7 +126,7 @@
   }
 </script>
 <link id="portfolioFonts" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="css/style.css?v=227" />
+<link rel="stylesheet" href="css/style.css?v=228" />
 <link rel="stylesheet" href="css/portrait-mask.css?v=8" />
 <link rel="stylesheet" href="css/bmw-drive.css?v=5" />
 <link rel="stylesheet" href="css/hero-particles.css?v=19" />
@@ -134,7 +134,7 @@
 <link rel="stylesheet" href="css/dial.css?v=11" />
 <link rel="stylesheet" href="css/court.css?v=2" />
 <link rel="stylesheet" href="css/quick.css?v=2" />
-<link rel="stylesheet" href="css/steps.css?v=1" />
+<link rel="stylesheet" href="css/steps.css?v=2" />
 <style>#hero .stage-text { opacity: 1; }</style>
 </head>
 <body>
@@ -322,7 +322,7 @@
           <span class="moment-kicker">Acoustics · Master thesis</span>
           <span class="moment-text">I made sure it sounds like the real car</span>
           <span class="moment-note">I measured how loud it is in VR, against a real car in the wind tunnel.</span>
-          <span class="moment-live">Wind <b data-live="wind">108</b> km/h</span>
+          <span class="moment-live">Wind <b data-live="wind">120</b> km/h</span>
         </li>
       </ol>
     </div>
@@ -438,7 +438,7 @@
          statement while the lab answers it. Driven by js/story.js
          (BEYOND). -->
     <section class="story story--beyond" id="chapter-beyond">
-      <span class="scene-anchor" id="beyond" style="--at: calc(var(--stage-h) * (1.35 + var(--portrait-stretch, 0)))"></span>
+      <span class="scene-anchor" id="beyond" style="--at: calc(var(--stage-h) * 1.35)"></span>
       <div class="story-stage">
 
         <!-- SCENE A — the portrait fills the stage, with the introduction
@@ -507,7 +507,7 @@
          (js/works.js). Without the dust the pictures show themselves; without scripts the links lead
          to the posters, which then read as a normal page. -->
     <section class="story story--works" id="chapter-work">
-      <span class="scene-anchor" id="work" style="--at: calc(var(--stage-h) * var(--rest, 0))"></span>
+      <span class="scene-anchor" id="work"></span>
       <div class="story-stage">
 
         <header class="slate">
@@ -801,7 +801,7 @@
          (js/main.js), then LinkedIn, the phone and the CV, quieter.
          Driven by js/story.js (CONTACT); the words by js/now/boot.js. -->
     <section class="story story--contact" id="chapter-contact">
-      <span class="scene-anchor" id="contact" style="--at: calc(var(--exit, 0) * var(--stage-h))"></span>
+      <span class="scene-anchor" id="contact"></span>
       <div class="story-stage">
         <div class="finale">
           <p class="finale-index">Chapter 07 · Contact</p>
@@ -949,9 +949,7 @@
 
   <!-- First, so the opening never waits for the rest: deferred scripts run in order. -->
   <script src="js/line.js?v=1" defer fetchpriority="high"></script>
-  <script src="js/stills.js?v=1" defer></script>
-  <script src="js/bmw/steps.js?v=1" defer></script>
-  <script src="js/scene-idle.js?v=50" defer fetchpriority="high"></script>
+  <script src="js/scene-idle.js?v=53" defer fetchpriority="high"></script>
   <script src="js/opening.js?v=52" defer fetchpriority="high"></script>
   <!-- Local particles initialize independently of the chapter animation library. -->
   <script src="assets/hero-bmw-points.js?v=1" defer></script>
@@ -960,19 +958,20 @@
   <!-- GSAP 3.12.5, unmodified, served from here so the chapters depend on no other site. -->
   <script src="js/vendor/gsap-3.12.5.min.js" defer></script>
   <script src="js/vendor/ScrollTrigger-3.12.5.min.js" defer></script>
-  <script src="js/steps.js?v=2" defer></script>
-  <script src="js/keeper.js?v=2" defer></script>
-  <script src="js/chapters.js?v=106" defer></script>
+  <script src="js/steps.js?v=3" defer></script>
+  <script src="js/keeper.js?v=5" defer></script>
+  <script src="js/stills.js?v=3" defer></script>
+  <script src="js/chapters.js?v=107" defer></script>
   <script src="js/story.js?v=114" defer></script>
   <script src="js/works.js?v=15" defer></script>
   <script src="js/dial-feel.js?v=6" defer></script>
   <script src="js/court.js?v=2" defer></script>
   <script src="js/quick.js?v=2" defer></script>
-  <script src="js/dial.js?v=30" defer></script>
-  <script src="js/face/boot.js?v=106" defer></script>
-  <script src="js/bmw/boot.js?v=32" defer></script>
+  <script src="js/dial.js?v=31" defer></script>
+  <script src="js/face/boot.js?v=107" defer></script>
+  <script src="js/bmw/boot.js?v=33" defer></script>
   <script src="js/bmw/goggles.js?v=25" defer></script>
-  <script src="js/bmw-smoke.js?v=62" defer></script>
+  <script src="js/bmw-smoke.js?v=63" defer></script>
   <script src="js/main.js?v=15" defer></script>
 
   <!-- The HiWi lab (chapter 03, scene B) is real-time 3D. boot.js is tiny; it

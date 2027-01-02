@@ -1245,8 +1245,7 @@
   let veilKey = '';
   let away = false;   // (it holds nothing now: js/keeper.js)
   function present() {
-    if (!ready || !gl || (away && !visible)) return;
-    away = false;
+    if (!ready || !gl || away) return;
     if (sizeDirty || !sim) {
       resize();
       sizeDirty = false;
@@ -1360,7 +1359,7 @@
     ptr.active = 0;
   }
   function shouldRun() {
-    if (!visible || document.hidden) return false;
+    if (!visible || away || document.hidden) return false;
     // Smoke on the canvas keeps the loop alive until it is cleared; the veil
     // alone does not (it is redrawn on change, from the scene clock).
     return (progress > SIM_FROM && progress < 0.62) || coverage > 0.002 || smokeState.drawn
@@ -1418,7 +1417,7 @@
       coverage = 0; stop(); disposeSim(sim); sim = null; away = sizeDirty = true;
       canvas.width = canvas.height = 1; cw = ch = 0; drawn = smokeState.drawn = false; veilKey = '';
     },
-    async bring() { if (!ready || sim) return; away = false; resize(); sizeDirty = false; },
+    async bring() { if (!ready || sim) return; away = false; resize(); sizeDirty = false; wake(); },
   });
   window.SceneIdle?.prepare(0, begin, 150, 1200);
   if (!window.SceneIdle) begin();

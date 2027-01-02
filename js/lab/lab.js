@@ -283,7 +283,7 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
   /* Parked while the visitor is elsewhere, and back at full size, and drawn, before they are here (js/keeper.js). While
      it is still being compiled it stays small (a new size would hold the page until the graphics card was done);
      start() sizes it in any case, so a jump of the dial straight into the room never finds it empty. */
-  let prepared = false;
+  let prepared = false, gone = false;   // (gone: its graphics were taken away, and it isn't made again yet)
   function unpark() {
     if (!parked || disposed) return;
     parked = false;
@@ -292,8 +292,10 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
     resize();
   }
   if (driven) window.SceneIdle?.holds('lab', {
-    full: () => !prepared || !parked,
-    give() { if (parked || running || disposed) return; parked = true; state.sharp = false; resize(); },
+    full: () => !gone && (!prepared || !parked),
+    any: () => !parked,
+    parts: true,
+    give() { if (running || disposed) return; if (parked) { if (prepared) lighten(); return; } parked = true; state.sharp = false; resize(); },
     async bring(gap) {
       if (!prepared || !parked || !contextAvailable || disposed) return;
       if (!shine.texture) { applyEnvironment(scene, shine.now()); await gap(); }
@@ -668,7 +670,7 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
     primed = false;
     priming = false;
     preparation = null;
-    prepared = false;
+    prepared = false; gone = true;
     standIns.length = 0;
     stop();
   }
@@ -892,7 +894,7 @@ export async function startLab({ canvas, stage, state, pause: yieldToPage = null
   state.ring = { layout: () => { if (!resize()) layoutRing(); } };
   const warm = driven ? prepare() : Promise.resolve(false);
   if (!driven) ring.ready.then(() => drawFrame());
-  function made() { prepared = true; if (parked) lighten(); window.SceneIdle?.changed?.(); }
+  function made() { prepared = true; gone = false; if (parked) lighten(); window.SceneIdle?.changed?.(); }
   warm.then(() => { if (contextAvailable && !disposed) made(); });
   return {
     warm,

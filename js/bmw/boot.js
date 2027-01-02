@@ -21,10 +21,9 @@
   // (the load under way; how often its download failed, and its graphics were taken away)
   let loads = 0, misses = 0, losses = 0;
   let sourceFrame, targetFrame, targetVeil;
-  let layoutKey = '', deferEntry = false, fadeUntil = 0;
-  // A late entry crossfades over the native scenes instead of being skipped,
-  // as long as the camera is not on its way into the car already.
-  const LATE_ENTRY_LIMIT = .8, LATE_FADE_MS = 450;
+  let layoutKey = '';
+  // (until it is ready the page moves over its stills there: js/stills.js)
+  window.Stills?.scene('car', () => state.ready && !failed);
   // A little way into the BMW chapter, preparation stops waiting for scroll
   // pauses and takes the gaps between frames instead: a visitor scrolling
   // straight through would arrive first. (Not from the very first pixel: the
@@ -42,7 +41,7 @@
      it takes over from that chapter's picture as the title has gone (FROM), stands at each of its three lines
      (RESTS, places on its own way), and is the Bosch chapter's picture at TO. Between two of them the camera
      goes at an even pace. */
-  const FROM = .16, TO = 3.7, RESTS = [.3, .505, .748];
+  const FROM = .16, TO = 3.7, RESTS = [.264, .497, .748];
   let way = null, wayKey = '';
   function ranges() {
     const c = window.Steps?.chapter('bmw-chapter');
@@ -60,9 +59,8 @@
 
   function clear() {
     state.visible = false;
-    fadeUntil = 0;
     root.classList.remove('is-bmw-drive');
-    layer?.classList.remove('is-active', 'is-late');
+    layer?.classList.remove('is-active');
     experience?.setActive(false);
   }
 
@@ -78,7 +76,7 @@
   }
 
   // The browser takes graphics back when memory is short, often while the visitor is away in
-  // another app. That is no failure: the plain photo move plays meanwhile, and the drive is
+  // another app. That is no failure: the stills are there meanwhile (js/stills.js), and the drive is
   // made again in a quiet moment once the page is looked at. Twice at most, so that a phone
   // which really is short of memory is not asked for it over and over.
   function contextLost(event) {
@@ -91,7 +89,7 @@
     experience?.dispose();
     layer?.remove();
     experience = layer = null;
-    loading = deferEntry = false;
+    loading = false;
     layoutKey = '';
     again();
   }
@@ -228,8 +226,7 @@
     const p = along(y);
     state.progress = p;
     if (!loading && !failed && !motion.matches && !document.hidden && near() && y < state.end + state.viewport.height) load();
-    if (deferEntry && (p === 0 || p === 1)) deferEntry = false;
-    const able = state.ready && !failed && !motion.matches && !deferEntry;
+    const able = state.ready && !failed && !motion.matches;
     if (!able || y < state.start || y > state.end) {
       if (state.visible || experience?.shown !== p) experience?.snap(p);
       clear();
@@ -238,11 +235,7 @@
     if (!state.visible) paint(experience.shown);
     state.visible = !document.hidden;
     layer.classList.add('is-active');
-    // During a late entry the native scenes stay visible underneath until
-    // the overlay has faded in over them.
-    const fading = fadeUntil > performance.now();
-    if (!fading) layer.classList.remove('is-late');
-    root.classList.toggle('is-bmw-drive', !fading);
+    root.classList.add('is-bmw-drive');
     experience.setActive(state.visible);
   }
 
@@ -292,16 +285,7 @@
       canvas.addEventListener('webglcontextlost', (event) => { if (mine === loads) contextLost(event); });
       await experience.ready;
       if (failed || mine !== loads) return;
-      // Early in the pass, fade in over the native scenes. Past that, do not
-      // replace a partially played fallback; the next entry gets the effect.
-      const p = state.progress;
-      experience.snap(p);
-      if (p > .02 && p < LATE_ENTRY_LIMIT) {
-        fadeUntil = performance.now() + LATE_FADE_MS;
-        layer.classList.add('is-late');
-        setTimeout(sync, LATE_FADE_MS + 20);
-      }
-      deferEntry = p >= LATE_ENTRY_LIMIT && p < .98;
+      experience.snap(state.progress);
       state.ready = true;
       sync();
       await pause();
@@ -318,6 +302,7 @@
   });
   window.SceneIdle?.holds('bmw', {
     full: () => !experience || !state.ready || !experience.released,   // (not made yet: nothing to bring)
+    parts: true,
     give: () => { if (state.ready) { experience.setActive(false); experience.release(); } },
     bring: async (gap) => { if (state.ready) { await experience.warm(state.progress, gap); sync(); } },
   });

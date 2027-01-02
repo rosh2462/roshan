@@ -16,7 +16,7 @@
   const me = window.Steps?.first('chapter-work');
   (me ? window.Steps.frame(me - 1, window.Steps.first('chapter-now'), 3) : near.parentElement || document.body).appendChild(canvas);
 
-  let close = false, loading = null, tries = 0, scene = null, done;
+  let made = false, close = false, loading = null, tries = 0, scene = null, done;
   const step = () => window.SceneIdle.pauseUntil(() => close || state.shown, 120, 250);
   const pictures = [...near.querySelectorAll('.game__picture img')].map((image) => image.dataset.picture);   // (the page's own: one download)
   const dust = (window.Dust = {
@@ -25,6 +25,7 @@
     resize: () => scene?.resize(),
     draw: (time) => Boolean(scene && !dust.fail && scene.draw(time)),
   });
+  window.Stills?.scene('dust', () => made && !dust.fail);
   // (a canvas whose graphics are lost is a white or a black one)
   const fails = (yes) => { dust.fail = yes; canvas.style.visibility = yes ? 'hidden' : ''; state.changed?.(); };
 
@@ -34,7 +35,7 @@
         if (!window.canScene3D()) throw new Error('WebGL 2 unavailable');
         const bundle = await window.loadScene3D().catch((error) => { error.again = true; throw error; });
         scene = bundle.startDust({ canvas, state, pictures, pause: step, onLost: () => fails(true), onFound: () => { fails(false); window.SceneIdle.changed?.(); } });
-        await scene.ready;   // (until then it draws nothing; if the graphics are lost meanwhile, it is made again when they are back)
+        await scene.ready; made = true;   // (until then it draws nothing; if the graphics are lost meanwhile, it is made again when they are back)
       } catch (error) {
         // (a download that failed is tried once more)
         if (error.again && !tries++) { loading = null; setTimeout(load, 1500); return; }
