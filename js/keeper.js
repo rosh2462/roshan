@@ -91,8 +91,11 @@
     } finally { busy = false; }
   }
   // (looked at when they set off for another step, and again as they stand on it; on a tablet as soon as anything comes or goes)
-  const look = () => { const k = goal(), r = here(), is = `${k} ${Math.abs(r - k) < 0.01} ${tight ? Object.keys(SEEN).filter((name) => off(name, r) <= 0) : ''}`; if (is !== was) { was = is; see(); } };
+  const look = () => { const k = goal(), r = here(), is = `${k} ${Math.abs(r - k) < 0.01} ${Math.abs(r - k) < 1e-4} ${tight ? Object.keys(SEEN).filter((name) => off(name, r) <= 0) : ''}`; if (is !== was) { was = is; see(); } };
   Steps.follow(look);
-  SceneIdle.changed = see;                // (a scene has been made, or lost and made again)
+  // (a scene has been made, or is whole again)
+  SceneIdle.changed = see;
+  // (or its graphics were taken away: its still has to be there at once. The event doesn't bubble, but it comes down)
+  addEventListener('webglcontextlost', () => setTimeout(() => { window.Stills?.look?.(); see(); }), true);
   look();
 })();

@@ -51,7 +51,7 @@ export async function startNow({ canvas, stage, state, words, quest, pause = nex
   renderer.debug.checkShaderErrors = false; // (reading each program's log holds the page)
   const coarse = matchMedia('(pointer: coarse)').matches;
   // (a tablet's pixels all at once were 230 MB here alone, and half as many again on a large one: it draws a few fewer)
-  const baseDpr = Math.min(devicePixelRatio || 1, 2, coarse ? Math.max(1.7, Math.sqrt(3.2e6 / (innerWidth * innerHeight))) : 2);
+  const baseDpr = Math.min(devicePixelRatio || 1, 2, coarse ? Math.max(1.7, Math.sqrt(3e6 / (innerWidth * innerHeight))) : 2);
   renderer.setPixelRatio(baseDpr);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   mark('renderer'); await pause();
